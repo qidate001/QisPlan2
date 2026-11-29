@@ -5,6 +5,7 @@ import com.qidate.qisplan2.ghost.module.component.GhostSuppressionAura;
 
 import com.qidate.qisplan2.ghost.domain.GhostDomainShape;
 import java.util.Objects;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import java.util.List;
 import java.util.function.DoubleFunction;
 
@@ -17,7 +18,22 @@ public record GhostDomainDefinition (double radius, int initialLayer, boolean au
         DoubleFunction<GhostDomainShape> shape, boolean touch, boolean sight,
         int exposureInterval, boolean entityVision, boolean teleport, List<GhostDomainEffect> effects,
         boolean layered, GhostDomainSettings defaultSettings, GhostDomainGrowth growth,
-        GhostComponentProgram<GhostDomainAbilityContext> program, GhostSuppressionAura suppression) {
+        GhostComponentProgram<GhostDomainAbilityContext> program, GhostSuppressionAura suppression, GhostForm form) {
+
+    /** 旧构造入口将效果提升到统一形态，运行时只从形态读取视觉。 */
+    public GhostDomainDefinition(double radius, int initialLayer, boolean automatic, DoubleFunction<GhostDomainShape> shape,
+            boolean touch, boolean sight, int exposureInterval, boolean entityVision, boolean teleport, List<GhostDomainEffect> effects,
+            boolean layered, GhostDomainSettings defaultSettings, GhostDomainGrowth growth,
+            GhostComponentProgram<GhostDomainAbilityContext> program, GhostSuppressionAura suppression) {
+        this(radius,initialLayer,automatic,shape,touch,sight,exposureInterval,entityVision,teleport,effects,
+            layered,defaultSettings,growth,program,suppression,
+            GhostForm.DEFAULT.withVisual(new GhostForm.Visual(null,true,effects)));
+    }
+    /** 设置鬼域自己的完整形态，保留框架几何与规则。 */
+    public GhostDomainDefinition withForm(GhostForm value) {
+        return new GhostDomainDefinition(radius,initialLayer,automatic,shape,touch,sight,exposureInterval,entityVision,
+            teleport,value.visual().effects(),layered,defaultSettings,growth,program,suppression,value);
+    }
 
     /** 兼容原有声明；组件能力和常态压制均需完整模块明确选择。 */
     public GhostDomainDefinition(double radius, int initialLayer, boolean automatic, DoubleFunction<GhostDomainShape> shape,
@@ -37,19 +53,20 @@ public record GhostDomainDefinition (double radius, int initialLayer, boolean au
         Objects.requireNonNull(suppression);
         Objects.requireNonNull(shape);
         Objects.requireNonNull(defaultSettings);
-        effects = List.copyOf(effects);
+        Objects.requireNonNull(form);
+        effects = form.visual().effects();
     }
 
     /** 同一套组件规则、能力和媒介执行模型用于鬼域与诅咒。 */
     public GhostDomainDefinition withProgram(GhostComponentProgram<GhostDomainAbilityContext> value){
         return new GhostDomainDefinition(radius, initialLayer, automatic, shape, touch, sight, exposureInterval, entityVision,
-                teleport, effects, layered, defaultSettings, growth, value, suppression);
+                teleport, effects, layered, defaultSettings, growth, value, suppression, form);
     }
 
     /** 快速声明鬼域的常态压制；框架只维护覆盖关系，不识别具体厉鬼。 */
     public GhostDomainDefinition withSuppression(GhostSuppressionAura value){
         return new GhostDomainDefinition(radius, initialLayer, automatic, shape, touch, sight, exposureInterval, entityVision,
-                teleport, effects, layered, defaultSettings, growth, program, value);
+                teleport, effects, layered, defaultSettings, growth, program, value, form);
     }
 
     /** 未显式声明的鬼域不分层，采用允许进入、禁止离开的通用配置。 */
@@ -64,13 +81,13 @@ public record GhostDomainDefinition (double radius, int initialLayer, boolean au
     /** 在完整模块声明中显式选择分层能力，保留其他默认值。 */
     public GhostDomainDefinition withLayering(boolean value) {
         return new GhostDomainDefinition(radius, initialLayer, automatic, shape, touch, sight,
-                exposureInterval, entityVision, teleport, effects, value, defaultSettings, growth, program, suppression);
+                exposureInterval, entityVision, teleport, effects, value, defaultSettings, growth, program, suppression, form);
     }
 
     /** 默认配置只用于尚未保存配置的新实例，不覆盖玩家已经编辑的设置。 */
     public GhostDomainDefinition withDefaults(GhostDomainSettings settings) {
         return new GhostDomainDefinition(radius, initialLayer, automatic, shape, touch, sight,
-                exposureInterval, entityVision, teleport, effects, layered, settings, growth, program, suppression);
+                exposureInterval, entityVision, teleport, effects, layered, settings, growth, program, suppression, form);
     }
 
     /** 兼容已有完整声明；未选择成长策略的模块继续使用原有等级机制。 */
@@ -89,7 +106,7 @@ public record GhostDomainDefinition (double radius, int initialLayer, boolean au
     public GhostDomainDefinition withGrowth(GhostDomainGrowth value) {
         return new GhostDomainDefinition(radius, initialLayer, automatic, shape, touch, sight,
                 exposureInterval, entityVision, teleport, effects, layered, defaultSettings,
-                Objects.requireNonNull(value), program, suppression);
+                Objects.requireNonNull(value), program, suppression, form);
     }
 
     /** 成长型鬼域的默认等级是永久下限；特殊鬼域沿用原有调级机制。 */

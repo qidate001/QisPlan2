@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.nightwanderer;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
@@ -26,6 +28,9 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 击杀数和各项计时由 NightWandererState 写入模块 customData。
  */
 public final class NightWandererModule implements GhostModule {
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
+
     public static final ResourceLocation ID = id("night_wanderer");
     public static final double INITIAL_INTENSITY = 5.0D;
     public static final ResourceLocation ATTACK = id("night_wanderer/attack");
@@ -213,10 +218,7 @@ public final class NightWandererModule implements GhostModule {
                     .add(SpiritualPart.FOOT, 10)
                     .build();
 
-    @Override
-    public GhostCorrosion corrosion() {
-        return CORROSION;
-    }
+
 
     /** 原玩家专属明暗效果归入完整厉鬼定义，任何具备身体投影的宿主都采用同一声明。 */
     @Override public GhostBodyEffects bodyEffects(GhostModuleContext context) {

@@ -1,0 +1,35 @@
+package com.qidate.qisplan2.ghost.module.form;
+
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainEffect;
+import net.minecraft.resources.ResourceLocation;
+import java.util.List;
+import java.util.Objects;
+
+/** 模块、鬼域与诅咒共用的形态声明；只描述表现，不获取或判断宿主。 */
+public record GhostForm(Visual visual, List<Appearance> appearances, ResourceLocation representation,
+        GhostExistence existence) {
+    public static final ResourceLocation NONE = ResourceLocation.parse("qisplan2:none");
+    public static final ResourceLocation TEXT = ResourceLocation.parse("qisplan2:text");
+    public static final GhostForm DEFAULT = new GhostForm(Visual.EMPTY,List.of(),NONE,GhostExistence.SOURCE);
+    /** 视觉由通用渲染器或已注册的效果适配器解释。 */
+    public record Visual(ResourceLocation icon, boolean detectable, List<GhostDomainEffect> effects) {
+        public static final Visual EMPTY = new Visual(null,true,List.of());
+        public Visual { effects=List.copyOf(effects); }
+    }
+    /** 外观锚点和状态资源；状态键由模块写入，宿主只负责锚点映射。 */
+    public record Appearance(ResourceLocation anchor, ResourceLocation closedModel,
+            ResourceLocation activeModel, String activeState) {}
+    /** 拒绝空声明并复制列表，定义不能夹带运行实例状态。 */
+    public GhostForm {
+        Objects.requireNonNull(visual); Objects.requireNonNull(representation); Objects.requireNonNull(existence);
+        appearances=List.copyOf(appearances);
+    }
+    /** 调整存在声明，其余形态保持不变。 */
+    public GhostForm withExistence(GhostExistence value) { return new GhostForm(visual,appearances,representation,value); }
+    /** 声明文字等可被过程介入识别的形态。 */
+    public GhostForm withRepresentation(ResourceLocation value) { return new GhostForm(visual,appearances,value,existence); }
+    /** 声明视觉，不要求宿主知道具体厉鬼。 */
+    public GhostForm withVisual(Visual value) { return new GhostForm(value,appearances,representation,existence); }
+    /** 声明可随状态变化的外观。 */
+    public GhostForm withAppearances(List<Appearance> value) { return new GhostForm(visual,value,representation,existence); }
+}

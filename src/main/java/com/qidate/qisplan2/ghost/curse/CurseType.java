@@ -1,6 +1,10 @@
 package com.qidate.qisplan2.ghost.curse;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceKey;
 import com.qidate.qisplan2.ghost.module.component.GhostComponentProgram;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.component.GhostSuppressionAura;
 
 import net.minecraft.nbt.CompoundTag;
@@ -18,10 +22,16 @@ import java.util.UUID;
  * “这种诅咒应该如何创建，以及应该如何从存档恢复。”
  */
 public interface CurseType {
+    /** 文字等空间过程形成诅咒时，由组件构造来源快照，框架不认识具体来源类。 */
+    default Curse createAt(UUID target,ResourceKey<Level> dimension,
+            BlockPos pos,CompoundTag initialState){return null;}
+
     /** 图标属于定义；null 表示无专属图标。 */
-    default ResourceLocation icon(){return null;}
+    default ResourceLocation icon(){return form().visual().icon();}
     /** 玩家是否能察觉此持续影响。 */
-    default boolean detectable(){return true;}
+    default boolean detectable(){return form().visual().detectable();}
+    /** 诅咒自己的视觉、表现媒介和存在方式，由所属模块声明。 */
+    default GhostForm form() { return GhostForm.DEFAULT; }
 
     /**
      * 目标死亡后是否保留此诅咒，默认不保留。

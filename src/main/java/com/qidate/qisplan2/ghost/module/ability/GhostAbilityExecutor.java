@@ -3,6 +3,7 @@ package com.qidate.qisplan2.ghost.module.ability;
 import com.qidate.qisplan2.ghost.domain.GhostDomainInfluenceScope;
 import com.qidate.qisplan2.ghost.module.*;
 import java.util.List;
+import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import java.util.Objects;
 
 /**
@@ -103,6 +104,9 @@ public final class GhostAbilityExecutor {
                     () -> execute(context, returnEffectResult, true));
         }
 
+        double powerCost=ability.powerCost(context);
+        if (!GhostPower.canSpend(context.getModuleContext(),powerCost)) return false;
+
         // 5. 获取本次能力声明的复苏刺激。
         GhostAbilityStimulation stimulation =
                 Objects.requireNonNull(
@@ -144,6 +148,8 @@ public final class GhostAbilityExecutor {
 
         // MANUAL_CHECKPOINT 暂不自动结算。
         // 后续实现显式检查点机制后再处理。
+
+        if(effectSucceeded && context.host().hasModule(context.moduleId())) GhostPower.spend(context.getModuleContext(),powerCost);
 
         // 规则调用保留“已接受执行”语义；玩家交互返回实际效果是否成功。
         return !returnEffectResult || effectSucceeded;

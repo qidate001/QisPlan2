@@ -1,11 +1,11 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.curse.*;
-import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostRevivalCurseType.Source;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleRevivalCurse.Source;
 import com.qidate.qisplan2.ghost.module.component.*;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAbilityContext;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
-import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostRevivalCurseType;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleRevivalCurse;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
@@ -28,7 +28,7 @@ public final class ComponentStateMachineTest {
                     if(event instanceof Begin && execution.phase().equals("idle"))execution.transition("waiting");
                     else if(event instanceof Finish && execution.phase().equals("waiting") && execution.execute(id))execution.transition("done");
                 },Set.of(id))));
-        var type=new GhostRevivalCurseType();var target=UUID.randomUUID();
+        var type=new GhostDivinationSlipModuleRevivalCurse();var target=UUID.randomUUID();
         var curse=type.create(target,new Source(),new CompoundTag());
         CurseManager.restore(curse);
         var curseContext=new CurseAbilityContext(curse.getId(),target,10,null,null,()->{},null);

@@ -478,5 +478,13 @@
   "screen.qisplan2.domain.eye_7": "第 7 只鬼眼",
   "screen.qisplan2.domain.eye_8": "第 8 只鬼眼",
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
-  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼"
+  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
+  "block.qisplan2.ghost_porcelain": "鬼瓷",
+  "module.qisplan2.ghost_porcelain": "鬼瓷",
+  "ability.qisplan2.ghost_porcelain.certify": "认证",
+  "command.qisplan2.module.existence": "  §7存在：§b%s§7；灵异力量：§e%s§7。",
+  "command.qisplan2.module.existence.source": "源头厉鬼",
+  "command.qisplan2.module.existence.finite": "非源头厉鬼",
+  "command.qisplan2.module.existence.unlimited": "无限",
+  "command.qisplan2.module.existence.immutable": "静态不可变（不消耗）"
 }

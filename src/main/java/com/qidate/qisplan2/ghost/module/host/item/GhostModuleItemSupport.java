@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host.item;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.ghost.module.host.GhostIgnitionInputs;
@@ -34,7 +35,7 @@ public interface GhostModuleItemSupport {
             if (player.isShiftKeyDown()) {
                 var entry = host.getModules().stream()
                         .filter(e -> !GhostModuleCombatState.available(e))
-                        .filter(e -> !new PlayerGhostModuleHost(serverPlayer).hasModule(e.id()))
+                        .filter(e -> !new PlayerGhostModuleHost(serverPlayer).hasModule(e.id()) || GhostPower.canAssimilate(new PlayerGhostModuleHost(serverPlayer),e.id()))
                         .findFirst().orElse(null);
                 if (entry != null) {
                     boolean started = GhostPossessionManager.start(serverPlayer,

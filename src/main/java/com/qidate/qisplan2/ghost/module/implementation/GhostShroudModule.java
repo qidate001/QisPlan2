@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackResponse;
 import com.qidate.qisplan2.ghost.bearing.GhostModuleForm;
@@ -25,6 +27,9 @@ import net.minecraft.resources.ResourceLocation;
  * 模块只处理语义事实、强度与计时，覆盖关系和生命操作均由接口解释。
  */
 public final class GhostShroudModule implements GhostModule {
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN)).withCorrosion(GhostCorrosion.builder().add(SpiritualPart.SKIN, 60).build())); }
+
     public static final ResourceLocation ID = id("ghost_shroud");
     public static final ResourceLocation PROTECT = id("ghost_shroud/protect");
     // 沿用旧属性标识，让存档中已经支付的永久代价继续累计。
@@ -37,7 +42,7 @@ public final class GhostShroudModule implements GhostModule {
     }
 
     /** 寿衣以替换皮肤的形式存在；实际部位匹配和占位由承载框架完成。 */
-    @Override public GhostModuleForm form() { return GhostModuleForm.replacing(SpiritualPart.SKIN); }
+
 
     /** 返回唯一模块身份。 */
     @Override public ResourceLocation getId() { return ID; }
@@ -46,9 +51,7 @@ public final class GhostShroudModule implements GhostModule {
     @Override public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(30, 0); }
 
     /** 驾驭后由通用侵蚀系统计入皮肤六十点，不额外继承默认全局侵蚀。 */
-    @Override public GhostCorrosion corrosion() {
-        return GhostCorrosion.builder().add(SpiritualPart.SKIN, 60).build();
-    }
+
 
     /** 使用既有物品纹理作为模块图标。 */
     @Override public ResourceLocation iconTexture() { return id("textures/item/ghost_shroud.png"); }

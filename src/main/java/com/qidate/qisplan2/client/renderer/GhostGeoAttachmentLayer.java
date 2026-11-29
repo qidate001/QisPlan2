@@ -26,6 +26,11 @@ public final class GhostGeoAttachmentLayer<T extends AnimatedModularGhostEntity>
     @Override public void render(PoseStack pose,T entity,BakedGeoModel bakedModel,RenderType renderType,
             MultiBufferSource buffers,VertexConsumer buffer,float partialTick,int light,int overlay) {
         if(entity.isInvisible() || buffer==null) return;
+        for(var projection:GhostFormRendering.collect(entity))
+            GhostFormRendering.render(projection,pose,buffers,light,anchor->{
+                pose.translate(0,entity.getBbHeight()*.88,-entity.getBbWidth()*.51);
+                pose.scale(.6F,.6F,.6F);
+            });
         int index=0;
         for(var stack:GhostAttachments.visualItems(entity)) {
             for(var entry:GhostItemData.getModules(stack)) {

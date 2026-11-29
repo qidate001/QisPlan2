@@ -16,8 +16,13 @@ public final class GhostAttachmentRenderEvents {
     private GhostAttachmentRenderEvents() {}
     /** 附着模型由模块声明，渲染器不维护另一份厉鬼到模型的硬编码映射。 */
     @SubscribeEvent public static void models(ModelEvent.RegisterAdditional event) {
-        for (var module : GhostModuleRegistry.getAll())
+        for (var module : GhostModuleRegistry.getAll()) {
             if (module.attachmentModel() != null) event.register(ModelResourceLocation.standalone(module.attachmentModel()));
+            for(var appearance:module.form().appearances()){
+                if(appearance.closedModel()!=null)event.register(ModelResourceLocation.standalone(appearance.closedModel()));
+                if(appearance.activeModel()!=null)event.register(ModelResourceLocation.standalone(appearance.activeModel()));
+            }
+        }
     }
     /** 同时覆盖通用厉鬼实体、普通生物和两种玩家皮肤。 */
     @SubscribeEvent public static void layers(EntityRenderersEvent.AddLayers event) {

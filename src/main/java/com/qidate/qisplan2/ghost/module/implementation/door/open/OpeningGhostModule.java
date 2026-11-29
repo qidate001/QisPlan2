@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.door.open;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 
 import com.qidate.qisplan2.ghost.module.ability.GhostTargetParameters;
@@ -37,6 +39,9 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 限制袭击必须由有效门事件触发，能力负责瞬移和裁决后的袭击。
  */
 public final class OpeningGhostModule implements GhostModule {
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
+
 
     /** 门变化统一进入模块：外部触门者记录标记，自身触门则延续范围袭击能力。 */
     @Override public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(DoorChangedEvent.class); }
@@ -292,10 +297,7 @@ public final class OpeningGhostModule implements GhostModule {
     /**
      * 返回本厉鬼对各身体部位和全局的侵蚀配置。
      */
-    @Override
-    public GhostCorrosion corrosion() {
-        return CORROSION;
-    }
+
 
     /**
      * 声明本厉鬼的灵异分类标签，供压制关系匹配使用。

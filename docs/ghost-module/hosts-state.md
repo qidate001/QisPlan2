@@ -99,7 +99,7 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 
 ## 完整模块与宿主的职责边界
 
-`*Module.java` 是一只厉鬼的唯一声明入口：规则、媒介、公开和私有能力、鬼域、行为工厂、侵蚀和身体效果都从这里声明。复杂逻辑可以拆成同目录的辅助类；不能再到宿主包增加 `CallingGhostEntityBinding` 一类的第二份厉鬼定义，也不能维护按具体厉鬼 ID 分支的行为枚举。
+`*Module.java` 是一只厉鬼的唯一声明入口：规则、能力（含媒介）、形态、鬼域、诅咒、行为工厂和身体效果都从这里声明。复杂逻辑可以拆成同目录的辅助类；不能再到宿主包增加 `CallingGhostEntityBinding` 一类的第二份厉鬼定义，也不能维护按具体厉鬼 ID 分支的行为枚举。
 
 ### 身体效果与共享属性
 

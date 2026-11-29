@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import com.qidate.qisplan2.QisPlan2;
@@ -54,6 +56,9 @@ public final class GhostStoneBricksModule implements GhostModule {
      * 规则负责决定何时发起能力或提交影响，不绕过执行器直接完成袭击。
      */
     @Override public List<GhostRule> getRules() { return List.of(new DestructionRule()); }
+
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)); }
 
     /**
      * 声明能够压制的目标标签；空集合表示没有额外的标签压制对象。

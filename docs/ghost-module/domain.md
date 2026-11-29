@@ -156,3 +156,7 @@ public final class ExampleMistModule implements GhostModule {
 不同覆盖目标、不同模块实例互不影响，状态随模块数据保存。
 这是按目标持续的行为进度，开关鬼域不会自动清空；若玩法要求重新进入时重置，由规则明确实现。
 已有有效覆盖、规则压制判定仍位于适配层，阶段状态不能绕过它们。
+
+## 鬼域组件与形态
+
+推荐在 xxxModuleDomain.java 定义 GhostDomainDefinition，主模块只返回它。当前鬼眼、鬼雾、鬼伞已采用此结构。form() 提供统一形态，效果存入 form().visual().effects()；旧 effects() 读取门面保留。链式 withProgram/withSuppression/withGrowth 等会保留形态。不要把鬼域等级、分层、隔绝等框架几何写成视觉开关。

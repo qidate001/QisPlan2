@@ -15,8 +15,8 @@ GLOBAL 仅为全局侵蚀来源，不是承载部位。玩家和基础实体有 
 鬼寿衣声明：
 ```java
 @Override
-public GhostModuleForm form() {
-    return GhostModuleForm.replacing(SpiritualPart.SKIN);
+public GhostForm form() {
+    return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN)));
 }
 ```
 特殊模型实体继承 ModularGhostEntity，并在构造器调用：
@@ -58,3 +58,5 @@ loadEntries 是旧数据恢复入口：冲突或失配实例不丢弃，但没�
 
 运行 gradlew.bat check --offline。
 GhostBearingTest 覆盖自定义组成、万能部位、独立式、互斥安装、容量扩展、死机占位、移除释放、批量原子失败、旧数据恢复、顺序稳定和主动调用限制。
+
+承载与侵蚀现在属于 form().existence()。完整说明见 [形态与过程介入](ghost-module/forms-processes.md)。

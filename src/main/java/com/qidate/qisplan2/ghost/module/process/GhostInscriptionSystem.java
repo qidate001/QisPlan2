@@ -1,14 +1,17 @@
-package com.qidate.qisplan2.ghost.tombstone;
+package com.qidate.qisplan2.ghost.module.process;
 
+import com.qidate.qisplan2.ghost.module.process.GhostProcess;
+import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.QisPlan2;
-import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
+import com.qidate.qisplan2.ghost.module.form.GhostTextSurface;
+import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.core.ModSounds;
 import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
 import com.qidate.qisplan2.ghost.curse.CurseRegistry;
 import com.qidate.qisplan2.ghost.curse.CurseType;
-import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneCurseType.Source;
-import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneCurseType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -19,7 +22,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public final class GhostTombstoneInscriptionSystem {
+public final class GhostInscriptionSystem {
 
     /**
      * 每 0.6 秒播放一次刻字音效。
@@ -32,7 +35,7 @@ public final class GhostTombstoneInscriptionSystem {
             > TASKS =
             new HashMap<>();
 
-    private GhostTombstoneInscriptionSystem() {
+    private GhostInscriptionSystem() {
     }
 
 
@@ -42,7 +45,7 @@ public final class GhostTombstoneInscriptionSystem {
     public static void start(
             MinecraftServer server,
             ServerPlayer inscriber,
-            GhostTombstoneBlockEntity blockEntity,
+            GhostTextSurface blockEntity,
             String inscription
     ) {
 
@@ -70,7 +73,7 @@ public final class GhostTombstoneInscriptionSystem {
          */
         int duration =
                 calculateInscriptionDuration(
-                        blockEntity.getInscription(),
+                        blockEntity.text(),
                         inscription
                 );
 
@@ -88,7 +91,7 @@ public final class GhostTombstoneInscriptionSystem {
             InscriptionTask task =
                     new InscriptionTask(
                             inscriber.getUUID(),
-                            blockEntity.getBlockPos(),
+                            blockEntity.textPosition(),
                             inscription,
                             targetId,
                             0
@@ -106,7 +109,7 @@ public final class GhostTombstoneInscriptionSystem {
         InscriptionTask task =
                 new InscriptionTask(
                         inscriber.getUUID(),
-                        blockEntity.getBlockPos(),
+                        blockEntity.textPosition(),
                         inscription,
                         targetId,
                         duration
@@ -157,6 +160,17 @@ public final class GhostTombstoneInscriptionSystem {
                 continue;
             }
 
+            // 刻写每秒形成一次灵异过程；抵挡时该秒不推进，字形结果同步写入载体。
+            if(task.targetId()!=null && server.overworld().getGameTime()%20==0){
+                var process=GhostProcesses.dispatch(server,new GhostProcess(task.targetId(),GhostProcess.Stage.INSCRIPTION,
+                        GhostForm.TEXT,1,task.inscription()));
+                if(process.blocked()){
+                    task.blockedUntil=server.overworld().getGameTime()+20;
+                    if(inscriber.level().getBlockEntity(task.pos()) instanceof GhostTextSurface surface)
+                        surface.text(process.text());
+                }
+            }
+            if(server.overworld().getGameTime()<task.blockedUntil)continue;
             task.ticks++;
 
             /*
@@ -254,7 +268,7 @@ public final class GhostTombstoneInscriptionSystem {
                 .getBlockEntity(
                         task.pos()
                 )
-                instanceof GhostTombstoneBlockEntity blockEntity)) {
+                instanceof GhostTextSurface blockEntity)) {
 
             return;
         }
@@ -264,24 +278,7 @@ public final class GhostTombstoneInscriptionSystem {
          * 先移除墓碑原本产生的诅咒。
          * ========================================================
          */
-        CurseManager.removeBySource(
-                server,
-                curse -> {
-
-                    if (!(curse.getSource()
-                            instanceof Source source)) {
-
-                        return false;
-                    }
-
-                    return source.dimension().equals(
-                            inscriber.level().dimension()
-                    )
-                            && source.pos().equals(
-                            task.pos()
-                    );
-                }
-        );
+        CurseManager.removeBySource(server,curse->curse.getSource().matchesAnchor(blockEntity.textDimension(),blockEntity.textPosition()));
 
         /*
          * ========================================================
@@ -290,7 +287,7 @@ public final class GhostTombstoneInscriptionSystem {
          * 即使新铭文为空，也允许正常保存。
          * ========================================================
          */
-        blockEntity.setInscription(
+        blockEntity.text(
                 task.inscription()
         );
 
@@ -337,45 +334,19 @@ public final class GhostTombstoneInscriptionSystem {
          * 获取墓碑诅咒类型。
          * ========================================================
          */
-        CurseType curseType =
-                CurseRegistry.get(
-                        GhostTombstoneCurseType.ID
-                );
-
-        if (curseType == null) {
-            return;
+        if(!(blockEntity instanceof GhostModuleHost host))return;
+        Curse curse=null;
+        for(var entry:host.getModules()){
+            var module=GhostModuleRegistry.get(entry.id());if(module==null)continue;
+            for(var type:module.curses()){
+                if(!type.form().representation().equals(GhostForm.TEXT))continue;
+                var initialState=new CompoundTag();initialState.putInt("Strength",(int)Math.max(1,entry.intensity()));
+                curse=type.createAt(target.getUUID(),blockEntity.textDimension(),blockEntity.textPosition(),initialState);
+                if(curse!=null)break;
+            }
+            if(curse!=null)break;
         }
-
-        /*
-         * ========================================================
-         * 创建诅咒来源。
-         * ========================================================
-         */
-        Source source =
-                new Source(
-                        inscriber.level().dimension(),
-                        task.pos()
-                );
-
-        CompoundTag initialState =
-                new CompoundTag();
-
-        initialState.putInt(
-                "Strength",
-                1
-        );
-
-        /*
-         * ========================================================
-         * 创建诅咒。
-         * ========================================================
-         */
-        Curse curse =
-                curseType.create(
-                        target.getUUID(),
-                        source,
-                        initialState
-                );
+        if(curse==null)return;
 
         CurseManager.add(
                 server,
@@ -635,6 +606,7 @@ public final class GhostTombstoneInscriptionSystem {
         private final int duration;
 
         private int ticks = 0;
+        private long blockedUntil;
 
         private InscriptionTask(
                 UUID inscriber,

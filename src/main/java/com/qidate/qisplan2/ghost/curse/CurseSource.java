@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.curse;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
@@ -28,6 +31,9 @@ import net.minecraft.resources.ResourceLocation;
  * 它只是 Curse 的来源信息。
  */
 public interface CurseSource {
+    /** 来源是否对应指定空间锚点；没有空间锚点的诅咒返回 false。 */
+    default boolean matchesAnchor(ResourceKey<Level> dimension,BlockPos pos){return false;}
+
 
     /**
      * 获取来源类型。

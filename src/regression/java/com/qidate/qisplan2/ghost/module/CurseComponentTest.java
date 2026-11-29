@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.curse.*;
-import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneCurseType;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModuleCurse;
 import com.qidate.qisplan2.death.GhostAttackMode;
 import com.qidate.qisplan2.death.GhostBodyIdentity;
 import com.qidate.qisplan2.death.SupernaturalEntity;
@@ -9,8 +9,8 @@ import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.host.GhostPersistentSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
-import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType;
-import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType.Source;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse.Source;
 import com.qidate.qisplan2.ghost.module.component.*;
 import com.qidate.qisplan2.ghost.module.event.*;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
@@ -28,9 +28,9 @@ public final class CurseComponentTest {
     private static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
     private record Unrelated() implements GhostEvent {}
     public static void run(){
-        check(!new GhostDivinationCurseType().persistsAfterDeath(),"life slip must expire on death");
-        check(!new GhostRevivalCurseType().persistsAfterDeath(),"revival slip must expire on death");
-        check(new GhostTombstoneCurseType().persistsAfterDeath(),"tombstone must persist after death");
+        check(!new GhostDivinationSlipModuleCurse().persistsAfterDeath(),"life slip must expire on death");
+        check(!new GhostDivinationSlipModuleRevivalCurse().persistsAfterDeath(),"revival slip must expire on death");
+        check(new GhostTombstoneModuleCurse().persistsAfterDeath(),"tombstone must persist after death");
         var ability=ResourceLocation.parse("qisplan2_test:component");
         int[] count={0};boolean[] medium={false};
         var program=new GhostComponentProgram<Integer>(List.of(new GhostComponentProgram.Ability<>(ability,c->medium[0],c->count[0]+=c)),
@@ -39,20 +39,20 @@ public final class CurseComponentTest {
         check(!program.execute(ability,2),"direct invocation must respect same medium");
         medium[0]=true;program.dispatch(new Unrelated(),10);check(count[0]==0,"unsubscribed events must not execute");
         program.dispatch(new ModuleTickEvent(),2);check(count[0]==2,"subscribed rule executes ability");
-        var source=new GhostRevivalCurseType.Source();var target=UUID.randomUUID();
+        var source=new GhostDivinationSlipModuleRevivalCurse.Source();var target=UUID.randomUUID();
         var data=new CompoundTag();data.putInt("Strength",73);data.putInt("RemainingTicks",321);
-        var type=new GhostRevivalCurseType();var curse=type.create(target,source,data);var restored=type.load(curse.save());
+        var type=new GhostDivinationSlipModuleRevivalCurse();var curse=type.create(target,source,data);var restored=type.load(curse.save());
         check(restored.getId().equals(curse.getId())&&restored.getTarget().equals(target)&&restored.getStrength()==73&&restored.getRemainingTicks()==321,"curse identity strength and duration survive save/load");
         check(type.revivalMultiplier()==2&&type.suppression().equals(GhostSuppressionAura.NONE),"ghost slip doubles revival without emitting suppression");
         restored.tickDormant();check(restored.getRemainingTicks()==320,"dormancy does not freeze duration");
         CurseManager.restore(restored);check(CurseManager.getByTarget(target).size()==1,"restore builds target index");
         CurseManager.clear();check(CurseManager.getByTarget(target).isEmpty(),"world reset clears target index");
-        var life=new GhostDivinationCurseType();
+        var life=new GhostDivinationSlipModuleCurse();
         // 组件收拢后，类型 ID、来源快照和实例状态仍可按旧 NBT 格式往返。
         var lifeInstance=life.create(target,new Source(),data);
         check(life.load(lifeInstance.save()).save().equals(lifeInstance.save()),"life snapshot stays compatible");
-        var tombstone=new GhostTombstoneCurseType();
-        var tombstoneSource=new GhostTombstoneCurseType.Source(
+        var tombstone=new GhostTombstoneModuleCurse();
+        var tombstoneSource=new GhostTombstoneModuleCurse.Source(
                 Level.OVERWORLD,new BlockPos(12,-60,34));
         var tombstoneInstance=tombstone.create(target,tombstoneSource,data);
         check(tombstone.load(tombstoneInstance.save()).save().equals(tombstoneInstance.save()),
@@ -105,8 +105,8 @@ public final class CurseComponentTest {
             public ResourceLocation getId(){return owner;}
             public List<CurseType> curses(){return new GhostDivinationSlipModule().curses();}
         });
-        check(owner.equals(CurseRegistry.owner(GhostRevivalCurseType.ID)),"curse registration must derive from complete module");
-        check(CurseRegistry.get(GhostDivinationCurseType.ID)!=null,"legacy life curse ID stays readable");
+        check(owner.equals(CurseRegistry.owner(GhostDivinationSlipModuleRevivalCurse.ID)),"curse registration must derive from complete module");
+        check(CurseRegistry.get(GhostDivinationSlipModuleCurse.ID)!=null,"legacy life curse ID stays readable");
         System.out.println("Curse component subscription, media, persistence, ownership, suppression and aura checks passed");
     }
 }

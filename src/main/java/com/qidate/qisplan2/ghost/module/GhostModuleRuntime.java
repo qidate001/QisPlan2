@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
 import com.qidate.qisplan2.ghost.module.event.SupernaturalAttackEvent;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackResponses;
@@ -89,6 +90,7 @@ public final class GhostModuleRuntime {
             for (GhostModuleHost host : List.copyOf(hosts)) {
                 if (host == null) continue;
                 if (event instanceof ModuleTickEvent) {
+                    GhostProcesses.sync(host);
                     GhostModuleCombatState.tick(host);
                     if (host.controlsIntrinsicModules()) {
                         var lost = host.getModules().stream().filter(entry -> {
@@ -115,6 +117,7 @@ public final class GhostModuleRuntime {
                 }
             }
         } finally {
+            for(var host:hosts) if(host!=null) GhostProcesses.sync(host);
             // 即使某条规则抛出异常，也不能遗留一个
             // 已经无人持有、却尚未完成的事件会话。
             session.resolveAndApply();

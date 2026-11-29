@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.candle;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
@@ -24,6 +26,9 @@ import net.minecraft.resources.ResourceLocation;
  * 模块不读取物品、玩家或实体。相同状态与环境能力必定得到相同的执行结果。
  */
 public abstract class GhostCandleModule implements GhostModule {
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)); }
+
     private final ResourceLocation id;
 
     /**

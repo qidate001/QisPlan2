@@ -1,6 +1,8 @@
 package com.qidate.qisplan2.ghost.module.host;
 
 import com.qidate.qisplan2.ghost.module.component.GhostComponentState;
+import com.qidate.qisplan2.ghost.module.process.GhostProcess;
+import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
 
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionLedger;
@@ -60,6 +62,9 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     /** 来源自身不受自己鬼域的进出限制，其余实体由配置分类判断。 */
     @Override public boolean permitsCrossing(ServerLevel level,GhostDomain domain,Entity target,boolean entering) {
         if(target==GhostEnvironmentAdapters.bearer(host))return true;
+        var process=GhostProcesses.dispatch(level.getServer(),new GhostProcess(target.getUUID(),GhostProcess.Stage.DOMAIN,
+                definition.form().representation(),Math.max(1,domain.getStrength()),""));
+        if(process.blocked())return true;
         var facts=GhostDomainTargetFacts.of(target);var access=entering?settings().enter():settings().leave();
         return access.allows(facts.group(),facts.name(),facts.type());
     }
@@ -114,6 +119,9 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
 
             double weight=GhostDomainManager.get(level).influence(domain,target);
             if(weight<=0)continue;
+            var process=GhostProcesses.dispatch(level.getServer(),new GhostProcess(target.getUUID(),GhostProcess.Stage.DOMAIN,
+                    definition.form().representation(),Math.max(0,domain.getStrength()*weight),""));
+            if(process.blocked())continue;
             final boolean exposeNow=exposure;
             GhostDomainInfluenceScope.run(weight,()->{
             if(target != source) {

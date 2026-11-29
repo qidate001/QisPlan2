@@ -1,6 +1,8 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.process.GhostProcessInterceptor;
 import com.qidate.qisplan2.ghost.curse.CurseType;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
@@ -41,6 +43,9 @@ import net.minecraft.resources.ResourceLocation;
  * 不属于模块实例的当前状态。
  */
 public interface GhostModule {
+    /** 过程介入与语义规则分开声明；框架仅按目标和阶段分发。 */
+    default List<GhostProcessInterceptor> processInterceptors() { return List.of(); }
+
     /** 死机时每秒回落的复苏值，默认十秒可清空满额复苏；使用能力仍照常支付复苏代价。 */
     default double deadlockedRevivalDecayPerSecond() { return getMaxRevival() * 0.1D; }
 
@@ -77,7 +82,7 @@ public interface GhostModule {
     /**
      * 厉鬼默认独立存在；替换式定义覆写此声明，模块不需要知道宿主是什么。
      */
-    default GhostModuleForm form() { return GhostModuleForm.independent(); }
+    default GhostForm form() { return GhostForm.DEFAULT; }
 
 
     /**
@@ -142,7 +147,7 @@ public interface GhostModule {
     default GhostSuppression soundSuppression(GhostModuleContext context, ResourceLocation soundType) { return null; }
 
     /** 附着时的独立模型资源，null 表示不额外显示。 */
-    default ResourceLocation attachmentModel() { return null; }
+    default ResourceLocation attachmentModel() { return form().appearances().stream().filter(a->a.anchor().getPath().equals("embedded")).map(GhostForm.Appearance::closedModel).filter(java.util.Objects::nonNull).findFirst().orElse(null); }
 
     /**
      * 获取该厉鬼模块的复苏刺激结算策略。
@@ -295,15 +300,6 @@ public interface GhostModule {
     ) {
 
         return currentBonus;
-    }
-
-    /**
-     * 灵异力量侵蚀值
-     */
-    default GhostCorrosion corrosion() {
-        return GhostCorrosion.builder()
-                .add(SpiritualPart.GLOBAL, 10)
-                .build();
     }
 
     /**

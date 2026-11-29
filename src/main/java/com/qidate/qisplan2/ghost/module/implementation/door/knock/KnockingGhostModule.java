@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.door.knock;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityStimulation;
@@ -26,6 +28,9 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 听声规则提交延迟袭击裁决，能力负责敲门、鬼门传播和获准后的灵异袭击。
  */
 public final class KnockingGhostModule implements GhostModule {
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "knocking_ghost");
     public static final double INITIAL_INTENSITY = 5.0D;
     public static final ResourceLocation KNOCK = ResourceLocation.fromNamespaceAndPath(MODID, "knocking_ghost/knock");
@@ -213,10 +218,7 @@ public final class KnockingGhostModule implements GhostModule {
     /**
      * 灵异侵蚀
      */
-    @Override
-    public GhostCorrosion corrosion() {
-        return CORROSION;
-    }
+
 
     /**
      * 厉鬼标签

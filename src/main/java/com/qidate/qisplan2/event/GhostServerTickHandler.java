@@ -4,7 +4,7 @@ import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.GhostServerManager;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
 import com.qidate.qisplan2.ghost.module.implementation.door.knock.KnockingGhostDoorSystem;
-import com.qidate.qisplan2.ghost.tombstone.GhostTombstoneInscriptionSystem;
+import com.qidate.qisplan2.ghost.module.process.GhostInscriptionSystem;
 import com.qidate.qisplan2.network.curse.CurseNetwork;
 import com.qidate.qisplan2.structure.GhostGraveyardGenerationManager;
 import com.qidate.qisplan2.structure.GhostLakeGenerationManager;
@@ -57,7 +57,7 @@ public final class GhostServerTickHandler {
         KnockingGhostDoorSystem.tick();
 
         // 鬼墓碑系统
-        GhostTombstoneInscriptionSystem.tick(server);
+        GhostInscriptionSystem.tick(server);
 
         // ==============================
         // 诅咒客户端定期校准

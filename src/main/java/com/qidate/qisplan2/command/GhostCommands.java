@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.command;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPower;
+import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 import com.qidate.qisplan2.ghost.module.GhostModuleOperations;
 import com.qidate.qisplan2.ghost.module.GhostHostProperties;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -1652,9 +1654,9 @@ public final class GhostCommands {
         if (entries.isEmpty()) source.sendSuccess(() -> moduleText("empty"), false);
         for (var entry : entries) {
             var definition = GhostModuleRegistry.get(entry.id());
-            boolean replacement = definition != null && definition.form().kind() == GhostModuleForm.Kind.REPLACEMENT;
+            boolean replacement = definition != null && definition.form().existence().bearing().kind() == GhostModuleForm.Kind.REPLACEMENT;
             Component form = moduleText(definition == null ? "unknown_form" : replacement ? "replacement" : "independent");
-            Component required = replacement ? partName(definition.form().part()) : moduleText("none");
+            Component required = replacement ? partName(definition.form().existence().bearing().part()) : moduleText("none");
             MutableComponent occupied = Component.empty();
             for (var slot : allocation.occupants().entrySet()) {
                 if (!slot.getValue().contains(entry.id())) continue;
@@ -1669,6 +1671,13 @@ public final class GhostCommands {
             source.sendSuccess(() -> moduleText("name", moduleName(entry.id()), entry.id()), false);
             source.sendSuccess(() -> moduleText("values", entry.intensity(), entry.revival(), maximum), false);
             source.sendSuccess(() -> moduleText("bearing", form, required, actual, status), false);
+            if (definition != null){
+                Component origin = moduleText(definition.form().existence().source()?"existence.source":"existence.finite");
+                Component power = definition.form().existence().source()
+                        ? moduleText("existence.unlimited") : host instanceof GhostModuleCustomDataModifier
+                        ? Component.literal(String.format(Locale.ROOT, "%.2f", GhostPower.remaining(entry))) : moduleText("existence.immutable");
+                source.sendSuccess(() -> moduleText("existence", origin, power),false);
+            }
             source.sendSuccess(() -> moduleText("states", moduleBoolean(entry.sleeping()),
                     moduleBoolean(entry.deadlocked()), GhostModuleCombatState.sleepTicks(entry),
                     moduleBoolean(carried && GhostModuleCombatState.available(entry) && host.suppression(entry.id()).canRunRules())), false);

@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import com.qidate.qisplan2.ghost.bearing.HostComposition;
 import com.qidate.qisplan2.ghost.module.host.GhostLivingHosts;
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
@@ -41,7 +43,7 @@ public final class ModuleFrameworkTest {
     public static void run(){
         GhostModule definition=new GhostModule(){
             public ResourceLocation getId(){return ID;}
-            public GhostCorrosion corrosion(){return GhostCorrosion.builder().add(SpiritualPart.GLOBAL,20).build();}
+            public GhostForm form(){return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(GhostCorrosion.builder().add(SpiritualPart.GLOBAL,20).build()));}
             public List<GhostRule> getRules(){return List.of(GhostRule.autonomous(ID,context->{factories++;return List.of();}));}
         };
         GhostModuleRegistry.register(definition);

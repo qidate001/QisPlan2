@@ -69,6 +69,7 @@ public class ModCreativeTabs {
                         output.accept(WHITE_GHOST_CANDLE);
                         output.accept(RED_GHOST_CANDLE);
                         output.accept(GHOST_TOMBSTONE_ITEM);
+                        output.accept(GHOST_PORCELAIN_ITEM);
 
                         // 鬼画
                         output.accept(GHOST_PAINTING);

@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.tombstone;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.core.ModTags;
 import com.qidate.qisplan2.ghost.curse.AbstractCurse;
 import com.qidate.qisplan2.ghost.curse.Curse;
@@ -29,7 +30,15 @@ import net.minecraft.world.phys.AABB;
  * 1. 创建新的鬼墓碑诅咒
  * 2. 从存档恢复鬼墓碑诅咒
  */
-public class GhostTombstoneCurseType implements CurseType {
+public class GhostTombstoneModuleCurse implements CurseType {
+    /** 文字形态的来源只是空间快照，不要求该位置是某种特定方块。 */
+    @Override public Curse createAt(UUID target,ResourceKey<Level> dimension,BlockPos pos,CompoundTag state){
+        return create(target,new Source(dimension,pos),state);
+    }
+
+    /** 本诅咒由文字建立，文字如何显示由载体解释。 */
+    @Override public GhostForm form(){return GhostForm.DEFAULT.withRepresentation(GhostForm.TEXT);}
+
 
     /**
      * 鬼墓碑诅咒类型 ID。
@@ -170,7 +179,7 @@ public class GhostTombstoneCurseType implements CurseType {
         ) {
             super(
                     id,
-                    GhostTombstoneCurseType.ID,
+                    GhostTombstoneModuleCurse.ID,
                     target,
                     source,
                     strength,
@@ -393,6 +402,9 @@ public class GhostTombstoneCurseType implements CurseType {
      * 鬼墓碑诅咒来源。
      */
     public static final class Source implements CurseSource {
+        /** 按空间锚点移除旧诅咒，不检查任何宿主类型。 */
+        @Override public boolean matchesAnchor(ResourceKey<Level> dimension,BlockPos pos){return this.dimension.equals(dimension)&&this.pos.equals(pos);}
+
 
         /**
          * 来源类型 ID。

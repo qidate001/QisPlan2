@@ -22,7 +22,8 @@ import com.qidate.qisplan2.client.hud.DeathCurseHudOverlay;
 
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationChunkHandler;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationEvents;
-import com.qidate.qisplan2.ghost.tombstone.client.GhostTombstoneBlockEntityRenderer;
+import com.qidate.qisplan2.client.renderer.GhostTextBlockRenderer;
+import com.qidate.qisplan2.ghost.tombstone.client.GhostTombstoneTextLayout;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
@@ -270,8 +271,9 @@ public class QisPlan2Client {
 
         BlockEntityRenderers.register(
                 ModBlocks.GHOST_TOMBSTONE_BLOCK_ENTITY.get(),
-                GhostTombstoneBlockEntityRenderer::new
+                context -> new GhostTextBlockRenderer<>(context,(text,font)->GhostTombstoneTextLayout.layout(text,font).stream().map(g->new GhostTextBlockRenderer.Glyph(g.text(),g.x(),g.y(),g.rotation(),g.scale())).toList())
         );
+        event.registerBlockEntityRenderer(ModBlocks.GHOST_PORCELAIN_BLOCK_ENTITY.get(),GhostTextBlockRenderer::new);
     }
 
 

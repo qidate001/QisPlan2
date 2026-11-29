@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.ghost.module.host;
 
 import com.qidate.qisplan2.ghost.isolation.GhostIsolationSystem;
+import com.qidate.qisplan2.ghost.module.process.GhostProcess;
+import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.domain.GhostDomainManager;
 import net.minecraft.core.BlockPos;
 
@@ -43,7 +46,7 @@ public final class GhostPersistentSuppression {
     public static GhostSuppressionState environment(GhostModuleHost host,ResourceLocation id){
         double strength=host.getModules().stream().filter(e->e.id().equals(id)).mapToDouble(e->e.intensity()).findFirst().orElse(0);
         var bearer=GhostEnvironmentAdapters.bearer(host);
-        if(bearer!=null)return protect(bearer,curseState(bearer,new UUID(0,0),id,strength));
+        if(bearer!=null)return protect(bearer,curseState(bearer,new UUID(0,0),id,strength),strength);
         var level=ModuleGhostDomains.level(host);if(level==null)return GhostSuppressionState.NONE;
         var point=host.moduleWorld(id).position();
         if(point==null || GhostIsolationSystem.getRegionId(level,BlockPos.containing(point))!=null)return GhostSuppressionState.NONE;
@@ -91,10 +94,27 @@ public final class GhostPersistentSuppression {
     }
     /** 持续压制也必须经过目标身上持续保护的对抗。 */
     public static GhostSuppressionState protect(LivingEntity target,GhostSuppressionState state){
+        return protect(target,state,-1);
+    }
+    /** 有目标模块强度时按抵挡后的剩余压力重算压制等级。 */
+    private static GhostSuppressionState protect(LivingEntity target,GhostSuppressionState state,double targetStrength){
+        if(Double.isInfinite(state.pressure()) && target.getServer()!=null) {
+            var process=GhostProcesses.dispatch(target.getServer(),new GhostProcess(target.getUUID(),GhostProcess.Stage.SUPPRESSION,GhostForm.NONE,1,""));
+            if(process.blocked())return GhostSuppressionState.NONE;
+        }
         if(state.pressure()<=0 || !Double.isFinite(state.pressure()) || target.getServer()==null){
             PROTECTION.remove(target);return state;
         }
-        var report=protectionReport(state,CurseManager.resolveSuppressionDetailed(target,state.pressure(),null));
+        var result=CurseManager.resolveSuppressionDetailed(target,state.pressure(),null);
+        var report=protectionReport(state,result);
+        if(!result.event().isBlocked() && result.event().remainingIntensity()<state.pressure() && targetStrength>=0){
+            var reduced=new GhostSuppression(GhostSuppression.Kind.NORMAL,result.event().remainingIntensity());
+            var tier=reduced.level(targetStrength);
+            report=new ProtectionReport(state,new GhostSuppressionState(
+                state.external()==GhostSuppression.Level.NONE?GhostSuppression.Level.NONE:tier,
+                state.internal()==GhostSuppression.Level.NONE?GhostSuppression.Level.NONE:tier,
+                result.event().remainingIntensity()),result.blockers());
+        }
         PROTECTION.put(target,report);
         return report.effective();
     }

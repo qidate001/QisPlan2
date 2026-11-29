@@ -42,7 +42,7 @@ public final class GhostBearing {
             if (accepted.contains(entry.id())) continue;
             var module = GhostModuleRegistry.get(entry.id());
             if (module == null) { rejected.add(entry.id()); continue; }
-            var form = module.form();
+            var form = module.form().existence().bearing();
             if (form.kind() == GhostModuleForm.Kind.INDEPENDENT) { accepted.add(entry.id()); continue; }
             var part = composition.resolve(form.part());
             if (part == null || occupants.get(part).size() >= composition.capacities().get(part)) {

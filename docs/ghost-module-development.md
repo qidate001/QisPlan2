@@ -21,3 +21,4 @@
 | [调试与测试](ghost-module/testing.md) | 构建命令、回归场景、常见问题和源码阅读索引 |
 
 可编译示例：[ContactEchoModule.java](examples/ContactEchoModule.java)。承载专题：[宿主灵异承载](ghost-bearing.md)。
+- [形态、存在与过程介入](ghost-module/forms-processes.md)：统一形态、非源头力量、静态不可变边界、鬼瓷与文字呈现。

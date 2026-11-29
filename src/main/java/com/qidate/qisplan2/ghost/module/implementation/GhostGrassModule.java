@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,8 +48,7 @@ public final class GhostGrassModule implements GhostModule {
     @Override public ResourceLocation getId() { return ID; }
 
     /** 保留旧草丛的初始强度；运行时袭击使用实例数据，不再次写死伤害强度。 */
-    @Override
-    public GhostModuleInitialData getInitialData() {
+    @Override public GhostModuleInitialData getInitialData() {
         return new GhostModuleInitialData(0.7D, 0);
     }
 
@@ -63,6 +64,9 @@ public final class GhostGrassModule implements GhostModule {
             }
         });
     }
+
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)); }
 
     /** 返回触碰袭击规则；持续接触也会检查冷却，使受保护目标在五秒后重新接受裁决。 */
     @Override

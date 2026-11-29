@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.implementation.porcelain.GhostPorcelainModule;
 import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModule;
 import com.qidate.qisplan2.ghost.curse.CurseRegistry;
 
@@ -116,6 +117,7 @@ public final class GhostModuleRegistry {
         register(new GhostShroudModule());
         register(new InvisibleGhostModule());
         register(new GhostTombstoneModule());
+        register(new GhostPorcelainModule());
         register(new GhostDivinationSlipModule());
         register(new GhostPianoModule());
     }

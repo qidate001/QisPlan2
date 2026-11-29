@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import com.qidate.qisplan2.ghost.bearing.GhostBearing;
 import com.qidate.qisplan2.ghost.bearing.GhostModuleForm;
 import com.qidate.qisplan2.ghost.bearing.HostComposition;
@@ -34,7 +36,7 @@ public final class GhostBearingTest {
             /** 返回测试身份。 */
             public ResourceLocation getId() { return id; }
             /** 返回声明形式，不引用宿主类型。 */
-            public GhostModuleForm form() { return form; }
+            public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(form)); }
         });
         return id;
     }

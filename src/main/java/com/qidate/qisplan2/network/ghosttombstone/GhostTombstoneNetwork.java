@@ -2,7 +2,7 @@ package com.qidate.qisplan2.network.ghosttombstone;
 
 import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
 import com.qidate.qisplan2.client.screen.GhostTombstoneScreen;
-import com.qidate.qisplan2.ghost.tombstone.GhostTombstoneInscriptionSystem;
+import com.qidate.qisplan2.ghost.module.process.GhostInscriptionSystem;
 import com.qidate.qisplan2.network.payload.OpenGhostTombstoneScreenPayload;
 
 import com.qidate.qisplan2.network.payload.StartGhostTombstoneInscriptionPayload;
@@ -113,7 +113,7 @@ public final class GhostTombstoneNetwork {
              * 开始服务器刻字过程
              * ========================================================
              */
-            GhostTombstoneInscriptionSystem.start(
+            GhostInscriptionSystem.start(
                     player.server,
                     player,
                     blockEntity,

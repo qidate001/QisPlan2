@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.ghost.module.host;
 
 import com.qidate.qisplan2.death.GhostBodyIdentity;
+import com.qidate.qisplan2.ghost.module.process.GhostProcess;
+import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 
 import com.qidate.qisplan2.ghost.curse.Curse;
 
@@ -38,6 +41,10 @@ public final class GhostAttackBridge {
         if (target.level().isClientSide() || !target.isAlive()) return event;
         if (GhostBodyIdentity.isGhost(target)) { event.block(); return event; }
         if (intensity <= 0) { event.block(); return event; }
+        var process = GhostProcesses.dispatch(target.getServer(), new GhostProcess(target.getUUID(),
+                GhostProcess.Stage.ATTACK,GhostForm.NONE,event.remainingIntensity(),""));
+        event.absorb(event.remainingIntensity()-process.remaining());
+        if(event.isBlocked())return event;
         var hosts = new ArrayList<GhostModuleHost>();
         if (target instanceof Player player) hosts.add(new PlayerGhostModuleHost(player));
         else if (target instanceof GhostModuleHost host) hosts.add(host);

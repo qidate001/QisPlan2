@@ -32,17 +32,7 @@ public final class GhostUmbrellaModule implements GhostModule {
 
     /** 雨幕使用圆柱几何，三层起始；不开启框架透视和化虹。 */
     @Override public Optional<GhostDomainDefinition> domainDefinition(){
-        return Optional.of( new GhostDomainDefinition(
-                50,
-                3,
-                false,
-                CylinderDomainShape::new,
-                true,false,
-                20,
-                false,
-                false,
-                List.of(new GhostDomainShaderEffect(ID, "GhostUmbrella"), GhostRainEffect.INSTANCE))
-        );
+        return Optional.of(GhostUmbrellaModuleDomain.DEFINITION);
     }
 
     /** 所有能力都要求真实暴露，雨幕袭击额外验证本模块鬼域的有效覆盖。 */

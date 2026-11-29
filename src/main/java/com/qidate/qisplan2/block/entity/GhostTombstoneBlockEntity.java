@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.block.entity;
 
+import com.qidate.qisplan2.ghost.module.form.GhostTextSurface;
+import com.qidate.qisplan2.block.GhostTombstoneBlock;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import com.qidate.qisplan2.core.ModBlocks;
 import com.qidate.qisplan2.ghost.module.GhostInscriptionCapability;
 import com.qidate.qisplan2.ghost.module.GhostModule;
@@ -21,7 +25,14 @@ import java.util.List;
 
 public class GhostTombstoneBlockEntity
         extends AbstractModularGhostBlockEntity
-        implements GhostInscriptionCapability {
+        implements GhostInscriptionCapability, GhostTextSurface {
+    /** 墓碑载体决定文字的版面，诅咒模块无需知道墓碑模型。 */
+    @Override public String text(){return getInscription();}
+    @Override public void text(String value){setInscription(value);}
+    @Override public BlockPos textPosition(){return getBlockPos();}
+    @Override public ResourceKey<Level> textDimension(){return level.dimension();}
+    @Override public Layout textLayout(){return new Layout(1.30,-.226,.035F,-getBlockState().getValue(GhostTombstoneBlock.FACING).toYRot()+180,0xFF1E1E1E,getBlockState().getValue(GhostTombstoneBlock.PART)==GhostTombstoneBlock.Part.LOWER);}
+
 
     private static final String NBT_LEGACY_INSCRIPTION = "Inscription";
     private static final String DATA_INSCRIPTION = "Inscription";

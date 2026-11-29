@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import static com.qidate.qisplan2.QisPlan2.MODID;
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.module.GhostModule;
@@ -19,9 +21,9 @@ import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseType;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
-import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType.Instance;
-import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType.Source;
-import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse.Instance;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse.Source;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse;
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
 import com.qidate.qisplan2.ghost.corrosion.GhostCorrosion;
 import com.qidate.qisplan2.ghost.possession.classification.GhostClassification;
@@ -42,7 +44,10 @@ import java.util.UUID;
 import java.util.Set;
 
 public final class GhostDivinationSlipModule implements GhostModule {
-    private static final List<CurseType> CURSES = List.of(new GhostDivinationCurseType(), new GhostRevivalCurseType());
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
+
+    private static final List<CurseType> CURSES = List.of(new GhostDivinationSlipModuleCurse(), new GhostDivinationSlipModuleRevivalCurse());
 
     /** 生签的持续保护属于鬼签本身，载体不另行注册。 */
     @Override public List<CurseType> curses() { return CURSES; }
@@ -141,10 +146,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
     /**
      * 返回本厉鬼对各身体部位和全局的侵蚀配置。
      */
-    @Override
-    public GhostCorrosion corrosion() {
-        return CORROSION;
-    }
+
 
     /**
      * 返回模块展示图标的纹理位置。
@@ -379,8 +381,8 @@ public final class GhostDivinationSlipModule implements GhostModule {
             return true;
         }
 
-        GhostDivinationCurseType curseType =
-                new GhostDivinationCurseType();
+        GhostDivinationSlipModuleCurse curseType =
+                new GhostDivinationSlipModuleCurse();
 
         Source source =
                 new Source();
@@ -420,10 +422,10 @@ public final class GhostDivinationSlipModule implements GhostModule {
     private static boolean useGhost(LivingEntity user, GhostAbilityContext context) {
         if(user.getServer()==null)return false;
         var state=new CompoundTag();state.putInt("Strength",(int)context.getModuleContext().intensity());state.putInt("RemainingTicks",LIFE_DURATION);
-        for(var curse:CurseManager.getByTarget(user.getUUID()))if(curse.getType().equals(GhostRevivalCurseType.ID)){
+        for(var curse:CurseManager.getByTarget(user.getUUID()))if(curse.getType().equals(GhostDivinationSlipModuleRevivalCurse.ID)){
             curse.setRemainingTicks(Math.max(curse.getRemainingTicks(),LIFE_DURATION));curse.setStrength(state.getInt("Strength"));CurseManager.changed(user.getServer(),curse);sendResultIfPlayer(user,GHOST_RESULT);return true;
         }
-        CurseManager.add(user.getServer(), new GhostRevivalCurseType().create(user.getUUID(), new GhostRevivalCurseType.Source(),state));
+        CurseManager.add(user.getServer(), new GhostDivinationSlipModuleRevivalCurse().create(user.getUUID(), new GhostDivinationSlipModuleRevivalCurse.Source(),state));
         sendResultIfPlayer(user, GHOST_RESULT);
         return true;
     }

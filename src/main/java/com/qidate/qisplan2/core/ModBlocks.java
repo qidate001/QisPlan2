@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.core;
 
 import com.qidate.qisplan2.block.*;
+import com.qidate.qisplan2.item.GhostPorcelainItem;
+import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
+import com.qidate.qisplan2.ghost.module.implementation.porcelain.GhostPorcelainModule;
 import com.qidate.qisplan2.block.entity.*;
 import com.qidate.qisplan2.ghost.module.implementation.GhostStoneBricksModule;
 import net.minecraft.world.item.BlockItem;
@@ -19,6 +22,14 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import static com.qidate.qisplan2.core.ModRegistries.*;
 
 public class ModBlocks {
+
+    public static final DeferredBlock<GhostPorcelainBlock> GHOST_PORCELAIN =
+            BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT)));
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<GhostPorcelainBlockEntity>> GHOST_PORCELAIN_BLOCK_ENTITY =
+            BLOCK_ENTITY_TYPES.register("ghost_porcelain",()->BlockEntityType.Builder.of(GhostPorcelainBlockEntity::new,GHOST_PORCELAIN.get()).build(null));
+    public static final DeferredItem<GhostPorcelainItem> GHOST_PORCELAIN_ITEM =
+            ITEMS.register("ghost_porcelain",()->new GhostPorcelainItem(GHOST_PORCELAIN.get(),new Item.Properties().stacksTo(1)
+                .component(ModDataComponents.GHOST_MODULES.get(),java.util.List.of(new GhostModuleData.Entry(GhostPorcelainModule.ID,30)))));
 
     private ModBlocks() {}
 

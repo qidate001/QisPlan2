@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host.player;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
+import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
@@ -40,7 +41,7 @@ public final class PlayerGhostModuleHost
 
     /** 玩家输入只是请求，宿主负责接受完整模块实例及其承载校验。 */
     public boolean possess(GhostModuleData.Entry entry) {
-        return player.isAlive() && GhostModuleRegistry.get(entry.id())!=null && importModule(entry);
+        return player.isAlive() && GhostModuleRegistry.get(entry.id())!=null && (hasModule(entry.id()) ? GhostPower.assimilate(this,entry) : importModule(entry));
     }
 
     /** 从模块声明创建新实例，命令与调试入口也使用同一个安装路径。 */

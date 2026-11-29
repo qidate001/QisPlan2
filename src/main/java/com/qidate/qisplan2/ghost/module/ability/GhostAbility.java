@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.ability;
 
+import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import java.util.List;
@@ -15,6 +16,9 @@ import net.minecraft.resources.ResourceLocation;
  * 不依赖某个特定的 GhostEvent 才能执行。
  */
 public interface GhostAbility {
+    /** 普通调用消耗一点；按 tick 延续的持续能力折算为每秒一点，可自行覆写。 */
+    default double powerCost(GhostAbilityContext context) { return context.event() instanceof ModuleTickEvent ? 0.05 : 1; }
+
     /** 可选整数输入，未声明时不打开输入面板。 */
     default GhostIntegerInput integerInput() { return null; }
 

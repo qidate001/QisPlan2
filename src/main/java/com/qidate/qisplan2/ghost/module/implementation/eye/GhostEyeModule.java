@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.eye;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import com.qidate.qisplan2.ghost.module.component.GhostSuppressionAura;
 
 import com.qidate.qisplan2.ghost.module.ability.DefinedGhostAbility;
@@ -61,12 +63,18 @@ public final class GhostEyeModule implements GhostModule {
         return 0.50D;
     }
 
-    /**
-     * 返回本厉鬼对各身体部位和全局的侵蚀配置。
-     */
-    @Override
-    public GhostCorrosion corrosion() {
-        return CORROSION;
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() {
+        return GhostForm.DEFAULT
+                .withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
+                .withAppearances(List.of(
+                        new GhostForm.Appearance(
+                                ResourceLocation.parse("qisplan2:forehead"),
+                                ResourceLocation.parse("qisplan2:item/ghost_eye_closed"),
+                                ResourceLocation.parse("qisplan2:item/ghost_eye_open"),
+                                "domainOpen")
+                        )
+                );
     }
 
     /**
@@ -207,8 +215,7 @@ public final class GhostEyeModule implements GhostModule {
     /** 鬼域属于本模块的身体；覆盖产生接触，额外感知由声明决定。 */
     @Override
     public Optional<GhostDomainDefinition> domainDefinition() {
-        return Optional.of(new GhostDomainDefinition(80, 1, true, SphereDomainShape::new,
-                true, true, 20, true, true, List.of(new GhostDomainShaderEffect(ID, "GhostEye"))).withLayering(true).withSuppression(new GhostSuppressionAura(5,1)));
+        return Optional.of(GhostEyeModuleDomain.DEFINITION);
     }
 
     /** 鬼域页面从本模块声明生成，不要求界面认识具体厉鬼。 */

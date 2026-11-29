@@ -479,5 +479,13 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
+  "block.qisplan2.ghost_porcelain": "Ghost Porcelain",
+  "module.qisplan2.ghost_porcelain": "Ghost Porcelain",
+  "ability.qisplan2.ghost_porcelain.certify": "Certify",
+  "command.qisplan2.module.existence": "  §7Existence: §b%s§7; power: §e%s§7.",
+  "command.qisplan2.module.existence.source": "Source ghost",
+  "command.qisplan2.module.existence.finite": "Finite ghost",
+  "command.qisplan2.module.existence.unlimited": "Unlimited",
+  "command.qisplan2.module.existence.immutable": "Immutable (no consumption)"
 }

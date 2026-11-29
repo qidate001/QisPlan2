@@ -1,17 +1,19 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.curse.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import java.util.UUID;
+import java.util.List;
 
 /** 鬼签的持续复苏能力，定义归属完整鬼签模块，不另行注册。 */
-public final class GhostRevivalCurseType implements CurseType {
+public final class GhostDivinationSlipModuleRevivalCurse implements CurseType {
     public static final ResourceLocation ID=ResourceLocation.fromNamespaceAndPath("qisplan2","ghost_divination_revival");
     /** 此 ID 用于存档和展示，绝不替代完整模块 ID。 */
     /** HUD 图标也随模块定义提供。 */
-    @Override public ResourceLocation icon(){return ResourceLocation.fromNamespaceAndPath("qisplan2","textures/item/ghost_sign.png");}
+    @Override public GhostForm form(){return GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ResourceLocation.fromNamespaceAndPath("qisplan2","textures/item/ghost_sign.png"),true,List.of()));}
     @Override public ResourceLocation id(){return ID;}
     /** 活跃期间复苏效率翻倍；倍率由共享复苏入口读取。 */
     @Override public double revivalMultiplier(){return 2;}

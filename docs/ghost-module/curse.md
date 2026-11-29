@@ -14,11 +14,11 @@
 
 一个 Module 仍是一只完整厉鬼。诅咒组件不是另一只厉鬼，也不另行注册。
 
-统一将每种诅咒写成所属模块目录中的一个 *CurseType.java 文件：外层声明规则、能力（含媒介）和创建/恢复入口；嵌套 Instance 保存运行状态；嵌套 Source 保存来源快照。三种职责仍然区分，但不再散落为框架目录下的三个文件。
+统一将每种诅咒写成所属模块目录中的一个 *ModuleCurse.java 文件：外层声明规则、能力（含媒介）和创建/恢复入口；嵌套 Instance 保存运行状态；嵌套 Source 保存来源快照。三种职责仍然区分，但不再散落为框架目录下的三个文件。
 
 - implementation/divinationslip/GhostDivinationSlipModule.java 声明生签和鬼签复苏两种诅咒。
-- 同目录的 GhostDivinationCurseType.java 是生签组件，GhostRevivalCurseType.java 是复苏组件。
-- implementation/tombstone/GhostTombstoneModule.java 声明同目录的 GhostTombstoneCurseType.java。
+- 同目录的 GhostDivinationSlipModuleCurse.java 是生签组件，GhostDivinationSlipModuleRevivalCurse.java 是复苏组件。
+- implementation/tombstone/GhostTombstoneModule.java 声明同目录的 GhostTombstoneModuleCurse.java。
 - ghost/curse 只保留共享接口与运行时，不保存具体厉鬼的诅咒实现。
 
 包名和 Java 类组织不参与存档标识；已有诅咒 ID、来源 ID 和 NBT 字段继续保留。
@@ -103,3 +103,5 @@ public boolean persistsAfterDeath() { return true; }
 状态属于诅咒实例，不属于类型或共享的程序定义；死亡保留和沉寂不会创建另一份状态。
 规则沉寂期间由运行时停止分发，恢复运行后继续读取原阶段。
 组件规则使用自己的语义上下文，并不假装是一个额外的厉鬼模块或实体 Goal。
+
+视觉通过 form().visual() 声明。文字形态通过 form().withRepresentation(GhostForm.TEXT) 声明。createAt 由组件构造来源快照；通用刻字流程不会导入具体诅咒类。宿主实现 GhostTextSurface，选择排版与绘制位置。

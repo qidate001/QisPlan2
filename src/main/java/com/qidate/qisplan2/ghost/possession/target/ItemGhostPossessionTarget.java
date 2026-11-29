@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.possession.target;
 
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
+import com.qidate.qisplan2.ghost.module.form.GhostPower;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -34,8 +35,8 @@ public final class ItemGhostPossessionTarget
     /** 新宿主缺少部位、部位已满或已有同名模块时，拒绝开始驾驭。 */
     @Override public boolean canStart(ServerPlayer player) {
         var destination = new PlayerGhostModuleHost(player);
-        return abilityId != null && !destination.hasModule(abilityId)
-                && destination.canInstallModule(abilityId);
+        return abilityId != null && (GhostPower.canAssimilate(destination,abilityId) || (!destination.hasModule(abilityId)
+                && destination.canInstallModule(abilityId)));
     }
 
     @Override

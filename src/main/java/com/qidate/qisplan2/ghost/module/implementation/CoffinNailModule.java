@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
 import java.util.Set;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -19,7 +20,7 @@ public final class CoffinNailModule implements GhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:coffin_nail");
     public static final ResourceLocation EMBED = ResourceLocation.parse("qisplan2:coffin_nail/embed");
     /** 立体外观独立于背包物品模型。 */
-    @Override public ResourceLocation attachmentModel() { return ResourceLocation.parse("qisplan2:item/coffin_nail_embedded"); }
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withAppearances(List.of(new GhostForm.Appearance(ResourceLocation.parse("qisplan2:embedded"),ResourceLocation.parse("qisplan2:item/coffin_nail_embedded"),null,""))); }
     /** 返回模块类型，不表示具体插入来源的身份。 */
     @Override public ResourceLocation getId() { return ID; }
     /** 交互是手动调用，死机不阻止手动使用，但压制及媒介仍由执行器检查。 */

@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.module.host.GhostEnvironmentAdapters;
+import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
 import net.minecraft.nbt.Tag;
 
@@ -39,6 +40,13 @@ public record GhostModuleContext(
             );
         }
     }
+
+    /** 按当前宿主的可变性读取力量；不可变定义不创建消耗状态。 */
+    public double remainingPower() {
+        return host instanceof GhostModuleCustomDataModifier ? GhostPower.remaining(getData()) : Double.POSITIVE_INFINITY;
+    }
+    /** 能力只提交消耗，不读取宿主身份；耗尽后的移除由存在运行时完成。 */
+    public boolean spendPower(double amount) { return GhostPower.spend(this,amount); }
 
     /**
      * 获取当前模块的目标关联状态接口。

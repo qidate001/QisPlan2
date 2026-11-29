@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.curse.AbstractCurse;
 import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseAbilityContext;
@@ -19,7 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 
 /** 生签诅咒组件：由鬼签模块声明，集中定义规则、能力、实例和来源，不独立注册厉鬼。 */
-public class GhostDivinationCurseType implements CurseType {
+public class GhostDivinationSlipModuleCurse implements CurseType {
 
     public static final ResourceLocation ID =
             ResourceLocation.fromNamespaceAndPath(
@@ -36,7 +37,7 @@ public class GhostDivinationCurseType implements CurseType {
             (execution,event)->execution.execute(PROTECT),Set.of(PROTECT))));
 
     /** HUD 图标也随模块定义提供。 */
-    @Override public ResourceLocation icon() { return ResourceLocation.fromNamespaceAndPath("qisplan2","textures/item/life_sign.png"); }
+    @Override public GhostForm form(){return GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ResourceLocation.fromNamespaceAndPath("qisplan2","textures/item/life_sign.png"),true,List.of()));}
 
     /** 生签只有受到袭击或压制才调用保护能力；持续时间仍由生命周期推进。 */
     @Override public GhostComponentProgram<CurseAbilityContext> program() { return PROGRAM; }
@@ -92,7 +93,7 @@ public class GhostDivinationCurseType implements CurseType {
          * 生签诅咒类型。
          */
         public static final ResourceLocation TYPE =
-                GhostDivinationCurseType.ID;
+                GhostDivinationSlipModuleCurse.ID;
 
         /**
          * 生签默认强度。
@@ -120,7 +121,7 @@ public class GhostDivinationCurseType implements CurseType {
          * 从保存数据恢复生签诅咒。
          */
         public Instance(UUID id, UUID target, Source source, int strength, int remainingTicks) {
-            super(id, GhostDivinationCurseType.ID, target, source, strength, remainingTicks);
+            super(id, GhostDivinationSlipModuleCurse.ID, target, source, strength, remainingTicks);
         }
 
         /**
@@ -147,7 +148,7 @@ public class GhostDivinationCurseType implements CurseType {
         /** 持续诅咒只桥接模块声明，不要求原宿主仍在场，也不把保护挂在袭击者身上。 */
         @Override public GhostAttackResponses.Response attackResponse(Runnable remove) {
             return new GhostAttackResponses.Response(200,
-                    attack -> new GhostDivinationCurseType().program().dispatch(attack.event(),
+                    attack -> new GhostDivinationSlipModuleCurse().program().dispatch(attack.event(),
                         new CurseAbilityContext(getId(),getTarget(),getStrength(),attack.event(),attack,remove,null)));
         }
 

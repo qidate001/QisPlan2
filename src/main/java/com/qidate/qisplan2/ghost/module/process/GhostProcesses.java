@@ -1,0 +1,64 @@
+package com.qidate.qisplan2.ghost.module.process;
+
+import com.qidate.qisplan2.ghost.module.*;
+import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import java.util.*;
+
+/** 按服务器、目标 UUID 和过程阶段订阅；分发不扫描世界或全部厉鬼。 */
+public final class GhostProcesses {
+    private record Key(UUID target,GhostProcess.Stage stage) {}
+    private record Binding(GhostModuleHost host, net.minecraft.resources.ResourceLocation module,
+                           GhostProcessInterceptor declaration,long seen) {}
+    private static final Map<MinecraftServer,Map<Key,List<Binding>>> INDEX=new WeakHashMap<>();
+    private GhostProcesses(){}
+    /** 世界关闭时释放索引，绑定引用不得把旧服务器留在内存中。 */
+    public static void clear(){INDEX.clear();ACTIVE.remove();}
+    /** 由宿主已有生命周期刷新；不创建全世界每 tick 实体遍历。 */
+    public static void sync(GhostModuleHost host) {
+        var level=ModuleGhostDomains.level(host);if(level==null)return;
+        var index=INDEX.computeIfAbsent(level.getServer(),ignored->new HashMap<>());
+        long now=level.getServer().overworld().getGameTime();
+        for(var entry:host.getModules()){
+            var module=GhostModuleRegistry.get(entry.id());if(module==null)continue;
+            var context=new GhostModuleContext(host,entry.id());
+            for(var declaration:module.processInterceptors()){
+                var target=declaration.target(context);if(target==null)continue;
+                for(var stage:declaration.stages()){
+                    var list=index.computeIfAbsent(new Key(target,stage),ignored->new ArrayList<>());
+                    list.removeIf(binding->now-binding.seen()>2 || (ModuleGhostDomains.same(binding.host(),host)&&binding.module().equals(entry.id()) && binding.declaration()==declaration));
+                    list.add(new Binding(host,entry.id(),declaration,now));
+                }
+            }
+        }
+        // 只清除失去刷新源的短租约，不执行能力，不重新判定世界几何。
+        if(now%200==0)index.entrySet().removeIf(e->{e.getValue().removeIf(b->now-b.seen()>2);return e.getValue().isEmpty();});
+    }
+    /** 分发前复核来源存活、认证对象及压制状态，避免卸载或改认证留下旧保护。 */
+    public static GhostProcess dispatch(MinecraftServer server,GhostProcess process){
+        if(server==null)return process;
+        var index=INDEX.get(server);if(index==null)return process;
+        var list=index.get(new Key(process.target(),process.stage()));if(list==null)return process;
+        long now=server.overworld().getGameTime();
+        for(var binding:List.copyOf(list)){
+            if(process.blocked())break;
+            var host=binding.host();
+            if(now-binding.seen()>2 || !host.carriesModule(binding.module()))continue;
+            if(host instanceof BlockEntity block && (block.isRemoved() || block.getLevel()==null || !block.getLevel().hasChunkAt(block.getBlockPos())))continue;
+            if(host instanceof GhostItemModuleHost item && (item.stack().isEmpty() || item.carrier()==null || !item.carrier().isAlive()))continue;
+            var context=new GhostModuleContext(host,binding.module());
+            if(!process.target().equals(binding.declaration().target(context)) || !GhostModuleCombatState.available(context.getData()))continue;
+            // 介入可能查询压制；阻止同一订阅在重入中再次消费自身力量。
+            if(ACTIVE.get().contains(binding))continue;
+            ACTIVE.get().add(binding);
+            try {
+                if(host.suppression(binding.module()).canUseAbility(host.controlsIntrinsicModules()))
+                    binding.declaration().intercept(context,process);
+            } finally {ACTIVE.get().remove(binding);}
+        }
+        return process;
+    }
+    private static final ThreadLocal<Set<Binding>> ACTIVE=ThreadLocal.withInitial(HashSet::new);
+}

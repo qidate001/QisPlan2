@@ -146,31 +146,25 @@ src/main/resources/assets/qisplan2/textures/gui/ability/contact_echo.png
 
 轮盘十个槽位另有快捷键，默认小键盘 1～9、0，可在按键设置中独立修改；读取玩家保存的槽位布局，空槽或已私有化能力不发送请求。移除或私有化旧技能后保留空槽，不自动移动其他技能。
 
-### 承载形式与侵蚀
+### 形态、存在与承载
 
-默认独立式不占承载部位。替换式例如：
-
-```java
-@Override
-public GhostModuleForm form() {
-    return GhostModuleForm.replacing(SpiritualPart.SKIN);
-}
-```
-
-侵蚀独立声明：
+形态是与规则、能力并列的必备声明。默认实现也是有效声明，不要求每只鬼复制空列表。
 
 ```java
 @Override
-public GhostCorrosion corrosion() {
-    return GhostCorrosion.builder()
-            .add(SpiritualPart.SKIN, 60)
-            .build();
+public GhostForm form() {
+    return GhostForm.DEFAULT.withExistence(
+        GhostExistence.SOURCE
+            .withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN))
+            .withCorrosion(GhostCorrosion.builder()
+                .add(SpiritualPart.SKIN, 60).build()));
 }
 ```
 
-占皮肤与侵蚀皮肤不是同一个概念。当前玩家和基础实体默认 21 个部位，`GLOBAL` 不计入承载部位；物品和方块默认万能部位。部位冲突会导致安装失败或已有旧实例失去运行资格。
+承载部位和侵蚀均位于 form().existence()；不再覆写旧的顶级 corrosion()。占位与侵蚀仍是不同概念。非源头通过 existence.finite(1000) 声明；强度与剩余力量分别保存。
 
-详细规则见 [宿主灵异承载](../ghost-bearing.md)。不要在模块里写“玩家占皮肤、物品占万能部位”的分支，匹配由承载框架负责。
+不可变宿主仍不可变，不创建力量计数器；转入可变宿主后才保存和扣除有限力量。详见[形态与过程介入](forms-processes.md)。
+
 
 ## 实例状态与存档
 

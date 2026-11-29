@@ -14,7 +14,7 @@ public final class GhostHostProperties {
         var matrix=new CorrosionMatrix();
         for(var entry:host.getModules()) {
             var module=GhostModuleRegistry.get(entry.id());if(module==null||!host.carriesModule(entry.id()))continue;
-            module.corrosion().entries().forEach((requested,amount)->{
+            module.form().existence().corrosion().entries().forEach((requested,amount)->{
                 if(requested.equals(SpiritualPart.GLOBAL)) {
                     matrix.add(SpiritualPart.GLOBAL,entry.id(),requested,amount);
                     host.composition().capacities().keySet().forEach(part->matrix.add(part,entry.id(),requested,amount));

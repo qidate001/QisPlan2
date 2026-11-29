@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.possession;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
@@ -52,7 +53,7 @@ public final class GhostPossessionInteractionSystem {
                 && player instanceof ServerPlayer serverPlayer) {
 
             var moduleId = ghost.getModules().stream()
-                    .filter(e -> !new PlayerGhostModuleHost(serverPlayer).hasModule(e.id()))
+                    .filter(e -> !new PlayerGhostModuleHost(serverPlayer).hasModule(e.id()) || GhostPower.canAssimilate(new PlayerGhostModuleHost(serverPlayer),e.id()))
                     .filter(e -> !ghost.suppression(e.id()).canRunRules() || !GhostModuleCombatState.available(e))
                     .map(e -> e.id()).findFirst().orElse(null);
             if (moduleId == null) {

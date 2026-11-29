@@ -27,7 +27,7 @@ import java.util.Set;
  * 响应灵异使用事件，并请求进行题字。
  */
 public final class GhostTombstoneModule implements GhostModule {
-    private static final List<CurseType> CURSES = List.of(new GhostTombstoneCurseType());
+    private static final List<CurseType> CURSES = List.of(new GhostTombstoneModuleCurse());
     /** 墓碑诅咒随完整厉鬼声明，保留原存档 ID。 */
     @Override public List<CurseType> curses() { return CURSES; }
 

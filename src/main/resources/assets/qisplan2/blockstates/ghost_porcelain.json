@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "qisplan2:block/ghost_porcelain",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "qisplan2:block/ghost_porcelain",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "qisplan2:block/ghost_porcelain",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "qisplan2:block/ghost_porcelain",
+      "y": 270
+    }
+  }
+}

@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.ghost.curse;
 
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluence;
+import com.qidate.qisplan2.ghost.module.process.GhostProcess;
+import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionLedger;
 import net.minecraft.network.chat.Component;
 import com.qidate.qisplan2.ghost.module.GhostModuleDataModifier;
@@ -57,12 +60,20 @@ public final class CurseManager {
     /** 按该诅咒自己的强度评估压制，任何已成立的压制使持续效果沉寂。 */
     public static Curse.Status status(MinecraftServer server,Curse curse){
         var target=target(server,curse.getTarget());if(target==null || !target.isAlive())return Curse.Status.DORMANT;
+        var definition=CurseRegistry.get(curse.getType());
+        var process=GhostProcesses.dispatch(server,new GhostProcess(curse.getTarget(),GhostProcess.Stage.CURSE_RUNNING,
+                definition==null?GhostForm.NONE:definition.form().representation(),Math.max(1,curse.getStrength()),""));
+        if(process.blocked())return Curse.Status.DORMANT;
         return GhostPersistentSuppression.curseState(target,curse.getId(),curse.getType(),curse.getStrength()).canAct()?Curse.Status.RUNNING:Curse.Status.DORMANT;
     }
     /** 常态复苏倍率来自有效声明，多个同类效果不重复相乘。 */
     public static double revivalMultiplier(LivingEntity target){
         double multiplier=1;
-        for(var curse:getByTarget(target.getUUID())){var type=CurseRegistry.get(curse.getType());if(type!=null&&curse.isValid(target.getServer())&&curse.status(target.getServer())==Curse.Status.RUNNING)multiplier=Math.max(multiplier,type.revivalMultiplier());}
+        for(var curse:getByTarget(target.getUUID())){var type=CurseRegistry.get(curse.getType());if(type!=null&&curse.isValid(target.getServer())&&curse.status(target.getServer())==Curse.Status.RUNNING){
+            double extra=Math.max(0,type.revivalMultiplier()-1);
+            var process=GhostProcesses.dispatch(target.getServer(),new GhostProcess(target.getUUID(),GhostProcess.Stage.REVIVAL,type.form().representation(),extra,""));
+            multiplier=Math.max(multiplier,1+process.remaining());
+        }}
         return multiplier;
     }
     /** 持续保护以压制事实触发能力，绝对压制不能用有限强度抵消。 */
@@ -84,6 +95,10 @@ public final class CurseManager {
     public static SuppressionResult resolveSuppressionDetailed(LivingEntity target,double strength,GhostInfluence source){
         var blockers=new ArrayList<SuppressionBlocker>();
         var incoming=new SupernaturalAttackEvent(target.getUUID(),strength);
+        var intercepted=GhostProcesses.dispatch(target.getServer(),new GhostProcess(target.getUUID(),
+                GhostProcess.Stage.SUPPRESSION,GhostForm.NONE,strength,""));
+        incoming.absorb(strength-intercepted.remaining());
+        if(incoming.isBlocked())return new SuppressionResult(incoming,blockers);
         var attack=new GhostAttackContext(incoming,source==null?null:source.moduleId(),()->{
             if(source!=null && source.host() instanceof GhostModuleDataModifier modifier)
                 modifier.setDeadlocked(source.moduleId(),true);
@@ -150,6 +165,11 @@ public final class CurseManager {
             MinecraftServer server,
             Curse curse
     ) {
+        var definition=CurseRegistry.get(curse.getType());
+        var intercepted=GhostProcesses.dispatch(server,new GhostProcess(curse.getTarget(),
+                GhostProcess.Stage.CURSE,definition==null?GhostForm.NONE:definition.form().representation(),Math.max(1,curse.getStrength()),""));
+        if(intercepted.blocked())return;
+        curse.setStrength((int)Math.ceil(intercepted.remaining()));
         if(CURSES.containsKey(curse.getId()))remove(server,curse.getId());
         index(curse);
 

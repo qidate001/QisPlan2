@@ -35,8 +35,7 @@ public final class GhostMistModule implements GhostModule {
 
     /** 鬼域属于本模块的身体；覆盖产生接触，额外感知由声明决定。 */
     @Override public Optional<GhostDomainDefinition> domainDefinition() {
-        return Optional.of(new GhostDomainDefinition(80, 1, true, SphereDomainShape::new,
-                true, false, 20, true, true, List.of(new GhostDomainShaderEffect(ID, "GhostMist"))).withGrowth(GhostDomainGrowth.STANDARD).withSuppression(new GhostSuppressionAura(1,1)));
+        return Optional.of(GhostMistModuleDomain.DEFINITION);
     }
 
     /**
