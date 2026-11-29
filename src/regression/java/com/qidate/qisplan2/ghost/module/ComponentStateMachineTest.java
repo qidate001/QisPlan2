@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.curse.*;
-import com.qidate.qisplan2.ghost.curse.type.ghostdivination.GhostDivinationCurseSource;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostRevivalCurseType.Source;
 import com.qidate.qisplan2.ghost.module.component.*;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAbilityContext;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
@@ -29,7 +29,7 @@ public final class ComponentStateMachineTest {
                     else if(event instanceof Finish && execution.phase().equals("waiting") && execution.execute(id))execution.transition("done");
                 },Set.of(id))));
         var type=new GhostRevivalCurseType();var target=UUID.randomUUID();
-        var curse=type.create(target,new GhostDivinationCurseSource(),new CompoundTag());
+        var curse=type.create(target,new Source(),new CompoundTag());
         CurseManager.restore(curse);
         var curseContext=new CurseAbilityContext(curse.getId(),target,10,null,null,()->{},null);
         program.dispatch(new Begin(),curseContext);

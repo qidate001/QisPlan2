@@ -7,7 +7,7 @@ import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleContainer;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
-import com.qidate.qisplan2.ghost.module.implementation.GhostTombstoneModule;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModule;
 import com.qidate.qisplan2.network.ghosttombstone.GhostTombstoneNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;

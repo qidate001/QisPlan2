@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.curse.*;
-import com.qidate.qisplan2.ghost.curse.type.ghosttombstone.GhostTombstoneCurseType;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneCurseType;
 import com.qidate.qisplan2.death.GhostAttackMode;
 import com.qidate.qisplan2.death.GhostBodyIdentity;
 import com.qidate.qisplan2.death.SupernaturalEntity;
@@ -9,7 +9,8 @@ import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.host.GhostPersistentSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
-import com.qidate.qisplan2.ghost.curse.type.ghostdivination.*;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType.Source;
 import com.qidate.qisplan2.ghost.module.component.*;
 import com.qidate.qisplan2.ghost.module.event.*;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
@@ -17,6 +18,8 @@ import com.qidate.qisplan2.ghost.module.implementation.divinationslip.*;
 import com.qidate.qisplan2.ghost.module.implementation.eye.GhostEyeModule;
 import com.qidate.qisplan2.ghost.module.implementation.mist.GhostMistModule;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 
@@ -36,7 +39,7 @@ public final class CurseComponentTest {
         check(!program.execute(ability,2),"direct invocation must respect same medium");
         medium[0]=true;program.dispatch(new Unrelated(),10);check(count[0]==0,"unsubscribed events must not execute");
         program.dispatch(new ModuleTickEvent(),2);check(count[0]==2,"subscribed rule executes ability");
-        var source=new GhostDivinationCurseSource();var target=UUID.randomUUID();
+        var source=new GhostRevivalCurseType.Source();var target=UUID.randomUUID();
         var data=new CompoundTag();data.putInt("Strength",73);data.putInt("RemainingTicks",321);
         var type=new GhostRevivalCurseType();var curse=type.create(target,source,data);var restored=type.load(curse.save());
         check(restored.getId().equals(curse.getId())&&restored.getTarget().equals(target)&&restored.getStrength()==73&&restored.getRemainingTicks()==321,"curse identity strength and duration survive save/load");
@@ -45,6 +48,16 @@ public final class CurseComponentTest {
         CurseManager.restore(restored);check(CurseManager.getByTarget(target).size()==1,"restore builds target index");
         CurseManager.clear();check(CurseManager.getByTarget(target).isEmpty(),"world reset clears target index");
         var life=new GhostDivinationCurseType();
+        // 组件收拢后，类型 ID、来源快照和实例状态仍可按旧 NBT 格式往返。
+        var lifeInstance=life.create(target,new Source(),data);
+        check(life.load(lifeInstance.save()).save().equals(lifeInstance.save()),"life snapshot stays compatible");
+        var tombstone=new GhostTombstoneCurseType();
+        var tombstoneSource=new GhostTombstoneCurseType.Source(
+                Level.OVERWORLD,new BlockPos(12,-60,34));
+        var tombstoneInstance=tombstone.create(target,tombstoneSource,data);
+        check(tombstone.load(tombstoneInstance.save()).save().equals(tombstoneInstance.save()),
+                "tombstone source dimension, position and instance survive save/load");
+
         for(double incoming:List.of(20D,80D)){
             var damage=new SupernaturalAttackEvent(target,incoming);
             var response=new GhostAttackContext(damage,null,()->{},()->incoming);

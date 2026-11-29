@@ -10,6 +10,19 @@
 
 类型提供 `create(target, source, initialState)` 和 `loadInstance(tag)`；框架的 `load(tag)` 统一恢复规则状态。实例通过 `CurseManager.add(server, curse)` 加入世界。`icon()` 与 `detectable()` 也归声明，客户端不再注册另一套诅咒类型。
 
+## 文件组织
+
+一个 Module 仍是一只完整厉鬼。诅咒组件不是另一只厉鬼，也不另行注册。
+
+统一将每种诅咒写成所属模块目录中的一个 *CurseType.java 文件：外层声明规则、能力（含媒介）和创建/恢复入口；嵌套 Instance 保存运行状态；嵌套 Source 保存来源快照。三种职责仍然区分，但不再散落为框架目录下的三个文件。
+
+- implementation/divinationslip/GhostDivinationSlipModule.java 声明生签和鬼签复苏两种诅咒。
+- 同目录的 GhostDivinationCurseType.java 是生签组件，GhostRevivalCurseType.java 是复苏组件。
+- implementation/tombstone/GhostTombstoneModule.java 声明同目录的 GhostTombstoneCurseType.java。
+- ghost/curse 只保留共享接口与运行时，不保存具体厉鬼的诅咒实现。
+
+包名和 Java 类组织不参与存档标识；已有诅咒 ID、来源 ID 和 NBT 字段继续保留。
+
 ## 规则与能力（含媒介）
 
 `CurseType.program()` 返回 `GhostComponentProgram<CurseAbilityContext>`。同一个组件程序模型也用于鬼域：

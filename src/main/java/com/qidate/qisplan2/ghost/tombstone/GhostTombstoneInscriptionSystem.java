@@ -7,8 +7,8 @@ import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
 import com.qidate.qisplan2.ghost.curse.CurseRegistry;
 import com.qidate.qisplan2.ghost.curse.CurseType;
-import com.qidate.qisplan2.ghost.curse.type.ghosttombstone.GhostTombstoneCurseSource;
-import com.qidate.qisplan2.ghost.curse.type.ghosttombstone.GhostTombstoneCurseType;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneCurseType.Source;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneCurseType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -269,7 +269,7 @@ public final class GhostTombstoneInscriptionSystem {
                 curse -> {
 
                     if (!(curse.getSource()
-                            instanceof GhostTombstoneCurseSource source)) {
+                            instanceof Source source)) {
 
                         return false;
                     }
@@ -351,8 +351,8 @@ public final class GhostTombstoneInscriptionSystem {
          * 创建诅咒来源。
          * ========================================================
          */
-        GhostTombstoneCurseSource source =
-                new GhostTombstoneCurseSource(
+        Source source =
+                new Source(
                         inscriber.level().dimension(),
                         task.pos()
                 );

@@ -5,7 +5,7 @@ import com.qidate.qisplan2.ghost.module.implementation.candle.WhiteGhostCandleMo
 import com.qidate.qisplan2.ghost.module.implementation.candle.RedGhostCandleModule;
 import com.qidate.qisplan2.ghost.module.implementation.InvisibleGhostModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostPianoModule;
-import com.qidate.qisplan2.ghost.module.implementation.GhostTombstoneModule;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostStoneBricksModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostShroudModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostCarpetModule;

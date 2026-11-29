@@ -3,7 +3,7 @@ package com.qidate.qisplan2.block;
 import com.mojang.serialization.MapCodec;
 import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
-import com.qidate.qisplan2.ghost.curse.type.ghosttombstone.GhostTombstoneCurseSource;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneCurseType.Source;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
@@ -440,7 +440,7 @@ public class GhostTombstoneBlock
                     curse -> {
 
                         if (!(curse.getSource()
-                                instanceof GhostTombstoneCurseSource source)) {
+                                instanceof Source source)) {
                             return false;
                         }
 

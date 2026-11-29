@@ -1,12 +1,12 @@
-package com.qidate.qisplan2.ghost.module.implementation;
+package com.qidate.qisplan2.ghost.module.implementation.tombstone;
 
-import com.qidate.qisplan2.ghost.curse.type.ghosttombstone.GhostTombstoneCurseType;
-import com.qidate.qisplan2.ghost.curse.CurseType;
-
-import java.util.Set;
-import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import com.qidate.qisplan2.core.ModTags;
+import com.qidate.qisplan2.ghost.curse.CurseType;
+import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
 import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.GhostRule;
 import com.qidate.qisplan2.ghost.module.GhostRuleContext;
@@ -15,11 +15,11 @@ import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
 import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
-import java.util.List;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
+
 import static com.qidate.qisplan2.QisPlan2.MODID;
+
+import java.util.List;
+import java.util.Set;
 
 /**
  * 鬼墓碑模块。
@@ -95,8 +95,8 @@ public final class GhostTombstoneModule implements GhostModule {
         return ABILITIES;
     }
 
-    private static final class TombstoneUseRule
-            implements GhostRule {
+
+    private static final class TombstoneUseRule implements GhostRule {
 
         /**
          * 获取当前定义的唯一标识。
@@ -144,11 +144,11 @@ public final class GhostTombstoneModule implements GhostModule {
         }
     }
 
-    private static final class InscriptionAbility
-            implements GhostAbility {
-            /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/feather.png"); }
 
+    private static final class InscriptionAbility implements GhostAbility {
+
+        /** 技能图标由所属模块直接声明。 */
+        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/feather.png"); }
 
         /**
          * 获取当前定义的唯一标识。
@@ -176,18 +176,15 @@ public final class GhostTombstoneModule implements GhostModule {
          */
         @Override
         public void execute(GhostAbilityContext context) {
-            if (!context.isModuleAvailable()) {
+            if (!context.isModuleAvailable())
                 return;
-            }
 
-
-            if (!context.getModuleContext().world().canInscribe()) {
+            if (!context.getModuleContext().world().canInscribe())
                 return;
-            }
 
-            if (!(recipient(context) instanceof Player player)) {
+            if (!(recipient(context) instanceof Player player))
                 return;
-            }
+
 
             ItemStack stack = player.getMainHandItem();
 
@@ -204,10 +201,11 @@ public final class GhostTombstoneModule implements GhostModule {
         private static boolean isInscribable(ItemStack stack) {
             return stack.is(ModTags.Items.GHOST_TOMBSTONE_INSCRIBABLE);
         }
-    }    /** 自动交互与主动输入共用同一个题字对象，不读取模块宿主。 */
+    }
+
+    /** 自动交互与主动输入共用同一个题字对象，不读取模块宿主。 */
     private static LivingEntity recipient(GhostAbilityContext context) {
         if (context.event() instanceof GhostUseEvent event) return event.user();
         return context.parameters() instanceof GhostInvocationParameters input ? input.recipient() : null;
     }
-
 }

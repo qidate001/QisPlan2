@@ -19,9 +19,9 @@ import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseType;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
-import com.qidate.qisplan2.ghost.curse.type.ghostdivination.GhostDivinationCurse;
-import com.qidate.qisplan2.ghost.curse.type.ghostdivination.GhostDivinationCurseSource;
-import com.qidate.qisplan2.ghost.curse.type.ghostdivination.GhostDivinationCurseType;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType.Instance;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType.Source;
+import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationCurseType;
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
 import com.qidate.qisplan2.ghost.corrosion.GhostCorrosion;
 import com.qidate.qisplan2.ghost.possession.classification.GhostClassification;
@@ -43,6 +43,7 @@ import java.util.Set;
 
 public final class GhostDivinationSlipModule implements GhostModule {
     private static final List<CurseType> CURSES = List.of(new GhostDivinationCurseType(), new GhostRevivalCurseType());
+
     /** 生签的持续保护属于鬼签本身，载体不另行注册。 */
     @Override public List<CurseType> curses() { return CURSES; }
 
@@ -369,7 +370,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
         int strength = (int) context.getModuleContext().intensity();
 
         // 强度直接来自模块实例，不再读取旧驭鬼状态并替换成固定死机强度。
-        GhostDivinationCurse existing = getLifeCurse(user.getUUID());
+        Instance existing = getLifeCurse(user.getUUID());
 
         if (existing != null) {
             existing.addTime(LIFE_DURATION);
@@ -381,8 +382,8 @@ public final class GhostDivinationSlipModule implements GhostModule {
         GhostDivinationCurseType curseType =
                 new GhostDivinationCurseType();
 
-        GhostDivinationCurseSource source =
-                new GhostDivinationCurseSource();
+        Source source =
+                new Source();
 
         CompoundTag initialState = new CompoundTag();
         initialState.putInt("Strength", strength);
@@ -401,9 +402,9 @@ public final class GhostDivinationSlipModule implements GhostModule {
     /**
      * 获取指定实体当前的生签诅咒。
      */
-    private static GhostDivinationCurse getLifeCurse(UUID target) {
+    private static Instance getLifeCurse(UUID target) {
         for (Curse curse : CurseManager.getByTarget(target)) {
-            if (curse instanceof GhostDivinationCurse lifeCurse) {
+            if (curse instanceof Instance lifeCurse) {
                 return lifeCurse;
             }
         }
@@ -422,7 +423,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
         for(var curse:CurseManager.getByTarget(user.getUUID()))if(curse.getType().equals(GhostRevivalCurseType.ID)){
             curse.setRemainingTicks(Math.max(curse.getRemainingTicks(),LIFE_DURATION));curse.setStrength(state.getInt("Strength"));CurseManager.changed(user.getServer(),curse);sendResultIfPlayer(user,GHOST_RESULT);return true;
         }
-        CurseManager.add(user.getServer(), new GhostRevivalCurseType().create(user.getUUID(), new GhostDivinationCurseSource(),state));
+        CurseManager.add(user.getServer(), new GhostRevivalCurseType().create(user.getUUID(), new GhostRevivalCurseType.Source(),state));
         sendResultIfPlayer(user, GHOST_RESULT);
         return true;
     }
