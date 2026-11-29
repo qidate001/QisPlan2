@@ -37,7 +37,6 @@ public List<GhostAbility> getIntrinsicAbilities() {
 | `translationKey()` | `ability.<namespace>.<path>`，路径中的 `/` 替换为 `.` |
 | `iconTexture()` | 默认原版下界之星；建议显式声明完整 PNG 路径 |
 | `media(context)` | 默认空；能力自己的硬性媒介 |
-| `inheritsModuleMedia()` | 默认 `true`；同时检查模块媒介 |
 | `canExecute(context)` | 必须实现；只判断，不改变状态 |
 | `execute(context)` | 必须实现；兼容无返回结果调用 |
 | `executeWithResult(context)` | 默认调用 `execute()` 后返回 `true`；真实效果可能失败时应覆盖 |
@@ -46,16 +45,15 @@ public List<GhostAbility> getIntrinsicAbilities() {
 媒介组合方式：
 
 ```text
-模块 getMedia(context)（仅在 inheritsModuleMedia 为 true 时）
-    + 当前能力 media(context)
+当前能力 media(context)
     → 所有媒介都通过
     → canExecute
     → 复苏刺激与效果执行
 ```
 
-共享条件放模块媒介；某一个技能的条件放技能媒介。不要把“必须开着鬼域”写成整个模块的共用条件，导致“打开鬼域”自身无法使用。
+媒介只属于能力。共享条件可复用 `GhostMedium` 定义或模块内部工厂，但每个能力必须显式选择自己的媒介；框架不自动继承。打开、关闭和内部袭击应分别声明所需前提。
 
-`inheritsModuleMedia() == false` 是完全替换模块共用媒介，不是忽略所有条件。使用它时必须说明为什么这个技能不适用模块共用条件，并完整声明自己的前提。
+旧的顶级 `GhostModule.getMedia()` 与 `inheritsModuleMedia()` 已移除。简单能力可使用 `new DefinedGhostAbility(...).withMedia(List.of(...))`，自定义能力覆写 `media(context)`；`GhostMedium.of(id, condition)` 可简写命名媒介。
 
 ### 两种实现写法
 

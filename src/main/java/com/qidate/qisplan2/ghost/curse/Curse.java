@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.curse;
 
+import com.qidate.qisplan2.ghost.module.component.GhostComponentState;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -29,6 +31,13 @@ import java.util.UUID;
  * 由具体 Curse 实现负责。
  */
 public interface Curse {
+    /** 组件状态由实例提供，未知实现必须显式提供存储后才能运行有状态规则。 */
+    default GhostComponentState ruleState() {
+        throw new IllegalStateException("Curse instance has no rule state storage");
+    }
+    /** 存档恢复入口，默认无状态实现无需处理。 */
+    default void restoreRuleStates(CompoundTag data) {}
+
     /** 沉寂只暂停效果，不表示诅咒被移除或被目标驾驭。 */
     enum Status { RUNNING, DORMANT }
     /** 状态由当前目标的压制关系推导，来源卸载不等于效果结束。 */

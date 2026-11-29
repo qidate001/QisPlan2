@@ -111,7 +111,7 @@ public final class GhostEyeModule implements GhostModule {
     }
 
     /** 无自动规则；主动调用也必须满足鬼域出口媒介。 */
-    @Override public List<GhostMedium> getMedia() {
+    private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
             /**
              * 获取当前定义的唯一标识。
@@ -135,6 +135,9 @@ public final class GhostEyeModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_eye.png"); }
 
@@ -166,35 +169,35 @@ public final class GhostEyeModule implements GhostModule {
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/domain_up"),
                 ResourceLocation.parse("minecraft:textures/item/glowstone_dust.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().setLayer(Math.min(10, c.getModuleContext().world().domain().layer() + 1)), GhostDomainShortcut.DOMAIN_UP),
+                c -> c.getModuleContext().world().domain().setLayer(Math.min(10, c.getModuleContext().world().domain().layer() + 1)), GhostDomainShortcut.DOMAIN_UP).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/domain_down"),
                 ResourceLocation.parse("minecraft:textures/item/redstone.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().setLayer(Math.max(1, c.getModuleContext().world().domain().layer() - 1)), GhostDomainShortcut.DOMAIN_DOWN),
+                c -> c.getModuleContext().world().domain().setLayer(Math.max(1, c.getModuleContext().world().domain().layer() - 1)), GhostDomainShortcut.DOMAIN_DOWN).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/self_up"),
                 ResourceLocation.parse("minecraft:textures/item/feather.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().setOccupiedLayer(Math.min(c.getModuleContext().world().domain().layer(), c.getModuleContext().world().domain().occupiedLayer() + 1)), GhostDomainShortcut.SELF_UP),
+                c -> c.getModuleContext().world().domain().setOccupiedLayer(Math.min(c.getModuleContext().world().domain().layer(), c.getModuleContext().world().domain().occupiedLayer() + 1)), GhostDomainShortcut.SELF_UP).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/self_down"),
                 ResourceLocation.parse("minecraft:textures/item/flint.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().setOccupiedLayer(Math.max(1, c.getModuleContext().world().domain().occupiedLayer() - 1)), GhostDomainShortcut.SELF_DOWN),
+                c -> c.getModuleContext().world().domain().setOccupiedLayer(Math.max(1, c.getModuleContext().world().domain().occupiedLayer() - 1)), GhostDomainShortcut.SELF_DOWN).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/reboot"),
                 ResourceLocation.parse("minecraft:textures/item/clock_00.png"),
                 c -> c.getModuleContext().world().domain().layer() >= 6,
-                c -> c.getModuleContext().world().domain().toggleReboot()),
+                c -> c.getModuleContext().world().domain().toggleReboot()).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/teleport"),
                 ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().teleportToAim(), GhostDomainShortcut.TELEPORT),
+                c -> c.getModuleContext().world().domain().teleportToAim(), GhostDomainShortcut.TELEPORT).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/raise_target"),
                 ResourceLocation.parse("minecraft:textures/item/feather.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().shiftTargetLayer(1), GhostDomainShortcut.RAISE_TARGET),
+                c -> c.getModuleContext().world().domain().shiftTargetLayer(1), GhostDomainShortcut.RAISE_TARGET).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/lower_target"),
                 ResourceLocation.parse("minecraft:textures/item/flint.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().shiftTargetLayer(-1), GhostDomainShortcut.LOWER_TARGET)));
+                c -> c.getModuleContext().world().domain().shiftTargetLayer(-1), GhostDomainShortcut.LOWER_TARGET).withMedia(abilityMedia())));
 
         abilities.add(GhostEyeDomainControls.ability());
         abilities.addAll(GhostDomainPresets.layerAbilities(ID, 10));

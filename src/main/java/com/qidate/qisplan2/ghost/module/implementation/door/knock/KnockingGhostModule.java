@@ -47,28 +47,7 @@ public final class KnockingGhostModule implements GhostModule {
 
     /** 玩家敲门产生的后续袭击属于主动能力链，不重新经过自动听声规则。 */
 
-    @Override public List<GhostMedium> getMedia() {
-        return List.of(new GhostMedium() {
-            /**
-             * 获取当前定义的唯一标识。
-             * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
-             */
-            @Override public ResourceLocation getId() { return MEDIUM; }
 
-            /**
-             * 校验本媒介要求的环境、事件或输入条件。
-             * 返回 false 会阻止本次能力执行，主动使用也不能绕过该检查。
-             */
-            @Override public boolean allows(GhostAbilityContext c) {
-                var world = c.getModuleContext().world();
-                if (!world.present() || !c.isModuleAvailable()) return false;
-                if (c.abilityId().equals(KNOCK)) return door(c) != null && world.isDoor(door(c));
-                if (c.event() == null) return false;
-                return c.abilityId().equals(ATTACK) && c.event() instanceof DoorKnockHeardEvent e
-                        && world.isOrigin(e.source()) && e.target().isAlive() && world.sameWorld(e.target().level());
-            }
-        });
-    }
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -126,6 +105,9 @@ public final class KnockingGhostModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(KNOCK,c -> {var world=c.getModuleContext().world();return world.present() && c.isModuleAvailable() && door(c)!=null && world.isDoor(door(c));})); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }
 
@@ -173,6 +155,9 @@ public final class KnockingGhostModule implements GhostModule {
                 }
             }
         }, new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();return world.present() && c.isModuleAvailable() && c.event() instanceof DoorKnockHeardEvent heard && world.isOrigin(heard.source()) && heard.target().isAlive() && world.sameWorld(heard.target().level());})); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }
 

@@ -35,24 +35,7 @@ public final class CallingGhostModule implements GhostModule {
     public static float turnAmount(int call) { return Math.min(180, Math.max(0, call) * 70F); }
 
     /** 公开喊名要求可移动、可追踪；私有袭击只能针对真实看见来源事件中的当前目标。 */
-    public List<GhostMedium> getMedia() {
-        return List.of(new GhostMedium() {
-            /** 返回能力或模块的稳定标识。 */
-            public ResourceLocation getId() { return id("calling_ghost/target_medium"); }
-            /** 校验硬性媒介，不产生世界效果。 */
-            public boolean allows(GhostAbilityContext c) {
-                if (c.abilityId().equals(CANCEL)) return true;
-                var world = c.getModuleContext().world();
-                if (c.abilityId().equals(FOLLOW) && c.source() == GhostAbilityContext.Source.POSSESSION
-                        && world.aimedTarget(32) == null) return true;
-                LivingEntity target = c.source() == GhostAbilityContext.Source.POSSESSION ? world.aimedTarget(32) : world.target();
-                if (!world.present() || !world.canTrack(target)) return false;
-                if (c.abilityId().equals(FOLLOW)) return world.canMove();
-                return c.event() instanceof SourceSeenEvent turn && turn.observer() == target
-                        && world.sourceVisibleTo(target) && world.validTarget(target);
-            }
-        });
-    }
+
 
     /** 自主喊名观察到目标看见来源后，在当前规则批次提交袭击。 */
     public List<GhostRule> getRules() {
@@ -105,6 +88,9 @@ public final class CallingGhostModule implements GhostModule {
 
     /** 对外提供喊名和取消追踪；空放喊名同样取消，袭击始终私有。 */
     public List<GhostAbility> getIntrinsicAbilities() { return List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(FOLLOW,c -> {var world=c.getModuleContext().world();var target=c.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();if(c.source()==GhostAbilityContext.Source.POSSESSION && target==null)return true;return world.present() && world.canTrack(target) && world.canMove();})); }
+
         /** 返回能力或模块的稳定标识。 */
         public ResourceLocation getId() { return FOLLOW; }
         /** 声明技能使用的图标纹理。 */
@@ -127,7 +113,7 @@ public final class CallingGhostModule implements GhostModule {
         /** 取消不需要目标、视线或移动媒介，随时可以结束追踪。 */
         public ResourceLocation getId() { return CANCEL; }
         /** 取消操作不继承追踪的媒介。 */
-        public boolean inheritsModuleMedia() { return false; }
+        public List<GhostMedium> media(GhostAbilityContext context) { return List.of(); }
         /** 取消使用独立图标。 */
         public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/barrier.png"); }
         /** 没有目标时重复取消也有效。 */
@@ -135,6 +121,9 @@ public final class CallingGhostModule implements GhostModule {
         /** 立即清空目标及尚未执行的视角牵引。 */
         public void execute(GhostAbilityContext c) { finish(c.getModuleContext(), c.getModuleContext().world().target()); }
     }, new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();var target=c.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();return world.present() && world.canTrack(target) && c.event() instanceof SourceSeenEvent seen && seen.observer()==target && world.sourceVisibleTo(target) && world.validTarget(target);})); }
+
         /** 返回能力或模块的稳定标识。 */
         public ResourceLocation getId() { return ATTACK; }
         /** 内部袭击不作为玩家可直接释放的技能。 */

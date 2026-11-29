@@ -58,6 +58,7 @@ public final class FrameworkRegressionTest {
         ModuleFrameworkTest.run();
         RuleLifecycleTest.run();
         CurseComponentTest.run();
+        ComponentStateMachineTest.run();
         GhostModuleRegistry.register(new GhostModule() {
             /**
              * 获取当前定义的唯一标识。
@@ -69,6 +70,20 @@ public final class FrameworkRegressionTest {
              * 返回本定义对外提供的能力列表，供统一执行器按标识查找。
              */
             public List<GhostAbility> getAbilities() { return List.of(new GhostAbility() {
+public List<GhostMedium> media(GhostAbilityContext context) { return List.of(new GhostMedium() {
+                /**
+                 * 获取当前定义的唯一标识。
+                 * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
+                 */
+                public ResourceLocation getId() { return ID; }
+
+                /**
+                 * 校验本媒介要求的环境、事件或输入条件。
+                 * 返回 false 会阻止本次能力执行，主动使用也不能绕过该检查。
+                 */
+                public boolean allows(GhostAbilityContext c) { return medium; }
+            }); }
+
                 /**
                  * 获取当前定义的唯一标识。
                  * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
@@ -86,25 +101,14 @@ public final class FrameworkRegressionTest {
                  * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
                  */
                 public void execute(GhostAbilityContext c) { effects++; }
-            }); }
+            }, new DefinedGhostAbility(ResourceLocation.parse("qisplan2_test:independent"),
+                    ResourceLocation.parse("minecraft:textures/item/book.png"),c->true,c->true)); }
 
             /**
              * 声明能力执行前必须满足的媒介。
              * 主动调用同样需要通过媒介；规则是否触发由规则层单独判断。
              */
-            public List<GhostMedium> getMedia() { return List.of(new GhostMedium() {
-                /**
-                 * 获取当前定义的唯一标识。
-                 * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
-                 */
-                public ResourceLocation getId() { return ID; }
 
-                /**
-                 * 校验本媒介要求的环境、事件或输入条件。
-                 * 返回 false 会阻止本次能力执行，主动使用也不能绕过该检查。
-                 */
-                public boolean allows(GhostAbilityContext c) { return medium; }
-            }); }
 
             /**
              * 声明本厉鬼响应的语义事件及对应规则。
@@ -161,6 +165,9 @@ public final class FrameworkRegressionTest {
             check(rules == 0, "死机必须阻止规则触发");
             medium = false;
             check(!GhostAbilityExecutor.tryExecute(active), "主动调用不能绕过媒介");
+            check(GhostAbilityExecutor.tryExecute(new GhostAbilityContext(host,ID,
+                    ResourceLocation.parse("qisplan2_test:independent"),GhostAbilityContext.Source.POSSESSION,null)),
+                    "同模块其他能力不应继承此能力的媒介");
             medium = true;
             Runnable deferred = GhostAbilityExecutor.prepareDeferred(active);
             host.entries = List.of();

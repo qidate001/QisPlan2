@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host;
 
+import com.qidate.qisplan2.ghost.module.component.GhostComponentState;
+
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionLedger;
 
@@ -30,6 +32,15 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private final ResourceLocation module;
     private final GhostDomainDefinition definition;
     private final Set<LivingEntity> suppressed = new HashSet<>();
+    /** 当前鬼域组件按目标隔离规则阶段，存储由模块数据适配器处理。 */
+    private GhostComponentState ruleState(LivingEntity target) {
+        var context=new GhostModuleContext(host,module);
+        String key=target.getUUID().toString();
+        return new GhostComponentState(
+                () -> context.getCustomData().getCompound("domainRuleStates").getCompound(key),
+                state -> {var data=context.getCustomData();var targets=data.getCompound("domainRuleStates");
+                    targets.put(key,state);data.put("domainRuleStates",targets);context.setCustomData(data);});
+    }
     private int elapsed;
     private int automationTicks;
     private GhostDomainSettings settings=GhostDomainSettings.DEFAULT;
@@ -119,11 +130,11 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
             }
             if(exposeNow) {
                 var event=new GhostDomainExposureEvent(domain.getId(),target,domain.getStrength());
-                if(componentRules)definition.program().dispatch(event,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,event,host.moduleWorld(module)));
+                if(componentRules)definition.program().dispatch(event,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,event,host.moduleWorld(module),ruleState(target)));
                 GhostModuleRuntime.dispatch(host,event);
             }
             var tick=new ModuleTickEvent();
-            if(componentRules)definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,tick,host.moduleWorld(module)));
+            if(componentRules)definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,tick,host.moduleWorld(module),ruleState(target)));
             });
         }
     }

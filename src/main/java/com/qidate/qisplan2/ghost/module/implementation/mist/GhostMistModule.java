@@ -58,29 +58,11 @@ public final class GhostMistModule implements GhostModule {
 
     /** 生命周期不依赖 MOVE 控制，也不依赖被死机过滤的规则 Tick。 */
 
-    @Override public List<GhostMedium> getMedia() {
-        return List.of(new GhostMedium() {
-            /**
-             * 获取当前定义的唯一标识。
-             * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
-             */
-            @Override public ResourceLocation getId() { return id("ghost_mist/domain_medium"); }
-
-            /**
-             * 校验本媒介要求的环境、事件或输入条件。
-             * 返回 false 会阻止本次能力执行，主动使用也不能绕过该检查。
-             */
-            @Override public boolean allows(GhostAbilityContext c) {
-                var world = c.getModuleContext().world();
-                if (!world.present()) return false;
-                if (c.abilityId().equals(DOMAIN)) return world.canToggleDomain();
-                if (!c.abilityId().equals(ATTACK)) return world.canToggleDomain();
-                if (c.event() == null) return world.domain().contains(world.aimedTarget(64));
-                return c.event() instanceof GhostDomainExposureEvent e && world.validTarget(e.target())
-                        && world.containsInDomain(e.domainId(), e.target());
-            }
-        });
+    /** 鬼域控制能力可复用此定义，但由每个能力显式选择。 */
+    private static List<GhostMedium> abilityMedia() {
+        return List.of(GhostMedium.of(DOMAIN,c -> c.getModuleContext().world().present() && c.getModuleContext().world().canToggleDomain()));
     }
+
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -145,6 +127,9 @@ public final class GhostMistModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"); }
 
@@ -170,6 +155,9 @@ public final class GhostMistModule implements GhostModule {
                 return c.getModuleContext().world().toggleDomain();
             }
         }, new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();if(!world.present())return false;return c.event()==null?world.domain().contains(world.aimedTarget(64)):c.event() instanceof GhostDomainExposureEvent e && world.validTarget(e.target()) && world.containsInDomain(e.domainId(),e.target());})); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"); }
 
@@ -205,15 +193,15 @@ public final class GhostMistModule implements GhostModule {
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/teleport"),
                 ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().teleportToAim(), GhostDomainShortcut.TELEPORT),
+                c -> c.getModuleContext().world().domain().teleportToAim(), GhostDomainShortcut.TELEPORT).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/raise_target"),
                 ResourceLocation.parse("minecraft:textures/item/feather.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().shiftTargetLayer(1), GhostDomainShortcut.RAISE_TARGET),
+                c -> c.getModuleContext().world().domain().shiftTargetLayer(1), GhostDomainShortcut.RAISE_TARGET).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/lower_target"),
                 ResourceLocation.parse("minecraft:textures/item/flint.png"),
                 c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().shiftTargetLayer(-1), GhostDomainShortcut.LOWER_TARGET)));
+                c -> c.getModuleContext().world().domain().shiftTargetLayer(-1), GhostDomainShortcut.LOWER_TARGET).withMedia(abilityMedia())));
 
         abilities.addAll(GhostDomainPresets.commonAbilities(ID));
         return List.copyOf(abilities);

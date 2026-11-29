@@ -83,7 +83,7 @@ public final class OpeningGhostModule implements GhostModule {
      * 声明能力执行前必须满足的媒介。
      * 主动调用同样需要通过媒介；规则是否触发由规则层单独判断。
      */
-    @Override public List<GhostMedium> getMedia() { return MEDIA; }
+    private static List<GhostMedium> abilityMedia() { return MEDIA; }
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -180,6 +180,9 @@ public final class OpeningGhostModule implements GhostModule {
     }
 
     private static final class DoorAttackAbility implements GhostAbility {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
         /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
             return GhostAbilityInfluence.of(context.parameters() instanceof GhostTargetParameters target

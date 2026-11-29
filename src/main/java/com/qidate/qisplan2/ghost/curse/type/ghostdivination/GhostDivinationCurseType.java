@@ -6,6 +6,7 @@ import com.qidate.qisplan2.ghost.module.component.GhostComponentProgram;
 import com.qidate.qisplan2.ghost.module.event.SupernaturalAttackEvent;
 import com.qidate.qisplan2.ghost.curse.CurseAbilityContext;
 import java.util.List;
+import java.util.Set;
 
 import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseSource;
@@ -15,8 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-public class GhostDivinationCurseType
-        implements CurseType {
+public class GhostDivinationCurseType implements CurseType {
 
     public static final ResourceLocation ID =
             ResourceLocation.fromNamespaceAndPath(
@@ -24,14 +24,17 @@ public class GhostDivinationCurseType
                     "ghost_divination"
             );
 
-    private static final ResourceLocation PROTECT=ResourceLocation.fromNamespaceAndPath("qisplan2","life_curse/protect");
+    private static final ResourceLocation PROTECT = ResourceLocation.fromNamespaceAndPath("qisplan2","life_curse/protect");
     private static final GhostComponentProgram<CurseAbilityContext> PROGRAM = new GhostComponentProgram<>(
         List.of(new GhostComponentProgram.Ability<>(PROTECT,c->c.incoming()!=null&&c.incoming().event().remainingIntensity()>0,
             c->GhostDivinationSlipModule.resolveLifeProtection(c.incoming(),c.strength(),c.remove()))),
-        List.of(new GhostComponentProgram.Rule<>(SupernaturalAttackEvent.class,c->true,PROTECT),
-            new GhostComponentProgram.Rule<>(SupernaturalSuppressionEvent.class,c->true,PROTECT)));
+        List.of(new GhostComponentProgram.Rule<>(ResourceLocation.parse("qisplan2:life_curse/respond"),
+            Set.of(SupernaturalAttackEvent.class,SupernaturalSuppressionEvent.class),c->true,
+            (execution,event)->execution.execute(PROTECT),Set.of(PROTECT))));
+
     /** HUD 图标也随模块定义提供。 */
     @Override public ResourceLocation icon(){return ResourceLocation.fromNamespaceAndPath("qisplan2","textures/item/life_sign.png");}
+
     /** 生签只有受到袭击或压制才调用保护能力；持续时间仍由生命周期推进。 */
     @Override public GhostComponentProgram<CurseAbilityContext> program(){return PROGRAM;}
 
@@ -66,27 +69,13 @@ public class GhostDivinationCurseType
     }
 
     @Override
-    public Curse load(
-            CompoundTag tag
-    ) {
+    public Curse loadInstance(CompoundTag tag) {
 
-        UUID id =
-                tag.getUUID("Id");
-
-        UUID target =
-                tag.getUUID("Target");
-
-        GhostDivinationCurseSource source =
-                GhostDivinationCurseSource.load(
-                        tag.getCompound("Source")
-                );
-
-        int strength =
-                tag.getInt("Strength");
-
-        int remainingTicks =
-                tag.getInt("RemainingTicks");
-
+        UUID id =tag.getUUID("Id");
+        UUID target = tag.getUUID("Target");
+        GhostDivinationCurseSource source = GhostDivinationCurseSource.load(tag.getCompound("Source"));
+        int strength = tag.getInt("Strength");
+        int remainingTicks = tag.getInt("RemainingTicks");
         return new GhostDivinationCurse(
                 id,
                 target,

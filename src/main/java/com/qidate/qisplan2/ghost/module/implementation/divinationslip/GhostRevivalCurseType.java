@@ -19,7 +19,7 @@ public final class GhostRevivalCurseType implements CurseType {
     /** 新实例拥有独立 UUID、强度和寿命。 */
     @Override public Curse create(UUID target,CurseSource source,CompoundTag state){return new Instance(UUID.randomUUID(),target,source,state.getInt("Strength"),state.contains("RemainingTicks")?state.getInt("RemainingTicks"):6000);}
     /** 完整还原实例；倍速不是向目标写一个永久属性，因此不会残留。 */
-    @Override public Curse load(CompoundTag tag){return new Instance(tag.getUUID("Id"),tag.getUUID("Target"),GhostDivinationCurseSource.load(tag.getCompound("Source")),tag.getInt("Strength"),tag.getInt("RemainingTicks"));}
+    @Override public Curse loadInstance(CompoundTag tag){return new Instance(tag.getUUID("Id"),tag.getUUID("Target"),GhostDivinationCurseSource.load(tag.getCompound("Source")),tag.getInt("Strength"),tag.getInt("RemainingTicks"));}
     /** 只保存诅咒状态，复苏倍率由定义提供。 */
     private static final class Instance extends AbstractCurse {
         private Instance(UUID id,UUID target,CurseSource source,int strength,int ticks){super(id,ID,target,source,strength,ticks);}

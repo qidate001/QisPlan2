@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.curse;
 
+import com.qidate.qisplan2.ghost.module.component.GhostComponentState;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -26,6 +28,15 @@ import java.util.UUID;
  */
 public abstract class AbstractCurse
         implements Curse {
+    private CompoundTag ruleStates = new CompoundTag();
+    /** 状态只属于当前诅咒；写入时通知世界存档更新。 */
+    @Override public GhostComponentState ruleState() {
+        return new GhostComponentState(
+                () -> ruleStates.copy(), value -> { ruleStates=value.copy(); CurseManager.markDirty(); });
+    }
+    /** 读档恢复不标记脏，保留规则阶段与独有进度。 */
+    @Override public void restoreRuleStates(CompoundTag data) { ruleStates=data.copy(); }
+
 
     /**
      * 无限持续。
@@ -173,6 +184,7 @@ public abstract class AbstractCurse
                 remainingTicks
         );
 
+        tag.put("RuleStates", ruleStates.copy());
         return tag;
     }
 }

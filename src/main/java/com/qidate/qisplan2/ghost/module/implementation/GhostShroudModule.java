@@ -59,7 +59,7 @@ public final class GhostShroudModule implements GhostModule {
     }
 
     /** 保护与持续侵蚀都要求覆盖媒介；保护还必须对应当前受袭目标。 */
-    @Override public List<GhostMedium> getMedia() {
+    private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
             /** 返回覆盖媒介标识。 */
             public ResourceLocation getId() { return id("ghost_shroud/surface"); }
@@ -118,6 +118,9 @@ public final class GhostShroudModule implements GhostModule {
     /** 能力只通过世界端口支付生命代价，不接触具体宿主实现。 */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_shroud.png"); }
 

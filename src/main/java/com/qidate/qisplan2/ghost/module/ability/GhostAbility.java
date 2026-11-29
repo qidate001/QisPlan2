@@ -46,10 +46,7 @@ public interface GhostAbility {
     /** 能力自己的硬性媒介，统一执行器在每次调用和延迟执行前重新检查。 */
     default List<GhostMedium> media(GhostAbilityContext context) { return List.of(); }
 
-    /** 默认同时继承模块媒介；独立主动操作可完整声明自身媒介。 */
-    default boolean inheritsModuleMedia() { return true; }
-
-    /**
+/**
      * 获取能力在所属模块中的唯一标识。
      */
     ResourceLocation getId();

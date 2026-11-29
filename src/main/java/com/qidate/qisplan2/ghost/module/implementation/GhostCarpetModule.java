@@ -44,8 +44,7 @@ public final class GhostCarpetModule implements GhostModule {
     public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(2, 0); }
 
     /** 声明接触媒介；累计十五秒属于规则，主动调用仍需有真实接触目标。 */
-    @Override
-    public List<GhostMedium> getMedia() {
+    private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
             /** 返回接触媒介标识。 */
             public ResourceLocation getId() { return id("ghost_carpet/contact"); }
@@ -121,6 +120,9 @@ public final class GhostCarpetModule implements GhostModule {
     @Override
     public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
             @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
                 return GhostAbilityInfluence.of(contactTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().intensity());

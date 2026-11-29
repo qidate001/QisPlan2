@@ -46,14 +46,14 @@ public final class GhostUmbrellaModule implements GhostModule {
     }
 
     /** 所有能力都要求真实暴露，雨幕袭击额外验证本模块鬼域的有效覆盖。 */
-    @Override public List<GhostMedium> getMedia(){return List.of(new GhostMedium(){
+    private static List<GhostMedium> abilityMedia(){return List.of(new GhostMedium(){
         /** 返回当前媒介、规则或能力的稳定标识。 */
         public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_umbrella/exposed");}
         /** 校验真实暴露与有效覆盖，不从宿主类型推断媒介。 */
         public boolean allows(GhostAbilityContext c){
             var world=c.getModuleContext().world();
             if(!world.present())return false;
-            return !c.abilityId().equals(RAIN) || c.event() instanceof GhostDomainExposureEvent e && world.containsInDomain(e.domainId(),e.target());
+            return true;
         }
     });}
 
@@ -86,6 +86,9 @@ public final class GhostUmbrellaModule implements GhostModule {
 
     /** 开关公开，雨幕和停步是内部持续能力。 */
     @Override public List<GhostAbility> getIntrinsicAbilities(){List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility(){
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
         /** 返回当前媒介、规则或能力的稳定标识。 */
         public ResourceLocation getId(){return TOGGLE;}
         /** 公开技能使用现有鬼伞纹理。 */
@@ -105,6 +108,9 @@ public final class GhostUmbrellaModule implements GhostModule {
             return true;
         }
     }, new GhostAbility(){
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(RAIN,c -> {var world=c.getModuleContext().world();return world.present() && c.event() instanceof GhostDomainExposureEvent e && world.containsInDomain(e.domainId(),e.target());})); }
+
         /** 返回当前媒介、规则或能力的稳定标识。 */
         public ResourceLocation getId(){return RAIN;}
         /** 内部持续效果不进入技能轮盘。 */
@@ -121,6 +127,9 @@ public final class GhostUmbrellaModule implements GhostModule {
         /** 执行已通过状态和媒介检查的能力。 */
         public void execute(GhostAbilityContext c){var e=(GhostDomainExposureEvent)c.event();c.getModuleContext().world().attack(e.target(),ModDamageTypes.GHOST_UMBRELLA,strength(c,e));}
     }, new GhostAbility(){
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
         /** 返回当前媒介、规则或能力的稳定标识。 */
         public ResourceLocation getId(){return STILL;}
         /** 内部持续效果不进入技能轮盘。 */

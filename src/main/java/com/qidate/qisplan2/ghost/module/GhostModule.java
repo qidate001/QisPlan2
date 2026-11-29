@@ -126,14 +126,7 @@ public interface GhostModule {
         return List.of();
     }
 
-    /**
-     * 获取此模块定义的媒介列表。
-     *
-     * 默认没有媒介，保证现有模块兼容。
-     */
-    default List<GhostMedium> getMedia() {
-        return List.of();
-    }
+
 
     /** 持续关系的强度与类型由模块声明；框架只在媒介关系变化时重新收集。 */
     default List<GhostSuppression> getSuppressions(GhostModuleContext context) {
@@ -409,8 +402,5 @@ public interface GhostModule {
         return suppressionEfficiency(target) * 0.5D;
     }
 
-    /** 根据能力上下文选择媒介；媒介只读取语义参数、环境能力和模块状态。 */
-    default List<GhostMedium> getMedia(GhostAbilityContext context) {
-        return getMedia();
-    }
+
 }

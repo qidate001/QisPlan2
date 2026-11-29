@@ -33,8 +33,9 @@ public final class CoffinNailModule implements GhostModule {
     @Override public List<GhostSuppression> getSuppressions(GhostModuleContext module) {
         return module.world().attachments().embedded() ? List.of(GhostSuppression.absolute()) : List.of();
     }
+
     /** 插入的硬性媒介由抽象端口解释，所有调用渠道统一校验。 */
-    @Override public List<GhostMedium> getMedia(GhostAbilityContext ignored) {
+    private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
             /** 媒介标识稳定，不绑定具体物品类。 */
             public ResourceLocation getId() { return ResourceLocation.parse("qisplan2:insertable_surface"); }
@@ -44,11 +45,12 @@ public final class CoffinNailModule implements GhostModule {
             }
         });
     }
+
     /** 插入能力与具体物品无关，能否实施由世界端口决定。 */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new DefinedGhostAbility(EMBED, ResourceLocation.parse("qisplan2:textures/item/coffin_nail.png"),
                 c -> c.getModuleContext().world().attachments().canEmbed(target(c)),
-                c -> c.getModuleContext().world().attachments().embed(target(c))));
+                c -> c.getModuleContext().world().attachments().embed(target(c))).withMedia(abilityMedia()));
     }
     /** 交互目标优先，否则使用通用瞄准接口；目标不是模块自己的宿主。 */
     private static LivingEntity target(GhostAbilityContext context) {

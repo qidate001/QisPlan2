@@ -72,7 +72,7 @@ public final class ExampleModule implements GhostModule {
 | `displayName()` | 默认读取 `module.<namespace>.<path>` |
 | `iconTexture()` / `suppressionIconTexture()` | 模块图标，返回 null 使用占位图 |
 | `getRules()` | 注册时固定的规则定义，默认空列表 |
-| `getIntrinsicAbilities()` / `getMedia()` | 能力与媒介声明，详见对应专题 |
+| `getIntrinsicAbilities()` | 能力声明（各能力包含自己的媒介），详见对应专题 |
 
 定义对象全局共享，不能在字段里存某个宿主的当前强度或冷却；当前强度、复苏、沉睡、死机属于实例数据。持续对抗关系由共享框架维护。一个模块可以没有规则或没有公开能力，但不能把其组成拆成多个独立注册的“半只鬼”。
 
@@ -222,3 +222,17 @@ module.setCustomData(data);
 - `getNaturalRevivalRate()`：定义声明的每秒自然复苏值，但具体宿主仍要有对应推进逻辑。
 
 规则提交影响时与技能真正袭击时应采用一致的强度口径。本例两处都用 `effectiveIntensity()`。
+
+
+## 完整厉鬼的组成
+
+```text
+厉鬼模块
+├─ 规则（行为／状态机）、能力（各自包含媒介）
+├─ 鬼域（可选）
+│  └─ 自己的规则、能力（含媒介）与效果
+└─ 诅咒（可选）
+   └─ 自己的规则、能力（含媒介）与运行状态
+```
+
+鬼域和诅咒的定义仍归完整模块所有，不增加第二套注册系统。

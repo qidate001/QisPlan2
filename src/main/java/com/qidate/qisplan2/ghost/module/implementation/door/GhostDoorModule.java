@@ -21,7 +21,7 @@ public final class GhostDoorModule implements GhostModule {
     public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(20, 0); }
 
     /** 站在门前属于硬性媒介；开门计时属于规则。 */
-    public List<GhostMedium> getMedia() {
+    private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
             /** 返回媒介标识。 */
             public ResourceLocation getId() { return ResourceLocation.parse("qisplan2:ghost_door/in_front"); }
@@ -97,6 +97,9 @@ public final class GhostDoorModule implements GhostModule {
     /** 公共关门袭击：主动调用绕过计时，但仍校验正面媒介。 */
     public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 返回独立技能标识。 */
             public ResourceLocation getId() { return CLOSE; }
             /** 使用原版门图标，避免依赖不存在的纹理。 */

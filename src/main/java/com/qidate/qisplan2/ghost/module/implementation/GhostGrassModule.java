@@ -52,8 +52,7 @@ public final class GhostGrassModule implements GhostModule {
     }
 
     /** 声明接触媒介；五秒冷却属于自动规则，不阻止已满足媒介的主动能力调用。 */
-    @Override
-    public List<GhostMedium> getMedia() {
+    private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
             /** 返回接触媒介标识。 */
             public ResourceLocation getId() { return id("ghost_grass/contact"); }
@@ -119,6 +118,9 @@ public final class GhostGrassModule implements GhostModule {
     @Override
     public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
             @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
                 return GhostAbilityInfluence.of(contactTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
@@ -151,7 +153,9 @@ public final class GhostGrassModule implements GhostModule {
                 return killed;
             }
         });
-    }    /** 接触是媒介，不要求先触发自动规则；主动释放仍必须正在接触目标。 */
+    }
+
+    /** 接触是媒介，不要求先触发自动规则；主动释放仍必须正在接触目标。 */
     private static LivingEntity contactTarget(GhostAbilityContext context) {
         if (context.event() instanceof TouchEvent touch)
             return touch.target().isAlive() && !touch.target().level().isClientSide() ? touch.target() : null;
@@ -159,5 +163,4 @@ public final class GhostGrassModule implements GhostModule {
         var target = world.aimedTarget(3);
         return target != null && target.isAlive() && world.touching(target) ? target : null;
     }
-
 }

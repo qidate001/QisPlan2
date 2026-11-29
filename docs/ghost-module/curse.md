@@ -8,13 +8,14 @@
 
 `CurseRegistry` 现在是模块声明的派生索引；类型 ID、所属模块、命令补全和存档解码都从这里查询。类型 ID 必须唯一。旧生签 `qisplan2:ghost_divination`、墓碑 `qisplan2:ghost_tombstone` 保持兼容，鬼签复苏诅咒使用 `qisplan2:ghost_divination_revival`。
 
-类型提供 `create(target, source, initialState)` 和 `load(tag)`。实例通过 `CurseManager.add(server, curse)` 加入世界。`icon()` 与 `detectable()` 也归声明，客户端不再注册另一套诅咒类型。
+类型提供 `create(target, source, initialState)` 和 `loadInstance(tag)`；框架的 `load(tag)` 统一恢复规则状态。实例通过 `CurseManager.add(server, curse)` 加入世界。`icon()` 与 `detectable()` 也归声明，客户端不再注册另一套诅咒类型。
 
-## 规则、能力、媒介
+## 规则与能力（含媒介）
 
 `CurseType.program()` 返回 `GhostComponentProgram<CurseAbilityContext>`。同一个组件程序模型也用于鬼域：
 
-- `Rule(eventClass, condition, abilityId)`：订阅语义事实并决定是否调用能力。
+- `Rule(id, events, condition, behavior, abilities)`：多入口行为规则；在 behavior 中读取阶段、转换状态或调用已声明的能力。
+- `Rule(eventClass, condition, abilityId)` 只是瞬时规则的简写，不是另一套分发机制。
 - `Ability(id, medium, effect)`：媒介成立才执行效果，直接调用与规则调用均经过这个检查。
 - 定义创建时校验重复能力 ID 与不存在的能力引用，按事件类型建立订阅索引。
 - 具体事件类型的继承路由缓存，不在每次事件发生时广播给全部规则。
@@ -75,3 +76,17 @@ public boolean persistsAfterDeath() { return true; }
 死亡被取消时不清理。保留实例通过目标 UUID 延续，重生不会重置其强度、寿命与独有数据，
 玩家重生后框架重新同步展示。死亡期间保留实例处于沉寂状态，既有寿命规则继续生效；
 “死亡后保留”不代表永不过期，也不绕过来源失效规则。
+
+
+## 组件规则状态机
+
+鬼域和诅咒共用 `GhostComponentProgram`。规则处理器收到 `Execution` 与当前语义，
+可用 `phase()`、`transition(name)`、`state()`、`save(data)` 管理进度，并用 `execute(abilityId)` 调用能力。
+规则声明必须列出会使用的能力 ID；调用仍检查该能力自身的媒介。
+多个父事件订阅命中同一条规则时只执行一次，顺序遵循声明列表。
+持续状态机可订阅 `ModuleTickEvent` 推进等待阶段，而不是为内部状态变化制造伪语义事件。
+
+诅咒状态写入实例 NBT 的 `RuleStates`，继承 `AbstractCurse` 即可获得存储与脏标记支持。
+状态属于诅咒实例，不属于类型或共享的程序定义；死亡保留和沉寂不会创建另一份状态。
+规则沉寂期间由运行时停止分发，恢复运行后继续读取原阶段。
+组件规则使用自己的语义上下文，并不假装是一个额外的厉鬼模块或实体 Goal。

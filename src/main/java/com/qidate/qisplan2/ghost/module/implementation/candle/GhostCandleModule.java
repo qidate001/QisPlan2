@@ -76,7 +76,7 @@ public abstract class GhostCandleModule implements GhostModule {
      * 声明能力执行前必须满足的媒介。
      * 主动调用同样需要通过媒介；规则是否触发由规则层单独判断。
      */
-    @Override public List<GhostMedium> getMedia() { return List.of(ExposedMedium.INSTANCE); }
+    private static List<GhostMedium> abilityMedia() { return List.of(ExposedMedium.INSTANCE); }
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -122,6 +122,9 @@ public abstract class GhostCandleModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(burningSwitch(true), burningSwitch(false), new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/item/" + id.getPath() + ".png"); }
 
@@ -176,7 +179,7 @@ public abstract class GhostCandleModule implements GhostModule {
             /** 声明技能使用的图标纹理。 */
             public ResourceLocation iconTexture() { return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/item/" + id.getPath() + ".png"); }
             /** 开始燃烧要求暴露，结束燃烧允许随时执行。 */
-            public boolean inheritsModuleMedia() { return start; }
+            public List<GhostMedium> media(GhostAbilityContext context) { return start ? abilityMedia() : List.of(); }
             /** 检查本次执行所需的环境与语义条件。 */
             public boolean canExecute(GhostAbilityContext c) { return !start || c.getModuleContext().environment().exposed(); }
             /** 在通过统一执行器后更新本能力的状态与效果。 */

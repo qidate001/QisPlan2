@@ -70,7 +70,7 @@ public class GhostTombstoneCurseType
      * 全部由这里负责。
      */
     @Override
-    public Curse load(
+    public Curse loadInstance(
             CompoundTag tag
     ) {
 

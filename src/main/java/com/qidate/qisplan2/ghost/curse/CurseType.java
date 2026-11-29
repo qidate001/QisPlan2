@@ -60,7 +60,12 @@ public interface CurseType {
     /**
      * 从存档数据恢复一个诅咒实例。
      */
-    Curse load(
-            CompoundTag tag
-    );
+    default Curse load(CompoundTag tag) {
+        Curse curse=loadInstance(tag);
+        curse.restoreRuleStates(tag.getCompound("RuleStates"));
+        return curse;
+    }
+
+    /** 具体诅咒只恢复自身业务数据，规则状态由 load 统一恢复。 */
+    Curse loadInstance(CompoundTag tag);
 }

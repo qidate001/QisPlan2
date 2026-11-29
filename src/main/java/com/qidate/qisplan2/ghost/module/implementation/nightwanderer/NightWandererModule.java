@@ -49,7 +49,7 @@ public final class NightWandererModule implements GhostModule {
 
     /** 实体行为直接调用活动能力，不以请求伪装语义事件。 */
 
-    @Override public List<GhostMedium> getMedia() {
+    private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
             /**
              * 获取当前定义的唯一标识。
@@ -140,6 +140,9 @@ public final class NightWandererModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/iron_sword.png"); }
 

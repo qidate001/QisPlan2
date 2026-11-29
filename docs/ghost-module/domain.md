@@ -139,10 +139,20 @@ public final class ExampleMistModule implements GhostModule {
 
 ## 鬼域内部的规则与能力
 
-`GhostDomainDefinition.withProgram(GhostComponentProgram<GhostDomainAbilityContext>)` 声明鬼域自己的规则、能力和媒介，仍由完整厉鬼模块返回定义。上下文提供有效覆盖目标、等级、有效强度、事件及 `GhostWorldAccess`，不暴露宿主。
+`GhostDomainDefinition.withProgram(GhostComponentProgram<GhostDomainAbilityContext>)` 声明鬼域自己的规则与能力（各能力包含媒介），仍由完整厉鬼模块返回定义。上下文提供有效覆盖目标、等级、有效强度、事件及 `GhostWorldAccess`，不暴露宿主。
 
 运行时按有效覆盖发送 `ModuleTickEvent`，按 `exposureInterval` 发送 `GhostDomainExposureEvent`。组件规则遵守来源模块的规则权限，死机、沉睡或高度压制会停用规则；常态压制作为持续能力由鬼域自身生命周期维护。
 
 快速声明压制可使用 `withSuppression(new GhostSuppressionAura(minimumGrade, multiplier))`。鬼眼从 5 级开始、鬼雾始终以 1 倍有效鬼域强度压制覆盖内目标。框架复用有效覆盖集合维护来源关系，退出、空间裁剪、等级变化和鬼域关闭都会撤销对应关系。自己身体不被自己的鬼域压制。
 
 更多组件与生命周期约定见 [诅咒与持续能力](curse.md)。
+
+
+### 鬼域组件规则的阶段
+
+`withProgram(...)` 使用与诅咒相同的多入口状态机程序。`GhostDomainAbilityContext` 提供规则状态端口，
+不暴露来源宿主。有效覆盖的语义与 Tick 可以推进同一条规则的不同阶段。
+当前状态保存在所属模块 `customData.domainRuleStates[目标UUID][规则ID]`，
+不同覆盖目标、不同模块实例互不影响，状态随模块数据保存。
+这是按目标持续的行为进度，开关鬼域不会自动清空；若玩法要求重新进入时重置，由规则明确实现。
+已有有效覆盖、规则压制判定仍位于适配层，阶段状态不能绕过它们。

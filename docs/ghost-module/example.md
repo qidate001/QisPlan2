@@ -76,17 +76,7 @@ public final class ContactEchoModule implements GhostModule {
     @Override public List<GhostAbility> getIntrinsicAbilities() { return ABILITIES; }
 
     /** 本例只有一个技能，接触条件作为模块共用媒介。 */
-    @Override public List<GhostMedium> getMedia() {
-        return List.of(new GhostMedium() {
-            /** 媒介 ID 与规则、能力 ID 分开命名。 */
-            @Override public ResourceLocation getId() { return MEDIUM; }
 
-            /** 仅检查条件，不支付代价、不改变世界。 */
-            @Override public boolean allows(GhostAbilityContext context) {
-                return contactTarget(context) != null;
-            }
-        });
-    }
 
     /**
      * 自动调用使用可信接触事实；直接调用使用输入目标或世界视线。
@@ -134,6 +124,18 @@ public final class ContactEchoModule implements GhostModule {
 
     /** 真正的技能实现；这里不认识实体宿主、玩家宿主或物品宿主。 */
     private static final class ContactAttack implements GhostAbility {
+@Override public List<GhostMedium> media(GhostAbilityContext context) {
+        return List.of(new GhostMedium() {
+            /** 媒介 ID 与规则、能力 ID 分开命名。 */
+            @Override public ResourceLocation getId() { return MEDIUM; }
+
+            /** 仅检查条件，不支付代价、不改变世界。 */
+            @Override public boolean allows(GhostAbilityContext context) {
+                return contactTarget(context) != null;
+            }
+        });
+    }
+
         /** 主动技能也先参与裁决，不能绕过目标上的持续保护。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
             return GhostAbilityInfluence.of(contactTarget(context),
@@ -173,6 +175,7 @@ public final class ContactEchoModule implements GhostModule {
         }
     }
 }
+
 ```
 
 ### 示例的重要取舍

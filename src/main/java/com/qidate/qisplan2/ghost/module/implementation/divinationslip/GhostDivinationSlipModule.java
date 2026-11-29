@@ -1,46 +1,45 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
-import com.qidate.qisplan2.ghost.curse.CurseType;
-
-import java.util.Set;
-import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
-
+import static com.qidate.qisplan2.QisPlan2.MODID;
+import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.ghost.module.GhostModule;
+import com.qidate.qisplan2.ghost.module.GhostRule;
+import com.qidate.qisplan2.ghost.module.GhostRuleContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityStimulation;
-import com.qidate.qisplan2.QisPlan2;
-import com.qidate.qisplan2.death.ModDamageTypes;
-import com.qidate.qisplan2.death.GhostAttackMode;
-import com.qidate.qisplan2.death.SupernaturalDeathHandler;
-import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
-import com.qidate.qisplan2.ghost.corrosion.GhostCorrosion;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
+import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
+import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
+import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceCollector;
+import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
+import com.qidate.qisplan2.ghost.module.event.GhostEvent;
+import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import com.qidate.qisplan2.ghost.curse.Curse;
+import com.qidate.qisplan2.ghost.curse.CurseType;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
 import com.qidate.qisplan2.ghost.curse.type.ghostdivination.GhostDivinationCurse;
 import com.qidate.qisplan2.ghost.curse.type.ghostdivination.GhostDivinationCurseSource;
 import com.qidate.qisplan2.ghost.curse.type.ghostdivination.GhostDivinationCurseType;
-import com.qidate.qisplan2.ghost.module.GhostModule;
-import com.qidate.qisplan2.ghost.module.GhostRule;
-import com.qidate.qisplan2.ghost.module.GhostRuleContext;
-import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
-import com.qidate.qisplan2.ghost.module.ability.GhostAbilityExecutor;
-import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
-import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
-import com.qidate.qisplan2.ghost.module.event.GhostEvent;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
-import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceCollector;
-import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
+import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
+import com.qidate.qisplan2.ghost.corrosion.GhostCorrosion;
 import com.qidate.qisplan2.ghost.possession.classification.GhostClassification;
 import com.qidate.qisplan2.ghost.possession.classification.GhostTag;
+import com.qidate.qisplan2.death.ModDamageTypes;
+import com.qidate.qisplan2.death.GhostAttackMode;
+import com.qidate.qisplan2.death.SupernaturalDeathHandler;
 import com.qidate.qisplan2.network.divinationslip.GhostDivinationNetwork;
-import java.util.List;
-import java.util.UUID;
-import net.minecraft.nbt.CompoundTag;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import static com.qidate.qisplan2.QisPlan2.MODID;
+import net.minecraft.nbt.CompoundTag;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.Set;
 
 public final class GhostDivinationSlipModule implements GhostModule {
     private static final List<CurseType> CURSES = List.of(new GhostDivinationCurseType(), new GhostRevivalCurseType());
@@ -48,9 +47,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
     @Override public List<CurseType> curses() { return CURSES; }
 
     /** 生签持续保护的对抗声明：同源相当触发死机，其余按最近一秒累计强度抵挡。 */
-    public static void resolveLifeProtection(
-            GhostAttackContext attack, double strength,
-            Runnable remove) {
+    public static void resolveLifeProtection(GhostAttackContext attack, double strength, Runnable remove) {
         double incoming = attack.event().remainingIntensity();
         if (attack.isSameNature(ID) && strength > 0 && incoming > 0
                 && Math.abs(incoming - strength) / Math.max(incoming, strength) <= 0.07D) {
@@ -425,7 +422,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
         for(var curse:CurseManager.getByTarget(user.getUUID()))if(curse.getType().equals(GhostRevivalCurseType.ID)){
             curse.setRemainingTicks(Math.max(curse.getRemainingTicks(),LIFE_DURATION));curse.setStrength(state.getInt("Strength"));CurseManager.changed(user.getServer(),curse);sendResultIfPlayer(user,GHOST_RESULT);return true;
         }
-        CurseManager.add(user.getServer(),new GhostRevivalCurseType().create(user.getUUID(),new GhostDivinationCurseSource(),state));
+        CurseManager.add(user.getServer(), new GhostRevivalCurseType().create(user.getUUID(), new GhostDivinationCurseSource(),state));
         sendResultIfPlayer(user, GHOST_RESULT);
         return true;
     }
