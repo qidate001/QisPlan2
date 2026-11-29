@@ -145,7 +145,6 @@ public final class KnockingGhostModule implements GhostModule {
                 return new GhostAbilityStimulation(gain + c.getModuleContext().world().hearingTargets(door(c)) * 2, GhostAbilityStimulation.Timing.ON_ACCEPTED);
             }
 
-
             /**
              * 检查本次能力调用的事件、参数或环境是否可用于执行。
              * 模块可用性与媒介由统一执行器共同校验。

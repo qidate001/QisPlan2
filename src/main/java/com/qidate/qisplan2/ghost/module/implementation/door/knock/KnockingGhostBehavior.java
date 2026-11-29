@@ -88,44 +88,23 @@ public final class KnockingGhostBehavior {
         BlockPos best =
                 null;
 
-        double bestDistance =
-                Double.MAX_VALUE;
+        double bestDistance = Double.MAX_VALUE;
+        int radius = DOOR_SEARCH_RADIUS;
 
-        int radius =
-                DOOR_SEARCH_RADIUS;
+        for (int x = -radius; x <= radius; x++) {
+            for (int y = -DOOR_SEARCH_VERTICAL; y <= DOOR_SEARCH_VERTICAL; y++) {
+                for (int z = -radius; z <= radius; z++) {
 
-        for (int x = -radius;
-             x <= radius;
-             x++) {
-
-            for (int y = -DOOR_SEARCH_VERTICAL;
-                 y <= DOOR_SEARCH_VERTICAL;
-                 y++) {
-
-                for (int z = -radius;
-                     z <= radius;
-                     z++) {
-
-                    BlockPos pos =
-                            center.offset(
-                                    x,
-                                    y,
-                                    z
-                            );
+                    BlockPos pos = center.offset(x, y, z);
 
                     /*
                      * ====================================================
                      * 最近敲过的门暂时跳过。
                      * ====================================================
                      */
-                    if (KnockingGhostDoorSystem
-                            .wasRecentlyKnocked(
-                                    ghost.getUUID(),
-                                    pos
-                            )) {
 
+                    if (KnockingGhostDoorSystem.wasRecentlyKnocked(ghost.getUUID(), pos))
                         continue;
-                    }
 
                     /*
                      * ====================================================
@@ -139,17 +118,8 @@ public final class KnockingGhostBehavior {
                                     pos
                             );
 
-                    if (onlyGhostDoor
-                            && !ghostDoor) {
-
+                    if (onlyGhostDoor ^ ghostDoor)
                         continue;
-                    }
-
-                    if (!onlyGhostDoor
-                            && ghostDoor) {
-
-                        continue;
-                    }
 
                     /*
                      * ====================================================
@@ -157,13 +127,8 @@ public final class KnockingGhostBehavior {
                      * ====================================================
                      */
 
-                    if (!KnockingGhostDoorSystem.isDoor(
-                            ghost.level(),
-                            pos
-                    )) {
-
+                    if (!KnockingGhostDoorSystem.isDoor(ghost.level(), pos))
                         continue;
-                    }
 
                     /*
                      * ====================================================
@@ -171,19 +136,11 @@ public final class KnockingGhostBehavior {
                      * ====================================================
                      */
 
-                    double distance =
-                            center.distSqr(
-                                    pos
-                            );
+                    double distance = center.distSqr(pos);
 
-                    if (distance
-                            < bestDistance) {
-
-                        bestDistance =
-                                distance;
-
-                        best =
-                                pos.immutable();
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = pos.immutable();
                     }
                 }
             }
@@ -437,7 +394,7 @@ public final class KnockingGhostBehavior {
                  * =================================================
                  */
 
-                ghost.execute(KnockingGhostModule.KNOCK,new DoorKnockParameters(targetDoor));
+                ghost.execute(KnockingGhostModule.KNOCK, new DoorKnockParameters(targetDoor));
 
                 /*
                  * 当前目标结束。
@@ -476,8 +433,7 @@ public final class KnockingGhostBehavior {
                 return;
             }
 
-            BlockPos bestApproach =
-                    findBestApproachPosition();
+            BlockPos bestApproach = findBestApproachPosition();
 
             /*
              * ====================================================
@@ -526,11 +482,8 @@ public final class KnockingGhostBehavior {
                 return null;
             }
 
-            BlockPos best =
-                    null;
-
-            double bestDistance =
-                    Double.MAX_VALUE;
+            BlockPos best = null;
+            double bestDistance = Double.MAX_VALUE;
 
             /*
              * ====================================================
@@ -538,13 +491,8 @@ public final class KnockingGhostBehavior {
              * ====================================================
              */
 
-            for (Direction direction :
-                    Direction.Plane.HORIZONTAL) {
-
-                BlockPos pos =
-                        targetDoor.relative(
-                                direction
-                        );
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                BlockPos pos = targetDoor.relative(direction);
 
                 /*
                  * =================================================
@@ -596,14 +544,9 @@ public final class KnockingGhostBehavior {
                                 pos.getZ() + 0.5D
                         );
 
-                if (distance
-                        < bestDistance) {
-
-                    bestDistance =
-                            distance;
-
-                    best =
-                            pos;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = pos;
                 }
             }
 

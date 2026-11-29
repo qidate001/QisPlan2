@@ -58,7 +58,7 @@ public interface GhostActor {
     /** 设置行动速度。 */
     void setDeltaMovement(Vec3 movement);
     /** 执行位置移动。 */
-    void teleportTo(double x,double y,double z);
+    void teleportTo(double x, double y, double z);
     /** 查询目标是否允许被感知。 */
     boolean canDetectPlayer(Player player);
     /** 查询目标是否允许被攻击。 */
@@ -66,17 +66,17 @@ public interface GhostActor {
     /** 读取目标优先级。 */
     int getPlayerTargetPriority(Player player);
     /** 查询环境效果提供的优先目标。 */
-    LivingEntity preferredTarget(double range,Predicate<LivingEntity> predicate);
+    LivingEntity preferredTarget(double range, Predicate<LivingEntity> predicate);
     /** 读取绑定模块的专属数据副本。 */
     CompoundTag getModuleCustomData(ResourceLocation id);
     /** 写回绑定模块的数据，不能探查其他模块。 */
-    void setModuleCustomData(ResourceLocation id,CompoundTag data);
+    void setModuleCustomData(ResourceLocation id, CompoundTag data);
     /** 检查绑定实例是否仍存在。 */
     boolean hasGhostModule(ResourceLocation id);
     /** 修改绑定模块的强度。 */
-    void setIntensity(ResourceLocation id,double intensity);
+    void setIntensity(ResourceLocation id, double intensity);
     /** 经统一能力执行器提交自主行为请求。 */
-    void execute(ResourceLocation ability,GhostAbilityParameters parameters);
+    void execute(ResourceLocation ability, GhostAbilityParameters parameters);
     /** 发布目标已处于附近的语义事实。 */
     void nearby(LivingEntity target);
     /** 查询移动候选位置的碰撞，适配器负责排除来源自身。 */
@@ -90,17 +90,17 @@ public interface GhostActor {
     /** 当前模块强度，只读自身实例。 */
     double intensity();
     /** 几何便利方法由坐标事实派生，不要求实体宿主。 */
-    default BlockPos blockPosition(){return BlockPos.containing(position());}
+    default BlockPos blockPosition() { return BlockPos.containing(position()); }
     /** 读取空间横坐标。 */
-    default double getX(){return position().x;}
+    default double getX() { return position().x; }
     /** 读取空间高度。 */
-    default double getY(){return position().y;}
+    default double getY() { return position().y; }
     /** 读取空间纵坐标。 */
-    default double getZ(){return position().z;}
+    default double getZ() { return position().z; }
     /** 计算与目标的距离平方。 */
-    default double distanceToSqr(Entity target){return position().distanceToSqr(target.position());}
+    default double distanceToSqr(Entity target) { return position().distanceToSqr(target.position()); }
     /** 计算与目标的距离平方。 */
-    default double distanceToSqr(Vec3 target){return position().distanceToSqr(target);}
+    default double distanceToSqr(Vec3 target) { return position().distanceToSqr(target); }
     /** 计算与目标的距离平方。 */
-    default double distanceToSqr(double x,double y,double z){return position().distanceToSqr(x,y,z);}
+    default double distanceToSqr(double x, double y, double z) { return position().distanceToSqr(x, y, z); }
 }

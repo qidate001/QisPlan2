@@ -37,26 +37,6 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 限制袭击必须由有效门事件触发，能力负责瞬移和裁决后的袭击。
  */
 public final class ClosingGhostModule implements GhostModule {
-
-    /** 门变化统一进入模块：外部触门者记录标记，自身触门则延续范围袭击能力。 */
-    @Override public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(DoorChangedEvent.class); }
-
-    /** 仅接收已声明订阅的持续能力事实。 */
-    public void onAbilityEvent(GhostModuleContext context, GhostEvent event) {
-        if (!(event instanceof DoorChangedEvent door) || !isCloseEvent(event) || !isValidDoorEvent(door)) return;
-        DoorGhostMemory.observe(context,door,false);
-        var world=context.world();
-        if (!world.present() || !world.isOrigin(door.source())) return;
-        int count=0;
-        for (var target:world.livingEntities(new AABB(-30,-30,-30,30,30,30))) {
-            if (!world.present()) break;
-            if (!world.validTarget(target) || target.position().distanceToSqr(Vec3.atCenterOf(door.doorPos()))>900) continue;
-            count++;
-            context.continueAbility(ABILITY_ID,door,new GhostTargetParameters(target));
-        }
-        if (world.present() && !context.getData().deadlocked()) context.addRevival((10+count*2)*getMaxRevival()/100);
-    }
-
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "closing_ghost");
     public static final double INITIAL_INTENSITY = 5.0D;
     private static final double TRIGGER_RADIUS = 100.0D;
@@ -97,6 +77,9 @@ public final class ClosingGhostModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() { return ABILITIES; }
 
+    /** 门变化统一进入模块：外部触门者记录标记，自身触门则延续范围袭击能力。 */
+    @Override public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(DoorChangedEvent.class); }
+
     /** 只接受门从打开变为关闭的事件，避免其他方块变化触发关门鬼规则。 */
     private static boolean isCloseEvent(GhostEvent event) {
         return event instanceof DoorChangedEvent doorEvent && !doorEvent.opening();
@@ -110,6 +93,22 @@ public final class ClosingGhostModule implements GhostModule {
         return event.source().isAlive() && event.source().level() instanceof ServerLevel
                 && event.doorState().getBlock() instanceof DoorBlock
                 && event.doorState().hasProperty(DoorBlock.FACING);
+    }
+
+    /** 仅接收已声明订阅的持续能力事实。 */
+    public void onAbilityEvent(GhostModuleContext context, GhostEvent event) {
+        if (!(event instanceof DoorChangedEvent door) || !isCloseEvent(event) || !isValidDoorEvent(door)) return;
+        DoorGhostMemory.observe(context, door, false);
+        var world = context.world();
+        if (!world.present() || !world.isOrigin(door.source())) return;
+        int count = 0;
+        for (var target : world.livingEntities(new AABB(-30,-30,-30,30,30,30))) {
+            if (!world.present()) break;
+            if (!world.validTarget(target) || target.position().distanceToSqr(Vec3.atCenterOf(door.doorPos())) > 900) continue;
+            count++;
+            context.continueAbility(ABILITY_ID, door, new GhostTargetParameters(target));
+        }
+        if (world.present() && !context.getData().deadlocked()) context.addRevival((10 + count * 2) * getMaxRevival() / 100);
     }
 
     /** 检查环境是否有效、与门同维度，且处于门事件的触发范围内。 */
