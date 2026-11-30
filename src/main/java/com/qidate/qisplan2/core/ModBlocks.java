@@ -24,7 +24,7 @@ import static com.qidate.qisplan2.core.ModRegistries.*;
 public class ModBlocks {
 
     public static final DeferredBlock<GhostPorcelainBlock> GHOST_PORCELAIN =
-            BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT)));
+            BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT).pushReaction(PushReaction.BLOCK)));
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<GhostPorcelainBlockEntity>> GHOST_PORCELAIN_BLOCK_ENTITY =
             BLOCK_ENTITY_TYPES.register("ghost_porcelain",()->BlockEntityType.Builder.of(GhostPorcelainBlockEntity::new,GHOST_PORCELAIN.get()).build(null));
     public static final DeferredItem<GhostPorcelainItem> GHOST_PORCELAIN_ITEM =

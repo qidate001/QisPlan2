@@ -114,3 +114,10 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 受控关系由 `controlsIntrinsicModules()` 声明，并非检查宿主是不是玩家。复苏达到上限由 `GhostModuleRuntime` 统一判断，再调用 `onControlLost(module)`；宿主落实其物理释放结果。模块不自行决定玩家死亡、实体删除或物品掉落。
 
 `GhostModuleOperations` 提供跨宿主沉睡和复苏缓冲操作。缓冲存于 `customData.revivalReserve`（0..100 百分比），`GhostModuleContext.addRevival` 统一抵扣。旧 `qisplan2:player.shallowStun` 随模块数据读取迁移，不丢失其他独有字段，也不意味着新增一种死机状态。
+
+
+## 多部分方块宿主的数据定位
+
+多格宿主由方块实现 GhostBlockDataLocator，使用 ghostDataPosition 声明真实数据位置；无效结构返回 null。鬼瓷和墓碑的上半部指向匹配的下半部。模块无需识别上下半部。
+
+调用方统一使用 GhostBlockHosts.dataPosition、blockEntity 或 find 查询实际位置、方块实体或模块宿主。入口支持间接定位，拒绝循环、无效结构和未加载区块，不主动加载区块。交互、命令、驾驭与刻字均应走此入口；只有数据部分保存与运行模块。

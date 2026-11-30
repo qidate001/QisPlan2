@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.process;
 
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.process.GhostProcess;
 import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -166,7 +167,7 @@ public final class GhostInscriptionSystem {
                         GhostForm.TEXT,1,task.inscription()));
                 if(process.blocked()){
                     task.blockedUntil=server.overworld().getGameTime()+20;
-                    if(inscriber.level().getBlockEntity(task.pos()) instanceof GhostTextSurface surface)
+                    if(GhostBlockHosts.blockEntity(inscriber.level(),task.pos()) instanceof GhostTextSurface surface)
                         surface.text(process.text());
                 }
             }
@@ -264,10 +265,7 @@ public final class GhostInscriptionSystem {
             InscriptionTask task
     ) {
 
-        if (!(inscriber.level()
-                .getBlockEntity(
-                        task.pos()
-                )
+        if (!(GhostBlockHosts.blockEntity(inscriber.level(), task.pos())
                 instanceof GhostTextSurface blockEntity)) {
 
             return;

@@ -1,20 +1,28 @@
 {
   "variants": {
-    "facing=north": {
-      "model": "qisplan2:block/ghost_porcelain",
-      "y": 0
+    "facing=north,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
     },
-    "facing=east": {
-      "model": "qisplan2:block/ghost_porcelain",
-      "y": 90
+    "facing=north,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
     },
-    "facing=south": {
-      "model": "qisplan2:block/ghost_porcelain",
-      "y": 180
+    "facing=south,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
     },
-    "facing=west": {
-      "model": "qisplan2:block/ghost_porcelain",
-      "y": 270
+    "facing=south,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=east,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=east,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=west,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=west,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
     }
   }
 }

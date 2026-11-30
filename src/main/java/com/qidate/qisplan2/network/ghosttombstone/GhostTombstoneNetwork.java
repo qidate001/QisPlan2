@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.network.ghosttombstone;
 
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
 import com.qidate.qisplan2.client.screen.GhostTombstoneScreen;
 import com.qidate.qisplan2.ghost.module.process.GhostInscriptionSystem;
@@ -76,10 +77,7 @@ public final class GhostTombstoneNetwork {
                 return;
             }
 
-            if (!(player.level()
-                    .getBlockEntity(
-                            payload.pos()
-                    )
+            if (!(GhostBlockHosts.blockEntity(player.level(), payload.pos())
                     instanceof GhostTombstoneBlockEntity blockEntity)) {
 
                 return;

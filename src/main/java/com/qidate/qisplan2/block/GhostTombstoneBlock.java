@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.block;
 
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockDataLocator;
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.mojang.serialization.MapCodec;
 import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
@@ -37,7 +39,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class GhostTombstoneBlock
         extends HorizontalDirectionalBlock
-        implements EntityBlock {
+        implements GhostBlockDataLocator, EntityBlock {
 
     /** 墓碑原本没有周期行为；下半部接入通用模块生命周期，以便沉睡能够自然恢复。 */
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
@@ -207,19 +209,12 @@ public class GhostTombstoneBlock
      * 上半部分的 BlockEntity 不单独存数据，
      * 所有刻字统一存放在下半部分。
      */
-    private static BlockPos getDataPos(
-            BlockPos pos,
-            BlockState state
-    ) {
-
-        if (state.getValue(PART)
-                == Part.UPPER) {
-
-            return pos.below();
-        }
-
-        return pos;
+    @Override public BlockPos ghostDataPosition(BlockGetter level,BlockPos pos,BlockState state){
+        if(state.getValue(PART)==Part.LOWER)return pos;
+        var lower=level.getBlockState(pos.below());
+        return lower.is(this)&&lower.getValue(PART)==Part.LOWER&&lower.getValue(FACING)==state.getValue(FACING)?pos.below():null;
     }
+
 
     /**
      * 右键鬼墓碑。
@@ -242,7 +237,8 @@ public class GhostTombstoneBlock
         }
 
         // 上下两部分统一使用下半部分作为模块宿主。
-        BlockPos dataPos = getDataPos(pos, state);
+        BlockPos dataPos = GhostBlockHosts.dataPosition(level,pos);
+        if(dataPos==null)return InteractionResult.PASS;
 
         if (!(level.getBlockEntity(dataPos)
                 instanceof GhostTombstoneBlockEntity blockEntity)) {
@@ -430,10 +426,7 @@ public class GhostTombstoneBlock
              * 都要找到真正保存墓碑数据的下半部分。
              */
             BlockPos dataPos =
-                    getDataPos(
-                            pos,
-                            state
-                    );
+                    GhostBlockHosts.dataPosition(level, pos);
 
             CurseManager.removeBySource(
                     level.getServer(),

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=north,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=south,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=south,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=east,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=east,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=west,half=lower": {
+      "model": "qisplan2:block/ghost_porcelain"
+    },
+    "facing=west,half=upper": {
+      "model": "qisplan2:block/ghost_porcelain"
+    }
+  }
+}

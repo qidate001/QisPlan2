@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.command;
 
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 import com.qidate.qisplan2.ghost.module.GhostModuleOperations;
@@ -1595,7 +1596,7 @@ public final class GhostCommands {
         var module = commandModule(context);
         if (module == null) return 0;
         var pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
-        if (!(source.getLevel().getBlockEntity(pos) instanceof GhostModuleDataModifier host)) {
+        if (!(GhostBlockHosts.blockEntity(source.getLevel(),pos) instanceof GhostModuleDataModifier host)) {
             source.sendFailure(moduleText("block_not_mutable", pos.toShortString())); return 0;
         }
         if (host.hasModule(module.getId())) {
@@ -1618,7 +1619,7 @@ public final class GhostCommands {
         var source = context.getSource();
         var pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
         var id = ResourceLocationArgument.getId(context, "module");
-        if (!(source.getLevel().getBlockEntity(pos) instanceof GhostModuleDataModifier host)) {
+        if (!(GhostBlockHosts.blockEntity(source.getLevel(),pos) instanceof GhostModuleDataModifier host)) {
             source.sendFailure(moduleText("block_not_mutable", pos.toShortString())); return 0;
         }
         if (!host.removeModule(id)) {
@@ -1632,9 +1633,7 @@ public final class GhostCommands {
     private static int moduleBlockInfo(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
         var pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
-        var blockEntity = source.getLevel().getBlockEntity(pos);
-        GhostModuleHost host = blockEntity instanceof GhostModuleHost modules ? modules
-                : source.getLevel().getBlockState(pos).getBlock() instanceof GhostModuleHost modules ? modules : null;
+        GhostModuleHost host = GhostBlockHosts.find(source.getLevel(), pos);
         if (host == null) {
             source.sendFailure(moduleText("block_not_host", pos.toShortString())); return 0;
         }

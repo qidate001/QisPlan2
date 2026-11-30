@@ -1,10 +1,10 @@
 package com.qidate.qisplan2.event;
 
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.DestructionAttemptEvent;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
@@ -21,12 +21,8 @@ public class GhostBlockInteractionHandler {
             return;
         }
 
-        BlockState state = event.getState();
-
         // 优先使用方块实体持有的可变模块实例；无方块实体宿主时使用方块定义。
-        var blockEntity = event.getLevel().getBlockEntity(event.getPos());
-        GhostModuleHost host = blockEntity instanceof GhostModuleHost modules ? modules
-                : state.getBlock() instanceof GhostModuleHost modules ? modules : null;
+        GhostModuleHost host = GhostBlockHosts.find(event.getLevel(), event.getPos());
         if (host == null) return;
 
         DestructionAttemptEvent destructionEvent =

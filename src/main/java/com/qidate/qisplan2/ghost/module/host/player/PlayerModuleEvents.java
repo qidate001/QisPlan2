@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host.player;
+
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostData;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
@@ -68,7 +70,7 @@ public final class PlayerModuleEvents {
     public static void blockInteraction(PlayerInteractEvent.RightClickBlock event) {
         if (event.getHand() != InteractionHand.MAIN_HAND || !event.getItemStack().isEmpty()
                 || !(event.getEntity() instanceof ServerPlayer player) || player.isShiftKeyDown()) return;
-        var block = player.serverLevel().getBlockEntity(event.getPos());
+        var block = GhostBlockHosts.blockEntity(player.serverLevel(), event.getPos());
         if (!(block instanceof GhostModuleDataModifier host)) return;
         var entry = host.getModules().stream().filter(e -> !GhostModuleCombatState.available(e)
                 && !new PlayerGhostModuleHost(player).hasModule(e.id())).findFirst().orElse(null);
