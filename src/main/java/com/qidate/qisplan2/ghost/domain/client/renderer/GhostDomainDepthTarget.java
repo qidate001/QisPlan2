@@ -1,7 +1,6 @@
 package com.qidate.qisplan2.ghost.domain.client.renderer;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.qidate.qisplan2.QisPlan2;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -53,6 +52,9 @@ public final class GhostDomainDepthTarget {
         Minecraft minecraft =
                 Minecraft.getInstance();
 
+        // 深度复制的源、目标格式必须一致；其他模组启用模板后也要重新适配。
+        boolean stencil = minecraft.getMainRenderTarget().isStencilEnabled();
+
         int width =
                 minecraft.getMainRenderTarget().width;
 
@@ -65,7 +67,8 @@ public final class GhostDomainDepthTarget {
          */
         if (TARGET == null
                 || TARGET.width != width
-                || TARGET.height != height) {
+                || TARGET.height != height
+                || TARGET.isStencilEnabled() != stencil) {
 
             if (TARGET != null) {
                 TARGET.destroyBuffers();
@@ -78,7 +81,9 @@ public final class GhostDomainDepthTarget {
                     Minecraft.ON_OSX
             );
 
-            TARGET.enableStencil();
+            if (stencil) {
+                TARGET.enableStencil();
+            }
         }
 
         return TARGET;

@@ -13,8 +13,8 @@ public final class GhostDomainRenderManager {
     /**
      * 渲染当前所有需要显示的鬼域后处理效果。
      *
-     * <p>鬼域后处理统一经过 Stencil Test，
-     * 灵异隔绝空间内的像素不会受到鬼域效果影响。</p>
+     * <p>模块效果通过 Region Identity 裁剪隔绝空间；
+     * 只有明确声明需要模板测试的传统效果才创建和生成 Stencil。</p>
      *
      * <p>当前帧的渲染流程：</p>
      *
@@ -34,14 +34,6 @@ public final class GhostDomainRenderManager {
         if (minecraft.level == null) {
             return;
         }
-
-        /*
-         * 主渲染目标必须启用 Stencil。
-         *
-         * GhostDomainStencil 会使用主渲染目标的
-         * Stencil Buffer 标记灵异隔绝空间。
-         */
-        minecraft.getMainRenderTarget().enableStencil();
 
         /*
          * ========================================================
@@ -65,6 +57,13 @@ public final class GhostDomainRenderManager {
          */
         if (effects.isEmpty()) {
             return;
+        }
+
+        // 仅传统效果需要模板缓冲。模块效果已使用 Region Identity，
+        // 不应为它们强制重建主 FBO；部分移动端 GL 转译层不支持深度模板组合。
+        boolean needsStencil = effects.stream().anyMatch(GhostDomainRenderEffect::useIsolationStencil);
+        if (needsStencil) {
+            minecraft.getMainRenderTarget().enableStencil();
         }
 
         /*
@@ -101,7 +100,9 @@ public final class GhostDomainRenderManager {
          *
          * 因此隔绝空间内不会渲染鬼域效果。
          */
-        GhostDomainStencil.writeIsolationStencil();
+        if (needsStencil) {
+            GhostDomainStencil.writeIsolationStencil();
+        }
 
         /*
          * ========================================================

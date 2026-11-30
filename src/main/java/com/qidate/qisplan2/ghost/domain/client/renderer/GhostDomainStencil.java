@@ -424,6 +424,8 @@ public final class GhostDomainStencil {
          * ========================================================
          */
         GL11.glDisable(GL11.GL_STENCIL_TEST);
+        // Region Pass 可以独立运行，不依赖 Stencil Pass 恢复颜色写入。
+        RenderSystem.colorMask(true, true, true, true);
 
         /*
          * ========================================================
@@ -555,26 +557,9 @@ public final class GhostDomainStencil {
                 mainTarget.height
         );
 
-        /*
-         * ========================================================
-         * 恢复后续 GhostDomain Effect 所需的 Stencil 状态。
-         * ========================================================
-         */
-        GL11.glEnable(GL11.GL_STENCIL_TEST);
-
-        RenderSystem.stencilFunc(
-                GL11.GL_EQUAL,
-                0,
-                0xFF
-        );
-
-        RenderSystem.stencilMask(0x00);
-
-        RenderSystem.stencilOp(
-                GL11.GL_KEEP,
-                GL11.GL_KEEP,
-                GL11.GL_KEEP
-        );
+        // 不假定前面执行过模板 Pass，也不在这里开启模板测试。
+        // 每个效果开始前由管理器按其声明选择测试状态。
+        disableForEffect();
     }
 
     /**
