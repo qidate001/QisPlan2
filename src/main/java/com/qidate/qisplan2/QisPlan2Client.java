@@ -29,7 +29,11 @@ import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -41,8 +45,11 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 
-@Mod(value = QisPlan2.MODID, dist = Dist.CLIENT)
+import static com.qidate.qisplan2.QisPlan2.MODID;
+
+@Mod(value = MODID, dist = Dist.CLIENT)
 public class QisPlan2Client {
 
     public QisPlan2Client(
@@ -60,77 +67,70 @@ public class QisPlan2Client {
                         )
         );
 
+        // 注册 老材质 材质包
+        modEventBus.addListener(QisPlan2Client::addPackFinders);
+
         // 注册 必死诅咒之剑 HUD
-        modEventBus.addListener(
-                DeathCurseHudOverlay::registerDeathCurseLayer
-        );
+        modEventBus.addListener(DeathCurseHudOverlay::registerDeathCurseLayer);
 
         // 注册 GUI
-        modEventBus.addListener(
-                QisPlan2Client::registerMenuScreens
-        );
+        modEventBus.addListener(QisPlan2Client::registerMenuScreens);
 
         // 注册 Layer
-        modEventBus.addListener(
-                QisPlan2Client::registerLayerDefinitions
-        );
+        modEventBus.addListener(QisPlan2Client::registerLayerDefinitions);
 
         // 注册 Renderer
-        modEventBus.addListener(
-                QisPlan2Client::registerEntityRenderers
-        );
+        modEventBus.addListener(QisPlan2Client::registerEntityRenderers);
 
         // 鬼湖水
-        modEventBus.addListener(
-                QisPlan2Client::registerFluidClientExtensions
-        );
+        modEventBus.addListener(QisPlan2Client::registerFluidClientExtensions);
 
         // 鬼雨伞
-        modEventBus.register(
-                GhostUmbrellaClient.class
-        );
+        modEventBus.register(GhostUmbrellaClient.class);
 
         // 鬼黑雨
-        modEventBus.addListener(
-                QisPlan2Client::registerParticleProviders
-        );
+        modEventBus.addListener(QisPlan2Client::registerParticleProviders);
 
         // 注册客户端效果实现，不注册具体鬼域；模块通过效果列表选择这些实现。
         GhostDomainClientEffects.register(GhostDomainShaderEffect.class, new StandardDomainShaderAdapter());
         GhostDomainClientEffects.register(GhostRainEffect.class, GhostRainClient::install);
 
         // 注册按键
-        modEventBus.addListener(
-                ClientKeyHandler::registerKeyMappings
-        );
+        modEventBus.addListener(ClientKeyHandler::registerKeyMappings);
 
         // 按键按键监听
-        NeoForge.EVENT_BUS.addListener(
-                ClientKeyHandler::clientTick
-        );
+        NeoForge.EVENT_BUS.addListener(ClientKeyHandler::clientTick);
 
         // 鬼域客户端平滑移动
-        NeoForge.EVENT_BUS.addListener(
-                ClientGhostDomainManager::tick
-        );
+        NeoForge.EVENT_BUS.addListener(ClientGhostDomainManager::tick);
 
         // 鬼域客户端退出清理
-        NeoForge.EVENT_BUS.register(
-                ClientGhostDomainEvents.class
-        );
+        NeoForge.EVENT_BUS.register(ClientGhostDomainEvents.class);
 
         // 区块加载 灵异隔离 GPU 数据重载
-        NeoForge.EVENT_BUS.register(
-                ClientGhostIsolationChunkHandler.class
-        );
+        NeoForge.EVENT_BUS.register(ClientGhostIsolationChunkHandler.class);
         NeoForge.EVENT_BUS.register(ClientGhostIsolationEvents.class);
-
-        // 注册客户端诅咒
 
         // 鬼域效果注册
         GhostDomainClientEffects.installModules();
 
 
+    }
+
+    private static void addPackFinders(AddPackFindersEvent event) {
+        // 只注册客户端资源包（resource pack），而非数据包（data pack）
+        if (event.getPackType() != PackType.CLIENT_RESOURCES) {
+            return;
+        }
+
+        event.addPackFinders(
+                ResourceLocation.fromNamespaceAndPath(MODID, "resourcepacks/qisplan2_old_assets"), // 指向 resourcepacks 文件夹内的路径
+                PackType.CLIENT_RESOURCES,
+                Component.literal("齐计划2 老材质替换包"), // 在资源包列表中显示的名称
+                PackSource.BUILT_IN,                         // 标记为内置包
+                false,                                       // false = 默认禁用，玩家可自行启用
+                Pack.Position.TOP                            // 加载优先级，TOP 表示覆盖在默认模组资源之上
+        );
     }
 
     private static void registerParticleProviders(
@@ -167,13 +167,13 @@ public class QisPlan2Client {
 
                     private static final ResourceLocation STILL =
                             ResourceLocation.fromNamespaceAndPath(
-                                    QisPlan2.MODID,
+                                    MODID,
                                     "block/ghost_lake_water_still"
                             );
 
                     private static final ResourceLocation FLOWING =
                             ResourceLocation.fromNamespaceAndPath(
-                                    QisPlan2.MODID,
+                                    MODID,
                                     "block/ghost_lake_water_flowing"
                             );
 
@@ -207,13 +207,13 @@ public class QisPlan2Client {
 
                     private static final ResourceLocation STILL =
                             ResourceLocation.fromNamespaceAndPath(
-                                    QisPlan2.MODID,
+                                    MODID,
                                     "block/ghost_blood_still"
                             );
 
                     private static final ResourceLocation FLOWING =
                             ResourceLocation.fromNamespaceAndPath(
-                                    QisPlan2.MODID,
+                                    MODID,
                                     "block/ghost_blood_flowing"
                             );
 

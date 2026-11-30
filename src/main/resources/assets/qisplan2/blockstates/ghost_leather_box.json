@@ -1,19 +1,19 @@
 {
   "variants": {
     "facing=north": {
-      "model": "qisplan2:block/ghost_leather_box",
-      "y": 90
+      "model": "qisplan2:block/ghost_leather_box"
     },
     "facing=east": {
       "model": "qisplan2:block/ghost_leather_box",
-      "y": 180
+      "y": 90
     },
     "facing=south": {
       "model": "qisplan2:block/ghost_leather_box",
-      "y": 270
+      "y": 180
     },
     "facing=west": {
-      "model": "qisplan2:block/ghost_leather_box"
+      "model": "qisplan2:block/ghost_leather_box",
+      "y": 270
     }
   }
 }

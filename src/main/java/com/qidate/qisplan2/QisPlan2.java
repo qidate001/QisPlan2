@@ -47,74 +47,43 @@ public class QisPlan2 {
         ModRegistries.initAll();
 
         // 实体属性注册
-        modEventBus.addListener(
-                ModEntityAttributes::register
-        );
+        modEventBus.addListener(ModEntityAttributes::register);
 
         // 注册 Shaders
-        modEventBus.addListener(
-                QisPlan2::registerShaders
-        );
+        modEventBus.addListener(QisPlan2::registerShaders);
 
         // 厉鬼模块交互转译
-        NeoForge.EVENT_BUS.register(
-                GhostModuleInteractionHandler.class
-        );
+        NeoForge.EVENT_BUS.register(GhostModuleInteractionHandler.class);
 
         // 方块破坏事件
-        NeoForge.EVENT_BUS.register(
-                GhostBlockInteractionHandler.class
-        );
+        NeoForge.EVENT_BUS.register(GhostBlockInteractionHandler.class);
 
         // 厉鬼看见事件
-        NeoForge.EVENT_BUS.register(
-                GhostPerceptionHandler.class
-        );
+        NeoForge.EVENT_BUS.register(GhostPerceptionHandler.class);
 
         // 鬼域实体追踪事件
-        NeoForge.EVENT_BUS.register(
-                GhostDomainEntityEvents.class
-        );
-
-        // 灵异伤害类型注册
-
+        NeoForge.EVENT_BUS.register(GhostDomainEntityEvents.class);
 
         // 普通伤害处理
-        NeoForge.EVENT_BUS.register(
-                GhostLayerCombatHandler.class
-        );
+        NeoForge.EVENT_BUS.register(GhostLayerCombatHandler.class);
 
         // 鬼域同步
-        NeoForge.EVENT_BUS.register(
-                GhostDomainPlayerSync.class
-        );
+        NeoForge.EVENT_BUS.register(GhostDomainPlayerSync.class);
 
         // 灵异隔绝玩家同步
-        NeoForge.EVENT_BUS.register(
-                GhostIsolationPlayerSync.class
-        );
+        NeoForge.EVENT_BUS.register(GhostIsolationPlayerSync.class);
 
         // 鬼域监听玩家退出
-        NeoForge.EVENT_BUS.register(
-                GhostDomainPlayerLogout.class
-        );
+        NeoForge.EVENT_BUS.register(GhostDomainPlayerLogout.class);
 
         // 鬼域互动隔离
-        NeoForge.EVENT_BUS.register(
-                GhostLayerInteractionHandler.class
-        );
+        NeoForge.EVENT_BUS.register(GhostLayerInteractionHandler.class);
 
         // 灵异声音管理器
-        NeoForge.EVENT_BUS.register(
-                GhostSoundManager.class
-        );
-
-        // 诅咒注册表注册
-
+        NeoForge.EVENT_BUS.register(GhostSoundManager.class);
 
         // 厉鬼模块注册
         GhostModuleRegistry.bootstrap();
-
     }
 
     private static void registerShaders(

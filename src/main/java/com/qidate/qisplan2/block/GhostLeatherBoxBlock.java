@@ -24,6 +24,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -34,6 +35,8 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.List;
 
@@ -44,24 +47,27 @@ public class GhostLeatherBoxBlock
             BlockStateProperties.HORIZONTAL_FACING;
 
     public static final MapCodec<GhostLeatherBoxBlock> CODEC =
-            simpleCodec(
-                    GhostLeatherBoxBlock::new
-            );
+            simpleCodec(GhostLeatherBoxBlock::new);
+
+    /**
+     * 南北朝向（深度沿 Z 轴）
+     * 主体：X[0,16] Y[0,10] Z[3,13]
+     */
+    private static final VoxelShape SHAPE_NS =
+            Block.box(0.0D, 0.0D, 3.0D, 16.0D, 10.0D, 13.0D);
+
+    /**
+     * 东西朝向（深度沿 X 轴）
+     * 旋转 90° 后：X[3,13] Y[0,10] Z[0,16]
+     */
+    private static final VoxelShape SHAPE_EW =
+            Block.box(3.0D, 0.0D, 0.0D, 13.0D, 10.0D, 16.0D);
 
     public GhostLeatherBoxBlock(
             Properties properties
     ) {
-        super(
-                properties
-                        .sound(SoundType.WOOD)
-        );
-
-        registerDefaultState(
-                stateDefinition.any().setValue(
-                        FACING,
-                        Direction.NORTH
-                )
-        );
+        super(properties.sound(SoundType.WOOD));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -70,39 +76,29 @@ public class GhostLeatherBoxBlock
     }
 
     @Override
-    protected InteractionResult useWithoutItem(
-            BlockState state,
-            Level level,
-            BlockPos pos,
-            Player player,
-            BlockHitResult hit
-    ) {
-
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         /*
          * 客户端只响应交互。
          */
-        if (level.isClientSide()) {
+        if (level.isClientSide())
             return InteractionResult.SUCCESS;
-        }
 
         /*
          * 必须是服务器玩家。
          */
-        if (!(player instanceof ServerPlayer serverPlayer)) {
+        if (!(player instanceof ServerPlayer serverPlayer))
             return InteractionResult.PASS;
-        }
+
 
         /*
          * 获取箱子的 BlockEntity。
          */
-        if (!(level.getBlockEntity(pos)
-                instanceof GhostLeatherBoxBlockEntity box)) {
+        if (!(level.getBlockEntity(pos) instanceof GhostLeatherBoxBlockEntity box))
 
             return InteractionResult.PASS;
-        }
 
-        MinecraftServer server =
-                serverPlayer.server;
+
+        MinecraftServer server = serverPlayer.server;
 
         /*
          * ========================================================
@@ -113,17 +109,11 @@ public class GhostLeatherBoxBlock
          */
         if (!box.hasRegion()) {
 
-            PartitionSpaceSavedData data =
-                    PartitionSpaceSavedData.get(
-                            server
-                    );
+            PartitionSpaceSavedData data = PartitionSpaceSavedData.get(server);
 
-            long regionId =
-                    data.allocateRegion();
+            long regionId = data.allocateRegion();
 
-            box.setRegionId(
-                    regionId
-            );
+            box.setRegionId(regionId);
 
             QisPlan2.LOGGER.info(
                     "[QisPlan2] 鬼皮箱首次分配区域：regionId={}",
@@ -155,11 +145,7 @@ public class GhostLeatherBoxBlock
                 box.getRegionId();
 
         PartitionRoomPos initialRoom =
-                new PartitionRoomPos(
-                        0,
-                        0,
-                        0
-                );
+                new PartitionRoomPos(0, 0, 0);
 
         BlockPos roomCenter =
                 PartitionSpaceManager.getRoomCenter(
@@ -167,14 +153,9 @@ public class GhostLeatherBoxBlock
                         initialRoom
                 );
 
-        double x =
-                roomCenter.getX() + 0.5D;
-
-        double y =
-                roomCenter.getY();
-
-        double z =
-                roomCenter.getZ() + 0.5D;
+        double x = roomCenter.getX() + 0.5D;
+        double y = roomCenter.getY();
+        double z = roomCenter.getZ() + 0.5D;
 
         /*
          * ========================================================
@@ -206,20 +187,14 @@ public class GhostLeatherBoxBlock
         DimensionTransition transition =
                 new DimensionTransition(
                         partitionLevel,
-                        new Vec3(
-                                x,
-                                y,
-                                z
-                        ),
+                        new Vec3(x, y, z),
                         serverPlayer.getDeltaMovement(),
                         serverPlayer.getYRot(),
                         serverPlayer.getXRot(),
                         DimensionTransition.DO_NOTHING
                 );
 
-        serverPlayer.changeDimension(
-                transition
-        );
+        serverPlayer.changeDimension(transition);
 
         return InteractionResult.CONSUME;
     }
@@ -229,18 +204,30 @@ public class GhostLeatherBoxBlock
             BlockPos pos,
             BlockState state
     ) {
+        return new GhostLeatherBoxBlockEntity(pos, state);
+    }
 
-        return new GhostLeatherBoxBlockEntity(
-                pos,
-                state
-        );
+    /**
+     * 根据朝向返回对应碰撞箱。
+     */
+    @Override
+    protected VoxelShape getShape(
+            BlockState state,
+            BlockGetter level,
+            BlockPos pos,
+            CollisionContext context
+    ) {
+        Direction facing = state.getValue(FACING);
+
+        if (facing == Direction.EAST || facing == Direction.WEST) {
+            return SHAPE_EW;
+        }
+
+        return SHAPE_NS;
     }
 
     @Override
-    protected RenderShape getRenderShape(
-            BlockState state
-    ) {
-
+    protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
@@ -252,7 +239,6 @@ public class GhostLeatherBoxBlock
             LivingEntity placer,
             ItemStack stack
     ) {
-
         super.setPlacedBy(
                 level,
                 pos,
@@ -261,17 +247,12 @@ public class GhostLeatherBoxBlock
                 stack
         );
 
-        if (level.isClientSide()) {
+        if (level.isClientSide())
             return;
-        }
 
-        if (level.getBlockEntity(pos)
-                instanceof GhostLeatherBoxBlockEntity box) {
+        if (level.getBlockEntity(pos) instanceof GhostLeatherBoxBlockEntity box)
+            box.loadRegionFromItem(stack);
 
-            box.loadRegionFromItem(
-                    stack
-            );
-        }
     }
 
     @Override
@@ -294,10 +275,7 @@ public class GhostLeatherBoxBlock
          * ========================================================
          */
 
-        ItemStack drop =
-                new ItemStack(
-                        ModBlocks.GHOST_LEATHER_BOX_ITEM.get()
-                );
+        ItemStack drop = new ItemStack(ModBlocks.GHOST_LEATHER_BOX_ITEM.get());
 
         /*
          * ========================================================
@@ -305,9 +283,7 @@ public class GhostLeatherBoxBlock
          * ========================================================
          */
 
-        if (blockEntity
-                instanceof GhostLeatherBoxBlockEntity box) {
-
+        if (blockEntity instanceof GhostLeatherBoxBlockEntity box) {
             box.saveRegionToItem(
                     drop
             );
@@ -324,12 +300,6 @@ public class GhostLeatherBoxBlock
                 pos,
                 drop
         );
-
-        /*
-         * 不调用 super.playerDestroy()
-         *
-         * 防止原版再生成一次普通鬼皮箱掉落。
-         */
     }
 
     @Override
@@ -339,21 +309,10 @@ public class GhostLeatherBoxBlock
             List<Component> tooltip,
             TooltipFlag flag
     ) {
+        Long regionId = stack.get(ModDataComponents.GHOST_LEATHER_BOX_REGION_ID);
 
-        Long regionId =
-                stack.get(
-                        ModDataComponents.GHOST_LEATHER_BOX_REGION_ID
-                );
-
-        if (regionId != null) {
-
-            tooltip.add(
-                    Component.literal(
-                            "区域 ID："
-                                    + regionId
-                    )
-            );
-        }
+        if (regionId != null)
+            tooltip.add(Component.literal("区域 ID：" + regionId));
 
         super.appendHoverText(
                 stack,
@@ -367,15 +326,8 @@ public class GhostLeatherBoxBlock
      * 放置时根据玩家方向决定鬼皮箱朝向。
      */
     @Override
-    public BlockState getStateForPlacement(
-            BlockPlaceContext context
-    ) {
-
-        return defaultBlockState().setValue(
-                FACING,
-                context.getHorizontalDirection()
-                        .getOpposite()
-        );
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     /**
@@ -386,15 +338,7 @@ public class GhostLeatherBoxBlock
             BlockState state,
             Rotation rotation
     ) {
-
-        return state.setValue(
-                FACING,
-                rotation.rotate(
-                        state.getValue(
-                                FACING
-                        )
-                )
-        );
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
     /**
@@ -405,29 +349,14 @@ public class GhostLeatherBoxBlock
             BlockState state,
             Mirror mirror
     ) {
-
-        return state.rotate(
-                mirror.getRotation(
-                        state.getValue(
-                                FACING
-                        )
-                )
-        );
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     /**
      * 注册 FACING 属性。
      */
     @Override
-    protected void createBlockStateDefinition(
-            StateDefinition.Builder<
-                    Block,
-                    BlockState
-                    > builder
-    ) {
-
-        builder.add(
-                FACING
-        );
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
     }
 }

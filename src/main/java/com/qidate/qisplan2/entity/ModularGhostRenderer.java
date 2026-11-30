@@ -15,7 +15,7 @@ public class ModularGhostRenderer
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(
                     "qisplan2",
-                    "textures/entity/invisible_ghost.png"
+                    "textures/entity/modular_ghost.png"
             );
 
     public ModularGhostRenderer(

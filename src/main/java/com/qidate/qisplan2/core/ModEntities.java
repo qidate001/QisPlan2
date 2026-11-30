@@ -67,10 +67,7 @@ public class ModEntities {
                     .build(ResourceLocation.fromNamespaceAndPath(MODID,"knocking_ghost").toString()));
 
     // 鬼画
-    public static final DeferredHolder<
-            EntityType<?>,
-            EntityType<GhostPaintingEntity>
-            > GHOST_PAINTING =
+    public static final DeferredHolder<EntityType<?>, EntityType<GhostPaintingEntity>> GHOST_PAINTING =
             ENTITY_TYPES.register(
                     "ghost_painting",
                     () -> EntityType.Builder.<GhostPaintingEntity>of(
