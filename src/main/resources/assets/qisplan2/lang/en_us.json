@@ -50,6 +50,7 @@
   "block.qisplan2.ghost_door_plate": "§4Ghost Door Plate",
   "block.qisplan2.ghost_grass": "§4Ghost Grass",
   "block.qisplan2.ghost_piano": "§4Ghost Piano",
+  "block.qisplan2.ghost_porcelain": "Ghost Porcelain",
   "block.qisplan2.ghost_leather_box": "§4Ghost Leather Box",
   "block.qisplan2.ghost_leather_wall": "§4Ghost Leather Wall",
   "block.qisplan2.ghost_lake_water": "§4Ghost Lake Water",
@@ -121,6 +122,7 @@
   "module.qisplan2.death_curse_sword": "Death Curse Sword",
   "module.qisplan2.coffin_nail": "Coffin Nail",
   "module.qisplan2.ghost_umbrella": "Ghost Umbrella",
+  "module.qisplan2.ghost_porcelain": "Ghost Porcelain",
 
   "curse.qisplan2.ghost_divination": "Life Sign",
   "curse.qisplan2.ghost_tombstone": "Ghost Tombstone",
@@ -286,6 +288,11 @@
   "command.qisplan2.module.conflict.level.basic": "§eBasic§r",
   "command.qisplan2.module.conflict.level.high": "§6High§r",
   "command.qisplan2.module.conflict.level.complete": "§cComplete§r",
+  "command.qisplan2.module.existence": "  §7Existence: §b%s§7; power: §e%s§7.",
+  "command.qisplan2.module.existence.source": "Source ghost",
+  "command.qisplan2.module.existence.finite": "Finite ghost",
+  "command.qisplan2.module.existence.unlimited": "Unlimited",
+  "command.qisplan2.module.existence.immutable": "Immutable (no consumption)",
 
   "screen.qisplan2.ghost_book": "§4Ghost Book",
 
@@ -405,6 +412,7 @@
   "ability.qisplan2.ghost_book.read": "Read Ghost Book",
   "ability.qisplan2.death_curse_sword.curse": "Inflict Death Curse",
   "ability.qisplan2.coffin_nail.embed": "Embed",
+  "ability.qisplan2.ghost_porcelain.certify": "Certify",
 
   "ability.qisplan2.ghost_eye.toggle_eye": "Toggle an eye",
   "ability.qisplan2.ghost_mist.config.domain_up": "Domain +",
@@ -479,13 +487,5 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
-  "block.qisplan2.ghost_porcelain": "Ghost Porcelain",
-  "module.qisplan2.ghost_porcelain": "Ghost Porcelain",
-  "ability.qisplan2.ghost_porcelain.certify": "Certify",
-  "command.qisplan2.module.existence": "  §7Existence: §b%s§7; power: §e%s§7.",
-  "command.qisplan2.module.existence.source": "Source ghost",
-  "command.qisplan2.module.existence.finite": "Finite ghost",
-  "command.qisplan2.module.existence.unlimited": "Unlimited",
-  "command.qisplan2.module.existence.immutable": "Immutable (no consumption)"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
 }

@@ -50,6 +50,7 @@
   "block.qisplan2.ghost_door_plate": "§4鬼门牌",
   "block.qisplan2.ghost_grass": "§4鬼草丛",
   "block.qisplan2.ghost_piano": "§4鬼钢琴",
+  "block.qisplan2.ghost_porcelain": "§4鬼瓷",
   "block.qisplan2.ghost_leather_box": "§4鬼皮箱",
   "block.qisplan2.ghost_leather_wall": "§4鬼皮墙",
   "block.qisplan2.ghost_lake_water": "§4鬼湖水",
@@ -119,6 +120,7 @@
   "module.qisplan2.death_curse_sword": "必死诅咒之剑",
   "module.qisplan2.coffin_nail": "棺材钉",
   "module.qisplan2.ghost_umbrella": "鬼雨伞",
+  "module.qisplan2.ghost_porcelain": "鬼瓷",
 
   "curse.qisplan2.ghost_divination": "生签诅咒",
   "curse.qisplan2.ghost_divination_revival": "鬼签诅咒",
@@ -285,6 +287,11 @@
   "command.qisplan2.module.conflict.level.basic": "§e基础压制§r",
   "command.qisplan2.module.conflict.level.high": "§6高度压制§r",
   "command.qisplan2.module.conflict.level.complete": "§c完全压制§r",
+  "command.qisplan2.module.existence": "  §7存在：§b%s§7；灵异力量：§e%s§7。",
+  "command.qisplan2.module.existence.source": "源头厉鬼",
+  "command.qisplan2.module.existence.finite": "非源头厉鬼",
+  "command.qisplan2.module.existence.unlimited": "无限",
+  "command.qisplan2.module.existence.immutable": "静态不可变（不消耗）",
 
   "screen.qisplan2.ghost_book": "§4鬼书",
 
@@ -405,6 +412,7 @@
   "ability.qisplan2.death_curse_sword.curse": "施加必死诅咒",
   "ability.qisplan2.ghost_umbrella.domain": "开关鬼雨伞鬼域",
   "ability.qisplan2.coffin_nail.embed": "钉入",
+  "ability.qisplan2.ghost_porcelain.certify": "认证",
 
   "ability.qisplan2.ghost_eye.toggle_eye": "切换鬼眼",
   "ability.qisplan2.ghost_mist.config.domain_up": "总＋",
@@ -478,13 +486,5 @@
   "screen.qisplan2.domain.eye_7": "第 7 只鬼眼",
   "screen.qisplan2.domain.eye_8": "第 8 只鬼眼",
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
-  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
-  "block.qisplan2.ghost_porcelain": "鬼瓷",
-  "module.qisplan2.ghost_porcelain": "鬼瓷",
-  "ability.qisplan2.ghost_porcelain.certify": "认证",
-  "command.qisplan2.module.existence": "  §7存在：§b%s§7；灵异力量：§e%s§7。",
-  "command.qisplan2.module.existence.source": "源头厉鬼",
-  "command.qisplan2.module.existence.finite": "非源头厉鬼",
-  "command.qisplan2.module.existence.unlimited": "无限",
-  "command.qisplan2.module.existence.immutable": "静态不可变（不消耗）"
+  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼"
 }
