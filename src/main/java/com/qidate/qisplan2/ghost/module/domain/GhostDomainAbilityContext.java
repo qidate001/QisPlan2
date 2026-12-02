@@ -13,4 +13,9 @@ import java.util.UUID;
 public record GhostDomainAbilityContext(UUID domain, LivingEntity target, int grade,
         double strength, GhostEvent event, GhostWorldAccess world,
         GhostComponentState ruleState)
-        implements GhostComponentContext {}
+        implements GhostComponentContext {
+    /** 鬼域能力和本体能力共用来源身体的占用。 */
+    @Override public Object actionOwner(){return world==null?domain:world.actionOwner();}
+    @Override public Object actionScope(){return world==null?domain:world.actionScope();}
+    @Override public boolean actionAvailable(){return world==null||(world.present()&&world.domain().exists());}
+}

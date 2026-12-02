@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.curse.*;
 import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleRevivalCurse.Source;
 import com.qidate.qisplan2.ghost.module.component.*;
@@ -21,7 +23,7 @@ public final class ComponentStateMachineTest {
         var id=ResourceLocation.parse("qisplan2_test:component_state");
         boolean[] medium={false};int[] effects={0},inputs={0};
         var program=new GhostComponentProgram<GhostComponentContext>(
-            List.of(new GhostComponentProgram.Ability<>(id,c->medium[0],c->effects[0]++)),
+            List.of(new GhostComponentProgram.Ability<>(id,c->medium[0],new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) -> {effects[0]++; return true;}))),
             List.of(new GhostComponentProgram.Rule<>(id,Set.of(Begin.class,Finish.class,GhostEvent.class),c->true,
                 (execution,event)->{
                     inputs[0]++;

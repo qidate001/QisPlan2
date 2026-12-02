@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
@@ -137,6 +139,14 @@ public final class GhostStoneBricksModule implements GhostModule {
 
     /** 三种宿主共用同一条“实际反击成功才撤销摧毁”的能力实现。 */
     private static final class RetaliationAbility implements GhostAbility {
+        /** 本能力无持续前摇，显式声明瞬时行为。 */
+        @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+        /** 当前能力的作用范围由此阶段声明。 */
+        @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+            return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(target(context.event())));
+        }
+
         /** 仅由已满足语义的内部流程发动，不允许独立点选袭击。 */
         @Override public boolean isPublicSkill() { return false; }
 
@@ -145,8 +155,8 @@ public final class GhostStoneBricksModule implements GhostModule {
             return GhostAbilityInfluence.of(context.event() instanceof DestructionAttemptEvent ? target(context.event()) : null, GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
         }
 
-            /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/block/ghost_stone_bricks.png"); }
+        /** 技能图标由所属模块直接声明。 */
+        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/block/ghost_stone_bricks.png"); }
 
         /**
          * 获取当前定义的唯一标识。
@@ -165,21 +175,12 @@ public final class GhostStoneBricksModule implements GhostModule {
         }
 
         /**
-         * 执行当前能力的效果。
-         * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
-         */
-        @Override public void execute(GhostAbilityContext context) { executeWithResult(context); }
-
-        /**
          * 对摧毁责任者尝试灵异反击。
          * 只有反击实际成功才撤销本次摧毁；被保护挡住或执行失败不取消摧毁。
          */
-        @Override public boolean executeWithResult(GhostAbilityContext context) {
-            if (!canExecute(context)) return false;
-            LivingEntity attacker = target(context.event());
-            boolean succeeded = context.getModuleContext().world().attack(attacker,
-                    ModDamageTypes.GHOST_STONE_BRICKS, context.getModuleContext().intensity());
-            if (succeeded && context.event() instanceof DestructionAttemptEvent destruction) destruction.cancel();
+        @Override public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+            boolean succeeded=resolvedTarget.attack(ModDamageTypes.GHOST_STONE_BRICKS,resolvedIntensity);
+            if(succeeded && context.event() instanceof DestructionAttemptEvent destruction)destruction.cancel();
             return succeeded;
         }
     }

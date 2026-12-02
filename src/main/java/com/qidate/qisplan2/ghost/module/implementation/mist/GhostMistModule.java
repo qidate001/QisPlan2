@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.mist;
+
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import com.qidate.qisplan2.ghost.module.ability.DefinedGhostAbility;
 import com.qidate.qisplan2.ghost.module.component.GhostSuppressionAura;
 import com.qidate.qisplan2.ghost.module.environment.GhostWanderTask;
@@ -126,8 +128,14 @@ public final class GhostMistModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility() {
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"); }
@@ -148,14 +156,24 @@ public final class GhostMistModule implements GhostModule {
              * 执行当前能力的效果。
              * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
              */
-            @Override public void execute(GhostAbilityContext c) { executeWithResult(c); }
+
             /** 返回开关实际结果，避免接口失败却被报告为成功。 */
-            @Override public boolean executeWithResult(GhostAbilityContext c) {
+            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 return c.getModuleContext().world().toggleDomain();
             }
         }, new GhostAbility() {
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();if(!world.present())return false;return c.event()==null?world.domain().contains(world.aimedTarget(64)):c.event() instanceof GhostDomainExposureEvent e && world.validTarget(e.target()) && world.containsInDomain(e.domainId(),e.target());})); }
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.event()
+                        instanceof GhostDomainExposureEvent event
+                            ? event.target() : context.getModuleContext().world().aimedTarget(64)));
+            }
+
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();if(!world.present())return false;return c.event()==null?world.domain().contains(world.aimedTarget(64)):c.event() instanceof GhostDomainExposureEvent e && world.validTarget(e.target()) && world.containsInDomain(e.domainId(),e.target());})); }
 
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"); }
@@ -171,56 +189,38 @@ public final class GhostMistModule implements GhostModule {
              * 检查本次能力调用的事件、参数或环境是否可用于执行。
              * 模块可用性与媒介由统一执行器共同校验。
              */
-            @Override public boolean canExecute(GhostAbilityContext c) { return c.event() instanceof GhostDomainExposureEvent || c.getModuleContext().world().domain().contains(c.getModuleContext().world().aimedTarget(64)); }
-
-            /**
-             * 执行当前能力的效果。
-             * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
-             */
-            @Override public void execute(GhostAbilityContext c) { executeWithResult(c); }
+            @Override public boolean canExecute(GhostAbilityContext c) {
+                return c.event() instanceof GhostDomainExposureEvent
+                        || c.getModuleContext().world().domain().contains(c.getModuleContext().world().aimedTarget(64));
+            }
 
             /**
              * 执行能力并返回实际效果是否成功。
              * 返回值供主动交互及成功后结算使用，不能等同于仅接受了调用。
              */
-            @Override public boolean executeWithResult(GhostAbilityContext c) {
-                var world = c.getModuleContext().world();
-                var target = c.event() instanceof GhostDomainExposureEvent e ? e.target() : world.aimedTarget(64);
-                return world.hurt(target, ModDamageTypes.GHOST_MIST, 0.1F);
+            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return resolvedTarget.hurt(ModDamageTypes.GHOST_MIST, (float)(0.1D * resolvedIntensity / Math.max(1.0E-8,c.getModuleContext().effectiveIntensity())));
             }
         },
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/teleport"),
                 ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"),
-                c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().teleportToAim(), GhostDomainShortcut.TELEPORT).withMedia(abilityMedia()),
+                c -> c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().domain().teleportToAim(), context -> context.getModuleContext().effectiveIntensity()), GhostDomainShortcut.TELEPORT).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/raise_target"),
                 ResourceLocation.parse("minecraft:textures/item/feather.png"),
-                c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().shiftTargetLayer(1), GhostDomainShortcut.RAISE_TARGET).withMedia(abilityMedia()),
+                c -> c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> GhostAbilityTargets.one(c.getModuleContext().world().effectTarget(c.getModuleContext().world().aimedTarget(64))), (c, resolvedTarget, resolvedIntensity) -> resolvedTarget.changeDomainLayer(1), context -> context.getModuleContext().effectiveIntensity()), GhostDomainShortcut.RAISE_TARGET).withMedia(abilityMedia()),
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/lower_target"),
                 ResourceLocation.parse("minecraft:textures/item/flint.png"),
-                c -> c.getModuleContext().world().domain().exists(),
-                c -> c.getModuleContext().world().domain().shiftTargetLayer(-1), GhostDomainShortcut.LOWER_TARGET).withMedia(abilityMedia())));
+                c -> c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> GhostAbilityTargets.one(c.getModuleContext().world().effectTarget(c.getModuleContext().world().aimedTarget(64))), (c, resolvedTarget, resolvedIntensity) -> resolvedTarget.changeDomainLayer(-1), context -> context.getModuleContext().effectiveIntensity()), GhostDomainShortcut.LOWER_TARGET).withMedia(abilityMedia())));
 
         abilities.addAll(GhostDomainPresets.commonAbilities(ID));
         return List.copyOf(abilities);
     }
 
-    /**
-     * 基础强度。
-     */
-
+    /** 基础强度。*/
     @Override
     public double minimumStrengthRatio() {
         return 0.50D;
     }
-
-    /**
-     * 鬼域。
-     */
-
-
-
 
     /** 鬼域页面从本模块声明生成，不要求界面认识具体厉鬼。 */
     @Override public GhostDomainPanel domainPanel() { return new GhostDomainPanel(List.of(),List.of(ResourceLocation.parse("qisplan2:ghost_mist/teleport")),List.of(),GhostDomainPresets.common(ID,DOMAIN)); }

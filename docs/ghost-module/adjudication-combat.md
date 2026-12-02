@@ -37,7 +37,7 @@ public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
 | 时机 | 含义 | 适合情况 |
 | --- | --- | --- |
 | `ON_ACCEPTED` | 条件通过、执行效果前结算 | 开始释放就支付代价 |
-| `ON_EFFECT_SUCCESS` | `executeWithResult()` 返回成功后结算 | 真实效果成功才付费 |
+| `ON_EFFECT_SUCCESS` | 会话至少一次结果提交成功后结算 | 真实效果成功才付费 |
 | `MANUAL_CHECKPOINT` | 效果执行到 `checkpointStimulation()` 时结算 | 明确阶段支付，一次调用只结算一次 |
 
 刺激金额必须是有限非负数。执行器还检查宿主能否修改复苏、模块 `getRevivalPolicy()` 是否允许。不要把“声明了刺激”当作所有宿主都一定已支付。

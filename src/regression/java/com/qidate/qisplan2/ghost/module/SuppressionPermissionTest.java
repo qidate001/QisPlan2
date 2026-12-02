@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -50,7 +52,7 @@ public final class SuppressionPermissionTest {
             public ResourceLocation getId() { return TEST; }
             public List<GhostAbility> getIntrinsicAbilities() {
                 return List.of(new DefinedGhostAbility(ABILITY, ResourceLocation.parse("minecraft:textures/item/stick.png"),
-                        c -> true, c -> { effects++; return true; }));
+                        c -> true,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  { effects++; return true; })));
             }
             public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(GhostEvent.class); }
 

@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
@@ -66,6 +68,14 @@ public final class GhostDoorPlateModule implements GhostModule {
     /** 分别公开传送与修改号码；编辑号码不继承穿门媒介。 */
     public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(target(context)));
+            }
+
             /** 返回传送标识。 */
             public ResourceLocation getId() { return TRAVEL; }
             /** 声明传送图标。 */
@@ -85,28 +95,24 @@ public final class GhostDoorPlateModule implements GhostModule {
 
             /** 路由可以没有目的门，执行时返回失败，不选择任意目的地。 */
             public boolean canExecute(GhostAbilityContext c) { return target(c) != null; }
-            /** 兼容无返回值入口。 */
-            public void execute(GhostAbilityContext c) { executeWithResult(c); }
+
             /** 多目的门只袭击不传送；单个关闭目的门经裁决后送入虚空。 */
-            public boolean executeWithResult(GhostAbilityContext c) {
-                var m = c.getModuleContext(); var d = m.world().doors(); var t = target(c);
-                var routes = d.destinations(number(m), d.linkedDoor());
-                var outcome = DoorTransitOutcome.decide(routes.size(), !routes.isEmpty() && routes.getFirst().open());
-                if (outcome == DoorTransitOutcome.NO_DESTINATION) return false;
-                d.cooldown(t);
-                if (outcome == DoorTransitOutcome.SPLIT) {
-                    double strength = m.intensity() * (routes.size() - 1);
-                    var hit = GhostAbilityInfluence.of(t, GhostInfluenceType.ATTACK, strength);
-                    return hit != null && hit.execute(c, () -> m.world().attack(t, ModDamageTypes.GHOST_DOOR_PLATE, strength));
-                }
-                var route = routes.getFirst();
-                if (outcome == DoorTransitOutcome.VOID) {
-                    var hit = GhostAbilityInfluence.of(t, GhostInfluenceType.ATTACK, m.intensity());
-                    return hit != null && hit.execute(c, () -> d.travel(t, route, true));
-                }
-                return d.travel(t, route, false);
+            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                var m=c.getModuleContext(); var d=m.world().doors();
+                var routes=d.destinations(number(m),d.linkedDoor());
+                var outcome=DoorTransitOutcome.decide(routes.size(),!routes.isEmpty() && routes.getFirst().open());
+                if(outcome==DoorTransitOutcome.NO_DESTINATION)return false;
+                resolvedTarget.doorCooldown();
+                if(outcome==DoorTransitOutcome.SPLIT)return resolvedTarget.attack(ModDamageTypes.GHOST_DOOR_PLATE,resolvedIntensity*(routes.size()-1));
+                return resolvedTarget.travel(routes.getFirst(),outcome==DoorTransitOutcome.VOID);
             }
         }, new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
             /** 返回编辑号码技能标识。 */
             public ResourceLocation getId() { return NUMBER; }
             /** 使用命名牌图标。 */
@@ -120,10 +126,12 @@ public final class GhostDoorPlateModule implements GhostModule {
                 return c.parameters() instanceof GhostInvocationParameters p && p.number() != null && integerInput().accepts(p.number());
             }
             /** 将号码保存在此模块实例的专属数据中。 */
-            public void execute(GhostAbilityContext c) {
+            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 var m = c.getModuleContext();
                 var data = m.getCustomData();
                 data.putInt("number", ((GhostInvocationParameters)c.parameters()).number()); m.setCustomData(data);
+
+                return true;
             }
         });
     }

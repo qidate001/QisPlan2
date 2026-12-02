@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -30,23 +32,32 @@ public final class GhostBookModule implements GhostModule {
                 : c.parameters() instanceof GhostInvocationParameters input ? input.recipient() : null;
     }
     /** 公开阅读技能，界面逻辑与客户端配置留在适配层。 */
-    public List<GhostAbility> getIntrinsicAbilities() { return List.of(new GhostAbility() {
-        /** 返回能力标识。 */
-        public ResourceLocation getId() { return READ; }
-        /** 使用原有书本物品图标。 */
-        public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/book.png"); }
-        /** 阅读必须有能够交互的读者和暴露到世界的来源。 */
-        public List<GhostMedium> media(GhostAbilityContext ignored) { return List.of(new GhostMedium() {
-            /** 返回交互媒介标识。 */
-            public ResourceLocation getId() { return ResourceLocation.parse("qisplan2:ghost_book/readable"); }
-            /** 具体交互距离和客户端能力由适配器验证。 */
-            public boolean allows(GhostAbilityContext c) { return c.getModuleContext().world().canOpenScreen(ID,reader(c)); }
-        }); }
-        /** 额外条件已由媒介检查。 */
-        public boolean canExecute(GhostAbilityContext c) { return true; }
-        /** 兼容无结果入口。 */
-        public void execute(GhostAbilityContext c) { executeWithResult(c); }
-        /** 只请求授权界面，不接触配置、网络服务或载体类型。 */
-        public boolean executeWithResult(GhostAbilityContext c) { return c.getModuleContext().world().openScreen(ID,reader(c)); }
-    }); }
+    public List<GhostAbility> getIntrinsicAbilities() {
+        return List.of(new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(reader(context)));
+            }
+            /** 返回能力标识。 */
+            public ResourceLocation getId() { return READ; }
+            /** 使用原有书本物品图标。 */
+            public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/book.png"); }
+            /** 阅读必须有能够交互的读者和暴露到世界的来源。 */
+            public List<GhostMedium> media(GhostAbilityContext ignored) { return List.of(new GhostMedium() {
+                /** 返回交互媒介标识。 */
+                public ResourceLocation getId() { return ResourceLocation.parse("qisplan2:ghost_book/readable"); }
+                /** 具体交互距离和客户端能力由适配器验证。 */
+                public boolean allows(GhostAbilityContext c) { return c.getModuleContext().world().canOpenScreen(ID,reader(c)); }
+            }); }
+            /** 额外条件已由媒介检查。 */
+            public boolean canExecute(GhostAbilityContext c) { return true; }
+            /** 只请求授权界面，不接触配置、网络服务或载体类型。 */
+            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                    return resolvedTarget.openScreen(ID);
+                }
+        });
+    }
 }

@@ -6,16 +6,22 @@ import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.*;
+import net.minecraft.resources.ResourceLocation;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityTargetRouter;
+import com.qidate.qisplan2.ghost.module.host.GhostAbilityHostAccess;
 
 /** 按服务器、目标 UUID 和过程阶段订阅；分发不扫描世界或全部厉鬼。 */
 public final class GhostProcesses {
     private record Key(UUID target,GhostProcess.Stage stage) {}
-    private record Binding(GhostModuleHost host, net.minecraft.resources.ResourceLocation module,
+    private record Binding(GhostModuleHost host, ResourceLocation module,
                            GhostProcessInterceptor declaration,long seen) {}
     private static final Map<MinecraftServer,Map<Key,List<Binding>>> INDEX=new WeakHashMap<>();
+    private record Subscription(Object owner,ResourceLocation module,GhostProcessInterceptor declaration) {}
+    private record Lease(UUID target,Runnable close,long seen) {}
+    private static final Map<MinecraftServer,Map<Subscription,Lease>> TARGETS=new WeakHashMap<>();
     private GhostProcesses(){}
     /** 世界关闭时释放索引，绑定引用不得把旧服务器留在内存中。 */
-    public static void clear(){INDEX.clear();ACTIVE.remove();}
+    public static void clear(){TARGETS.values().forEach(m->m.values().forEach(l->l.close.run()));TARGETS.clear();INDEX.clear();ACTIVE.remove();}
     /** 由宿主已有生命周期刷新；不创建全世界每 tick 实体遍历。 */
     public static void sync(GhostModuleHost host) {
         var level=ModuleGhostDomains.level(host);if(level==null)return;
@@ -26,6 +32,25 @@ public final class GhostProcesses {
             var context=new GhostModuleContext(host,entry.id());
             for(var declaration:module.processInterceptors()){
                 var target=declaration.target(context);if(target==null)continue;
+                var subscriptions=TARGETS.computeIfAbsent(level.getServer(),s->new HashMap<>());
+                var subscription=new Subscription(GhostAbilityHostAccess.owner(host),entry.id(),declaration);
+                var previous=subscriptions.get(subscription);
+                Runnable close;
+                if(previous!=null&&previous.target.equals(target))close=previous.close;
+                else {
+                    if(previous!=null)previous.close.run();
+                    close=GhostAbilityTargetRouter.subscribe(level.getServer(),target,event->{
+                        var lease=subscriptions.get(subscription);
+                        if(lease==null||level.getServer().overworld().getGameTime()-lease.seen>2
+                                ||!host.carriesModule(entry.id())||!GhostAbilityHostAccess.alive(host))return;
+                        var current=new GhostModuleContext(host,entry.id());
+                        if(!event.target().identity().equals(declaration.target(current))
+                                ||!GhostModuleCombatState.available(current.getData())
+                                ||!host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules()))return;
+                        declaration.affect(current,event);
+                    });
+                }
+                subscriptions.put(subscription,new Lease(target,close,now));
                 for(var stage:declaration.stages()){
                     var list=index.computeIfAbsent(new Key(target,stage),ignored->new ArrayList<>());
                     list.removeIf(binding->now-binding.seen()>2 || (ModuleGhostDomains.same(binding.host(),host)&&binding.module().equals(entry.id()) && binding.declaration()==declaration));
@@ -33,12 +58,14 @@ public final class GhostProcesses {
                 }
             }
         }
+        if(now%200==0){var subscriptions=TARGETS.get(level.getServer());if(subscriptions!=null)
+            subscriptions.entrySet().removeIf(e->{if(now-e.getValue().seen<=2)return false;e.getValue().close.run();return true;});}
         // 只清除失去刷新源的短租约，不执行能力，不重新判定世界几何。
         if(now%200==0)index.entrySet().removeIf(e->{e.getValue().removeIf(b->now-b.seen()>2);return e.getValue().isEmpty();});
     }
     /** 分发前复核来源存活、认证对象及压制状态，避免卸载或改认证留下旧保护。 */
     public static GhostProcess dispatch(MinecraftServer server,GhostProcess process){
-        if(server==null)return process;
+        if(server==null || GhostAbilityTargetRouter.delivering(process.target()))return process;
         var index=INDEX.get(server);if(index==null)return process;
         var list=index.get(new Key(process.target(),process.stage()));if(list==null)return process;
         long now=server.overworld().getGameTime();

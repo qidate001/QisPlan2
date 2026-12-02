@@ -1,0 +1,48 @@
+package com.qidate.qisplan2.ghost.module.ability.flow;
+
+import java.util.*;
+import java.util.function.*;
+
+/** 只调度仍在运行的能力。身体占用以实际宿主身份为键，与模块种类无关。 */
+public final class GhostAbilityActions {
+    private record Running(Object scope,Object owner,boolean body,GhostAbilityFlow.Session<?> session) {}
+    private static final List<Running> ACTIVE=new ArrayList<>();
+    private GhostAbilityActions(){}
+    /** 同一宿主的占用能力互斥；不占身体的能力可以并行。 */
+    public static boolean occupied(Object owner){return ACTIVE.stream().anyMatch(a->a.owner.equals(owner)&&a.body&&!a.session.closed());}
+    /** 返回只读当前会话，供统一诊断与干扰入口使用。 */
+    public static List<GhostAbilityFlow.Progress> current(Object owner){return ACTIVE.stream().filter(a->a.owner.equals(owner)&&!a.session.closed()).map(a->a.session.progress()).toList();}
+    /** 接受调用后立即推进首步；尚未结束的会话才保留在活动队列。 */
+    public static <C> boolean start(Object scope,Object owner,GhostAbilityFlow<C> flow,C context,
+            BooleanSupplier valid,Consumer<Boolean> completion,boolean requireSuccess){
+        return start(scope, owner, flow, context, valid, valid, completion, requireSuccess);
+    }
+    /** 行为完成后可能改变媒介（例如已关门），提交时只复核仍需成立的条件。 */
+    public static <C> boolean start(Object scope,Object owner,GhostAbilityFlow<C> flow,C context,
+            BooleanSupplier valid,BooleanSupplier resultValid,Consumer<Boolean> completion,boolean requireSuccess){
+        if (flow.behavior().occupiesBody()&&occupied(owner))return false;
+        var session = new GhostAbilityFlow.Session<>(flow,context,valid,resultValid,completion);
+        session.scope(scope);
+        var running = new Running(scope,owner,flow.behavior().occupiesBody(),session);
+        ACTIVE.add(running);
+        try {session.advance(); return !session.closed() || !requireSuccess || session.succeeded();}
+        finally {if(session.closed())ACTIVE.remove(running);}
+    }
+    /** 每服务器仅推进活动队列；空闲宿主没有额外遍历。 */
+    public static void tick(Object scope){
+        for(var action:List.copyOf(ACTIVE))if(action.scope==scope){
+            try {action.session.advance();}finally{if(action.session.closed())ACTIVE.remove(action);}
+        }
+    }
+    /** 服务器退出时取消全部未完成行为，不执行尚未提交的结果。 */
+    public static void clear(Object scope){
+        GhostAbilityTargetRouter.clear(scope);
+        RuntimeException failure=null;
+        for(var action:List.copyOf(ACTIVE))if(action.scope==scope){
+            try{action.session.cancel();}
+            catch(RuntimeException error){if(failure==null)failure=error;else failure.addSuppressed(error);}
+            finally{ACTIVE.remove(action);}
+        }
+        if(failure!=null)throw failure;
+    }
+}

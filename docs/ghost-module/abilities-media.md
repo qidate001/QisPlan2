@@ -38,8 +38,10 @@ public List<GhostAbility> getIntrinsicAbilities() {
 | `iconTexture()` | 默认原版下界之星；建议显式声明完整 PNG 路径 |
 | `media(context)` | 默认空；能力自己的硬性媒介 |
 | `canExecute(context)` | 必须实现；只判断，不改变状态 |
-| `execute(context)` | 必须实现；兼容无返回结果调用 |
-| `executeWithResult(context)` | 默认调用 `execute()` 后返回 `true`；真实效果可能失败时应覆盖 |
+| `behavior()` | 必须实现；返回正常推进、干扰表现及身体占用声明 |
+| `targets(context)` | 必须实现；行为完成后选择抽象存在列表 |
+| `result(context, target, intensity)` | 必须实现；仅向最终目标提交结果，不能重新查找原目标 |
+| `resultIntensity(context)` | 默认模块有效强度；分流前确定本次影响强度 |
 | `getStimulation(context)` | 默认无复苏刺激；代价声明见[裁决与对抗](adjudication-combat.md) |
 
 媒介组合方式：
@@ -48,7 +50,11 @@ public List<GhostAbility> getIntrinsicAbilities() {
 当前能力 media(context)
     → 所有媒介都通过
     → canExecute
-    → 复苏刺激与效果执行
+    → 行为推进（可跨 tick，受阻时保持占用）
+    → 获取目标
+    → AbilityAffectEvent 按目标身份订阅并分配强度
+    → 对最终目标执行结果
+    → 完成、结算并释放占用
 ```
 
 媒介只属于能力。共享条件可复用 `GhostMedium` 定义或模块内部工厂，但每个能力必须显式选择自己的媒介；框架不自动继承。打开、关闭和内部袭击应分别声明所需前提。
@@ -67,14 +73,18 @@ new DefinedGhostAbility(
         ResourceLocation.parse("minecraft:textures/item/glowstone_dust.png"),
         c -> c.getModuleContext().world().domain().exists()
                 && c.getModuleContext().world().domain().layer() < 6,
-        c -> c.getModuleContext().world().domain().setLayer(
-                c.getModuleContext().world().domain().layer() + 1)
+        new GhostAbilityFlow<>(
+                GhostAbilityBehavior.instant(),
+                c -> List.of(GhostAbilityFlow.LOCAL),
+                (c, target, intensity) -> c.getModuleContext().world().domain().setLayer(
+                        c.getModuleContext().world().domain().layer() + 1),
+                c -> c.getModuleContext().effectiveIntensity())
 )
 ```
 
-需要导入 `DefinedGhostAbility` 和 `ResourceLocation`。这是用法片段，不是需要新增的全局注册项。
+需要导入 `DefinedGhostAbility`、`GhostAbilityFlow`、`GhostAbilityBehavior`、`List` 和 `ResourceLocation`。这是用法片段，不是需要新增的全局注册项。
 
-该 record 仅保存模块传入的条件和效果函数，没有预设技能、技能 ID 分发或宿主分支。它仍继承模块媒介；需要自定义刺激或能力专属媒介时，改用普通 `GhostAbility`。
+该 record 仅保存模块传入的条件和效果函数，没有预设技能、技能 ID 分发或宿主分支。它不继承模块媒介；需要自定义刺激或能力专属媒介时，改用普通 `GhostAbility`。
 
 ### 实际执行流程
 
@@ -175,4 +185,21 @@ boolean success = GhostAbilityExecutor.tryExecuteWithResult(invocation);
 
 调用者必须先确认 `host` 携带已注册的模块；构造器会校验模块和能力 ID，不能把异常当作普通校验返回值。
 
-不要直接 `ability.execute(context)`，否则会绕过统一媒介、状态和刺激结算。
+不要直接调用 `ability.result(...)` 或手工推进 `ability.behavior()`，否则会绕过统一媒介、状态和刺激结算。
+
+## 行为、目标和结果的硬性约束
+
+所有模块能力都要实现三个接口；`DefinedGhostAbility` 与鬼域、诅咒的 `GhostComponentProgram.Ability` 都必须接收完整 `GhostAbilityFlow`。旧的只传效果回调构造器、`execute` 与 `executeWithResult` 已移除，没有自动包装旧效果的兜底。
+
+- 没有前摇：显式返回 `GhostAbilityBehavior.instant()`。
+- 没有匹配目标：显式返回 `List.of()`，本次不提交任何结果。
+- 只修改自身开关、配置：显式返回 `List.of(GhostAbilityFlow.LOCAL)`；此标记不参与外部目标顶替。不得用它隐藏对世界对象的影响。
+- 没有结果：显式提供 `(context, target, strength) -> false`。
+
+`GhostEffectTarget` 是不透明的存在接口。使用其 `attack`、`affect`、`hurt`、`addCurse`、`travel` 等能力提交效果，不强转实体、方块或物品。物理目标如何执行由适配层负责；结果不得绕回 `world.aimedTarget(...)`、事件原目标或缓存原目标。
+
+`GhostAbilityActions` 只调度未完成的会话。`occupiesBody()` 声明排他占用；`advance` 返回 `RUNNING` 时继续，`READY` 后才查询目标，`CANCELLED` 取消。外部通过会话 `Progress.interrupt(true/false)` 暂停或恢复；干扰期间不查询目标、不交结果、不重复收取结算代价。`interrupted` 只在进入干扰时调用，持续姿态用 `maintain`。`finish` 在成功、取消、失效和异常时都会调用。卸载、死亡、媒介失效或服务器停止会取消未完成行为。
+
+目标路由以服务器范围与目标身份索引订阅，不遍历所有模块。一次范围能力的每个目标分别产生 `AbilityAffectEvent`；`redirect` 只能分配该目标尚未分配的强度。替代对象不在同次路由递归顶替，避免保护者互相循环。鬼瓷声明自己的保护规则和替代能力，框架没有鬼瓷类型分支。力量在结果实际抵达时扣除：剩余 30 对来袭 100 顶替 30，原目标保留 70；力量耗尽后由载体适配层移除模块并处理破碎。
+
+鬼域、诅咒的程序能力同样传入三段定义，组件身份和生命周期由 `GhostComponentContext` 提供。纯计时、状态维护使用显式本地目标；实际影响外部存在的能力必须声明外部目标。不要另建一套延时任务来规避身体占用和清理。

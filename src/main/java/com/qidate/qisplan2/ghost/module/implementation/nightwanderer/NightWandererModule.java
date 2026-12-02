@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.nightwanderer;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
@@ -28,9 +30,6 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 击杀数和各项计时由 NightWandererState 写入模块 customData。
  */
 public final class NightWandererModule implements GhostModule {
-    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
-
     public static final ResourceLocation ID = id("night_wanderer");
     public static final double INITIAL_INTENSITY = 5.0D;
     public static final ResourceLocation ATTACK = id("night_wanderer/attack");
@@ -76,6 +75,9 @@ public final class NightWandererModule implements GhostModule {
             }
         });
     }
+
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -145,8 +147,18 @@ public final class NightWandererModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){
+                return (context,progress)->{context.getModuleContext().world().stopAndSwing();return GhostAbilityBehavior.Step.READY;};
+            }
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(attackTarget(context)));
+            }
+
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/iron_sword.png"); }
@@ -156,6 +168,7 @@ public final class NightWandererModule implements GhostModule {
              * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
              */
             @Override public ResourceLocation getId() { return ATTACK; }
+
             /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
             @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
                 return GhostAbilityInfluence.of(attackTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
@@ -171,7 +184,6 @@ public final class NightWandererModule implements GhostModule {
                 return new GhostAbilityStimulation(gain, GhostAbilityStimulation.Timing.ON_ACCEPTED);
             }
 
-
             /**
              * 检查本次能力调用的事件、参数或环境是否可用于执行。
              * 模块可用性与媒介由统一执行器共同校验。
@@ -179,25 +191,17 @@ public final class NightWandererModule implements GhostModule {
             @Override public boolean canExecute(GhostAbilityContext c) { return attackTarget(c) != null; }
 
             /**
-             * 执行当前能力的效果。
-             * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
-             */
-            @Override public void execute(GhostAbilityContext c) { executeWithResult(c); }
-
-            /**
              * 执行能力并返回实际效果是否成功。
              * 返回值供主动交互及成功后结算使用，不能等同于仅接受了调用。
              */
-            @Override public boolean executeWithResult(GhostAbilityContext c) {
+            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 var context = c.getModuleContext();
-                var target = attackTarget(c);
                 if (c.source() == GhostAbilityContext.Source.POSSESSION) {
                     var state = context.getCustomData();
                     state.putLong("lastDirectUse", context.world().gameTime());
                     context.setCustomData(state);
                 }
-                context.world().stopAndSwing();
-                boolean killed = context.world().attack(target, ModDamageTypes.GHOST_NIGHT_WANDERER, context.effectiveIntensity());
+                boolean killed = resolvedTarget.attack(ModDamageTypes.GHOST_NIGHT_WANDERER, resolvedIntensity);
                 if (killed) addKills(context, 1);
                 var data = context.getCustomData();
                 data.putInt("attackCooldown", Math.max(1, 200 - Math.max(0, data.getInt("killCount")) / 5));
@@ -219,13 +223,14 @@ public final class NightWandererModule implements GhostModule {
                     .build();
 
 
-
     /** 原玩家专属明暗效果归入完整厉鬼定义，任何具备身体投影的宿主都采用同一声明。 */
     @Override public GhostBodyEffects bodyEffects(GhostModuleContext context) {
-        var world=context.world();if(!world.present())return GhostBodyEffects.NONE;
-        boolean day=world.isDay();int block=world.blockLight(),sky=world.skyLight();
-        double speed=block<=3&&(!day||sky<=3)?.45:block>=8||(day&&sky>=8)?-.10:0;
-        return new GhostBodyEffects(speed,List.of(day?MobEffects.BLINDNESS:MobEffects.NIGHT_VISION));
+        var world = context.world();
+        if (!world.present()) return GhostBodyEffects.NONE;
+        boolean day = world.isDay();
+        int block = world.blockLight(), sky=world.skyLight();
+        double speed = block <= 3 && (!day || sky <= 3) ? .45 : block >= 8 || (day && sky >= 8) ? -.10 : 0;
+        return new GhostBodyEffects(speed, List.of(day ? MobEffects.BLINDNESS : MobEffects.NIGHT_VISION));
     }
 
     /** 昼夜复苏调节是模块自身状态，不再保存到玩家专属状态或累积旧浅死机标记。 */
@@ -241,10 +246,6 @@ public final class NightWandererModule implements GhostModule {
             context.addRevival(.005 * getMaxRevival() / 100);
         }
     }
-
-
-
-
 
     /** 成长只修改本模块数据，换载体不会丢失击杀数或复制强度。 */
     private static void addKills(GhostModuleContext context, int amount) {

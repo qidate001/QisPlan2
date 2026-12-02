@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
@@ -97,29 +99,41 @@ public final class GhostDoorModule implements GhostModule {
     /** 公共关门袭击：主动调用绕过计时，但仍校验正面媒介。 */
     public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){
+                return (c,progress)->{
+                    var m = c.getModuleContext();
+                    var doors = m.world().doors();
+                    var pos = doors.frontDoor();
+
+                    if (pos == null || !doors.close(pos))return GhostAbilityBehavior.Step.CANCELLED;
+                    var data=m.getCustomData();data.remove("closeAt");data.remove("timedDoor");m.setCustomData(data);
+                    return GhostAbilityBehavior.Step.READY;
+                };
+            }
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                var m = context.getModuleContext();
+                var doors = m.world().doors();
+                var pos = doors.frontDoor();
+
+                if(pos == null)return List.of();
+                return doors.attackLine(pos, 16).stream().filter(target
+                        -> !m.world().isOrigin(target)).map(m.world()::effectTarget).toList();
+            }
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
-
             /** 返回独立技能标识。 */
             public ResourceLocation getId() { return CLOSE; }
             /** 使用原版门图标，避免依赖不存在的纹理。 */
             public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }
             /** 媒介负责门状态校验。 */
             public boolean canExecute(GhostAbilityContext c) { return true; }
-            /** 兼容无返回值的执行入口。 */
-            public void execute(GhostAbilityContext c) { executeWithResult(c); }
             /** 先完成一次关门，再为每位目标分别收集保护并进行灵异裁决。 */
-            public boolean executeWithResult(GhostAbilityContext c) {
-                var m = c.getModuleContext(); var doors = m.world().doors(); var pos = doors.frontDoor();
-                if (pos == null || !doors.close(pos)) return false;
-                var data = m.getCustomData(); data.remove("closeAt"); data.remove("timedDoor"); m.setCustomData(data);
-                for (var target : doors.attackLine(pos, 16)) {
-                    if (!c.isModuleAvailable()) break;
-                    if (m.world().isOrigin(target)) continue;
-                    var influence = GhostAbilityInfluence.of(target, GhostInfluenceType.ATTACK, m.intensity());
-                    if (influence != null) influence.execute(c, () -> m.world().attack(target, ModDamageTypes.GHOST_DOOR, m.intensity()));
-                }
-                return true;
+            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return resolvedTarget.attack(ModDamageTypes.GHOST_DOOR,resolvedIntensity);
             }
         });
     }

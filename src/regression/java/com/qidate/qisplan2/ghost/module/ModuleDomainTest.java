@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -51,7 +52,13 @@ public final class ModuleDomainTest {
             case "present" -> true;
             case "aimedTarget" -> null;
             case "domain" -> new GhostDomainAccess(){public boolean contains(net.minecraft.world.entity.LivingEntity target){return inside[0];}};
-            case "hurt" -> {check(args[1].equals(ModDamageTypes.GHOST_MIST) && ((Float)args[2])==0.1F,"鬼雾必须为GHOST_MIST的0.1点普通伤害");hurts[0]++;yield true;}
+            case "effectTarget" -> new GhostEffectTarget(){
+                public Object identity(){return this;}
+                public boolean available(){return true;}
+                public boolean hurt(net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> type,float amount){
+                    check(type.equals(ModDamageTypes.GHOST_MIST)&&amount==0.1F,"鬼雾必须通过实际目标提交普通伤害");hurts[0]++;return true;
+                }
+            };
             default -> throw new AssertionError("鬼雾不应调用此出口: "+method.getName());
         });
         var environment=(GhostEnvironment)Proxy.newProxyInstance(ModuleDomainTest.class.getClassLoader(),new Class<?>[]{GhostEnvironment.class},(proxy,method,args)->{

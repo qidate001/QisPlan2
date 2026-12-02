@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.domain;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.ability.*;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
@@ -23,6 +25,14 @@ public final class GhostDomainPresets {
         for(int layer=1;layer<=count;layer++) {
             final int value=layer;
             result.add(new GhostAbility(){
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.parameters() instanceof GhostTargetParameters parameters ? parameters.target() : null));
+            }
+
                 /** 稳定能力身份。 */
                 public ResourceLocation getId(){return layerId(module,value);}
                 /** 自动化不是轮盘中的直接技能。 */
@@ -32,9 +42,11 @@ public final class GhostDomainPresets {
                         && c.getModuleContext().world().domain().contains(p.target())
                         && c.getModuleContext().world().domain().layer()>=value;}
                 /** 通过通用出口设置目标层数。 */
-                public void execute(GhostAbilityContext c){executeWithResult(c);}
+
                 /** 实际层数不变时不写入数据，避免持续刷新网络状态。 */
-                public boolean executeWithResult(GhostAbilityContext c){return c.getModuleContext().world().domain().setTargetLayer(((GhostTargetParameters)c.parameters()).target(),value);}
+                public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
+return resolvedTarget.setDomainLayer(value);
+            }
             });
         }
         return List.copyOf(result);
@@ -51,11 +63,11 @@ public final class GhostDomainPresets {
         for(String operation:List.of("domain_up","domain_down","self_up","self_down")) {
             result.add(new DefinedGhostAbility(module.withPath(module.getPath()+"/config/"+operation),
                     ResourceLocation.parse("minecraft:textures/item/ender_eye.png"),
-                    c->c.getModuleContext().world().domain().exists(),c->{
+                    c->c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) -> {
                         var domain=c.getModuleContext().world().domain();int delta=operation.endsWith("up")?1:-1;
                         return operation.startsWith("self") ? domain.setOccupiedLayer(domain.occupiedLayer()+delta)
                                 : domain.setLayer(domain.layer()+delta);
-                    }));
+                    }, context -> context.getModuleContext().effectiveIntensity())));
         }
         return result;
     }

@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.component;
 
 import java.util.*;
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import java.util.function.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.CompoundTag;
@@ -9,8 +10,9 @@ import com.qidate.qisplan2.ghost.module.event.GhostEvent;
 /** 模块所属鬼域／诅咒的行为程序；多语义入口和逐刻推进共用各实例的规则状态。 */
 public final class GhostComponentProgram<C> {
     /** 媒介直接属于能力，所有调用渠道执行同一个硬性检查。 */
-    public record Ability<C>(ResourceLocation id, Predicate<C> medium, Consumer<C> effect) {
-        public Ability { Objects.requireNonNull(id);Objects.requireNonNull(medium);Objects.requireNonNull(effect); }
+    public record Ability<C>(ResourceLocation id, Predicate<C> medium, GhostAbilityFlow<C> flow) {
+        public Ability { Objects.requireNonNull(id);Objects.requireNonNull(medium);Objects.requireNonNull(flow); }
+
     }
     /**
      * 一条规则可以订阅多个入口，自行决定阶段转移及调用哪些能力。
@@ -83,7 +85,13 @@ public final class GhostComponentProgram<C> {
     /** 只读规则声明，供工具和诊断使用。 */
     public List<Rule<C>> rules(){return definitions;}
     /** 主动调用、规则调用和持续推进均检查所调用能力的媒介。 */
-    public boolean execute(ResourceLocation id,C context){var ability=abilities.get(id);if(ability==null||!ability.medium().test(context))return false;ability.effect().accept(context);return true;}
+    public boolean execute(ResourceLocation id,C context){
+        var ability=abilities.get(id);if(ability==null||!ability.medium().test(context))return false;
+        Object owner=context instanceof GhostComponentContext component?component.actionOwner():context;
+        Object scope=context instanceof GhostComponentContext component?component.actionScope():context;
+        return GhostAbilityActions.start(scope,owner,ability.flow(),context,
+                ()->ability.medium().test(context)&&( !(context instanceof GhostComponentContext component)||component.actionAvailable()),success->{},false);
+    }
     /** 只查询匹配订阅；同一规则被多个父接口命中时只执行一次，并保持声明顺序。 */
     public void dispatch(GhostEvent event,C context){
         var listeners=routes.computeIfAbsent(event.getClass(),type->{

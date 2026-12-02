@@ -23,6 +23,8 @@ import com.qidate.qisplan2.ghost.domain.shape.SphereDomainShape;
 import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.ability.DefinedGhostAbility;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityFlow;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityBehavior;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
@@ -59,7 +61,9 @@ public final class ExampleMistModule implements GhostModule {
                 TOGGLE,
                 ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"),
                 context -> context.getModuleContext().world().canToggleDomain(),
-                context -> context.getModuleContext().world().toggleDomain()
+                new GhostAbilityFlow<>(GhostAbilityBehavior.instant(),
+                        context -> List.of(GhostAbilityFlow.LOCAL),
+                        (context, target, strength) -> context.getModuleContext().world().toggleDomain())
         ));
     }
 }

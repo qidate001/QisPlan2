@@ -5,6 +5,8 @@ import com.qidate.qisplan2.ghost.module.*;
 import java.util.List;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import java.util.Objects;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
+import com.qidate.qisplan2.ghost.module.host.GhostAbilityHostAccess;
 
 /**
  * 统一的厉鬼能力执行器。
@@ -96,6 +98,9 @@ public final class GhostAbilityExecutor {
             return false;
         }
 
+        if (ability.flow().behavior().occupiesBody()
+                && GhostAbilityActions.occupied(GhostAbilityHostAccess.owner(context.host()))) return false;
+
         // 主动调用不触发规则，但必须经过能力声明的灵异裁决。
         // 规则已有共享事件会话；不重复裁决。复苏刺激也只在获准后结算一次。
         if (!adjudicated && (context.source() == GhostAbilityContext.Source.POSSESSION || context.source() == GhostAbilityContext.Source.CONTINUATION)) {
@@ -135,24 +140,19 @@ public final class GhostAbilityExecutor {
             );
         }
 
-        // 8. 执行能力并取得效果结果。
-        boolean effectSucceeded =
-                ability.executeWithResult(executionContext);
-
-        // 9. ON_EFFECT_SUCCESS：只有效果成功才结算。
-        if (timing
-                == GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS
-                && effectSucceeded) {
-            applyStimulation(context, stimulation);
-        }
-
-        // MANUAL_CHECKPOINT 暂不自动结算。
-        // 后续实现显式检查点机制后再处理。
-
-        if(effectSucceeded && context.host().hasModule(context.moduleId())) GhostPower.spend(context.getModuleContext(),powerCost);
-
-        // 规则调用保留“已接受执行”语义；玩家交互返回实际效果是否成功。
-        return !returnEffectResult || effectSucceeded;
+        // 行为可以跨 tick：结算绑定本次会话，受干扰时不重复扣款或重新施加刺激。
+        var runningContext=executionContext;
+        var flow=ability.flow();
+        return GhostAbilityActions.start(GhostAbilityHostAccess.scope(context.host()),
+                GhostAbilityHostAccess.owner(context.host()),flow,runningContext,
+                () -> context.isModuleAvailable() && GhostAbilityHostAccess.alive(context.host())
+                        && GhostAbilityDefinitions.media(module,context).stream().allMatch(m->m.allows(context))
+                        && GhostPower.canSpend(context.getModuleContext(),powerCost),
+                () -> context.isModuleAvailable() && GhostAbilityHostAccess.alive(context.host()),
+                success -> {
+                    if(success && timing==GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS)applyStimulation(context,stimulation);
+                    if(success && context.host().hasModule(context.moduleId()))GhostPower.spend(context.getModuleContext(),powerCost);
+                },returnEffectResult);
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.curse.AbstractCurse;
 import com.qidate.qisplan2.ghost.curse.Curse;
@@ -30,8 +32,7 @@ public class GhostDivinationSlipModuleCurse implements CurseType {
 
     private static final ResourceLocation PROTECT = ResourceLocation.fromNamespaceAndPath("qisplan2","life_curse/protect");
     private static final GhostComponentProgram<CurseAbilityContext> PROGRAM = new GhostComponentProgram<>(
-        List.of(new GhostComponentProgram.Ability<>(PROTECT,c->c.incoming()!=null&&c.incoming().event().remainingIntensity() > 0,
-            c->GhostDivinationSlipModule.resolveLifeProtection(c.incoming(),c.strength(),c.remove()))),
+        List.of(new GhostComponentProgram.Ability<>(PROTECT,c->c.incoming()!=null&&c.incoming().event().remainingIntensity() > 0,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) -> {GhostDivinationSlipModule.resolveLifeProtection(c.incoming(),c.strength(),c.remove()); return true;}))),
         List.of(new GhostComponentProgram.Rule<>(ResourceLocation.parse("qisplan2:life_curse/respond"),
             Set.of(SupernaturalAttackEvent.class,SupernaturalSuppressionEvent.class),c->true,
             (execution,event)->execution.execute(PROTECT),Set.of(PROTECT))));

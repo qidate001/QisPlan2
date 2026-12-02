@@ -4,6 +4,7 @@ import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import java.util.List;
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import net.minecraft.resources.ResourceLocation;
 
@@ -16,6 +17,17 @@ import net.minecraft.resources.ResourceLocation;
  * 不依赖某个特定的 GhostEvent 才能执行。
  */
 public interface GhostAbility {
+    /** 所有能力必须显式声明行为，包括瞬时或空行为。 */
+    GhostAbilityBehavior<GhostAbilityContext> behavior();
+    /** 行为完成后获取目标。无外部目标的管理操作显式返回 LOCAL。 */
+    List<GhostEffectTarget> targets(GhostAbilityContext context);
+    /** 对已分配的目标执行结果，不再重新选择受影响对象。 */
+    boolean result(GhostAbilityContext context,GhostEffectTarget target,double intensity);
+    /** 本次目标分配使用的灵异强度。 */
+    default double resultIntensity(GhostAbilityContext context){return context.getModuleContext().effectiveIntensity();}
+    /** 三段统一组装；此处没有旧能力执行接口或隐式补充目标。 */
+    default GhostAbilityFlow<GhostAbilityContext> flow(){return new GhostAbilityFlow<>(behavior(),this::targets,this::result,this::resultIntensity);}
+
     /** 普通调用消耗一点；按 tick 延续的持续能力折算为每秒一点，可自行覆写。 */
     default double powerCost(GhostAbilityContext context) { return context.event() instanceof ModuleTickEvent ? 0.05 : 1; }
 
@@ -61,24 +73,6 @@ public interface GhostAbility {
      * 这里只进行判断，不应产生游戏效果。
      */
     boolean canExecute(GhostAbilityContext context);
-
-    /**
-     * 执行能力效果。
-     *
-     * 调用方应先检查能力是否满足执行条件。
-     */
-    void execute(GhostAbilityContext context);
-
-    /**
-     * 执行能力并返回效果是否成功。
-     *
-     * 旧能力默认认为执行完成即成功。
-     * 需要精确判断效果成功与否的能力可以重写此方法。
-     */
-    default boolean executeWithResult(GhostAbilityContext context) {
-        execute(context);
-        return true;
-    }
 
     /**
      * 获取本次能力调用的复苏刺激声明。

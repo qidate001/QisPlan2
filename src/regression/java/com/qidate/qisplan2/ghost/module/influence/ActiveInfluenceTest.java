@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.influence;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -41,13 +43,21 @@ public final class ActiveInfluenceTest {
         GhostModuleRegistry.register(new GhostModule() {
             public ResourceLocation getId() { return ID; }
             public List<GhostAbility> getIntrinsicAbilities() { return List.of(new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
                 public ResourceLocation getId() { return ABILITY; }
                 public boolean canExecute(GhostAbilityContext c) { return medium; }
                 public GhostAbilityInfluence activeInfluence(GhostAbilityContext c) {
                     declarations++;
                     return new GhostAbilityInfluence(TARGET, GhostInfluenceType.ATTACK, 30, null);
                 }
-                public void execute(GhostAbilityContext c) { effects++; }
+                @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) { effects++;
+                return true;
+            }
             }); }
         });
         var host = host(ID);
@@ -71,7 +81,7 @@ public final class ActiveInfluenceTest {
         GhostModuleRegistry.register(new GhostModule() {
             public ResourceLocation getId() { return other; }
             public List<GhostAbility> getIntrinsicAbilities() { return List.of(new DefinedGhostAbility(ABILITY,
-                    ResourceLocation.parse("minecraft:textures/item/flint.png"), c -> true, c -> true)); }
+                    ResourceLocation.parse("minecraft:textures/item/flint.png"), c -> true,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  true))); }
         });
         var otherHost = host(other);
         var otherContext = new GhostAbilityContext(otherHost, other, ABILITY, GhostAbilityContext.Source.POSSESSION, null);

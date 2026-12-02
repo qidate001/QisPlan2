@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
@@ -31,7 +33,8 @@ public final class CoffinNailModule implements GhostModule {
         if (event instanceof GhostUseEvent) module.continueAbility(EMBED, event);
     }
     /** 附着关系变化时读取一次，不按 tick 重放压制或刷新倒计时。 */
-    @Override public List<GhostSuppression> getSuppressions(GhostModuleContext module) {
+    @Override
+    public List<GhostSuppression> getSuppressions(GhostModuleContext module) {
         return module.world().attachments().embedded() ? List.of(GhostSuppression.absolute()) : List.of();
     }
 
@@ -50,8 +53,7 @@ public final class CoffinNailModule implements GhostModule {
     /** 插入能力与具体物品无关，能否实施由世界端口决定。 */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new DefinedGhostAbility(EMBED, ResourceLocation.parse("qisplan2:textures/item/coffin_nail.png"),
-                c -> c.getModuleContext().world().attachments().canEmbed(target(c)),
-                c -> c.getModuleContext().world().attachments().embed(target(c))).withMedia(abilityMedia()));
+                c -> c.getModuleContext().world().attachments().canEmbed(target(c)),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> GhostAbilityTargets.one(c.getModuleContext().world().effectTarget(target(c))), (c, resolvedTarget, resolvedIntensity) ->  resolvedTarget.embed(), context -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia()));
     }
     /** 交互目标优先，否则使用通用瞄准接口；目标不是模块自己的宿主。 */
     private static LivingEntity target(GhostAbilityContext context) {

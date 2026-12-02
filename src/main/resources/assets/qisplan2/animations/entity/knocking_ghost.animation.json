@@ -118,6 +118,62 @@
 					}
 				}
 			}
+		},
+		"animation.ghost.knock_prepare": {
+			"animation_length": 0.5,
+			"bones": {
+				"hand_right": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"0.5": [
+							57.5,
+							0,
+							0
+						]
+					}
+				}
+			}
+		},
+		"animation.ghost.knock_interrupted": {
+			"loop": true,
+			"animation_length": 0.4,
+			"bones": {
+				"hand_right": {
+					"rotation": {
+						"0.0": [
+							57.5,
+							0,
+							0
+						],
+						"0.2": [
+							59,
+							0,
+							0
+						],
+						"0.4": [
+							57.5,
+							0,
+							0
+						]
+					}
+				}
+			}
+		},
+		"animation.ghost.action_end": {
+			"animation_length": 0.15,
+			"bones": {
+				"hand_right": {
+					"rotation": [
+						0,
+						0,
+						0
+					]
+				}
+			}
 		}
 	}
 }

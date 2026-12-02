@@ -22,7 +22,10 @@ public final class KnockingGhostEntity extends AnimatedModularGhostEntity {
     private static final RawAnimation HURT = RawAnimation.begin().thenPlay("animation.ghost.hurt");
     private static final Map<String, RawAnimation> VISUAL_ACTIONS = Map.of(
             "attack", ATTACK,
-            "knock", RawAnimation.begin().thenPlay("animation.ghost.knock"));
+            "knock", RawAnimation.begin().thenPlay("animation.ghost.knock"),
+            "knock_prepare", RawAnimation.begin().thenPlayAndHold("animation.ghost.knock_prepare"),
+            "knock_interrupted", RawAnimation.begin().thenLoop("animation.ghost.knock_interrupted"),
+            "action_end", RawAnimation.begin().thenPlay("animation.ghost.action_end"));
 
     /** 新实体自带敲门鬼模块；之后可自由增删，读档完全沿用父类的模块数据。 */
     public KnockingGhostEntity(EntityType<? extends KnockingGhostEntity> type,Level level) {

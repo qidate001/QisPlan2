@@ -1,27 +1,29 @@
 package com.qidate.qisplan2.ghost.module.process;
 
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
-import com.qidate.qisplan2.ghost.module.process.GhostProcess;
-import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.module.form.GhostTextSurface;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.GhostModuleContext;
+import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.core.ModSounds;
 import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
-import com.qidate.qisplan2.ghost.curse.CurseRegistry;
-import com.qidate.qisplan2.ghost.curse.CurseType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
+import java.util.List;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityBehavior;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityFlow;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
+import com.qidate.qisplan2.ghost.module.host.GhostEffectTargets;
 
 public final class GhostInscriptionSystem {
 
@@ -30,184 +32,61 @@ public final class GhostInscriptionSystem {
      */
     public static final int SOUND_INTERVAL = 12;
 
-    private static final Map<
-            UUID,
-            InscriptionTask
-            > TASKS =
-            new HashMap<>();
+    private GhostInscriptionSystem() {}
 
-    private GhostInscriptionSystem() {
-    }
-
-
-    /**
-     * 开始一次刻字。
-     */
-    public static void start(
-            MinecraftServer server,
-            ServerPlayer inscriber,
-            GhostTextSurface blockEntity,
-            String inscription
-    ) {
-
-        /*
-         * 同一个玩家不能同时刻多个墓碑。
-         */
-        TASKS.remove(
-                inscriber.getUUID()
-        );
-
-        ServerPlayer target =
-                server.getPlayerList()
-                        .getPlayerByName(
-                                inscription
-                        );
-
-        UUID targetId =
-                target != null
-                        ? target.getUUID()
-                        : null;
-
-        /*
-         * 根据旧铭文与新铭文的实际差异，
-         * 计算擦除与刻写所需要的时间。
-         */
-        int duration =
-                calculateInscriptionDuration(
-                        blockEntity.text(),
-                        inscription
-                );
-
-        /*
-         * 没有任何实际操作。
-         *
-         * 例如：
-         * 原铭文为空，新铭文也是空。
-         *
-         * 这种情况不能创建一个永远不会完成的任务，
-         * 而应该直接完成。
-         */
-        if (duration <= 0) {
-
-            InscriptionTask task =
-                    new InscriptionTask(
-                            inscriber.getUUID(),
-                            blockEntity.textPosition(),
-                            inscription,
-                            targetId,
-                            0
-                    );
-
-            finish(
-                    server,
-                    inscriber,
-                    task
-            );
-
-            return;
-        }
-
-        InscriptionTask task =
-                new InscriptionTask(
-                        inscriber.getUUID(),
-                        blockEntity.textPosition(),
-                        inscription,
-                        targetId,
-                        duration
-                );
-
-        TASKS.put(
-                inscriber.getUUID(),
-                task
-        );
-
-        QisPlan2.LOGGER.info(
-                "[鬼墓碑] {} 开始刻字：{}，预计 {} tick",
-                inscriber.getGameProfile().getName(),
-                inscription,
-                duration
-        );
-    }
-
-
-    /**
-     * 每个服务器 Tick 调用。
-     */
-    public static void tick(
-            MinecraftServer server
-    ) {
-
-        var iterator =
-                TASKS.entrySet().iterator();
-
-        while (iterator.hasNext()) {
-
-            InscriptionTask task =
-                    iterator.next().getValue();
-
-            ServerPlayer inscriber =
-                    server.getPlayerList()
-                            .getPlayer(
-                                    task.inscriber()
-                            );
-
-            /*
-             * 刻字者已经离线。
-             *
-             * 当前阶段直接取消刻字。
-             */
-            if (inscriber == null) {
-                iterator.remove();
-                continue;
-            }
-
-            // 刻写每秒形成一次灵异过程；抵挡时该秒不推进，字形结果同步写入载体。
-            if(task.targetId()!=null && server.overworld().getGameTime()%20==0){
-                var process=GhostProcesses.dispatch(server,new GhostProcess(task.targetId(),GhostProcess.Stage.INSCRIPTION,
-                        GhostForm.TEXT,1,task.inscription()));
-                if(process.blocked()){
-                    task.blockedUntil=server.overworld().getGameTime()+20;
-                    if(GhostBlockHosts.blockEntity(inscriber.level(),task.pos()) instanceof GhostTextSurface surface)
-                        surface.text(process.text());
+    /** 文字输入提交后建立完整能力会话；刻写占用写字者，离线、换维度或表面失效即取消。 */
+    public static void start(MinecraftServer server,ServerPlayer inscriber,GhostTextSurface surface,String inscription) {
+        if(!(surface instanceof GhostModuleHost host) || host.getModules().isEmpty())return;
+        // 多模块表面必须定位实际提供文字诅咒的模块，不能把保存顺序第一项当来源。
+        var moduleId=host.getModules().stream().filter(entry->{
+            var definition=GhostModuleRegistry.get(entry.id());
+            return definition!=null && definition.curses().stream().anyMatch(type->GhostForm.TEXT.equals(type.form().representation()));
+        }).map(entry->entry.id()).findFirst().orElse(null);
+        if(moduleId==null)return;
+        var moduleContext=new GhostModuleContext(host,moduleId);
+        var intended=server.getPlayerList().getPlayerByName(inscription);
+        var task=new InscriptionTask(inscriber.getUUID(),surface.textPosition(),inscription,
+                intended==null?null:intended.getUUID(),calculateInscriptionDuration(surface.text(),inscription));
+        var dimension=inscriber.level().dimension();
+        var flow=new GhostAbilityFlow<InscriptionTask>(new GhostAbilityBehavior<>() {
+            /** 刻写尚未完成时，不允许同一个身体开始其他占用行为。 */
+            public boolean occupiesBody(){return true;}
+            /** 正常刻至最后一笔；受阻时只重试最后一笔，保持整个会话。 */
+            public Step advance(InscriptionTask current,GhostAbilityFlow.Progress progress){
+                long now=server.overworld().getGameTime();
+                if(now<current.blockedUntil)return Step.RUNNING;
+                if(current.ticks<Math.max(0,current.duration()-1)){
+                    current.ticks++;
+                    if(current.ticks%SOUND_INTERVAL==0)playInscriptionSound(server,inscriber,current);
+                    return Step.RUNNING;
                 }
+                if(current.targetId()!=null){
+                    var process=GhostProcesses.dispatch(server,new GhostProcess(current.targetId(),GhostProcess.Stage.INSCRIPTION,
+                            GhostForm.TEXT,1,current.inscription()));
+                    if(process.blocked()){
+                        current.blockedUntil=now+20;
+                        surface.text(process.text());
+                        return Step.RUNNING;
+                    }
+                }
+                return Step.READY;
             }
-            if(server.overworld().getGameTime()<task.blockedUntil)continue;
-            task.ticks++;
-
-            /*
-             * ====================================================
-             * 每 0.6 秒播放一次声音
-             * ====================================================
-             */
-
-            if (task.ticks % SOUND_INTERVAL == 0) {
-
-                playInscriptionSound(
-                        server,
-                        inscriber,
-                        task
-                );
-            }
-
-            /*
-             * ====================================================
-             * 完成刻字
-             * ====================================================
-             */
-
-            if (task.ticks >= task.duration()) {
-
-                finish(
-                        server,
-                        inscriber,
-                        task
-                );
-
-                iterator.remove();
-            }
-        }
+            /** 外界干扰维持当前文字；不补交诅咒，也不重新开始刻写计时。 */
+            public void interrupted(InscriptionTask current,GhostAbilityFlow.Progress progress){/* 保持当前文字，不重复写入或结算。 */}
+        }, current -> {
+            var selected=server.getPlayerList().getPlayerByName(current.inscription());
+            return selected==null?List.of(GhostAbilityFlow.LOCAL):List.of(GhostEffectTargets.entity(host,moduleId,selected));
+        }, (current,target,strength)->{
+            finish(server,inscriber,current,target,strength);return true;
+        }, current -> host.getModules().stream().filter(entry->entry.id().equals(moduleId)).mapToDouble(entry->entry.intensity()).findFirst().orElse(0));
+        GhostAbilityActions.start(server,inscriber,flow,task,
+                ()->inscriber.isAlive()&&!inscriber.isRemoved()&&inscriber.level().dimension().equals(dimension)
+                    && inscriber.level().hasChunkAt(task.pos())
+                    && GhostBlockHosts.blockEntity(inscriber.level(),task.pos())==surface
+                    && moduleContext.exists()
+                    && host.suppression(moduleId).canUseAbility(host.controlsIntrinsicModules())
+                    && (host.controlsIntrinsicModules() || GhostModuleCombatState.available(moduleContext.getData())),success->{},false);
     }
-
 
     /**
      * 播放刻字声音。
@@ -262,7 +141,7 @@ public final class GhostInscriptionSystem {
     private static void finish(
             MinecraftServer server,
             ServerPlayer inscriber,
-            InscriptionTask task
+            InscriptionTask task, GhostEffectTarget resolvedTarget, double strength
     ) {
 
         if (!(GhostBlockHosts.blockEntity(inscriber.level(), task.pos())
@@ -311,45 +190,23 @@ public final class GhostInscriptionSystem {
          * 查找新的目标。
          * ========================================================
          */
-        ServerPlayer target =
-                server.getPlayerList()
-                        .getPlayerByName(
-                                task.inscription()
-                        );
+        if(!(resolvedTarget.identity() instanceof UUID targetId))return;
 
-        if (target == null) {
-            QisPlan2.LOGGER.info(
-                    "[鬼墓碑] {} 完成刻字：{}，但目标玩家不在线",
-                    inscriber.getGameProfile().getName(),
-                    task.inscription()
-            );
-
-            return;
-        }
-
-        /*
-         * ========================================================
-         * 获取墓碑诅咒类型。
-         * ========================================================
-         */
         if(!(blockEntity instanceof GhostModuleHost host))return;
         Curse curse=null;
         for(var entry:host.getModules()){
             var module=GhostModuleRegistry.get(entry.id());if(module==null)continue;
             for(var type:module.curses()){
                 if(!type.form().representation().equals(GhostForm.TEXT))continue;
-                var initialState=new CompoundTag();initialState.putInt("Strength",(int)Math.max(1,entry.intensity()));
-                curse=type.createAt(target.getUUID(),blockEntity.textDimension(),blockEntity.textPosition(),initialState);
+                var initialState=new CompoundTag();initialState.putInt("Strength",(int)Math.max(1,strength));
+                curse=type.createAt(targetId,blockEntity.textDimension(),blockEntity.textPosition(),initialState);
                 if(curse!=null)break;
             }
             if(curse!=null)break;
         }
         if(curse==null)return;
 
-        CurseManager.add(
-                server,
-                curse
-        );
+        resolvedTarget.addCurse(curse);
 
         QisPlan2.LOGGER.info(
                 "[鬼墓碑] {} 完成刻字：{}",

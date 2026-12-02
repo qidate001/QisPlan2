@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
@@ -41,17 +43,11 @@ public final class GhostShroudModule implements GhostModule {
         return ResourceLocation.fromNamespaceAndPath("qisplan2", path);
     }
 
-    /** 寿衣以替换皮肤的形式存在；实际部位匹配和占位由承载框架完成。 */
-
-
     /** 返回唯一模块身份。 */
     @Override public ResourceLocation getId() { return ID; }
 
     /** 新实例初始强度为三十；运行时抵挡上限读取实例当前强度。 */
     @Override public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(30, 0); }
-
-    /** 驾驭后由通用侵蚀系统计入皮肤六十点，不额外继承默认全局侵蚀。 */
-
 
     /** 使用既有物品纹理作为模块图标。 */
     @Override public ResourceLocation iconTexture() { return id("textures/item/ghost_shroud.png"); }
@@ -121,8 +117,14 @@ public final class GhostShroudModule implements GhostModule {
     /** 能力只通过世界端口支付生命代价，不接触具体宿主实现。 */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_shroud.png"); }
@@ -135,11 +137,8 @@ public final class GhostShroudModule implements GhostModule {
                 return context.event() instanceof SupernaturalAttackEvent attack && !attack.isBlocked();
             }
 
-            /** 委托返回真实效果结果的执行入口。 */
-            public void execute(GhostAbilityContext context) { executeWithResult(context); }
-
             /** 每次最多抵挡自身强度；代价支付失败时，不修改来袭剩余强度。 */
-            public boolean executeWithResult(GhostAbilityContext context) {
+            public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 if (!canExecute(context)) return false;
                 var attack = (SupernaturalAttackEvent) context.event();
                 var module = context.getModuleContext();

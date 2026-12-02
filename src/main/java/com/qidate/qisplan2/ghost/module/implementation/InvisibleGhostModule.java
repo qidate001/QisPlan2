@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import com.qidate.qisplan2.death.ModDamageTypes;
@@ -23,29 +25,11 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 该鬼以模块强度发动灵异袭击。
  */
 public final class InvisibleGhostModule implements GhostModule {
-    public static final ResourceLocation ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "invisible_ghost"
-            );
-
-    private static final ResourceLocation PERCEPTION_RULE_ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "invisible_ghost/perception_rule"
-            );
-
-    private static final ResourceLocation ATTACK_ABILITY_ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "invisible_ghost/attack"
-            );
-
-    private static final List<GhostRule> RULES =
-            List.of(new PerceptionRule());
-
-    private static final List<GhostAbility> ABILITIES =
-            List.of(new AttackAbility());
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost");
+    private static final ResourceLocation PERCEPTION_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost/perception_rule");
+    private static final ResourceLocation ATTACK_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost/attack");
+    private static final List<GhostRule> RULES = List.of(new PerceptionRule());
+    private static final List<GhostAbility> ABILITIES = List.of(new AttackAbility());
 
     @Override
     public ResourceLocation getId() {
@@ -53,12 +37,7 @@ public final class InvisibleGhostModule implements GhostModule {
     }
 
     @Override
-    public GhostModuleInitialData getInitialData() {
-        return new GhostModuleInitialData(
-                20.0D,
-                0.0D
-        );
-    }
+    public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(20.0D, 0.0D); }
 
     @Override
     public List<GhostRule> getRules() {
@@ -88,22 +67,12 @@ public final class InvisibleGhostModule implements GhostModule {
         }
 
         @Override
-        public boolean canTrigger(
-                GhostRuleContext context,
-                GhostEvent event
-        ) {
-            return matches(event);
-        }
+        public boolean canTrigger(GhostRuleContext context, GhostEvent event) {return matches(event);}
 
         @Override
-        public void onTrigger(
-                GhostRuleContext context,
-                GhostEvent event
-        ) {
-            if (!(event instanceof SourceSeenEvent perceivedEvent)
-                    || !(perceivedEvent.observer() instanceof Player player)) {
+        public void onTrigger(GhostRuleContext context, GhostEvent event) {
+            if (!(event instanceof SourceSeenEvent perceivedEvent) || !(perceivedEvent.observer() instanceof Player player))
                 return;
-            }
 
             context.submitAbilityInfluence(
                     ATTACK_ABILITY_ID,
@@ -115,16 +84,22 @@ public final class InvisibleGhostModule implements GhostModule {
         }
     }
 
-    private static final class AttackAbility
-            implements GhostAbility {
+    private static final class AttackAbility implements GhostAbility {
+        /** 本能力无持续前摇，显式声明瞬时行为。 */
+        @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+        /** 当前能力的作用范围由此阶段声明。 */
+        @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+            return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.event() instanceof SourceSeenEvent event ? event.observer() : context.getModuleContext().world().aimedTarget(8)));
+        }
+
         /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
             return GhostAbilityInfluence.of(context.getModuleContext().world().aimedTarget(8), GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
         }
 
-            /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_eye.png"); }
-
+        /** 技能图标由所属模块直接声明。 */
+        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_eye.png"); }
 
         @Override
         public ResourceLocation getId() {
@@ -132,13 +107,8 @@ public final class InvisibleGhostModule implements GhostModule {
         }
 
         @Override
-        public GhostAbilityStimulation getStimulation(
-                GhostAbilityContext context
-        ) {
-            return new GhostAbilityStimulation(
-                    1.0D,
-                    GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS
-            );
+        public GhostAbilityStimulation getStimulation(GhostAbilityContext context) {
+            return new GhostAbilityStimulation(1.0D, GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS);
         }
 
         @Override
@@ -149,29 +119,8 @@ public final class InvisibleGhostModule implements GhostModule {
         }
 
         @Override
-        public void execute(GhostAbilityContext context) {
-            executeWithResult(context);
-        }
-
-        @Override
-        public boolean executeWithResult(
-                GhostAbilityContext context
-        ) {
-            if (!context.isModuleAvailable()) {
-                return false;
-            }
-
-            if (context.event() == null) {
-                var module = context.getModuleContext();
-                return module.world().attack(module.world().aimedTarget(8), ModDamageTypes.INVISIBLE_GHOST, module.intensity());
-            }
-
-            if (!(context.event() instanceof SourceSeenEvent event)) return false;
-
-            if (!(event.observer() instanceof Player player)) return false;
-
-            return context.getModuleContext().world().attack(
-                    player, ModDamageTypes.INVISIBLE_GHOST, context.getModuleContext().intensity());
+        public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+            return resolvedTarget.attack(ModDamageTypes.INVISIBLE_GHOST,resolvedIntensity);
         }
     }
 }

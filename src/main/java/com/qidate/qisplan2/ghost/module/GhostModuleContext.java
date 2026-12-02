@@ -91,6 +91,9 @@ public record GhostModuleContext(
      */
     public GhostEnvironment environment() { return host.moduleEnvironment(moduleId); }
 
+    /** 只查询本模块实例是否仍存在；用于耗尽或移除后的收尾，不暴露宿主类型。 */
+    public boolean exists() { return host.hasModule(moduleId); }
+
     /**
      * 获取当前模块的实时数据。
      */

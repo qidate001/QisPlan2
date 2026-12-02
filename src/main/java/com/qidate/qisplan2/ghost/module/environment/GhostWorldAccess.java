@@ -10,6 +10,8 @@ import com.qidate.qisplan2.ghost.module.event.DoorKnockHeardEvent;
 import java.util.function.Consumer;
 
 import java.util.UUID;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.sounds.SoundEvent;
 import java.util.List;
@@ -31,6 +33,20 @@ import net.minecraft.world.phys.Vec3;
  * 目标实体是世界中的作用对象，与模块自己的载体不是同一个概念。
  */
 public interface GhostWorldAccess {
+    /** 统一行为调度的身份由宿主提供，模块不得解析它。 */
+    default Object actionOwner(){return this;}
+    default Object actionScope(){return this;}
+    /** 解析输入指向的抽象存在。 */
+    default GhostEffectTarget interactionTarget(GhostAbilityContext context){return null;}
+    /** 将世界查询结果转换成不可反解的效果目标。 */
+    default GhostEffectTarget effectTarget(LivingEntity target){return null;}
+    /** 按位置选择一个表面存在，结果不再回查原始方块。 */
+    default GhostEffectTarget surfaceTarget(BlockPos position){return null;}
+    /** 请求以自身力量承受灵异；物理耗尽处理仍由宿主完成。 */
+    default GhostEffectTarget powerRecipient(boolean shatter){return null;}
+    /** 行为表现由宿主选择可用动画，不支持时忽略。 */
+    default void presentAction(String action){}
+
     /** 可选自主行动端口；缺少寻路身体时返回 null，不影响其他能力出口。 */
     default GhostActor actor() { return null; }
 

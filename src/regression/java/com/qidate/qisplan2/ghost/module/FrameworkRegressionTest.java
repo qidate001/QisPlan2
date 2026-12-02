@@ -1,6 +1,8 @@
 
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.influence.ActiveInfluenceTest;
@@ -39,6 +41,7 @@ public final class FrameworkRegressionTest {
      * 运行回归用例，覆盖死机、主动能力、媒介限制以及延迟任务失效等边界。
      */
     public static void main(String[] args) {
+        AbilityFlowTest.run();
         BlockSpreadTest.run();
         GhostIsolationCacheTest.run();
         GhostBearingTest.run();
@@ -71,6 +74,12 @@ public final class FrameworkRegressionTest {
              * 返回本定义对外提供的能力列表，供统一执行器按标识查找。
              */
             public List<GhostAbility> getAbilities() { return List.of(new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
 public List<GhostMedium> media(GhostAbilityContext context) { return List.of(new GhostMedium() {
                 /**
                  * 获取当前定义的唯一标识。
@@ -101,9 +110,11 @@ public List<GhostMedium> media(GhostAbilityContext context) { return List.of(new
                  * 执行当前能力的效果。
                  * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
                  */
-                public void execute(GhostAbilityContext c) { effects++; }
+                @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) { effects++;
+                return true;
+            }
             }, new DefinedGhostAbility(ResourceLocation.parse("qisplan2_test:independent"),
-                    ResourceLocation.parse("minecraft:textures/item/book.png"),c->true,c->true)); }
+                    ResourceLocation.parse("minecraft:textures/item/book.png"),c->true,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) -> true))); }
 
             /**
              * 声明能力执行前必须满足的媒介。

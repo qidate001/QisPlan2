@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.tombstone;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,34 +29,12 @@ import java.util.Set;
  * 响应灵异使用事件，并请求进行题字。
  */
 public final class GhostTombstoneModule implements GhostModule {
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone");
     private static final List<CurseType> CURSES = List.of(new GhostTombstoneModuleCurse());
-    /** 墓碑诅咒随完整厉鬼声明，保留原存档 ID。 */
-    @Override public List<CurseType> curses() { return CURSES; }
-
-
-    public static final ResourceLocation ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "ghost_tombstone"
-            );
-
-    private static final ResourceLocation USE_RULE_ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "ghost_tombstone/use_rule"
-            );
-
-    private static final ResourceLocation INSCRIPTION_ABILITY_ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "ghost_tombstone/inscription"
-            );
-
-    private static final List<GhostRule> RULES =
-            List.of(new TombstoneUseRule());
-
-    private static final List<GhostAbility> ABILITIES =
-            List.of(new InscriptionAbility());
+    private static final ResourceLocation USE_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/use_rule");
+    private static final ResourceLocation INSCRIPTION_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/inscription");
+    private static final List<GhostRule> RULES = List.of(new TombstoneUseRule());
+    private static final List<GhostAbility> ABILITIES = List.of(new InscriptionAbility());
 
     /**
      * 获取当前定义的唯一标识。
@@ -70,12 +50,10 @@ public final class GhostTombstoneModule implements GhostModule {
      * 仅用于初始化；已存在实例以保存的模块数据为准。
      */
     @Override
-    public GhostModuleInitialData getInitialData() {
-        return new GhostModuleInitialData(
-                25.0D,
-                0.0D
-        );
-    }
+    public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(25.0D, 0.0D); }
+
+    /** 墓碑诅咒随完整厉鬼声明，保留原存档 ID。 */
+    @Override public List<CurseType> curses() { return CURSES; }
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -120,12 +98,8 @@ public final class GhostTombstoneModule implements GhostModule {
          * 返回 false 时跳过本规则，不提交能力或灵异影响。
          */
         @Override
-        public boolean canTrigger(
-                GhostRuleContext context,
-                GhostEvent event
-        ) {
-            return event instanceof GhostUseEvent
-                    && context.getModuleContext().world().canInscribe();
+        public boolean canTrigger(GhostRuleContext context, GhostEvent event) {
+            return event instanceof GhostUseEvent && context.getModuleContext().world().canInscribe();
         }
 
         /**
@@ -133,19 +107,18 @@ public final class GhostTombstoneModule implements GhostModule {
          * 需要裁决的效果仅在获准后执行。
          */
         @Override
-        public void onTrigger(
-                GhostRuleContext context,
-                GhostEvent event
-        ) {
-            context.tryExecuteAbility(
-                    INSCRIPTION_ABILITY_ID,
-                    event
-            );
-        }
+        public void onTrigger(GhostRuleContext context, GhostEvent event) {context.tryExecuteAbility(INSCRIPTION_ABILITY_ID, event);}
     }
 
 
     private static final class InscriptionAbility implements GhostAbility {
+        /** 本能力无持续前摇，显式声明瞬时行为。 */
+        @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+        /** 当前能力的作用范围由此阶段声明。 */
+        @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+            return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(recipient(context)));
+        }
 
         /** 技能图标由所属模块直接声明。 */
         @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/feather.png"); }
@@ -174,25 +147,8 @@ public final class GhostTombstoneModule implements GhostModule {
          * 执行当前能力的效果。
          * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
          */
-        @Override
-        public void execute(GhostAbilityContext context) {
-            if (!context.isModuleAvailable())
-                return;
-
-            if (!context.getModuleContext().world().canInscribe())
-                return;
-
-            if (!(recipient(context) instanceof Player player))
-                return;
-
-
-            ItemStack stack = player.getMainHandItem();
-
-            if (!isInscribable(stack)) {
-                return;
-            }
-
-            context.getModuleContext().world().inscribe(recipient(context));
+        @Override public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+            return resolvedTarget.inscribe();
         }
 
         /**

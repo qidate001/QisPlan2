@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.calling;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.ghost.module.*;
@@ -12,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
 import java.util.List;
+import java.util.UUID;
 
 /** 喊名是持续能力；目标、起始视角、喊名次数和转向进度全部属于模块实例。 */
 public final class CallingGhostModule implements GhostModule {
@@ -88,6 +91,16 @@ public final class CallingGhostModule implements GhostModule {
 
     /** 对外提供喊名和取消追踪；空放喊名同样取消，袭击始终私有。 */
     public List<GhostAbility> getIntrinsicAbilities() { return List.of(new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                var world=context.getModuleContext().world();
+                var target=context.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();
+                return target==null?List.of(GhostAbilityFlow.LOCAL):GhostAbilityTargets.one(world.effectTarget(target));
+            }
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(FOLLOW,c -> {var world=c.getModuleContext().world();var target=c.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();if(c.source()==GhostAbilityContext.Source.POSSESSION && target==null)return true;return world.present() && world.canTrack(target) && world.canMove();})); }
 
@@ -98,18 +111,23 @@ public final class CallingGhostModule implements GhostModule {
         /** 检查本次执行所需的环境与语义条件。 */
         public boolean canExecute(GhostAbilityContext c) { return c.source() == GhostAbilityContext.Source.POSSESSION || c.getModuleContext().world().canMove(); }
         /** 在通过统一执行器后更新本能力的状态与效果。 */
-        public void execute(GhostAbilityContext c) {
-            var context = c.getModuleContext();
-            if (c.source() == GhostAbilityContext.Source.POSSESSION) {
-                var target = context.world().aimedTarget(32);
-                if (target == null) { finish(context, context.world().target()); return; }
-                var data = context.getCustomData();
-                data.putUUID("target", target.getUUID()); data.putBoolean("manualCalling", true);
-                data.putBoolean("callInitialized", false); data.remove("lastFollowTick"); context.setCustomData(data);
+        @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                var context=c.getModuleContext();
+            if(resolvedTarget==GhostAbilityFlow.LOCAL){finish(context,context.world().target());return true;}
+            if(c.source()==GhostAbilityContext.Source.POSSESSION){
+                if(!(resolvedTarget.identity() instanceof UUID id))return false;
+                var data=context.getCustomData();data.putUUID("target",id);data.putBoolean("manualCalling",true);
+                data.putBoolean("callInitialized",false);data.remove("lastFollowTick");context.setCustomData(data);
             }
-            step(context);
-        }
+            step(context,resolvedTarget);return true;
+            }
     }, new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
         /** 取消不需要目标、视线或移动媒介，随时可以结束追踪。 */
         public ResourceLocation getId() { return CANCEL; }
         /** 取消操作不继承追踪的媒介。 */
@@ -119,8 +137,18 @@ public final class CallingGhostModule implements GhostModule {
         /** 没有目标时重复取消也有效。 */
         public boolean canExecute(GhostAbilityContext c) { return true; }
         /** 立即清空目标及尚未执行的视角牵引。 */
-        public void execute(GhostAbilityContext c) { finish(c.getModuleContext(), c.getModuleContext().world().target()); }
+        @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) { finish(c.getModuleContext(), c.getModuleContext().world().target());
+                return true;
+            }
     }, new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.event() instanceof SourceSeenEvent seen ? seen.observer() : null));
+            }
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();var target=c.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();return world.present() && world.canTrack(target) && c.event() instanceof SourceSeenEvent seen && seen.observer()==target && world.sourceVisibleTo(target) && world.validTarget(target);})); }
 
@@ -138,45 +166,44 @@ public final class CallingGhostModule implements GhostModule {
                     GhostInfluenceType.ATTACK, c.getModuleContext().intensity());
         }
         /** 在通过统一执行器后更新本能力的状态与效果。 */
-        public void execute(GhostAbilityContext c) { executeWithResult(c); }
+
         /** 执行效果并返回真实结果。 */
-        public boolean executeWithResult(GhostAbilityContext c) {
-            if (!(c.event() instanceof SourceSeenEvent turn)) return false;
-            return c.getModuleContext().world().attack(turn.observer(), ModDamageTypes.CALLING_GHOST, c.getModuleContext().intensity());
-        }
+        public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return resolvedTarget.attack(ModDamageTypes.CALLING_GHOST,resolvedIntensity);
+            }
     }); }
 
     /** 推进一次持续喊名；每 tick 最多一次，转向基线始终保持为本轮开始时的朝向。 */
-    private static void step(GhostModuleContext context) {
-        var world = context.world(); var target = world.target();
-        if (target == null || !world.canTrack(target)) { finish(context, target); return; }
+    private static void step(GhostModuleContext context,GhostEffectTarget target) {
+        var world=context.world();
+        if (!target.trackable()) { finishResolved(context,target);return; }
         var data = context.getCustomData();
         long now = world.gameTime();
         if (data.contains("lastFollowTick") && data.getLong("lastFollowTick") == now) return;
         data.putLong("lastFollowTick", now);
         if (!data.getBoolean("callInitialized")) {
-            data.putBoolean("callInitialized", true); data.putFloat("initialYaw", target.getYRot());
+            data.putBoolean("callInitialized", true); data.putFloat("initialYaw", target.yaw());
             data.putInt("callCount", 0); data.putInt("callCooldown", 0);
             data.putFloat("pendingTurn", 0); data.putBoolean("heardCall", false);
         }
         // 先按固定世界方向跟随位置，再判定目标能否真正看见来源。
         var behind = target.position().add(behindOffset(data.getFloat("initialYaw")));
-        world.teleport(behind.x, behind.y, behind.z, target);
+        target.relocateSource(behind);
         if (attackIfSeen(context, target, data)) return;
         int cooldown = Math.max(0, data.getInt("callCooldown") - 1);
         if (cooldown == 0) {
             cooldown = 100;
-            if (world.canHearCall(target)) {
+            if (target.hearsCall()) {
                 int count = Math.min(1000, data.getInt("callCount") + 1);
                 data.putInt("callCount", count); data.putBoolean("heardCall", true);
                 data.putFloat("pendingTurn", data.getFloat("pendingTurn") + turnAmount(count));
-                world.playCall(target);
+                target.hearCall();
             }
         }
         data.putInt("callCooldown", cooldown);
-        if (world.canHearCall(target)) {
+        if (target.hearsCall()) {
             float turn = Math.min(Math.min(12, 4 + data.getInt("callCount") * 2), data.getFloat("pendingTurn"));
-            float moved = turn > 0 ? world.turnTargetTowardSource(target, turn) : 0;
+            float moved = turn > 0 ? target.turnTowardSource(turn) : 0;
             data.putFloat("pendingTurn", Math.max(0, data.getFloat("pendingTurn") - moved));
         } else data.putFloat("pendingTurn", 0);
         context.setCustomData(data);
@@ -185,23 +212,27 @@ public final class CallingGhostModule implements GhostModule {
     }
 
     /** 只在来源实际进入视野且无遮挡时发布看见事实，随后统一裁决并结束本轮。 */
-    private static boolean attackIfSeen(GhostModuleContext context, LivingEntity target, CompoundTag data) {
-        if (!context.world().sourceVisibleTo(target)) return false;
+    private static boolean attackIfSeen(GhostModuleContext context, GhostEffectTarget target, CompoundTag data) {
+        if (!target.seesSource()) return false;
         context.setCustomData(data);
-        var event = new SourceSeenEvent(target);
+        var event=target.sourceSeenEvent();if(event==null)return false;
         if (data.getBoolean("manualCalling")) context.continueAbility(ATTACK, event);
         else context.dispatchEvent(event);
-        finish(context, target);
+        finishResolved(context,target);
         return true;
     }
 
     /** 无论袭击是否成功都结束本轮，短暂避免再次选择同一目标。 */
     private static void finish(GhostModuleContext context, LivingEntity target) {
+        finishResolved(context,context.world().effectTarget(target));
+    }
+    /** 收尾只记录目标身份，未选中任何目标时也允许清空持续能力。 */
+    private static void finishResolved(GhostModuleContext context,GhostEffectTarget target) {
         var data = context.getCustomData();
         data.remove("target"); data.putBoolean("manualCalling", false); data.putBoolean("callInitialized", false);
         data.putFloat("pendingTurn", 0); data.putBoolean("heardCall", false);
         data.remove("lastFollowTick"); data.remove("initialYaw"); data.putInt("callCount", 0); data.putInt("callCooldown", 0);
-        if (target != null) { data.putUUID("recentlyAttacked", target.getUUID()); data.putInt("attackTargetCooldown", 100); }
+        if (target != null) { data.putUUID("recentlyAttacked", (UUID)target.identity()); data.putInt("attackTargetCooldown", 100); }
         context.setCustomData(data);
     }
 }

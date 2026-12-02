@@ -15,6 +15,8 @@ src/main/java/com/qidate/qisplan2/ghost/module/implementation/example/ContactEch
 ```java
 package com.qidate.qisplan2.ghost.module.implementation.example;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.GhostModule;
@@ -124,6 +126,14 @@ public final class ContactEchoModule implements GhostModule {
 
     /** 真正的技能实现；这里不认识实体宿主、玩家宿主或物品宿主。 */
     private static final class ContactAttack implements GhostAbility {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(contactTarget(context)));
+            }
+
 @Override public List<GhostMedium> media(GhostAbilityContext context) {
         return List.of(new GhostMedium() {
             /** 媒介 ID 与规则、能力 ID 分开命名。 */
@@ -159,23 +169,12 @@ public final class ContactEchoModule implements GhostModule {
                     GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS);
         }
 
-        /** 兼容不需要效果返回值的调用者。 */
-        @Override public void execute(GhostAbilityContext context) {
-            executeWithResult(context);
-        }
-
         /** 通过抽象世界接口发动袭击，并返回真实结果。 */
-        @Override public boolean executeWithResult(GhostAbilityContext context) {
-            LivingEntity target = contactTarget(context);
-            if (target == null) return false;
-            var module = context.getModuleContext();
-            // 教学示例复用不可触之鬼伤害类型；正式发布时可注册独立伤害类型与死亡译文。
-            return module.world().attack(target, ModDamageTypes.UNTOUCHABLE_GHOST,
-                    module.effectiveIntensity());
-        }
+        @Override public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return resolvedTarget.attack(ModDamageTypes.UNTOUCHABLE_GHOST,resolvedIntensity);
+            }
     }
 }
-
 ```
 
 ### 示例的重要取舍

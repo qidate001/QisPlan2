@@ -28,16 +28,19 @@ public final class GhostDeathCurseAdapter implements GhostDeathCurseAccess {
     /** 校验近距离施咒目标，禁止跨世界、收起物品后远程施咒。 */
     public Subject target(LivingEntity target) {
         var world=host.moduleWorld(module);
-        return world.validTarget(target) && target.getBoundingBox().distanceToSqr(world.position())<=9 ? wrap(target) : null;
+        return world.validTarget(target) && target.getBoundingBox().distanceToSqr(world.position())<=9 ? wrap(target,false) : null;
     }
     /** 反噬作用于当前生命载体或物品携带者，但不把该实体返回给模块。 */
-    public Subject backlash() { return wrap(GhostEnvironmentAdapters.bearer(host)); }
+    public Subject backlash() { return wrap(GhostEnvironmentAdapters.bearer(host),true); }
     /** 抽样与概率分离，模块拥有反噬概率定义。 */
     public double random() { return ThreadLocalRandom.current().nextDouble(); }
     /** 将生命对象转换为不透明计数与袭击出口。 */
-    private Subject wrap(LivingEntity target) {
+    private Subject wrap(LivingEntity target,boolean reflected) {
         if (target==null || !target.isAlive() || !(target.level() instanceof ServerLevel)) return null;
         return new Subject() {
+            public boolean backlash(){return reflected;}
+            public Object identity(){return target.getUUID();}
+            public boolean available(){return target.isAlive()&&!target.isRemoved();}
             /** 使用旧附件保证多把剑共享层数，也保留旧 HUD。 */
             public int stacks() { return target.getData(ModAttachments.DEATH_CURSE_COUNT.get()); }
             /** 清零时移除附件，所有改变都同步客户端。 */

@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.umbrella;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.ghost.domain.shape.CylinderDomainShape;
@@ -76,6 +78,12 @@ public final class GhostUmbrellaModule implements GhostModule {
 
     /** 开关公开，雨幕和停步是内部持续能力。 */
     @Override public List<GhostAbility> getIntrinsicAbilities(){List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility(){
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
@@ -89,15 +97,23 @@ public final class GhostUmbrellaModule implements GhostModule {
             return m.world().canToggleDomain() && (!m.world().domain().exists() || m.world().gameTime()-m.getCustomData().getLong("domainOpenedAt")>=200);
         }
         /** 执行已通过状态和媒介检查的能力。 */
-        public void execute(GhostAbilityContext c){executeWithResult(c);}
+
         /** 返回实际开关结果，并记录展开时间。 */
-        public boolean executeWithResult(GhostAbilityContext c){
+        public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
             var m=c.getModuleContext();
             if(!m.world().toggleDomain())return false;
             if(m.world().domain().exists()){var data=m.getCustomData();data.putLong("domainOpenedAt",m.world().gameTime());m.setCustomData(data);}
             return true;
         }
     }, new GhostAbility(){
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.event() instanceof GhostDomainExposureEvent e ? e.target() : null));
+            }
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(RAIN,c -> {var world=c.getModuleContext().world();return world.present() && c.event() instanceof GhostDomainExposureEvent e && world.containsInDomain(e.domainId(),e.target());})); }
 
@@ -115,8 +131,19 @@ public final class GhostUmbrellaModule implements GhostModule {
         /** 根据模块强度计算雨幕袭击及四分之一的自身反噬。 */
         private double strength(GhostAbilityContext c,GhostDomainExposureEvent e){return c.getModuleContext().intensity()/10*(c.getModuleContext().world().isOrigin(e.target())?.25:1);}
         /** 执行已通过状态和媒介检查的能力。 */
-        public void execute(GhostAbilityContext c){var e=(GhostDomainExposureEvent)c.event();c.getModuleContext().world().attack(e.target(),ModDamageTypes.GHOST_UMBRELLA,strength(c,e));}
-    }, new GhostAbility(){
+        @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return resolvedTarget.attack(ModDamageTypes.GHOST_UMBRELLA,resolvedIntensity);
+            }
+
+        /** 鬼雨强度在目标路由前确定，顶替后不重新读取原目标。 */
+        public double resultIntensity(GhostAbilityContext c){return strength(c,(GhostDomainExposureEvent)c.event());}
+}, new GhostAbility(){
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
@@ -127,7 +154,9 @@ public final class GhostUmbrellaModule implements GhostModule {
         /** 检查该能力的环境条件与持续时间限制。 */
         public boolean canExecute(GhostAbilityContext c){return c.getModuleContext().world().domain().exists();}
         /** 执行已通过状态和媒介检查的能力。 */
-        public void execute(GhostAbilityContext c){c.getModuleContext().world().immobilizeSource();}
+        @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {c.getModuleContext().world().immobilizeSource();
+                return true;
+            }
     }));
         abilities.addAll(GhostDomainPresets.commonAbilities(ID));
         return List.copyOf(abilities);

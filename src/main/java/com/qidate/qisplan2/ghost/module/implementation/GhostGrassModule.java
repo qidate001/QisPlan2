@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
@@ -122,8 +124,16 @@ public final class GhostGrassModule implements GhostModule {
     @Override
     public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(contactTarget(context)));
+            }
+
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
             /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
             @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
@@ -141,19 +151,13 @@ public final class GhostGrassModule implements GhostModule {
                 return contactTarget(context) != null;
             }
 
-            /** 兼容无需取得效果结果的调用方。 */
-            public void execute(GhostAbilityContext context) { executeWithResult(context); }
-
             /**
              * 尝试统一灵异击杀，返回实际结果。
              * 只有击杀成功才扩展附近已有草丛群落；袭击被保护挡住或失败时不蔓延。
              */
-            public boolean executeWithResult(GhostAbilityContext context) {
-                var target = contactTarget(context);
-                var module = context.getModuleContext();
-                var world = module.world();
-                boolean killed = world.attack(target, ModDamageTypes.GHOST_GRASS, module.intensity());
-                if (killed) world.spreadBlocks(target, SPREAD);
+            public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                boolean killed=resolvedTarget.attack(ModDamageTypes.GHOST_GRASS,resolvedIntensity);
+                if(killed)resolvedTarget.spread(SPREAD);
                 return killed;
             }
         });

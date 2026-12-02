@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.curse.*;
 import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModuleCurse;
 import com.qidate.qisplan2.death.GhostAttackMode;
@@ -33,7 +35,7 @@ public final class CurseComponentTest {
         check(new GhostTombstoneModuleCurse().persistsAfterDeath(),"tombstone must persist after death");
         var ability=ResourceLocation.parse("qisplan2_test:component");
         int[] count={0};boolean[] medium={false};
-        var program=new GhostComponentProgram<Integer>(List.of(new GhostComponentProgram.Ability<>(ability,c->medium[0],c->count[0]+=c)),
+        var program=new GhostComponentProgram<Integer>(List.of(new GhostComponentProgram.Ability<>(ability,c->medium[0],new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) -> {count[0]+=c; return true;}))),
                 List.of(new GhostComponentProgram.Rule<>(ModuleTickEvent.class,c->true,ability)));
         program.dispatch(new ModuleTickEvent(),2);check(count[0]==0,"rule invocation must respect medium");
         check(!program.execute(ability,2),"direct invocation must respect same medium");

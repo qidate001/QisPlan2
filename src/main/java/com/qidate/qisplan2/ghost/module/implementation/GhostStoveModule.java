@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.environment.GhostWorkstationAccess;
 import com.qidate.qisplan2.ghost.module.*;
@@ -72,42 +74,57 @@ public final class GhostStoveModule implements GhostModule {
         }
     }); }
     /** 两个独立公开能力分别声明自己的媒介，工作台不继承携食袭击条件。 */
-    public List<GhostAbility> getIntrinsicAbilities() { return List.of(new GhostAbility() {
-        /** 返回携食袭击标识。 */
-        public ResourceLocation getId() { return ATTACK; }
-        /** 显示食物主题图标。 */
-        public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/bread.png"); }
-        /** 主动袭击同样参加保护与死机裁决。 */
-        public GhostAbilityInfluence activeInfluence(GhostAbilityContext c) {
-            return GhostAbilityInfluence.of(target(c),GhostInfluenceType.ATTACK,c.getModuleContext().intensity());
-        }
-        /** 范围和食物是能力硬前提，延迟执行也会重新校验。 */
-        public List<GhostMedium> media(GhostAbilityContext ignored) { return List.of(new GhostMedium() {
-            /** 返回携食范围媒介标识。 */
-            public ResourceLocation getId() { return ResourceLocation.parse("qisplan2:ghost_stove/food_in_range"); }
-            /** 重查物品与范围，不信任此前观察到的事实。 */
-            public boolean allows(GhostAbilityContext c) { return eligible(c.getModuleContext(),target(c)); }
-        }); }
-        /** 额外条件由媒介统一处理。 */
-        public boolean canExecute(GhostAbilityContext c) { return true; }
-        /** 兼容无结果调用。 */
-        public void execute(GhostAbilityContext c) { executeWithResult(c); }
-        /** 只有裁决获准后才播放表现并尝试击杀。 */
-        public boolean executeWithResult(GhostAbilityContext c) {
-            var m = c.getModuleContext(); var victim = target(c);
-            m.world().attackFeedback(victim,ParticleTypes.SOUL,SoundEvents.SOUL_ESCAPE.value());
-            return m.world().attack(victim,ModDamageTypes.GHOST_STOVE,m.intensity());
-        }
-    }, new GhostAbility() {
-        /** 返回工作台能力标识。 */
-        public ResourceLocation getId() { return WORKSTATION; }
-        /** 使用已有物品图标。 */
-        public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/blaze_powder.png"); }
-        /** 工作台出口判断交互者、距离和实际承载状态。 */
-        public boolean canExecute(GhostAbilityContext c) { return c.getModuleContext().world().workstations().canOpen(GhostWorkstationAccess.FIVE_SLOT_COOKING,user(c)); }
-        /** 兼容无结果调用。 */
-        public void execute(GhostAbilityContext c) { executeWithResult(c); }
-        /** 玩家、实体或方块形态均通过同一工作台端口打开菜单。 */
-        public boolean executeWithResult(GhostAbilityContext c) { return c.getModuleContext().world().workstations().open(GhostWorkstationAccess.FIVE_SLOT_COOKING,user(c)); }
-    }); }
+    public List<GhostAbility> getIntrinsicAbilities() {
+        return List.of(new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(target(context)));
+            }
+
+            /** 返回携食袭击标识。 */
+            public ResourceLocation getId() { return ATTACK; }
+            /** 显示食物主题图标。 */
+            public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/bread.png"); }
+            /** 主动袭击同样参加保护与死机裁决。 */
+            public GhostAbilityInfluence activeInfluence(GhostAbilityContext c) {
+                return GhostAbilityInfluence.of(target(c),GhostInfluenceType.ATTACK,c.getModuleContext().intensity());
+            }
+            /** 范围和食物是能力硬前提，延迟执行也会重新校验。 */
+            public List<GhostMedium> media(GhostAbilityContext ignored) {
+                return List.of(new GhostMedium() {
+                    /** 返回携食范围媒介标识。 */
+                    public ResourceLocation getId() { return ResourceLocation.parse("qisplan2:ghost_stove/food_in_range"); }
+                    /** 重查物品与范围，不信任此前观察到的事实。 */
+                    public boolean allows(GhostAbilityContext c) { return eligible(c.getModuleContext(),target(c)); }
+                });
+            }
+            /** 额外条件由媒介统一处理。 */
+            public boolean canExecute(GhostAbilityContext c) { return true; }
+            /** 只有裁决获准后才播放表现并尝试击杀。 */
+            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return resolvedTarget.attack(ModDamageTypes.GHOST_STOVE,resolvedIntensity);
+            }
+        }, new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(user(context)));
+            }
+            /** 返回工作台能力标识。 */
+            public ResourceLocation getId() { return WORKSTATION; }
+            /** 使用已有物品图标。 */
+            public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/blaze_powder.png"); }
+            /** 工作台出口判断交互者、距离和实际承载状态。 */
+            public boolean canExecute(GhostAbilityContext c) { return c.getModuleContext().world().workstations().canOpen(GhostWorkstationAccess.FIVE_SLOT_COOKING,user(c)); }
+            /** 玩家、实体或方块形态均通过同一工作台端口打开菜单。 */
+            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return resolvedTarget.openWorkstation(GhostWorkstationAccess.FIVE_SLOT_COOKING);
+            }
+        });
+    }
 }

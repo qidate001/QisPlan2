@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import static com.qidate.qisplan2.QisPlan2.MODID;
@@ -316,6 +318,16 @@ public final class GhostDivinationSlipModule implements GhostModule {
      * 复苏刺激仍由 GhostAbilityExecutor 负责。
      */
     private record DivinationSlipAbility(int result, String name) implements GhostAbility {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){
+                return (context,progress)->{sendResultIfPlayer(recipient(context),result);return GhostAbilityBehavior.Step.READY;};
+            }
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(recipient(context)));
+            }
+
         /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
             return switch (result) {
@@ -345,104 +357,39 @@ public final class GhostDivinationSlipModule implements GhostModule {
                     ? new GhostAbilityStimulation(20, GhostAbilityStimulation.Timing.ON_ACCEPTED)
                     : GhostAbilityStimulation.none();
         }
-        /** 委托返回效果结果的实现。 */
-        public void execute(GhostAbilityContext c) { executeWithResult(c); }
+
         /** 每个实例只执行自己声明的结果，没有中央技能预设。 */
-        public boolean executeWithResult(GhostAbilityContext c) {
-            var target = recipient(c);
-            return switch (result) {
-                case LIFE_RESULT -> useLife(target, c);
-                case DEATH_RESULT -> useDeath(target, c);
-                case GHOST_RESULT -> useGhost(target, c);
+        public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                return switch (result) {
+                case LIFE_RESULT -> useLife(resolvedTarget, resolvedIntensity);
+                case DEATH_RESULT -> resolvedTarget.affect(ModDamageTypes.GHOST_DIVINATION_SLIP,resolvedIntensity,GhostAttackMode.AUTO);
+                case GHOST_RESULT -> useGhost(resolvedTarget,resolvedIntensity);
                 default -> false;
             };
-        }
+            }
     }
 
     /**
      * 执行生签效果，处理目标身上的生签诅咒或相应保护状态。
      */
-    private static boolean useLife(LivingEntity user, GhostAbilityContext context) {
-        sendResultIfPlayer(user, LIFE_RESULT);
-
-        if (!(user.level() instanceof ServerLevel serverLevel)) {
-            return false;
+    private static boolean useLife(GhostEffectTarget target,double intensity) {
+        if(!(target.identity() instanceof UUID id))return false;
+        int strength=(int)intensity;
+        for(var curse:target.curses())if(curse instanceof Instance existing){
+            existing.addTime(LIFE_DURATION);existing.setStrength(strength);target.curseChanged(existing);return true;
         }
-
-        int strength = (int) context.getModuleContext().intensity();
-
-        // 强度直接来自模块实例，不再读取旧驭鬼状态并替换成固定死机强度。
-        Instance existing = getLifeCurse(user.getUUID());
-
-        if (existing != null) {
-            existing.addTime(LIFE_DURATION);
-            existing.setStrength(strength);
-            CurseManager.changed(serverLevel.getServer(),existing);
-            return true;
-        }
-
-        GhostDivinationSlipModuleCurse curseType =
-                new GhostDivinationSlipModuleCurse();
-
-        Source source =
-                new Source();
-
-        CompoundTag initialState = new CompoundTag();
-        initialState.putInt("Strength", strength);
-        initialState.putInt("RemainingTicks", LIFE_DURATION);
-
-        Curse curse = curseType.create(
-                user.getUUID(),
-                source,
-                initialState
-        );
-
-        CurseManager.add(serverLevel.getServer(), curse);
-        return true;
+        var state=new CompoundTag();state.putInt("Strength",strength);state.putInt("RemainingTicks",LIFE_DURATION);
+        return target.addCurse(new GhostDivinationSlipModuleCurse().create(id,new Source(),state));
     }
 
-    /**
-     * 获取指定实体当前的生签诅咒。
-     */
-    private static Instance getLifeCurse(UUID target) {
-        for (Curse curse : CurseManager.getByTarget(target)) {
-            if (curse instanceof Instance lifeCurse) {
-                return lifeCurse;
-            }
+    /** 鬼签只刷新已选存在的持续复苏影响，不重新定位原始使用者。 */
+    private static boolean useGhost(GhostEffectTarget target,double intensity) {
+        if(!(target.identity() instanceof UUID id))return false;
+        var state=new CompoundTag();state.putInt("Strength",(int)intensity);state.putInt("RemainingTicks",LIFE_DURATION);
+        for(var curse:target.curses())if(curse.getType().equals(GhostDivinationSlipModuleRevivalCurse.ID)){
+            curse.setRemainingTicks(Math.max(curse.getRemainingTicks(),LIFE_DURATION));curse.setStrength((int)intensity);target.curseChanged(curse);return true;
         }
-
-        return null;
-    }
-
-
-    /**
-     * 展示抽到鬼签的结果。
-     * 鬼签留下持续复苏诅咒，运行期间共享复苏效率翻倍；重复使用刷新寿命，不叠乘倍率。
-     */
-    private static boolean useGhost(LivingEntity user, GhostAbilityContext context) {
-        if(user.getServer()==null)return false;
-        var state=new CompoundTag();state.putInt("Strength",(int)context.getModuleContext().intensity());state.putInt("RemainingTicks",LIFE_DURATION);
-        for(var curse:CurseManager.getByTarget(user.getUUID()))if(curse.getType().equals(GhostDivinationSlipModuleRevivalCurse.ID)){
-            curse.setRemainingTicks(Math.max(curse.getRemainingTicks(),LIFE_DURATION));curse.setStrength(state.getInt("Strength"));CurseManager.changed(user.getServer(),curse);sendResultIfPlayer(user,GHOST_RESULT);return true;
-        }
-        CurseManager.add(user.getServer(), new GhostDivinationSlipModuleRevivalCurse().create(user.getUUID(), new GhostDivinationSlipModuleRevivalCurse.Source(),state));
-        sendResultIfPlayer(user, GHOST_RESULT);
-        return true;
-    }
-
-
-    /**
-     * 执行死签结果对应的灵异袭击，返回实际处理结果。
-     */
-    private static boolean useDeath(LivingEntity user, GhostAbilityContext context) {
-        sendResultIfPlayer(user, DEATH_RESULT);
-
-        return SupernaturalDeathHandler.apply(
-                user,
-                ModDamageTypes.ghostDivinationSlip(user),
-                context.getModuleContext().intensity(),
-                GhostAttackMode.AUTO
-        );
+        return target.addCurse(new GhostDivinationSlipModuleRevivalCurse().create(id,new GhostDivinationSlipModuleRevivalCurse.Source(),state));
     }
 
     /**

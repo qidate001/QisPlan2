@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,38 +20,13 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
 
 public final class UntouchableGhostModule implements GhostModule {
 
-    public static final ResourceLocation ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "untouchable_ghost"
-            );
-
-    private static final ResourceLocation TOUCH_MEDIUM_ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "untouchable_ghost/touch_medium"
-            );
-
-    private static final ResourceLocation TOUCH_RULE_ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "untouchable_ghost/touch_rule"
-            );
-
-    private static final ResourceLocation ATTACK_ABILITY_ID =
-            ResourceLocation.fromNamespaceAndPath(
-                    MODID,
-                    "untouchable_ghost/attack"
-            );
-
-    private static final GhostMedium TOUCH_MEDIUM =
-            new UntouchableTouchMedium();
-
-    private static final GhostAbility ATTACK_ABILITY =
-            new UntouchableAttackAbility();
-
-    private static final GhostRule TOUCH_RULE =
-            new UntouchableTouchRule();
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "untouchable_ghost");
+    private static final ResourceLocation TOUCH_MEDIUM_ID = ResourceLocation.fromNamespaceAndPath(MODID, "untouchable_ghost/touch_medium");
+    private static final ResourceLocation TOUCH_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "untouchable_ghost/touch_rule");
+    private static final ResourceLocation ATTACK_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "untouchable_ghost/attack");
+    private static final GhostMedium TOUCH_MEDIUM = new UntouchableTouchMedium();
+    private static final GhostAbility ATTACK_ABILITY = new UntouchableAttackAbility();
+    private static final GhostRule TOUCH_RULE = new UntouchableTouchRule();
 
     @Override
     public ResourceLocation getId() {
@@ -57,12 +34,7 @@ public final class UntouchableGhostModule implements GhostModule {
     }
 
     @Override
-    public GhostModuleInitialData getInitialData() {
-        return new GhostModuleInitialData(
-                20.0D,
-                0.0D
-        );
-    }
+    public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(20.0D, 0.0D); }
 
     private static List<GhostMedium> abilityMedia() {
         return List.of(TOUCH_MEDIUM);
@@ -81,8 +53,7 @@ public final class UntouchableGhostModule implements GhostModule {
     /**
      * 不可触之鬼的媒介：必须有触碰事件。
      */
-    private static final class UntouchableTouchMedium
-            implements GhostMedium {
+    private static final class UntouchableTouchMedium implements GhostMedium {
 
         @Override
         public ResourceLocation getId() {
@@ -115,25 +86,13 @@ public final class UntouchableGhostModule implements GhostModule {
         }
 
         @Override
-        public boolean canTrigger(
-                GhostRuleContext context,
-                GhostEvent event
-        ) {
+        public boolean canTrigger(GhostRuleContext context, GhostEvent event) {
             return event instanceof TouchEvent touch && touch.isBeginning();
         }
 
         @Override
-        public void onTrigger(
-                GhostRuleContext context,
-                GhostEvent event
-        ) {
-            if (!(event instanceof TouchEvent)) {
-                return;
-            }
-
-            if (!(event instanceof TouchEvent touchEvent)) {
-                return;
-            }
+        public void onTrigger(GhostRuleContext context, GhostEvent event) {
+            if (!(event instanceof TouchEvent touchEvent)) return;
 
             context.submitAbilityInfluence(
                     ATTACK_ABILITY_ID,
@@ -148,8 +107,15 @@ public final class UntouchableGhostModule implements GhostModule {
     /**
      * 攻击能力：复苏值增加，并对触碰目标施加灵异袭击。
      */
-    private static final class UntouchableAttackAbility
-            implements GhostAbility {
+    private static final class UntouchableAttackAbility implements GhostAbility {
+        /** 本能力无持续前摇，显式声明瞬时行为。 */
+        @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+        /** 当前能力的作用范围由此阶段声明。 */
+        @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+            return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(contactTarget(context)));
+        }
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
@@ -158,8 +124,8 @@ public final class UntouchableGhostModule implements GhostModule {
             return GhostAbilityInfluence.of(contactTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
         }
 
-            /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/iron_sword.png"); }
+        /** 技能图标由所属模块直接声明。 */
+        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/iron_sword.png"); }
 
 
         @Override
@@ -168,13 +134,8 @@ public final class UntouchableGhostModule implements GhostModule {
         }
 
         @Override
-        public GhostAbilityStimulation getStimulation(
-                GhostAbilityContext context
-        ) {
-            return new GhostAbilityStimulation(
-                    1.0D,
-                    GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS
-            );
+        public GhostAbilityStimulation getStimulation(GhostAbilityContext context) {
+            return new GhostAbilityStimulation(1.0D, GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS);
         }
 
         @Override
@@ -183,23 +144,8 @@ public final class UntouchableGhostModule implements GhostModule {
         }
 
         @Override
-        public void execute(GhostAbilityContext context) {
-            executeWithResult(context);
-        }
-
-        @Override
-        public boolean executeWithResult(GhostAbilityContext context) {
-            if (!context.isModuleAvailable()) {
-                return false;
-            }
-
-            if (contactTarget(context) == null) return false;
-
-            GhostModuleContext moduleContext =
-                    context.getModuleContext();
-
-            return moduleContext.world().attack(contactTarget(context),
-                    ModDamageTypes.UNTOUCHABLE_GHOST, moduleContext.intensity());
+        public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+            return resolvedTarget.attack(ModDamageTypes.UNTOUCHABLE_GHOST,resolvedIntensity);
         }
     }
 

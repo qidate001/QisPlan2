@@ -45,6 +45,9 @@ import com.qidate.qisplan2.ghost.module.implementation.calling.CallingGhostTarge
 import com.qidate.qisplan2.ghost.module.implementation.door.knock.KnockingGhostDoorSystem;
 import com.qidate.qisplan2.ghost.module.environment.GhostActor;
 import java.util.UUID;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityTargetRouter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
@@ -82,6 +85,14 @@ public final class GhostWorldAdapters {
      */
     public static GhostWorldAccess bind(GhostModuleHost host, ResourceLocation id) {
         return new GhostWorldAccess() {
+            public Object actionOwner(){return GhostAbilityHostAccess.owner(host);}
+            public Object actionScope(){return GhostAbilityHostAccess.scope(host);}
+            public GhostEffectTarget interactionTarget(GhostAbilityContext context){return GhostEffectTargets.interaction(context);}
+            public GhostEffectTarget effectTarget(LivingEntity target){return GhostEffectTargets.entity(host,id,target);}
+            public GhostEffectTarget surfaceTarget(BlockPos position){return GhostEffectTargets.block(host,id,position);}
+            public GhostEffectTarget powerRecipient(boolean shatter){return GhostEffectTargets.powerRecipient(host,id,shatter);}
+            public void presentAction(String action){if(source() instanceof AnimatedModularGhostEntity animated)animated.playVisualAction(action);}
+
             public GhostActor actor() { return GhostActorAdapter.bind(host,id); }
             /** 坐标转换留在边界，实体以眼睛为旋转原点，静态宿主以位置为原点。 */
             public boolean facePosition(Vec3 target) {
@@ -466,7 +477,9 @@ public final class GhostWorldAdapters {
                 var damage = new DamageSource(target.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
                         .getHolderOrThrow(type), source());
                 if(source() instanceof AnimatedModularGhostEntity animated) animated.playVisualAction("attack");
-                return SupernaturalDeathHandler.apply(target, damage, intensity * GhostDomainInfluenceScope.weight(),mode);
+                double strength=intensity * GhostDomainInfluenceScope.weight();
+                return GhostAbilityTargetRouter.deliver(target.getServer(),effectTarget(target),strength,
+                        remaining -> SupernaturalDeathHandler.apply(target,damage,remaining,mode));
             }
 
             /**
@@ -480,7 +493,6 @@ public final class GhostWorldAdapters {
             public void knock(BlockPos pos, double intensity, BooleanSupplier valid, Consumer<DoorKnockHeardEvent> heard) {
                 if (present() && pos != null) {
                     facePosition(Vec3.atCenterOf(pos).add(0,0.5,0));
-                    if(source() instanceof AnimatedModularGhostEntity animated) animated.playVisualAction("knock");
                     KnockingGhostDoorSystem.knock((ServerLevel)level(),
                             new KnockingGhostDoorSystem.Source(source(), source() != null ? source().getUUID() : UUID.nameUUIDFromBytes((level().dimension().location()+":"+position()).getBytes(StandardCharsets.UTF_8)),
                                     () -> present() && valid.getAsBoolean(), heard),pos,intensity);

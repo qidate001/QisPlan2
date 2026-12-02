@@ -6,6 +6,7 @@ import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.GhostAvoidanceSystem;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
 import com.qidate.qisplan2.ghost.module.environment.GhostActor;
 import com.qidate.qisplan2.ghost.module.event.EntityNearbyEvent;
 import net.minecraft.core.Holder;
@@ -54,7 +55,7 @@ public record GhostActorAdapter(GhostModuleHost host, ResourceLocation module, P
     /** 提供身体属性的物理接口。 */
     public AttributeInstance getAttribute(Holder<Attribute> attribute){return body.getAttribute(attribute);}
     /** 判断当前模块是否仍允许自主行动。 */
-    public boolean isActive(){return host.carriesModule(module)&&body.isAlive()&&!body.isRemoved()&&host.suppression(module).canAct()
+    public boolean isActive(){return !GhostAbilityActions.occupied(GhostAbilityHostAccess.owner(host))&&host.carriesModule(module)&&body.isAlive()&&!body.isRemoved()&&host.suppression(module).canAct()
             &&host.getModules().stream().anyMatch(e->e.id().equals(module)&&GhostModuleCombatState.available(e));}
     /** 排除来源自身，调用方无需取得宿主。 */
     public boolean isOrigin(Entity entity){return entity==body;}

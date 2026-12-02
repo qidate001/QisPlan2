@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.eye;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.domain.*;
@@ -50,6 +52,12 @@ public final class GhostEyeDomainControls {
 
     /** 每次点击切换一只眼睛，层数等于睁眼数量；全部闭眼时关闭鬼域。 */
     public static GhostAbility ability() {return new GhostAbility(){
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
         /** 返回本模块声明的点眼能力身份。 */
         public ResourceLocation getId() {return TOGGLE_EYE;}
         /** 输入是十只眼睛的零基索引，不是要设置的总层数。 */
@@ -57,9 +65,9 @@ public final class GhostEyeDomainControls {
         /** 独立验证索引和鬼域出口，网络与其他调用渠道遵守相同条件。 */
         public boolean canExecute(GhostAbilityContext c) {return c.parameters() instanceof GhostInvocationParameters p && p.number()!=null && integerInput().accepts(p.number()) && c.getModuleContext().world().canToggleDomain();}
         /** 无结果调用沿用同一条效果实现。 */
-        public void execute(GhostAbilityContext c) {executeWithResult(c);}
+
         /** 先更新实际鬼域，再保存眼睛位图；任一步失败都不伪造成功状态。 */
-        public boolean executeWithResult(GhostAbilityContext c){
+        public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
             var context=c.getModuleContext(); int bits=mask(context)^(1<<((GhostInvocationParameters)c.parameters()).number());
             int count=Integer.bitCount(bits); var domain=context.world().domain();
             if (count > 0 && !domain.setLayer(count)) return false;

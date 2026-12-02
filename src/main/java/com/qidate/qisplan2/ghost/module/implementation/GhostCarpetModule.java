@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import java.util.Set;
 import com.qidate.qisplan2.core.ModGameRules;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
@@ -63,9 +65,8 @@ public final class GhostCarpetModule implements GhostModule {
             public ResourceLocation getId() { return id("ghost_carpet/contact_duration"); }
             /** 复用接触语义，只处理携带真实持续时长的采样。 */
             public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(TouchEvent.class); }
-
-        /** 已由订阅索引定位；此处只判断事件携带的事实。 */
-        public boolean matches(GhostEvent event) {
+            /** 已由订阅索引定位；此处只判断事件携带的事实。 */
+            public boolean matches(GhostEvent event) {
                 return event instanceof TouchEvent touch && touch.elapsedTicks() > 0;
             }
             /** 只在目标仍存活的服务端推进；死机过滤由规则运行时处理。 */
@@ -120,8 +121,16 @@ public final class GhostCarpetModule implements GhostModule {
     @Override
     public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(contactTarget(context)));
+            }
+
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
             /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
             @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
@@ -133,21 +142,21 @@ public final class GhostCarpetModule implements GhostModule {
 
             /** 返回灵异袭击能力标识。 */
             public ResourceLocation getId() { return ATTACK; }
+
             /** 确认本次调用具有接触目标。 */
             public boolean canExecute(GhostAbilityContext c) { return contactTarget(c) != null; }
-            /** 兼容不需要取得袭击结果的调用入口。 */
-            public void execute(GhostAbilityContext c) { executeWithResult(c); }
+
             /** 播放袭击表现并尝试击杀；只有实际击杀成功后才请求地毯蔓延。 */
-            public boolean executeWithResult(GhostAbilityContext c) {
-                var target = contactTarget(c);
-                var world = c.getModuleContext().world();
-                world.contactAttackFeedback(target);
-                boolean killed = world.attack(target, ModDamageTypes.GHOST_CARPET, c.getModuleContext().intensity());
-                if (killed) world.spreadBlocks(target, SPREAD);
+            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                resolvedTarget.contactFeedback();
+                boolean killed=resolvedTarget.attack(ModDamageTypes.GHOST_CARPET,resolvedIntensity);
+                if(killed)resolvedTarget.spread(SPREAD);
                 return killed;
             }
         });
-    }    /** 接触是媒介，不要求先触发自动规则；主动释放仍必须正在接触目标。 */
+    }
+
+    /** 接触是媒介，不要求先触发自动规则；主动释放仍必须正在接触目标。 */
     private static LivingEntity contactTarget(GhostAbilityContext context) {
         if (context.event() instanceof TouchEvent touch)
             return touch.target().isAlive() && !touch.target().level().isClientSide() ? touch.target() : null;
@@ -155,5 +164,4 @@ public final class GhostCarpetModule implements GhostModule {
         var target = world.aimedTarget(3);
         return target != null && target.isAlive() && world.touching(target) ? target : null;
     }
-
 }

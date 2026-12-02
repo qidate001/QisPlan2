@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.door.close;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
@@ -39,9 +41,6 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 限制袭击必须由有效门事件触发，能力负责瞬移和裁决后的袭击。
  */
 public final class ClosingGhostModule implements GhostModule {
-    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
-
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "closing_ghost");
     public static final double INITIAL_INTENSITY = 5.0D;
     private static final double TRIGGER_RADIUS = 100.0D;
@@ -84,6 +83,9 @@ public final class ClosingGhostModule implements GhostModule {
 
     /** 门变化统一进入模块：外部触门者记录标记，自身触门则延续范围袭击能力。 */
     @Override public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(DoorChangedEvent.class); }
+
+    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
 
     /** 只接受门从打开变为关闭的事件，避免其他方块变化触发关门鬼规则。 */
     private static boolean isCloseEvent(GhostEvent event) {
@@ -180,6 +182,26 @@ public final class ClosingGhostModule implements GhostModule {
         }
     }
     private static final class DoorAttackAbility implements GhostAbility {
+        /** 本能力无持续前摇，显式声明瞬时行为。 */
+        @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){
+            return (context,progress)->{
+                var m=context.getModuleContext();
+                if(context.parameters() instanceof GhostTargetParameters)return GhostAbilityBehavior.Step.READY;
+                if(context.event()==null){var target=DoorGhostMemory.nearest(m);return target!=null && m.world().approach(target)?GhostAbilityBehavior.Step.READY:GhostAbilityBehavior.Step.CANCELLED;}
+                var event=(DoorChangedEvent)context.event();
+                teleportToDoorSide(m.world(),event);
+                return GhostAbilityBehavior.Step.READY;
+            };
+        }
+
+        /** 当前能力的作用范围由此阶段声明。 */
+        @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
+            return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.parameters()
+                    instanceof GhostTargetParameters p
+                        ? p.target() : context.event() instanceof DoorChangedEvent e
+                        ? e.source() : DoorGhostMemory.nearest(context.getModuleContext())));
+        }
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
@@ -223,37 +245,14 @@ public final class ClosingGhostModule implements GhostModule {
         }
 
         /**
-         * 执行当前能力的效果。
-         * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
-         */
-        @Override public void execute(GhostAbilityContext context) { executeWithResult(context); }
-
-        /**
          * 执行能力并返回实际效果是否成功。
          * 返回值供主动交互及成功后结算使用，不能等同于仅接受了调用。
          */
-        @Override public boolean executeWithResult(GhostAbilityContext context) {
-            if (context.parameters() instanceof GhostTargetParameters target)
-                return context.getModuleContext().world().attack(target.target(), ModDamageTypes.CLOSING_GHOST,
-                        context.getModuleContext().effectiveIntensity());
-            if (context.event() == null) {
-                var module = context.getModuleContext();
-                var world = module.world();
-                var target = DoorGhostMemory.nearest(module);
-                if (target == null || !world.approach(target)) return false;
-                boolean result = world.attack(target, ModDamageTypes.CLOSING_GHOST, module.effectiveIntensity());
-                DoorGhostMemory.clear(module,target);
-                return result;
+        @Override public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+                boolean success = resolvedTarget.attack(ModDamageTypes.CLOSING_GHOST,resolvedIntensity);
+                if (context.event() == null) resolvedTarget.clearDoorMark();
+                return success;
             }
-
-            if (!context.isModuleAvailable()
-                    || !(context.event() instanceof DoorChangedEvent event) || !canExecute(context)) return false;
-            // 通过媒介与裁决后才执行世界操作：先移动到触发门附近，再尝试灵异秒杀。
-            teleportToDoorSide(context.getModuleContext().world(), event);
-            LivingEntity source = event.source();
-            return context.getModuleContext().world().attack(source, ModDamageTypes.CLOSING_GHOST,
-                    context.getModuleContext().intensity());
-        }
     }
 
     /**
@@ -290,16 +289,10 @@ public final class ClosingGhostModule implements GhostModule {
     }
 
     /**
-     * 返回本厉鬼对各身体部位和全局的侵蚀配置。
-     */
-
-
-    /**
      * 声明本厉鬼的灵异分类标签，供压制关系匹配使用。
      */
     @Override
     public GhostClassification classification() {
-
         return GhostClassification.of(
                 GhostTag.ENTITY,
                 GhostTag.EXISTENCE_FORM,

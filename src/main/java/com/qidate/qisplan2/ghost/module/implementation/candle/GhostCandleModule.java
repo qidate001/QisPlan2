@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.candle;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
@@ -127,6 +129,12 @@ public abstract class GhostCandleModule implements GhostModule {
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(burningSwitch(true), burningSwitch(false), new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
@@ -152,7 +160,7 @@ public abstract class GhostCandleModule implements GhostModule {
              * 发布白烛屏蔽或红烛吸引效果。
              * 仅在模块 tick 中结算燃烧；白烛另按被屏蔽声音的强度增加消耗。
              */
-            public void execute(GhostAbilityContext context) {
+            @Override public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 var environment = context.getModuleContext().environment();
                 environment.setBurning(true);
                 environment.emit(environmentalEffect());
@@ -162,6 +170,8 @@ public abstract class GhostCandleModule implements GhostModule {
                         burn += soundBurnPerTick(environment.blockedSoundIntensity());
                     environment.consume(burn);
                 }
+
+                return true;
             }
         });
     }
@@ -179,6 +189,12 @@ public abstract class GhostCandleModule implements GhostModule {
     /** 开始与结束燃烧是公开技能；停止不要求暴露，避免无法熄灭。 */
     private GhostAbility burningSwitch(boolean start) {
         return new GhostAbility() {
+            /** 本能力无持续前摇，显式声明瞬时行为。 */
+            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+
+            /** 当前能力的作用范围由此阶段声明。 */
+            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
+
             /** 返回能力或模块的稳定标识。 */
             public ResourceLocation getId() { return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + (start ? "/ignite" : "/extinguish")); }
             /** 声明技能使用的图标纹理。 */
@@ -188,7 +204,7 @@ public abstract class GhostCandleModule implements GhostModule {
             /** 检查本次执行所需的环境与语义条件。 */
             public boolean canExecute(GhostAbilityContext c) { return !start || c.getModuleContext().environment().exposed(); }
             /** 在通过统一执行器后更新本能力的状态与效果。 */
-            public void execute(GhostAbilityContext c) {
+            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 var module = c.getModuleContext();
                 var data = module.getCustomData();
                 data.putBoolean("lit", start);
@@ -197,6 +213,8 @@ public abstract class GhostCandleModule implements GhostModule {
                 module.setCustomData(data);
                 module.environment().setBurning(start);
                 if (start) module.continueAbility(effectId(), new IgnitionChangedEvent(true));
+
+                return true;
             }
         };
     }

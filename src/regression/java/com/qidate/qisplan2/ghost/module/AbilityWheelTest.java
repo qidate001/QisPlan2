@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+
 import com.qidate.qisplan2.ghost.module.implementation.calling.CallingGhostModule;
 import com.qidate.qisplan2.ghost.module.implementation.candle.WhiteGhostCandleModule;
 import com.qidate.qisplan2.ghost.module.implementation.candle.RedGhostCandleModule;
@@ -79,8 +81,7 @@ public final class AbilityWheelTest {
                 for (int i = 0; i < 12; i++) list.add(new DefinedGhostAbility(
                         ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), "custom_" + i),
                         ResourceLocation.parse("minecraft:textures/item/ender_eye.png"),
-                        c -> c.getModuleContext().world().canToggleDomain(),
-                        c -> c.getModuleContext().world().toggleDomain()));
+                        c -> c.getModuleContext().world().canToggleDomain(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().toggleDomain())));
                 return list;
             }
         });

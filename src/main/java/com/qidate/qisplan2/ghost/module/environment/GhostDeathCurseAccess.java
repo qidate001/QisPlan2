@@ -2,11 +2,15 @@ package com.qidate.qisplan2.ghost.module.environment;
 
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import net.minecraft.world.entity.LivingEntity;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
 
 /** 必死诅咒的目标状态出口；反噬只提供不透明作用对象，不返回来源载体。 */
 public interface GhostDeathCurseAccess {
     GhostDeathCurseAccess NONE = new GhostDeathCurseAccess() {};
-    interface Subject {
+    interface Subject extends GhostEffectTarget {
+        default GhostDeathCurseAccess.Subject deathCurse(){return this;}
+        /** 当前目标是否是本次来源反噬，影响提示而不改变结果算法。 */
+        default boolean backlash(){return false;}
         /** 读取目标身上共享的诅咒层数。 */
         int stacks();
         /** 更新层数，并由适配层同步旧有 HUD 数据。 */
