@@ -85,7 +85,7 @@ public final class MortalCityLayoutTest {
     /** 用原版真实旋转公式验证非对齐原点；每个模板方块必须由所在区块查到，且不能越出占地。 */
     private static void checkChunkTransforms() {
         Rotation[] rotations = {Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90};
-        for (int[] size : new int[][]{{155, 98}, {223, 233}}) for (int turn = 0; turn < 4; turn++) {
+        for (int[] size : new int[][]{{155, 98}, {223, 233}, {125, 278}, {5, 5}}) for (int turn = 0; turn < 4; turn++) {
             int width = size[0], depth = size[1];
             var rect = new MortalCityLayout.Rect(-173, 19, -173 + (turn % 2 == 0 ? width : depth),
                     19 + (turn % 2 == 0 ? depth : width));

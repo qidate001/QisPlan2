@@ -10,6 +10,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtAccounter;
 import java.io.IOException;
+import com.google.gson.JsonObject;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
@@ -39,7 +40,14 @@ public final class MortalCityGenerator extends FlatLevelSource {
             Building.CODEC.listOf().fieldOf("buildings").forGetter(g->g.buildings)).apply(i,MortalCityGenerator::new));
     private final List<Building> buildings;
     private List<Prepared> activeTemplates;
-    private record Prepared(int groundY, int width, int depth, int front, List<MortalCityEntrances.Entrance> entrances, Map<Long,StructureTemplate> slices) {}
+    private record Generation(double weight, double chance, int minDistance, String group, int variant) {}
+    private record Piece(Prepared template, MortalCityLayout.Rect bounds) {}
+    private record Prepared(int groundY, int width, int depth, int front, List<MortalCityEntrances.Entrance> entrances,
+                            Map<Long,StructureTemplate> slices, Generation generation, List<Piece> pieces) {}
+    private record Widget(Prepared template, MortalCityWidgets.Spec spec) {}
+    private final Map<ResourceLocation, JsonObject> definitions = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
+    private List<Widget> widgets = List.of();
+    private final Map<Long, List<MortalCityLayout.Placement>> widgetPlans = new LinkedHashMap<>(128, 0.75f, true);
     /** 仅缓存最近的大街区规划；探索无限城市不会无限增长规划缓存。 */
     private final Map<Long, MortalCityLayout.Plan> plans = new LinkedHashMap<>(128, 0.75f, true);
     private static final Rotation[] ROTATIONS = {Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90};
@@ -92,6 +100,20 @@ public final class MortalCityGenerator extends FlatLevelSource {
         for (var placement : plan.buildings()) {
             if (placement.bounds().intersects(chunkRect)) place(level, prepared.get(placement.template()), placement, box);
         }
+        for (var placement : widgetPlan(level.getSeed(), chunk.getPos().x, chunk.getPos().z, plan, paths)) {
+            if (placement.bounds().intersects(chunkRect)) place(level, widgets.get(placement.template()).template(), placement, box);
+        }
+    }
+
+    /** 组件规划按区域缓存；所有区块共用同一排组件，不会在区块边界重复或增加数量。 */
+    private synchronized List<MortalCityLayout.Placement> widgetPlan(long seed, int chunkX, int chunkZ, MortalCityLayout.Plan plan, List<MortalCityLayout.Rect> paths) {
+        long key = key(Math.floorDiv(chunkX, MortalCityLayout.REGION_SIZE / 16), Math.floorDiv(chunkZ, MortalCityLayout.REGION_SIZE / 16));
+        var result = widgetPlans.get(key);
+        if (result != null) return result;
+        result = MortalCityWidgets.plan(seed, plan, paths, widgets.stream().map(Widget::spec).toList());
+        widgetPlans.put(key, result);
+        if (widgetPlans.size() > 128) widgetPlans.remove(widgetPlans.keySet().iterator().next());
+        return result;
     }
 
     /** 将所有入口旋转到世界空间，再将模板边界与地块边界之间的铺装余量接通。 */
@@ -129,14 +151,65 @@ public final class MortalCityGenerator extends FlatLevelSource {
         Map<ResourceLocation, Building> catalog = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
         for (Building building : buildings) catalog.put(building.template(), building);
         var resources = level.getLevel().getServer().getResourceManager();
-        String prefix = "city/buildings/";
-        for (var id : resources.listResources(prefix + "the_mortal_city", id -> id.getPath().endsWith(".json")).keySet()) {
-            String path = id.getPath().substring(prefix.length(), id.getPath().length() - 5);
-            var template = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path);
-            catalog.putIfAbsent(template, new Building(template, 1));
+        // 兼容旧声明目录；新目录通过显式 template 解耦配置分类和资源 ID。
+        for (String prefix : List.of("city/buildings/the_mortal_city", "city/the_mortal_city")) {
+            var entries = resources.listResources(prefix, id -> id.getPath().endsWith(".json"));
+            for (var entry : entries.entrySet()) try (var reader = entry.getValue().openAsReader()) {
+                var json = GsonHelper.parse(reader);
+                String fallback = entry.getKey().getNamespace() + ":" + entry.getKey().getPath().replace("city/buildings/", "").replace(".json", "");
+                var template = ResourceLocation.parse(GsonHelper.getAsString(json, "template", fallback));
+                definitions.put(template, json);
+                if (json.has("legacy_templates")) for (var legacy : json.getAsJsonArray("legacy_templates")) catalog.remove(ResourceLocation.parse(legacy.getAsString()));
+                String kind = GsonHelper.getAsString(json, "kind", "building");
+                if (kind.equals("building")) catalog.put(template, new Building(template, GsonHelper.getAsInt(json, "ground_y", 1)));
+                else if (kind.equals("part") || kind.equals("widget")) catalog.remove(template);
+                else throw new IllegalArgumentException("Unknown city asset kind: " + kind);
+            } catch (IOException error) { throw new IllegalStateException("Cannot read city definition: " + entry.getKey(), error); }
         }
-        activeTemplates = catalog.values().stream().map(b -> templates(level, b)).toList();
+        List<Prepared> result = new ArrayList<>();
+        for (Building building : catalog.values()) {
+            Prepared main = templates(level, building);
+            var json = definitions.get(building.template());
+            if (json != null && json.has("parts")) {
+                var parts = json.getAsJsonArray("parts");
+                if (parts.size() != 1) throw new IllegalArgumentException("City assembly currently requires exactly one attached part: " + building.template());
+                var part = parts.get(0).getAsJsonObject();
+                var id = ResourceLocation.parse(GsonHelper.getAsString(part, "template"));
+                Prepared addition = templates(level, new Building(id, main.groundY()));
+                result.add(assemble(main, addition, GsonHelper.getAsString(part, "attach", "north")));
+                if (GsonHelper.getAsBoolean(part, "optional", false)) result.add(main);
+            } else result.add(main);
+        }
+        List<Widget> decorations = new ArrayList<>();
+        for (var entry : definitions.entrySet()) if (GsonHelper.getAsString(entry.getValue(), "kind", "building").equals("widget")) {
+            var data = templates(level, new Building(entry.getKey(), 1));
+            var settings = GsonHelper.getAsJsonObject(entry.getValue(), "placement", new JsonObject());
+            decorations.add(new Widget(data, new MortalCityWidgets.Spec(data.width(), data.depth(),
+                    GsonHelper.getAsDouble(settings, "chance", 0.45), GsonHelper.getAsInt(settings, "min_count", 4),
+                    GsonHelper.getAsInt(settings, "max_count", 5), GsonHelper.getAsInt(settings, "gap", 3), GsonHelper.getAsInt(settings, "clearance", 2))));
+        }
+        widgets = List.copyOf(decorations);
+        activeTemplates = List.copyOf(result);
         return activeTemplates;
+    }
+
+    /** 把主段和附属段组成一个规划候选；底层切片保持共享，不复制整栋 NBT。 */
+    private Prepared assemble(Prepared main, Prepared addition, String side) {
+        var geometry = MortalCityAssembly.attach(main.width(), main.depth(), addition.width(), addition.depth(), side);
+        var pieces = List.of(new Piece(main, geometry.main()), new Piece(addition, geometry.addition()));
+        List<MortalCityEntrances.Entrance> entrances = new ArrayList<>();
+        for (Piece piece : pieces) for (var e : piece.template().entrances()) {
+            var r = piece.bounds();
+            boolean external = switch (e.side()) { case 0 -> r.maxZ() == geometry.depth(); case 1 -> r.x() == 0;
+                case 2 -> r.z() == 0; default -> r.maxX() == geometry.width(); };
+            if (!external) continue;
+            double offset = e.side() % 2 == 0 ? (r.x() + e.offset() * (r.width() - 1)) / Math.max(1, geometry.width() - 1)
+                    : (r.z() + e.offset() * (r.depth() - 1)) / Math.max(1, geometry.depth() - 1);
+            entrances.add(new MortalCityEntrances.Entrance(e.side(), e.role(), offset, e.width()));
+        }
+        var g = main.generation();
+        return new Prepared(main.groundY(), geometry.width(), geometry.depth(), main.front(), List.copyOf(entrances), Map.of(),
+                new Generation(g.weight(), g.chance(), g.minDistance(), g.group(), 1), pieces);
     }
 
     /** 模板元数据与种子固定时，同一街区在任意生成顺序下都有相同规划。 */
@@ -144,7 +217,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         long key = key(x, z);
         var cached = plans.get(key);
         if (cached != null) return cached;
-        var footprints = prepared.stream().map(p -> new MortalCityLayout.Footprint(p.width(), p.depth(), p.front())).toList();
+        var footprints = prepared.stream().map(p -> new MortalCityLayout.Footprint(p.width(), p.depth(), p.front(), p.generation().weight(), p.generation().chance(), p.generation().minDistance(), p.generation().group(), p.generation().variant())).toList();
         cached = MortalCityLayout.plan(seed, x, z, footprints);
         plans.put(key, cached);
         if (plans.size() > 128) plans.remove(plans.keySet().iterator().next());
@@ -158,6 +231,14 @@ public final class MortalCityGenerator extends FlatLevelSource {
     private void place(WorldGenLevel level, Prepared prepared, MortalCityLayout.Placement placement, BoundingBox box) {
         int turn = placement.rotation();
         var origin = MortalCityTemplateTransform.templateOrigin(placement, prepared.width(), prepared.depth(), prepared.groundY());
+        if (!prepared.pieces().isEmpty()) {
+            for (var piece : prepared.pieces()) {
+                var bounds = MortalCityTemplateTransform.worldBounds(piece.bounds(), origin, turn);
+                if (bounds.intersects(new MortalCityLayout.Rect(box.minX(), box.minZ(), box.maxX() + 1, box.maxZ() + 1)))
+                    place(level, piece.template(), new MortalCityLayout.Placement(placement.template(), turn, bounds, placement.seed()), box);
+            }
+            return;
+        }
         var local = MortalCityTemplateTransform.localBounds(box, origin, turn);
         var settings = new StructurePlaceSettings().setBoundingBox(box).setRotation(ROTATIONS[turn])
                 .setIgnoreEntities(true).setKnownShape(true);
@@ -184,13 +265,21 @@ public final class MortalCityGenerator extends FlatLevelSource {
         List<MortalCityEntrances.Entrance> entrances = List.of(new MortalCityEntrances.Entrance(0, MortalCityEntrances.Role.MAIN, 0.5, 5));
         var configId=ResourceLocation.fromNamespaceAndPath(building.template().getNamespace(),
                 "city/buildings/"+building.template().getPath()+".json");
-        var config=level.getLevel().getServer().getResourceManager().getResource(configId);
-        if(config.isPresent())try(var reader=config.get().openAsReader()){
-            var json = GsonHelper.parse(reader);
+        JsonObject json = definitions.get(building.template());
+        if (json == null) {
+            var config=level.getLevel().getServer().getResourceManager().getResource(configId);
+            if(config.isPresent()) try(var reader=config.get().openAsReader()) { json = GsonHelper.parse(reader); }
+            catch(IOException error) { throw new IllegalStateException("Cannot read city building settings: " + configId, error); }
+        }
+        Generation generation = new Generation(10, 1, 0, building.template().toString(), 0);
+        if (json != null) {
             groundY=GsonHelper.getAsInt(json,"ground_y",groundY);
             entrances = MortalCityEntrances.read(json);
             front = entrances.stream().filter(e -> e.role() == MortalCityEntrances.Role.MAIN).findFirst().orElseThrow().side();
-        }catch(IOException error){throw new IllegalStateException("Cannot read city building settings: "+configId,error);}
+            var settings = GsonHelper.getAsJsonObject(json, "generation", new JsonObject());
+            generation = new Generation(GsonHelper.getAsDouble(settings, "weight", 10), GsonHelper.getAsDouble(settings, "chance", 1),
+                    GsonHelper.getAsInt(settings, "min_distance", 0), GsonHelper.getAsString(settings, "group", building.template().toString()), 0);
+        }
         var size=data.getList("size",3);
         if(64-groundY<level.getMinBuildHeight() || size.size()!=3 || size.getInt(0)<=0 || size.getInt(2)<=0 || size.getInt(1)<=0
                 || size.getInt(0)>512 || size.getInt(2)>512
@@ -210,7 +299,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
             part.put("blocks",entry.getValue());part.put("entities",new ListTag());
             var template=new StructureTemplate();template.load(level.registryAccess().lookupOrThrow(Registries.BLOCK),part);result.put(entry.getKey(),template);
         }
-        cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,entrances,Map.copyOf(result));slices.put(building.template(),cached);return cached;
+        cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,entrances,Map.copyOf(result),generation,List.of());slices.put(building.template(),cached);return cached;
     }
     /** 有符号坐标无碰撞编码，负坐标区域与正坐标使用相同规则。 */
     private static long key(int x,int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }

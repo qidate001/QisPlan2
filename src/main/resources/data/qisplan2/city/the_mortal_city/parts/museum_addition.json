@@ -1,0 +1,34 @@
+{
+  "kind": "part",
+  "template": "qisplan2:the_mortal_city/parts/museum_addition",
+  "legacy_templates": [
+    "qisplan2:the_mortal_city/museum_addition"
+  ],
+  "ground_y": 2,
+  "entrances": [
+    {
+      "side": "north",
+      "role": "main",
+      "offset": 0.5,
+      "width": 9
+    },
+    {
+      "side": "east",
+      "role": "path",
+      "offset": 0.5,
+      "width": 3
+    },
+    {
+      "side": "west",
+      "role": "path",
+      "offset": 0.5,
+      "width": 3
+    },
+    {
+      "side": "south",
+      "role": "path",
+      "offset": 0.5,
+      "width": 3
+    }
+  ]
+}

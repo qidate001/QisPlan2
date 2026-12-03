@@ -24,15 +24,15 @@
     },
     "buildings": [
       {
-        "template": "qisplan2:the_mortal_city/apartment_complex_0",
+        "template": "qisplan2:the_mortal_city/buildings/residential/apartment_complex_0",
         "ground_y": 3
       },
       {
-        "template": "qisplan2:the_mortal_city/apartment_complex_1",
+        "template": "qisplan2:the_mortal_city/buildings/residential/apartment_complex_1",
         "ground_y": 10
       },
       {
-        "template": "qisplan2:the_mortal_city/school",
+        "template": "qisplan2:the_mortal_city/buildings/education/school",
         "ground_y": 10
       }
     ]

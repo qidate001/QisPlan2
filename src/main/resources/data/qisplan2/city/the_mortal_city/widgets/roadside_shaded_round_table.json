@@ -1,0 +1,13 @@
+{
+  "kind": "widget",
+  "template": "qisplan2:the_mortal_city/widgets/roadside_shaded_round_table",
+  "ground_y": 1,
+  "front": "south",
+  "placement": {
+    "chance": 0.45,
+    "min_count": 4,
+    "max_count": 5,
+    "gap": 3,
+    "clearance": 2
+  }
+}

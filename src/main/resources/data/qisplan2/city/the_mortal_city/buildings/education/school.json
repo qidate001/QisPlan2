@@ -1,0 +1,14 @@
+{
+  "kind": "building",
+  "template": "qisplan2:the_mortal_city/buildings/education/school",
+  "legacy_templates": [
+    "qisplan2:the_mortal_city/school"
+  ],
+  "ground_y": 10,
+  "front": "west",
+  "generation": {
+    "weight": 2,
+    "chance": 1.0,
+    "min_distance": 512
+  }
+}

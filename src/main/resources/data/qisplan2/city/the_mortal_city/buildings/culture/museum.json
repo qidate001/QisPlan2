@@ -1,0 +1,34 @@
+{
+  "kind": "building",
+  "template": "qisplan2:the_mortal_city/buildings/culture/museum",
+  "legacy_templates": [
+    "qisplan2:the_mortal_city/museum"
+  ],
+  "ground_y": 2,
+  "entrances": [
+    {
+      "side": "west",
+      "role": "main",
+      "offset": 0.5,
+      "width": 10
+    },
+    {
+      "side": "east",
+      "role": "secondary",
+      "offset": 0.5,
+      "width": 6
+    }
+  ],
+  "generation": {
+    "weight": 1,
+    "chance": 1.0,
+    "min_distance": 768
+  },
+  "parts": [
+    {
+      "template": "qisplan2:the_mortal_city/parts/museum_addition",
+      "attach": "north",
+      "optional": true
+    }
+  ]
+}
