@@ -71,6 +71,8 @@ public final class MortalCityGenerator extends FlatLevelSource {
             for (int rz = Math.floorDiv(z0 - 80, MortalCityLayout.REGION_SIZE); rz <= Math.floorDiv(z0 + 95, MortalCityLayout.REGION_SIZE); rz++)
                 roads.addAll(plan(level.getSeed(), rx, rz, prepared).roads());
         var paths = entrancePaths(plan, prepared);
+        var decorations = widgetPlan(level.getSeed(), chunk.getPos().x, chunk.getPos().z, plan, paths);
+        var lawns = MortalCityOpenSpace.lawns(plan);
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
             var surface = MortalCityRoadStyle.sample(roads, x, z);
             var base = switch (surface) {
@@ -81,7 +83,11 @@ public final class MortalCityGenerator extends FlatLevelSource {
             };
             if (surface == MortalCityRoadStyle.Surface.PAVING)
                 for (var path : paths) if (path.contains(x, z)) { base = Blocks.SMOOTH_QUARTZ; break; }
+            boolean lawn = surface == MortalCityRoadStyle.Surface.PAVING && MortalCityOpenSpace.lawnAt(x,z,lawns,paths,decorations);
+            if (lawn) base = Blocks.GRASS_BLOCK;
             level.setBlock(new BlockPos(x, 63, z), base.defaultBlockState(), 2);
+            if (lawn && Math.floorMod(level.getSeed() ^ ((long)x*341873128712L) ^ ((long)z*132897987541L),31)==0)
+                level.setBlock(new BlockPos(x,64,z),Blocks.SHORT_GRASS.defaultBlockState(),2);
             // 路面顶面是 Y=64，底半砖放在 Y=64，行走高度恰好提高半格。
             if (surface == MortalCityRoadStyle.Surface.SIDEWALK)
                 level.setBlock(new BlockPos(x, 64, z), Blocks.BRICK_SLAB.defaultBlockState(), 2);
@@ -100,7 +106,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         for (var placement : plan.buildings()) {
             if (placement.bounds().intersects(chunkRect)) place(level, prepared.get(placement.template()), placement, box);
         }
-        for (var placement : widgetPlan(level.getSeed(), chunk.getPos().x, chunk.getPos().z, plan, paths)) {
+        for (var placement : decorations) {
             if (placement.bounds().intersects(chunkRect)) place(level, widgets.get(placement.template()).template(), placement, box);
         }
     }

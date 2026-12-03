@@ -17,10 +17,12 @@ public final class MortalCityRoadStyle {
         return Math.abs(signed + 0.5);
     }
 
-    /** 根据真实端点判断需要延长至主干道还是普通街道中心，不允许穿透对侧建筑。 */
-    private static int extension(int endpoint) {
+    /** 根据真实端点延长车行道：集散道路接入主干道中心，内部支路仅穿过近侧人行道。
+     * 内部支路不贯通中央花坛，但不能被七格人行道封住；普通街道仍延长到相交道路中心。 */
+    private static int extension(MortalCityLayout.Road road, int endpoint) {
         int local = Math.floorMod(endpoint, MortalCityLayout.REGION_SIZE);
-        return local == HALF_WIDTH || local == MortalCityLayout.REGION_SIZE - HALF_WIDTH ? HALF_WIDTH : MortalCityLayout.SECONDARY_HALF;
+        return local == HALF_WIDTH || local == MortalCityLayout.REGION_SIZE - HALF_WIDTH
+                ? road.arterialAccess() ? HALF_WIDTH : SIDEWALK_WIDTH : MortalCityLayout.SECONDARY_HALF;
     }
 
     /** 当前点是否位于次干道的车行道；端点延长打通丁字路口的人行道。 */
@@ -30,7 +32,7 @@ public final class MortalCityRoadStyle {
             int start = road.vertical() ? road.bounds().z() : road.bounds().x();
             int end = road.vertical() ? road.bounds().maxZ() : road.bounds().maxX();
             if (axis >= road.center() - 5 && axis < road.center() + 5
-                    && along >= start - extension(start) && along < end + extension(end)) return true;
+                    && along >= start - extension(road, start) && along < end + extension(road, end)) return true;
         }
         return false;
     }
@@ -40,7 +42,7 @@ public final class MortalCityRoadStyle {
         int center = Math.floorDiv(axis + 384, 768) * 768;
         double result = Double.POSITIVE_INFINITY;
         for (var road : roads) {
-            if (road.vertical() == vertical) continue;
+            if (!road.arterialAccess() || road.vertical() == vertical) continue;
             int start = vertical ? road.bounds().x() : road.bounds().z();
             int end = vertical ? road.bounds().maxX() : road.bounds().maxZ();
             if (start == center + HALF_WIDTH || end == center - HALF_WIDTH)
@@ -100,11 +102,11 @@ public final class MortalCityRoadStyle {
                 int axis = road.vertical() ? x : z, along = road.vertical() ? z : x;
                 int start = road.vertical() ? road.bounds().z() : road.bounds().x();
                 int end = road.vertical() ? road.bounds().maxZ() : road.bounds().maxX();
-                if (axis >= road.center() - 5 && axis < road.center() + 5 && along >= start - extension(start) && along < end + extension(end)) { count++; chosen = road; }
+                if (axis >= road.center() - 5 && axis < road.center() + 5 && along >= start - extension(road, start) && along < end + extension(road, end)) { count++; chosen = road; }
             }
             if (count == 1 && chosen != null) {
                 int axis = chosen.vertical() ? x : z, along = chosen.vertical() ? z : x;
-                double approach = distance(along);
+                double approach = chosen.arterialAccess() ? distance(along) : Double.POSITIVE_INFINITY;
                 if (approach >= 42 && approach < 46 && Math.floorMod(axis, 4) < 2) return Surface.MARKING;
                 if (approach >= 49 && approach < 50) return Surface.MARKING;
                 if (approach >= 50 && axis == chosen.center() && Math.floorMod(along, 10) < 5) return Surface.MARKING;
