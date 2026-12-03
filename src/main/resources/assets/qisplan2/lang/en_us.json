@@ -294,6 +294,11 @@
   "command.qisplan2.module.existence.unlimited": "Unlimited",
   "command.qisplan2.module.existence.immutable": "Immutable (no consumption)",
 
+  "command.qisplan2.city.reset.warning": "This permanently clears the Mortal City dimension directory (chunks, entities, POI and dimension data) and stops the world/server. Run /qisplan2 city reset confirm. Deletion happens before the next world load. Player files and other dimensions are preserved.",
+  "command.qisplan2.city.reset.scheduled": "Mortal City reset scheduled. The server is shutting down normally. Reopen the world to regenerate the dimension.",
+  "command.qisplan2.city.reset.failed": "Cannot schedule Mortal City reset: %s",
+  "message.qisplan2.mortal_city.unavailable": "The Mortal City is unavailable. Please reopen the world.",
+
   "screen.qisplan2.ghost_book": "§4Ghost Book",
 
   "screen.qisplan2.possession.title": "Ghost Control Panel",
@@ -487,6 +492,5 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
-  "message.qisplan2.mortal_city.unavailable": "The Mortal City is unavailable. Please reopen the world."
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
 }

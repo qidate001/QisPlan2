@@ -25,11 +25,11 @@
     "buildings": [
       {
         "template": "qisplan2:the_mortal_city/apartment_complex_0",
-        "ground_y": 1
+        "ground_y": 3
       },
       {
         "template": "qisplan2:the_mortal_city/apartment_complex_1",
-        "ground_y": 1
+        "ground_y": 10
       }
     ]
   }

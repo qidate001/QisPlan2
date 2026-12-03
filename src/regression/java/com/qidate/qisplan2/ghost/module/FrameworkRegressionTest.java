@@ -4,6 +4,8 @@ package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
+import com.qidate.qisplan2.worldgen.city.MortalCityResetTest;
+import com.qidate.qisplan2.worldgen.city.MortalCityLayoutTest;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.influence.ActiveInfluenceTest;
 import com.qidate.qisplan2.ghost.module.influence.AttackResponseTest;
@@ -41,6 +43,8 @@ public final class FrameworkRegressionTest {
      * 运行回归用例，覆盖死机、主动能力、媒介限制以及延迟任务失效等边界。
      */
     public static void main(String[] args) {
+        MortalCityResetTest.run();
+        MortalCityLayoutTest.run();
         AbilityFlowTest.run();
         BlockSpreadTest.run();
         GhostIsolationCacheTest.run();
