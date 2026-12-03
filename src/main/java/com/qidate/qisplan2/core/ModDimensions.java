@@ -1,12 +1,16 @@
 package com.qidate.qisplan2.core;
 
 import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.worldgen.city.MortalCityGenerator;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
+import static com.qidate.qisplan2.core.ModRegistries.GENERATORS;
+
 public class ModDimensions {
+
 
     private ModDimensions() {}
 
@@ -19,6 +23,14 @@ public class ModDimensions {
          */
     }
 
+    public static final ResourceKey<Level> MORTAL_CITY =
+            ResourceKey.create(
+                    Registries.DIMENSION,
+                    ResourceLocation.fromNamespaceAndPath(
+                            QisPlan2.MODID,
+                            "the_mortal_city"
+                    )
+            );
 
     // 划分维度
     public static final ResourceKey<Level> PARTITION_DIMENSION =
@@ -29,4 +41,8 @@ public class ModDimensions {
                             "partition"
                     )
             );
+
+    static {
+        GENERATORS.register("the_mortal_city", () -> MortalCityGenerator.CODEC);
+    }
 }

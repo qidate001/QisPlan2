@@ -487,5 +487,6 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
+  "message.qisplan2.mortal_city.unavailable": "The Mortal City is unavailable. Please reopen the world."
 }

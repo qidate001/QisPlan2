@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.core;
 
+import com.mojang.serialization.MapCodec;
+import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.isolation.GhostIsolationBlockRegistry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.particles.ParticleType;
@@ -14,6 +16,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -28,98 +31,55 @@ public class ModRegistries {
     private ModRegistries(){}
 
     public static final DeferredRegister.Blocks BLOCKS =
-            DeferredRegister.createBlocks(
-                    MODID
-            );
+            DeferredRegister.createBlocks(MODID);
 
     public static final DeferredRegister.Items ITEMS =
-            DeferredRegister.createItems(
-                    MODID
-            );
+            DeferredRegister.createItems(MODID);
 
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
-            DeferredRegister.create(
-                    Registries.ENTITY_TYPE,
-                    MODID
-            );
+            DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
 
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
-            DeferredRegister.create(
-                    Registries.BLOCK_ENTITY_TYPE,
-                    MODID
-            );
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
 
     public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
-            DeferredRegister.create(
-                    BuiltInRegistries.ARMOR_MATERIAL,
-                    MODID
-            );
+            DeferredRegister.create(BuiltInRegistries.ARMOR_MATERIAL, MODID);
 
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
-            DeferredRegister.create(
-                    BuiltInRegistries.SOUND_EVENT,
-                    MODID
-            );
+            DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, MODID);
 
     public static final DeferredRegister<MenuType<?>> MENUS =
-            DeferredRegister.create(
-                    BuiltInRegistries.MENU,
-                    MODID
-            );
+            DeferredRegister.create(BuiltInRegistries.MENU, MODID);
 
     public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
-            DeferredRegister.create(
-                    Registries.RECIPE_TYPE,
-                    MODID
-            );
+            DeferredRegister.create(Registries.RECIPE_TYPE, MODID);
 
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
-            DeferredRegister.create(
-                    Registries.RECIPE_SERIALIZER,
-                    MODID
-            );
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
 
     public static final DeferredRegister<DataComponentType<?>> DATA_COMPONENTS =
-            DeferredRegister.create(
-                    BuiltInRegistries.DATA_COMPONENT_TYPE,
-                    MODID
-            );
+            DeferredRegister.create(BuiltInRegistries.DATA_COMPONENT_TYPE, MODID);
 
     public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES =
-            DeferredRegister.create(
-                    BuiltInRegistries.PARTICLE_TYPE,
-                    MODID
-            );
+            DeferredRegister.create(BuiltInRegistries.PARTICLE_TYPE, MODID);
 
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
-            DeferredRegister.create(
-                    NeoForgeRegistries.ATTACHMENT_TYPES,
-                    MODID
-            );
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
 
     public static final DeferredRegister<FluidType> FLUID_TYPES =
-            DeferredRegister.create(
-                    NeoForgeRegistries.FLUID_TYPES,
-                    MODID
-            );
+            DeferredRegister.create(NeoForgeRegistries.FLUID_TYPES, MODID);
 
     public static final DeferredRegister<Fluid> FLUIDS =
-            DeferredRegister.create(
-                    BuiltInRegistries.FLUID,
-                    MODID
-            );
+            DeferredRegister.create(BuiltInRegistries.FLUID, MODID);
 
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
-            DeferredRegister.create(
-                    Registries.CREATIVE_MODE_TAB,
-                    MODID
-            );
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
     public static final DeferredRegister<MobEffect> MOB_EFFECTS =
-            DeferredRegister.create(
-                    BuiltInRegistries.MOB_EFFECT,
-                    MODID
-            );
+            DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, MODID);
+
+    public static final DeferredRegister<MapCodec<? extends ChunkGenerator>> GENERATORS =
+            DeferredRegister.create(Registries.CHUNK_GENERATOR, QisPlan2.MODID);
 
 
 
@@ -164,5 +124,6 @@ public class ModRegistries {
         FLUID_TYPES.register(bus);
         FLUIDS.register(bus);
         MOB_EFFECTS.register(bus);
+        GENERATORS.register(bus);
     }
 }

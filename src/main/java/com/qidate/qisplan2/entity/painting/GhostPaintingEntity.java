@@ -1,6 +1,10 @@
 package com.qidate.qisplan2.entity.painting;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.server.level.ServerPlayer;
+import com.qidate.qisplan2.worldgen.city.MortalCityTravel;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -20,6 +24,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public class GhostPaintingEntity extends HangingEntity {
+    /** 所有画种统一作为人间都市入口，服务端执行真正的跨维度传送。 */
+    @Override public InteractionResult interact(Player player,InteractionHand hand){
+        if(player instanceof ServerPlayer serverPlayer)
+            MortalCityTravel.enter(serverPlayer);
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
 
 
     /*
