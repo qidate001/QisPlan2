@@ -15,9 +15,10 @@ public final class MortalCityLayoutTest {
 
     /** 验证多种世界种子、正负坐标、所有朝向和边界处的主干道连续性。 */
     public static void run() {
-        var templates = List.of(new MortalCityLayout.Footprint(155, 98, 0), new MortalCityLayout.Footprint(164, 98, 0), new MortalCityLayout.Footprint(223, 233, 1));
+        var templates = List.of(new MortalCityLayout.Footprint(155, 98, 0), new MortalCityLayout.Footprint(164, 98, 0), new MortalCityLayout.Footprint(223, 233, 1), new MortalCityLayout.Footprint(88, 126, 3), new MortalCityLayout.Footprint(166, 92, 1));
         Set<Integer> rotations = new HashSet<>();
         Set<Integer> widths = new HashSet<>();
+        Set<Integer> generated = new HashSet<>();
         boolean facingPair = false;
         for (long seed : new long[]{0, 42, -194729}) for (int rx = -2; rx <= 2; rx++) for (int rz = -2; rz <= 2; rz++) {
             var plan = MortalCityLayout.plan(seed, rx, rz, templates);
@@ -30,7 +31,7 @@ public final class MortalCityLayoutTest {
             check(builtArea > lotArea * 0.8, "Buildings scattered in oversized plots");
             for (var b : plan.blocks()) {
                 int cx = (b.x() + b.maxX()) / 2, cz = (b.z() + b.maxZ()) / 2;
-                for (int[] point : new int[][]{{b.x() - 6, cz}, {b.maxX() + 5, cz}, {cx, b.z() - 6}, {cx, b.maxZ() + 5}}) {
+                for (int[] point : new int[][]{{b.x() - 8, cz}, {b.maxX() + 7, cz}, {cx, b.z() - 8}, {cx, b.maxZ() + 7}}) {
                     int surface = MortalCityLayout.surface(plan, point[0], point[1]);
                     check(surface == 1 || surface == 3, "Plot is not surrounded by roads on all four sides");
                 }
@@ -47,6 +48,7 @@ public final class MortalCityLayoutTest {
             for (int i = 0; i < plan.buildings().size(); i++) {
                 var building = plan.buildings().get(i);
                 rotations.add(building.rotation());
+                generated.add(building.template());
                 var bounds = building.bounds();
                 var block = plan.blocks().stream().filter(b -> b.contains(bounds.x(), bounds.z())
                         && b.contains(bounds.maxX() - 1, bounds.maxZ() - 1)).findFirst().orElseThrow();
@@ -65,11 +67,12 @@ public final class MortalCityLayoutTest {
             }
             // 沿跨大街区的主干道行进，中心始终是车道或标线，不会被人行道截断。
             for (int offset = 0; offset < MortalCityLayout.REGION_SIZE; offset++) {
-                int a = MortalCityLayout.surface(plan, rx * 768, rz * 768 + offset);
-                int b = MortalCityLayout.surface(plan, rx * 768 + offset, rz * 768);
+                int a = MortalCityLayout.surface(plan, rx * 768 + 20, rz * 768 + offset);
+                int b = MortalCityLayout.surface(plan, rx * 768 + offset, rz * 768 + 20);
                 check((a == 1 || a == 3) && (b == 1 || b == 3), "Arterial disconnected");
             }
         }
+        check(generated.size() == templates.size(), "Some templates never participate in layouts");
         check(facingPair, "No buildings face each other across a street");
         var apartmentsOnly = templates.subList(0, 2);
         check(!MortalCityLayout.plan(42, -1, 2, apartmentsOnly).buildings().isEmpty(), "Two-template catalog no longer works");

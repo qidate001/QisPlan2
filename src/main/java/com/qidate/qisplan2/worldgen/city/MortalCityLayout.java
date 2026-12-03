@@ -10,7 +10,7 @@ import java.util.Random;
 /** 纯坐标城市规划器：先规划道路和街区，再确定临街建筑，不访问世界或邻区块。 */
 public final class MortalCityLayout {
     public static final int REGION_SIZE = 768;
-    public static final int ARTERIAL_HALF = 13;
+    public static final int ARTERIAL_HALF = MortalCityRoadStyle.HALF_WIDTH;
     public static final int SECONDARY_HALF = 9;
 
     /** 半开矩形；最大边界不占用方块，避免相邻街区重叠一列。 */
@@ -55,8 +55,8 @@ public final class MortalCityLayout {
         List<Integer> anchors = new ArrayList<>();
         int largeWidth = largest.front() % 2 == 0 ? largest.width() : largest.depth();
         if (largeWidth <= max - min) anchors.add(largeWidth);
-        if (!anchors.isEmpty() && largeWidth + SECONDARY_HALF * 2 + widths.getFirst() <= max - min)
-            anchors.add(widths.getFirst());
+        List<Integer> smallWidths = widths.stream().filter(w -> w < largeWidth && largeWidth + SECONDARY_HALF * 2 + w <= max - min).toList();
+        if (!anchors.isEmpty() && !smallWidths.isEmpty()) anchors.add(smallWidths.get(random.nextInt(smallWidths.size())));
         List<Road> roads = new ArrayList<>();
         List<Rect> blocks = new ArrayList<>();
         List<Placement> buildings = new ArrayList<>();
@@ -112,9 +112,9 @@ public final class MortalCityLayout {
         return new Plan(List.copyOf(roads), List.copyOf(blocks), List.copyOf(buildings));
     }
 
-    /** 宽度匹配只容许小幅铺装余量；学校不能迫使旁边住宅使用同样的大地块。 */
+    /** 街区带容许插入略窄的建筑吸收纵向尾差；最终候选仍优先选择占地率高的模板。 */
     private static boolean fitsWidth(int width, int available) {
-        return width <= available && width >= available * 0.75;
+        return width <= available && width >= available * 0.65;
     }
 
     /**
@@ -164,35 +164,10 @@ public final class MortalCityLayout {
         return new Road(translate(bounds, x, z, transpose), worldVertical, center + (worldVertical ? x : z));
     }
 
-    /** 中心线两侧采用半开区间，保证主干道恰好 16+5+5 格、次干道 10+4+4 格。 */
-    private static boolean inStrip(int coordinate, int halfWidth) { return coordinate >= -halfWidth && coordinate < halfWidth; }
-
-    /** 地表类型：0 地块铺装，1 车行道，2 人行道，3 黄线，4 路缘。路口优先接通车行道。 */
+    /** 保留几何查询入口：铺装、车道、人行道、标线、花坛边缘、花坛。 */
     public static int surface(Plan plan, int x, int z) {
-        int dx = Math.floorMod(x + REGION_SIZE / 2, REGION_SIZE) - REGION_SIZE / 2;
-        int dz = Math.floorMod(z + REGION_SIZE / 2, REGION_SIZE) - REGION_SIZE / 2;
-        boolean road = inStrip(dx, 8) || inStrip(dz, 8);
-        boolean sidewalk = inStrip(dx, ARTERIAL_HALF) || inStrip(dz, ARTERIAL_HALF);
-        boolean curb = dx == -9 || dx == 8 || dz == -9 || dz == 8;
-        boolean line = (dx == 0 && Math.floorMod(z, 12) < 7 && !inStrip(dz, 13))
-                || (dz == 0 && Math.floorMod(x, 12) < 7 && !inStrip(dx, 13));
-        for (Road r : plan.roads) {
-            // 次干道延长穿过主干道人行道，丁字路口也必须穿过另一条次干道的人行道。
-            Rect b = r.bounds;
-            int axis = r.vertical ? x : z;
-            int along = r.vertical ? z : x;
-            int start = (r.vertical ? b.z : b.x) - ARTERIAL_HALF;
-            int end = (r.vertical ? b.maxZ : b.maxX) + ARTERIAL_HALF;
-            int distance = axis - r.center;
-            if (along < start || along >= end || !inStrip(distance, SECONDARY_HALF)) continue;
-            sidewalk = true;
-            if (inStrip(distance, 5)) {
-                road = true;
-                if (along < (r.vertical ? b.z : b.x) || along >= (r.vertical ? b.maxZ : b.maxX)) line = false;
-                else if (distance == 0 && Math.floorMod(along, 10) < 5 && !inStrip(dx, 13) && !inStrip(dz, 13)) line = true;
-            }
-            curb |= distance == -6 || distance == 5;
-        }
-        return road ? line ? 3 : 1 : sidewalk ? curb ? 4 : 2 : 0;
+        return switch (MortalCityRoadStyle.sample(plan.roads(), x, z)) {
+            case PAVING -> 0; case ROAD -> 1; case SIDEWALK -> 2; case MARKING -> 3; case MEDIAN_EDGE -> 4; case MEDIAN -> 5;
+        };
     }
 }

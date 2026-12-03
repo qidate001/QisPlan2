@@ -1,0 +1,29 @@
+{
+  "ground_y": 3,
+  "entrances": [
+    {
+      "side": "west",
+      "role": "main",
+      "offset": 0.5,
+      "width": 5
+    },
+    {
+      "side": "east",
+      "role": "secondary",
+      "offset": 0.5,
+      "width": 3
+    },
+    {
+      "side": "north",
+      "role": "through",
+      "offset": 0.5,
+      "width": 3
+    },
+    {
+      "side": "south",
+      "role": "through",
+      "offset": 0.5,
+      "width": 3
+    }
+  ]
+}

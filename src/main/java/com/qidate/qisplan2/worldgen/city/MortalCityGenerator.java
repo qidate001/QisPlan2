@@ -17,6 +17,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
@@ -38,7 +39,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
             Building.CODEC.listOf().fieldOf("buildings").forGetter(g->g.buildings)).apply(i,MortalCityGenerator::new));
     private final List<Building> buildings;
     private List<Prepared> activeTemplates;
-    private record Prepared(int groundY, int width, int depth, int front, Map<Long,StructureTemplate> slices) {}
+    private record Prepared(int groundY, int width, int depth, int front, List<MortalCityEntrances.Entrance> entrances, Map<Long,StructureTemplate> slices) {}
     /** 仅缓存最近的大街区规划；探索无限城市不会无限增长规划缓存。 */
     private final Map<Long, MortalCityLayout.Plan> plans = new LinkedHashMap<>(128, 0.75f, true);
     private static final Rotation[] ROTATIONS = {Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90};
@@ -56,21 +57,66 @@ public final class MortalCityGenerator extends FlatLevelSource {
         List<Prepared> prepared = activeTemplates(level);
         MortalCityLayout.Plan plan = plan(level.getSeed(), Math.floorDiv(x0, MortalCityLayout.REGION_SIZE),
                 Math.floorDiv(z0, MortalCityLayout.REGION_SIZE), prepared);
+        // 主干道支路口同时查询道路两侧的规划，避免相邻区域分别生成造成半个路口或花坛断缝。
+        List<MortalCityLayout.Road> roads = new ArrayList<>();
+        for (int rx = Math.floorDiv(x0 - 80, MortalCityLayout.REGION_SIZE); rx <= Math.floorDiv(x0 + 95, MortalCityLayout.REGION_SIZE); rx++)
+            for (int rz = Math.floorDiv(z0 - 80, MortalCityLayout.REGION_SIZE); rz <= Math.floorDiv(z0 + 95, MortalCityLayout.REGION_SIZE); rz++)
+                roads.addAll(plan(level.getSeed(), rx, rz, prepared).roads());
+        var paths = entrancePaths(plan, prepared);
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
-            var block = switch (MortalCityLayout.surface(plan, x, z)) {
-                case 1 -> Blocks.GRAY_CONCRETE;
-                case 2 -> Blocks.SMOOTH_STONE;
-                case 3 -> Blocks.YELLOW_CONCRETE;
-                case 4 -> Blocks.LIGHT_GRAY_CONCRETE;
+            var surface = MortalCityRoadStyle.sample(roads, x, z);
+            var base = switch (surface) {
+                case ROAD -> Blocks.CYAN_TERRACOTTA;
+                case MARKING -> Blocks.SMOOTH_QUARTZ;
+                case MEDIAN -> Blocks.GRASS_BLOCK;
                 default -> Blocks.SMOOTH_STONE;
             };
-            level.setBlock(new BlockPos(x, 63, z), block.defaultBlockState(), 2);
+            if (surface == MortalCityRoadStyle.Surface.PAVING)
+                for (var path : paths) if (path.contains(x, z)) { base = Blocks.SMOOTH_QUARTZ; break; }
+            level.setBlock(new BlockPos(x, 63, z), base.defaultBlockState(), 2);
+            // 路面顶面是 Y=64，底半砖放在 Y=64，行走高度恰好提高半格。
+            if (surface == MortalCityRoadStyle.Surface.SIDEWALK)
+                level.setBlock(new BlockPos(x, 64, z), Blocks.BRICK_SLAB.defaultBlockState(), 2);
+            else if (surface == MortalCityRoadStyle.Surface.MEDIAN_EDGE)
+                level.setBlock(new BlockPos(x, 64, z), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 2);
+            else if (surface == MortalCityRoadStyle.Surface.MEDIAN) {
+                long decoration = level.getSeed() ^ ((long) x * 341873128712L) ^ ((long) z * 132897987541L);
+                int choice = Math.floorMod(decoration, 29);
+                var plant = switch (choice) { case 0 -> Blocks.POPPY; case 1 -> Blocks.DANDELION;
+                    case 2 -> Blocks.OXEYE_DAISY; case 3, 4, 5, 6 -> Blocks.SHORT_GRASS; default -> null; };
+                if (plant != null) level.setBlock(new BlockPos(x, 64, z), plant.defaultBlockState(), 2);
+            }
         }
         var chunkRect = new MortalCityLayout.Rect(x0, z0, x0 + 16, z0 + 16);
         var box = new BoundingBox(x0, level.getMinBuildHeight(), z0, x0 + 15, level.getMaxBuildHeight() - 1, z0 + 15);
         for (var placement : plan.buildings()) {
             if (placement.bounds().intersects(chunkRect)) place(level, prepared.get(placement.template()), placement, box);
         }
+    }
+
+    /** 将所有入口旋转到世界空间，再将模板边界与地块边界之间的铺装余量接通。 */
+    private List<MortalCityLayout.Rect> entrancePaths(MortalCityLayout.Plan plan, List<Prepared> prepared) {
+        List<MortalCityLayout.Rect> result = new ArrayList<>();
+        for (var placement : plan.buildings()) {
+            var data = prepared.get(placement.template());
+            var b = placement.bounds();
+            var lot = plan.blocks().stream().filter(r -> r.contains(b.x(), b.z()) && r.contains(b.maxX() - 1, b.maxZ() - 1)).findFirst().orElseThrow();
+            var origin = MortalCityTemplateTransform.templateOrigin(placement, data.width(), data.depth(), data.groundY());
+            for (var entrance : data.entrances()) {
+                int lx = entrance.side() % 2 == 0 ? (int) Math.round(entrance.offset() * (data.width() - 1)) : entrance.side() == 1 ? 0 : data.width() - 1;
+                int lz = entrance.side() % 2 == 1 ? (int) Math.round(entrance.offset() * (data.depth() - 1)) : entrance.side() == 2 ? 0 : data.depth() - 1;
+                var point = StructureTemplate.transform(new BlockPos(lx, 0, lz), Mirror.NONE, ROTATIONS[placement.rotation()], BlockPos.ZERO).offset(origin);
+                int startX = Math.max(lot.x(), point.getX() - entrance.width() / 2), endX = Math.min(lot.maxX(), point.getX() - entrance.width() / 2 + entrance.width());
+                int startZ = Math.max(lot.z(), point.getZ() - entrance.width() / 2), endZ = Math.min(lot.maxZ(), point.getZ() - entrance.width() / 2 + entrance.width());
+                result.add(switch (entrance.worldSide(placement.rotation())) {
+                    case 0 -> new MortalCityLayout.Rect(startX, b.maxZ(), endX, lot.maxZ());
+                    case 1 -> new MortalCityLayout.Rect(lot.x(), startZ, b.x(), endZ);
+                    case 2 -> new MortalCityLayout.Rect(startX, lot.z(), endX, b.z());
+                    default -> new MortalCityLayout.Rect(b.maxX(), startZ, lot.maxX(), endZ);
+                });
+            }
+        }
+        return result;
     }
 
     /**
@@ -135,17 +181,15 @@ public final class MortalCityGenerator extends FlatLevelSource {
         // 布局配置从当前数据包读取，旧存档中序列化的生成器参数也能获得高度修正。
         int groundY=building.groundY();
         int front=0;
+        List<MortalCityEntrances.Entrance> entrances = List.of(new MortalCityEntrances.Entrance(0, MortalCityEntrances.Role.MAIN, 0.5, 5));
         var configId=ResourceLocation.fromNamespaceAndPath(building.template().getNamespace(),
                 "city/buildings/"+building.template().getPath()+".json");
         var config=level.getLevel().getServer().getResourceManager().getResource(configId);
         if(config.isPresent())try(var reader=config.get().openAsReader()){
             var json = GsonHelper.parse(reader);
             groundY=GsonHelper.getAsInt(json,"ground_y",groundY);
-            // 当前以完整 NBT 边界作为地块边界，前院随模板保存，公共人行道在边界外生成。
-            front = switch (GsonHelper.getAsString(json, "front", "south")) {
-                case "south" -> 0; case "west" -> 1; case "north" -> 2; case "east" -> 3;
-                default -> throw new IllegalArgumentException("Invalid building front: " + configId);
-            };
+            entrances = MortalCityEntrances.read(json);
+            front = entrances.stream().filter(e -> e.role() == MortalCityEntrances.Role.MAIN).findFirst().orElseThrow().side();
         }catch(IOException error){throw new IllegalStateException("Cannot read city building settings: "+configId,error);}
         var size=data.getList("size",3);
         if(64-groundY<level.getMinBuildHeight() || size.size()!=3 || size.getInt(0)<=0 || size.getInt(2)<=0 || size.getInt(1)<=0
@@ -166,7 +210,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
             part.put("blocks",entry.getValue());part.put("entities",new ListTag());
             var template=new StructureTemplate();template.load(level.registryAccess().lookupOrThrow(Registries.BLOCK),part);result.put(entry.getKey(),template);
         }
-        cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,Map.copyOf(result));slices.put(building.template(),cached);return cached;
+        cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,entrances,Map.copyOf(result));slices.put(building.template(),cached);return cached;
     }
     /** 有符号坐标无碰撞编码，负坐标区域与正坐标使用相同规则。 */
     private static long key(int x,int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
