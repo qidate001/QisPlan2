@@ -4,7 +4,7 @@
   "legacy_templates": [
     "qisplan2:the_mortal_city/apartment_complex_0"
   ],
-  "ground_y": 3,
+  "ground_y": 2,
   "front": "south",
   "generation": {
     "weight": 10,

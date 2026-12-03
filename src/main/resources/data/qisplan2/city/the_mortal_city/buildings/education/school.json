@@ -4,7 +4,7 @@
   "legacy_templates": [
     "qisplan2:the_mortal_city/school"
   ],
-  "ground_y": 10,
+  "ground_y": 9,
   "front": "west",
   "generation": {
     "weight": 2,

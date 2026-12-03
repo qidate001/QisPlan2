@@ -4,7 +4,7 @@
   "legacy_templates": [
     "qisplan2:the_mortal_city/museum_addition"
   ],
-  "ground_y": 2,
+  "ground_y": 8,
   "entrances": [
     {
       "side": "north",

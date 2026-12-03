@@ -4,7 +4,7 @@
   "legacy_templates": [
     "qisplan2:the_mortal_city/office_complex_0"
   ],
-  "ground_y": 2,
+  "ground_y": 1,
   "entrances": [
     {
       "side": "east",
