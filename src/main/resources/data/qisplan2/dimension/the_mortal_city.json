@@ -30,6 +30,10 @@
       {
         "template": "qisplan2:the_mortal_city/apartment_complex_1",
         "ground_y": 10
+      },
+      {
+        "template": "qisplan2:the_mortal_city/school",
+        "ground_y": 10
       }
     ]
   }

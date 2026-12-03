@@ -37,6 +37,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
             FlatLevelGeneratorSettings.CODEC.fieldOf("settings").forGetter(MortalCityGenerator::settings),
             Building.CODEC.listOf().fieldOf("buildings").forGetter(g->g.buildings)).apply(i,MortalCityGenerator::new));
     private final List<Building> buildings;
+    private List<Prepared> activeTemplates;
     private record Prepared(int groundY, int width, int depth, int front, Map<Long,StructureTemplate> slices) {}
     /** 仅缓存最近的大街区规划；探索无限城市不会无限增长规划缓存。 */
     private final Map<Long, MortalCityLayout.Plan> plans = new LinkedHashMap<>(128, 0.75f, true);
@@ -52,7 +53,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
     /** 规划读取不依赖邻区块；地表和建筑都仅写入当前区块的包围盒。 */
     @Override public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
-        List<Prepared> prepared = buildings.stream().map(b -> templates(level, b)).toList();
+        List<Prepared> prepared = activeTemplates(level);
         MortalCityLayout.Plan plan = plan(level.getSeed(), Math.floorDiv(x0, MortalCityLayout.REGION_SIZE),
                 Math.floorDiv(z0, MortalCityLayout.REGION_SIZE), prepared);
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
@@ -61,7 +62,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 case 2 -> Blocks.SMOOTH_STONE;
                 case 3 -> Blocks.YELLOW_CONCRETE;
                 case 4 -> Blocks.LIGHT_GRAY_CONCRETE;
-                default -> Blocks.GRASS_BLOCK;
+                default -> Blocks.SMOOTH_STONE;
             };
             level.setBlock(new BlockPos(x, 63, z), block.defaultBlockState(), 2);
         }
@@ -70,6 +71,26 @@ public final class MortalCityGenerator extends FlatLevelSource {
         for (var placement : plan.buildings()) {
             if (placement.bounds().intersects(chunkRect)) place(level, prepared.get(placement.template()), placement, box);
         }
+    }
+
+    /**
+     * 首次生成时发现当前数据包内的建筑声明，并与存档的生成器列表合并。
+     * 这样旧存档也能使用后来添加的模板；固定 ID 排序确保资源枚举顺序不影响布局。
+     * 每次服务器启动只加载一次，运行中更换模板后应重启并重置测试维度。
+     */
+    private synchronized List<Prepared> activeTemplates(WorldGenLevel level) {
+        if (activeTemplates != null) return activeTemplates;
+        Map<ResourceLocation, Building> catalog = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
+        for (Building building : buildings) catalog.put(building.template(), building);
+        var resources = level.getLevel().getServer().getResourceManager();
+        String prefix = "city/buildings/";
+        for (var id : resources.listResources(prefix + "the_mortal_city", id -> id.getPath().endsWith(".json")).keySet()) {
+            String path = id.getPath().substring(prefix.length(), id.getPath().length() - 5);
+            var template = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path);
+            catalog.putIfAbsent(template, new Building(template, 1));
+        }
+        activeTemplates = catalog.values().stream().map(b -> templates(level, b)).toList();
+        return activeTemplates;
     }
 
     /** 模板元数据与种子固定时，同一街区在任意生成顺序下都有相同规划。 */
@@ -148,5 +169,5 @@ public final class MortalCityGenerator extends FlatLevelSource {
         cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,Map.copyOf(result));slices.put(building.template(),cached);return cached;
     }
     /** 有符号坐标无碰撞编码，负坐标区域与正坐标使用相同规则。 */
-    private static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
+    private static long key(int x,int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 }

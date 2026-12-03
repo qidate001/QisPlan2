@@ -15,14 +15,35 @@ public final class MortalCityLayoutTest {
 
     /** 验证多种世界种子、正负坐标、所有朝向和边界处的主干道连续性。 */
     public static void run() {
-        var templates = List.of(new MortalCityLayout.Footprint(155, 98, 0), new MortalCityLayout.Footprint(164, 98, 0));
+        var templates = List.of(new MortalCityLayout.Footprint(155, 98, 0), new MortalCityLayout.Footprint(164, 98, 0), new MortalCityLayout.Footprint(223, 233, 1));
         Set<Integer> rotations = new HashSet<>();
         Set<Integer> widths = new HashSet<>();
+        boolean facingPair = false;
         for (long seed : new long[]{0, 42, -194729}) for (int rx = -2; rx <= 2; rx++) for (int rz = -2; rz <= 2; rz++) {
             var plan = MortalCityLayout.plan(seed, rx, rz, templates);
             check(plan.equals(MortalCityLayout.plan(seed, rx, rz, templates)), "Layout depends on generation order");
-            check(!plan.buildings().isEmpty(), "Empty city region");
+            check(plan.buildings().size() == plan.blocks().size(), "Every plot must hold a building");
+            check(plan.buildings().stream().anyMatch(b -> b.template() == 2), "School never generated");
+            check(plan.buildings().stream().anyMatch(b -> b.template() != 2), "School displaced all apartments");
+            long builtArea = plan.buildings().stream().mapToLong(b -> (long) b.bounds().width() * b.bounds().depth()).sum();
+            long lotArea = plan.blocks().stream().mapToLong(b -> (long) b.width() * b.depth()).sum();
+            check(builtArea > lotArea * 0.8, "Buildings scattered in oversized plots");
+            for (var b : plan.blocks()) {
+                int cx = (b.x() + b.maxX()) / 2, cz = (b.z() + b.maxZ()) / 2;
+                for (int[] point : new int[][]{{b.x() - 6, cz}, {b.maxX() + 5, cz}, {cx, b.z() - 6}, {cx, b.maxZ() + 5}}) {
+                    int surface = MortalCityLayout.surface(plan, point[0], point[1]);
+                    check(surface == 1 || surface == 3, "Plot is not surrounded by roads on all four sides");
+                }
+            }
             for (var block : plan.blocks()) widths.add(block.width());
+            for (var a : plan.buildings()) for (var b : plan.buildings()) {
+                int af = (templates.get(a.template()).front() + a.rotation()) % 4;
+                int bf = (templates.get(b.template()).front() + b.rotation()) % 4;
+                if (af == 0 && bf == 2 && a.bounds().maxZ() + 18 == b.bounds().z()
+                        && a.bounds().x() < b.bounds().maxX() && a.bounds().maxX() > b.bounds().x()) facingPair = true;
+                if (af == 3 && bf == 1 && a.bounds().maxX() + 18 == b.bounds().x()
+                        && a.bounds().z() < b.bounds().maxZ() && a.bounds().maxZ() > b.bounds().z()) facingPair = true;
+            }
             for (int i = 0; i < plan.buildings().size(); i++) {
                 var building = plan.buildings().get(i);
                 rotations.add(building.rotation());
@@ -30,7 +51,7 @@ public final class MortalCityLayoutTest {
                 var block = plan.blocks().stream().filter(b -> b.contains(bounds.x(), bounds.z())
                         && b.contains(bounds.maxX() - 1, bounds.maxZ() - 1)).findFirst().orElseThrow();
                 int frontX = bounds.x() + bounds.width() / 2, frontZ = bounds.z() + bounds.depth() / 2;
-                switch (building.rotation()) {
+                switch ((building.rotation() + templates.get(building.template()).front()) % 4) {
                     case 0 -> { check(bounds.maxZ() == block.maxZ(), "South frontage detached"); frontZ = bounds.maxZ(); }
                     case 1 -> { check(bounds.x() == block.x(), "West frontage detached"); frontX = bounds.x() - 1; }
                     case 2 -> { check(bounds.z() == block.z(), "North frontage detached"); frontZ = bounds.z() - 1; }
@@ -49,6 +70,9 @@ public final class MortalCityLayoutTest {
                 check((a == 1 || a == 3) && (b == 1 || b == 3), "Arterial disconnected");
             }
         }
+        check(facingPair, "No buildings face each other across a street");
+        var apartmentsOnly = templates.subList(0, 2);
+        check(!MortalCityLayout.plan(42, -1, 2, apartmentsOnly).buildings().isEmpty(), "Two-template catalog no longer works");
         checkChunkTransforms();
         check(rotations.size() == 4, "Not all rotations generated");
         check(widths.size() > 4, "Blocks remain uniform");
@@ -58,8 +82,8 @@ public final class MortalCityLayoutTest {
     /** 用原版真实旋转公式验证非对齐原点；每个模板方块必须由所在区块查到，且不能越出占地。 */
     private static void checkChunkTransforms() {
         Rotation[] rotations = {Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90};
-        for (int turn = 0; turn < 4; turn++) {
-            int width = 155, depth = 98;
+        for (int[] size : new int[][]{{155, 98}, {223, 233}}) for (int turn = 0; turn < 4; turn++) {
+            int width = size[0], depth = size[1];
             var rect = new MortalCityLayout.Rect(-173, 19, -173 + (turn % 2 == 0 ? width : depth),
                     19 + (turn % 2 == 0 ? depth : width));
             var placement = new MortalCityLayout.Placement(0, turn, rect, 42);
