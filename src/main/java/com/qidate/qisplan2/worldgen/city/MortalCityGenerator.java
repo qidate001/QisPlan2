@@ -4,6 +4,8 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -59,6 +61,8 @@ public final class MortalCityGenerator extends FlatLevelSource {
     private final Map<ResourceLocation, JsonObject> definitions = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
     private List<Widget> widgets = List.of();
     private List<Widget> beachWidgets = List.of();
+    private record Streetlight(Prepared template,MortalCityStreetlights.Spec spec) {}
+    private List<Streetlight> streetlights=List.of();
     /** createState 在生成任务启动前提供种子；所有地形查询使用同一份种子。 */
     private volatile long terrainSeed;
     private final Map<Long, List<MortalCityLayout.Placement>> widgetPlans = new LinkedHashMap<>(128, 0.75f, true);
@@ -147,6 +151,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
             var base = switch (surface) {
                 case ROAD -> Blocks.CYAN_TERRACOTTA;
                 case MARKING -> Blocks.SMOOTH_QUARTZ;
+                case CENTER -> Blocks.YELLOW_CONCRETE;
                 case MEDIAN -> Blocks.GRASS_BLOCK;
                 default -> Blocks.SMOOTH_STONE;
             };
@@ -170,7 +175,22 @@ public final class MortalCityGenerator extends FlatLevelSource {
             if (lawn && Math.floorMod(level.getSeed() ^ ((long)x*341873128712L) ^ ((long)z*132897987541L),31)==0)
                 level.setBlock(new BlockPos(x,64,z),Blocks.SHORT_GRASS.defaultBlockState(),2);
             // 路面顶面是 Y=64，底半砖放在 Y=64，行走高度恰好提高半格。
-            if (surface == MortalCityRoadStyle.Surface.SIDEWALK)
+            if(surface==MortalCityRoadStyle.Surface.HEDGE)
+                level.setBlock(new BlockPos(x,64,z),Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(BlockStateProperties.PERSISTENT,true),2);
+            else if(surface==MortalCityRoadStyle.Surface.HEDGE_EDGE) {
+                Direction facing=Direction.NORTH;
+                for(var direction:Direction.Plane.HORIZONTAL)if(MortalCityRoadNetwork.surface(level.getSeed(),backbone,roads,x+direction.getStepX(),z+direction.getStepZ())==MortalCityRoadStyle.Surface.HEDGE){facing=direction;break;}
+                level.setBlock(new BlockPos(x,64,z),Blocks.IRON_TRAPDOOR.defaultBlockState()
+                        .setValue(BlockStateProperties.OPEN,true).setValue(BlockStateProperties.HORIZONTAL_FACING,facing),2);
+            } else if(surface==MortalCityRoadStyle.Surface.CENTER) {
+                var fence=Blocks.BIRCH_FENCE.defaultBlockState();
+                for(var direction:Direction.Plane.HORIZONTAL) {
+                    var property=switch(direction){case NORTH->BlockStateProperties.NORTH;case SOUTH->BlockStateProperties.SOUTH;case EAST->BlockStateProperties.EAST;default->BlockStateProperties.WEST;};
+                    boolean connected=MortalCityRoadNetwork.surface(level.getSeed(),backbone,roads,x+direction.getStepX(),z+direction.getStepZ())==MortalCityRoadStyle.Surface.CENTER;
+                    fence=fence.setValue(property,connected);
+                }
+                level.setBlock(new BlockPos(x,64,z),fence,2);
+            } else if (surface == MortalCityRoadStyle.Surface.SIDEWALK)
                 level.setBlock(new BlockPos(x, 64, z), Blocks.BRICK_SLAB.defaultBlockState(), 2);
             else if (surface == MortalCityRoadStyle.Surface.MEDIAN_EDGE)
                 level.setBlock(new BlockPos(x, 64, z), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 2);
@@ -190,6 +210,9 @@ public final class MortalCityGenerator extends FlatLevelSource {
         for (var placement : decorations) {
             if (placement.bounds().intersects(chunkRect)) place(level, widgets.get(placement.template()).template(), placement, box);
         }
+        var lampSpecs=streetlights.stream().map(Streetlight::spec).toList();
+        for(var lamp:MortalCityStreetlights.plan(level.getSeed(),plan,chunkRect,lampSpecs))
+            place(level,streetlights.get(lamp.template()).template(),lamp,box);
         var beachSpecs=beachWidgets.stream().map(w -> new MortalCityBeachWidgets.Spec(
                 w.template().width(),w.template().depth(),w.spec().chance())).toList();
         for(var decoration:MortalCityBeachWidgets.plan(level.getSeed(),chunkRect,beachSpecs)) {
@@ -200,9 +223,9 @@ public final class MortalCityGenerator extends FlatLevelSource {
 
     /** 主干道的路权范围；河流穿越时保持连续桥面。 */
     private static boolean onArterial(long seed,int x,int z) {
-        var logical=MortalCityRoadNetwork.logical(seed,x+0.5,z+0.5);
-        int dx=Math.floorMod((int)Math.floor(logical.x())+384,768)-384, dz=Math.floorMod((int)Math.floor(logical.z())+384,768)-384;
-        return Math.abs(dx+0.5)<MortalCityRoadStyle.HALF_WIDTH || Math.abs(dz+0.5)<MortalCityRoadStyle.HALF_WIDTH;
+        var logical = MortalCityRoadNetwork.logical(seed, x + 0.5,z + 0.5);
+        int dx = Math.floorMod((int)Math.floor(logical.x()) + 384, 768) - 384, dz = Math.floorMod((int)Math.floor(logical.z()) + 384, 768) - 384;
+        return Math.abs(dx + 0.5) < MortalCityRoadStyle.HALF_WIDTH || Math.abs(dz + 0.5) < MortalCityRoadStyle.HALF_WIDTH;
     }
 
     /** 组件规划按区域缓存；所有区块共用同一排组件，不会在区块边界重复或增加数量。 */
@@ -219,10 +242,10 @@ public final class MortalCityGenerator extends FlatLevelSource {
 
     /** 世界包围盒包含斜地块的三角余量，组件落点必须逐格避让真实路权。 */
     private static boolean clearOfRoads(long seed,MortalCityLayout.Rect rect,MortalCityLayout.Plan plan) {
-        for(int x=rect.x()-2;x<rect.maxX()+2;x++)for(int z=rect.z()-2;z<rect.maxZ()+2;z++)
-            {
-                if(MortalCityRoadNetwork.surface(seed,plan.networkRoads(),plan.roads(),x,z)!=MortalCityRoadStyle.Surface.PAVING)return false;
-            }
+        for(int x = rect.x() - 2; x < rect.maxX() + 2; x++)
+            for(int z = rect.z() - 2; z < rect.maxZ() + 2; z++)
+                if (MortalCityRoadNetwork.surface(seed, plan.networkRoads(), plan.roads(), x, z) != MortalCityRoadStyle.Surface.PAVING)
+                    return false;
         return true;
     }
 
@@ -245,8 +268,10 @@ public final class MortalCityGenerator extends FlatLevelSource {
                     if(MortalCityRoadNetwork.surface(seed,plan.networkRoads(),plan.roads(),endX,endZ)!=MortalCityRoadStyle.Surface.PAVING)break;
                 }
                 int half=entrance.width()/2;
-                result.add(dx!=0?new MortalCityLayout.Rect(Math.min(point.getX(),endX),point.getZ()-half,Math.max(point.getX(),endX)+1,point.getZ()-half+entrance.width())
-                        :new MortalCityLayout.Rect(point.getX()-half,Math.min(point.getZ(),endZ),point.getX()-half+entrance.width(),Math.max(point.getZ(),endZ)+1));
+                result.add(dx != 0
+                        ? new MortalCityLayout.Rect(Math.min(point.getX(),endX),point.getZ()-half,Math.max(point.getX(),endX)+1,point.getZ()-half+entrance.width())
+                        : new MortalCityLayout.Rect(point.getX()-half,Math.min(point.getZ(),endZ),point.getX()-half+entrance.width(),Math.max(point.getZ(),endZ)+1)
+                );
 
             }
         }
@@ -295,15 +320,31 @@ public final class MortalCityGenerator extends FlatLevelSource {
         }
         List<Widget> decorations = new ArrayList<>();
         List<Widget> beachDecorations = new ArrayList<>();
+        List<Streetlight> traffic=new ArrayList<>();
         for (var entry : definitions.entrySet()) if (GsonHelper.getAsString(entry.getValue(), "kind", "building").equals("widget")) {
-            var data = templates(level, new Building(entry.getKey(), 1));
             var settings = GsonHelper.getAsJsonObject(entry.getValue(), "placement", new JsonObject());
+            // 允许先登记尚未接入专用摆放流程的组件，避免交通设施误入空地装饰池。
+            if (!GsonHelper.getAsBoolean(settings, "enabled", true)) continue;
+            var data = templates(level, new Building(entry.getKey(), 1));
+            if(entry.getValue().has("road_attachment")) {
+                var attachment=entry.getValue().getAsJsonObject("road_attachment");
+                var anchor=attachment.getAsJsonArray("anchor");
+                if(anchor==null || anchor.size()!=3)throw new IllegalArgumentException("Streetlight requires local anchor: "+entry.getKey());
+                int ax=anchor.get(0).getAsInt(),az=anchor.get(2).getAsInt();
+                int spacing=GsonHelper.getAsInt(settings,"spacing",48);
+                String usage=GsonHelper.getAsString(attachment,"usage");
+                if(ax<0||ax>=data.width()||az<0||az>=data.depth()||spacing<16||spacing>256
+                        ||!Set.of("road","small_road","corner").contains(usage))throw new IllegalArgumentException("Invalid streetlight placement: "+entry.getKey());
+                traffic.add(new Streetlight(data,new MortalCityStreetlights.Spec(data.width(),data.depth(),ax,az,data.front(),usage,spacing)));
+                continue;
+            }
             String habitat=GsonHelper.getAsString(settings,"habitat","city");
             if (!habitat.equals("city") && !habitat.equals("beach")) throw new IllegalArgumentException("Unknown widget habitat: "+habitat);
             (habitat.equals("beach") ? beachDecorations : decorations).add(new Widget(data, new MortalCityWidgets.Spec(data.width(), data.depth(),
                     GsonHelper.getAsDouble(settings, "chance", 0.45), GsonHelper.getAsInt(settings, "min_count", 4),
                     GsonHelper.getAsInt(settings, "max_count", 5), GsonHelper.getAsInt(settings, "gap", 3), GsonHelper.getAsInt(settings, "clearance", 2))));
         }
+        streetlights=List.copyOf(traffic);
         widgets = List.copyOf(decorations);
         beachWidgets = List.copyOf(beachDecorations);
         activeTemplates = List.copyOf(result);
@@ -431,6 +472,13 @@ public final class MortalCityGenerator extends FlatLevelSource {
         Map<Long,ListTag> groups=new HashMap<>();
         for(int i=0;i<blocks.size();i++){
             var block=blocks.getCompound(i);var pos=block.getList("pos",3);
+            if(json!=null && json.has("road_attachment")) {
+                // 交通模板只放设施本身，附带路面、草和空气不能挖穿道路或覆盖隔离带。
+                if(pos.getInt(1)<groundY)continue;
+                var palette=data.contains("palette")?data.getList("palette",10):data.getList("palettes",9).getList(0);
+                String name=palette.getCompound(block.getInt("state")).getString("Name");
+                if(name.equals("minecraft:air")||name.equals("minecraft:structure_void")||name.equals("minecraft:short_grass"))continue;
+            }
             groups.computeIfAbsent(key(Math.floorDiv(pos.getInt(0),16),Math.floorDiv(pos.getInt(2),16)),k->new ListTag()).add(block);
         }
         Map<Long,StructureTemplate> result=new HashMap<>();

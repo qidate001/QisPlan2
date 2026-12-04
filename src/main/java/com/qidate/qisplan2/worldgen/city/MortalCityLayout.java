@@ -108,12 +108,13 @@ public final class MortalCityLayout {
         // 间距裁决后的补填也可能产生新支路，必须再次把边缘接头延伸到真实街边。
         if (!own.networkRoads().isEmpty()) {
             int x=rx*REGION_SIZE,z=rz*REGION_SIZE;
+            int collectorHalf=29;
             int cx=x+REGION_SIZE/2+((rx&1)==0?16:-16),cz=z+REGION_SIZE/2+((rz&1)==0?-16:16);
             for (Rect district : List.of(
-                    new Rect(x+ARTERIAL_HALF,z+ARTERIAL_HALF,cx-SECONDARY_HALF,cz-SECONDARY_HALF),
-                    new Rect(cx+SECONDARY_HALF,z+ARTERIAL_HALF,x+REGION_SIZE-ARTERIAL_HALF,cz-SECONDARY_HALF),
-                    new Rect(x+ARTERIAL_HALF,cz+SECONDARY_HALF,cx-SECONDARY_HALF,z+REGION_SIZE-ARTERIAL_HALF),
-                    new Rect(cx+SECONDARY_HALF,cz+SECONDARY_HALF,x+REGION_SIZE-ARTERIAL_HALF,z+REGION_SIZE-ARTERIAL_HALF))) {
+                    new Rect(x+ARTERIAL_HALF,z+ARTERIAL_HALF,cx-collectorHalf,cz-collectorHalf),
+                    new Rect(cx+collectorHalf,z+ARTERIAL_HALF,x+REGION_SIZE-ARTERIAL_HALF,cz-collectorHalf),
+                    new Rect(x+ARTERIAL_HALF,cz+collectorHalf,cx-collectorHalf,z+REGION_SIZE-ARTERIAL_HALF),
+                    new Rect(cx+collectorHalf,cz+collectorHalf,x+REGION_SIZE-ARTERIAL_HALF,z+REGION_SIZE-ARTERIAL_HALF))) {
                 var shape=MortalCityDistrictPlanner.district(seed,district);
                 for(int i=0;i<roads.size();i++)roads.set(i,MortalCityDistrictPlanner.connect(roads.get(i),shape));
             }
@@ -141,6 +142,7 @@ public final class MortalCityLayout {
         CandidateKey key = new CandidateKey(seed, rx, rz, List.copyOf(sourceTemplates));
         synchronized (CANDIDATES) { Plan cached = CANDIDATES.get(key); if (cached != null) return cached; }
         if (templates.isEmpty()) throw new IllegalArgumentException("City requires footprints");
+        int collectorHalf=network?29:SECONDARY_HALF;
         int x = rx * REGION_SIZE, z = rz * REGION_SIZE;
         int minX = x + ARTERIAL_HALF, minZ = z + ARTERIAL_HALF;
         int maxX = x + REGION_SIZE - ARTERIAL_HALF, maxZ = z + REGION_SIZE - ARTERIAL_HALF;
@@ -148,12 +150,12 @@ public final class MortalCityLayout {
         int cx = x + REGION_SIZE / 2 + ((rx & 1) == 0 ? 16 : -16);
         int cz = z + REGION_SIZE / 2 + ((rz & 1) == 0 ? -16 : 16);
         List<Road> roads = new ArrayList<>();
-        roads.add(new Road(new Rect(cx-SECONDARY_HALF,minZ,cx+SECONDARY_HALF,maxZ),true,cx,true));
-        roads.add(new Road(new Rect(minX,cz-SECONDARY_HALF,maxX,cz+SECONDARY_HALF),false,cz,true));
-        List<Rect> districts = List.of(new Rect(minX,minZ,cx-SECONDARY_HALF,cz-SECONDARY_HALF),
-                new Rect(cx+SECONDARY_HALF,minZ,maxX,cz-SECONDARY_HALF),
-                new Rect(minX,cz+SECONDARY_HALF,cx-SECONDARY_HALF,maxZ),
-                new Rect(cx+SECONDARY_HALF,cz+SECONDARY_HALF,maxX,maxZ));
+        roads.add(new Road(new Rect(cx-collectorHalf,minZ,cx+collectorHalf,maxZ),true,cx,true));
+        roads.add(new Road(new Rect(minX,cz-collectorHalf,maxX,cz+collectorHalf),false,cz,true));
+        List<Rect> districts = List.of(new Rect(minX,minZ,cx-collectorHalf,cz-collectorHalf),
+                new Rect(cx+collectorHalf,minZ,maxX,cz-collectorHalf),
+                new Rect(minX,cz+collectorHalf,cx-collectorHalf,maxZ),
+                new Rect(cx+collectorHalf,cz+collectorHalf,maxX,maxZ));
         List<Road> networkRoads=network?List.copyOf(roads):List.of();
         List<MortalCityDistrictPlanner.District> shaped=new ArrayList<>();
         if(network) {
@@ -315,7 +317,7 @@ public final class MortalCityLayout {
     /** 保留几何查询入口：铺装、车道、人行道、标线、花坛边缘、花坛。 */
     public static int surface(Plan plan, int x, int z) {
         return switch (MortalCityRoadStyle.sample(plan.roads(), x, z)) {
-            case PAVING -> 0; case ROAD -> 1; case SIDEWALK -> 2; case MARKING -> 3; case MEDIAN_EDGE -> 4; case MEDIAN -> 5;
+            case PAVING -> 0; case ROAD -> 1; case SIDEWALK -> 2; case MARKING -> 3; case MEDIAN_EDGE -> 4; case MEDIAN -> 5; case HEDGE -> 6; case HEDGE_EDGE -> 7; case CENTER -> 8;
         };
     }
 }

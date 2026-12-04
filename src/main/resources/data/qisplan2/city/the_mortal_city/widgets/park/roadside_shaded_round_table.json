@@ -1,6 +1,6 @@
 {
   "kind": "widget",
-  "template": "qisplan2:the_mortal_city/widgets/roadside_shaded_round_table",
+  "template": "qisplan2:the_mortal_city/widgets/park/roadside_shaded_round_table",
   "ground_y": 0,
   "front": "south",
   "placement": {

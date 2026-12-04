@@ -8,7 +8,7 @@ public final class MortalCityRoadStyle {
     public static final int SIDEWALK_WIDTH = 7;
     public static final int HALF_WIDTH = 38;
     private static final int DRIVE_HALF = 31;
-    public enum Surface { PAVING, ROAD, MARKING, SIDEWALK, MEDIAN, MEDIAN_EDGE }
+    public enum Surface { PAVING, ROAD, MARKING, SIDEWALK, MEDIAN, MEDIAN_EDGE, HEDGE, HEDGE_EDGE, CENTER }
     private MortalCityRoadStyle() {}
 
     /** 区域边界对应主干道中心，半格对称用于偶数宽道路。 */
@@ -25,13 +25,18 @@ public final class MortalCityRoadStyle {
                 ? road.arterialAccess() ? HALF_WIDTH : SIDEWALK_WIDTH : MortalCityLayout.SECONDARY_HALF;
     }
 
+    /** 宽集散道路预留 58 格：两侧七格步道，中央两格黄线。 */
+    public static int driveHalf(MortalCityLayout.Road road) {
+        return road.arterialAccess() && (road.vertical()?road.bounds().width():road.bounds().depth())>=58?22:5;
+    }
+
     /** 当前点是否位于次干道的车行道；端点延长打通丁字路口的人行道。 */
     private static boolean secondaryDrive(List<MortalCityLayout.Road> roads, int x, int z) {
         for (var road : roads) {
             int axis = road.vertical() ? x : z, along = road.vertical() ? z : x;
             int start = road.vertical() ? road.bounds().z() : road.bounds().x();
             int end = road.vertical() ? road.bounds().maxZ() : road.bounds().maxX();
-            if (axis >= road.center() - 5 && axis < road.center() + 5
+            if (axis >= road.center() - driveHalf(road) && axis < road.center() + driveHalf(road)
                     && along >= start - extension(road, start) && along < end + extension(road, end)) return true;
         }
         return false;
@@ -107,10 +112,26 @@ public final class MortalCityRoadStyle {
                 int axis = road.vertical() ? x : z, along = road.vertical() ? z : x;
                 int start = road.vertical() ? road.bounds().z() : road.bounds().x();
                 int end = road.vertical() ? road.bounds().maxZ() : road.bounds().maxX();
-                if (axis >= road.center() - 5 && axis < road.center() + 5 && along >= start - extension(road, start) && along < end + extension(road, end)) { count++; chosen = road; }
+                if (axis >= road.center() - driveHalf(road) && axis < road.center() + driveHalf(road) && along >= start - extension(road, start) && along < end + extension(road, end)) { count++; chosen = road; }
             }
             if (count == 1 && chosen != null) {
                 int axis = chosen.vertical() ? x : z, along = chosen.vertical() ? z : x;
+                if(driveHalf(chosen)==22) {
+                    double cross=Math.abs(axis-chosen.center()+0.5);
+                    // 十字路口及接近大路时切断隔离设施，留出停止线与转弯空间。
+                    boolean junction=distance(along)<HALF_WIDTH+12;
+                    for(var other:roads)if(other.vertical()!=chosen.vertical()) {
+                        int start=other.vertical()?other.bounds().z():other.bounds().x();
+                        int end=other.vertical()?other.bounds().maxZ():other.bounds().maxX();
+                        if(chosen.center()>=start-30 && chosen.center()<=end+30
+                                && Math.abs(along-other.center())<driveHalf(other)+8)junction=true;
+                    }
+                    if(junction)return Surface.ROAD;
+                    if(cross<1)return Surface.CENTER;
+                    if(cross>=14 && cross<18)return cross>=15 && cross<17?Surface.HEDGE:Surface.HEDGE_EDGE;
+                    if((int)cross==7 && Math.floorMod(along,12)<7)return Surface.MARKING;
+                    return Surface.ROAD;
+                }
                 double approach = chosen.arterialAccess() ? distance(along) : Double.POSITIVE_INFINITY;
                 if (approach >= 42 && approach < 46 && Math.floorMod(axis, 4) < 2) return Surface.MARKING;
                 if (approach >= 49 && approach < 50) return Surface.MARKING;

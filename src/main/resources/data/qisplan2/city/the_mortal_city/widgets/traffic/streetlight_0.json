@@ -1,0 +1,28 @@
+{
+  "kind": "widget",
+  "template": "qisplan2:the_mortal_city/widgets/traffic/streetlight_0",
+  "size": [
+    1,
+    7,
+    1
+  ],
+  "ground_y": 0,
+  "front": "south",
+  "placement": {
+    "enabled": true,
+    "habitat": "city",
+    "spacing": 32
+  },
+  "road_attachment": {
+    "anchor": [
+      0,
+      0,
+      0
+    ],
+    "facing": [
+      "south"
+    ],
+    "usage": "small_road",
+    "arrangement": "single"
+  }
+}

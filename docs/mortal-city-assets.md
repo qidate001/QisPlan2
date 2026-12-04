@@ -14,10 +14,13 @@ data/qisplan2/
       culture/        博物馆
     parts/            附属段声明，不独立生成
     widgets/          小组件声明，不参与建筑地块选取
+      park/           休闲设施、遮阳圆桌
+      traffic/        路灯等交通设施
+      beach/          沙滩遮阳伞
   structure/the_mortal_city/
     buildings/        与上面相同分类的 NBT
     parts/            museum_addition.nbt
-    widgets/          roadside_shaded_round_table.nbt
+    widgets/          按 park、traffic、beach 同步分类的 NBT
 ```
 
 每个 JSON 必须声明 `kind`（`building`、`part`、`widget`）与 `template` 资源 ID。框架启动后首次使用时扫描配置，稳定排序后加载，不需要在 Java 中注册建筑名称。旧 `city/buildings/the_mortal_city` 配置仍兼容，但不要给同一资产保留两份相冲突的声明。
@@ -95,7 +98,7 @@ data/qisplan2/
 ```json
 {
   "kind": "widget",
-  "template": "qisplan2:the_mortal_city/widgets/roadside_shaded_round_table",
+  "template": "qisplan2:the_mortal_city/widgets/park/roadside_shaded_round_table",
   "ground_y": 1,
   "front": "south",
   "placement": {
@@ -121,7 +124,7 @@ data/qisplan2/
 ```json
 {
   "kind": "widget",
-  "template": "qisplan2:the_mortal_city/widgets/beach_parasol_red",
+  "template": "qisplan2:the_mortal_city/widgets/beach/beach_parasol_red",
   "ground_y": 0,
   "front": "south",
   "placement": { "habitat": "beach", "chance": 0.65 }
@@ -149,3 +152,24 @@ data/qisplan2/
 `direction` 是模板局部 `[dx,dz]`。`corporate_campus` 的上述偏好表示局部西/东侧适合 1:5 斜街，匹配时优先选择对应四向旋转；旋转九十度后可以匹配横向斜街。匹配按区域道路方向取近似值，并非承诺两侧道路与建筑边界逐格完全平行。不匹配时 `orthogonal` 允许使用普通完整矩形方案，不会为建筑另修一对斜路；`none` 则跳过不匹配区域。
 
 当前仍使用矩形 NBT 的完整保护范围，未引入可裁切多边形建筑。路网几何、建筑选址及组件检查不读取邻区块。更换算法后既有区块不会重新生成，旧新路网交界可能断开，完整验收建议使用新都市。
+
+## 路灯资源与道路生成
+
+配置与结构均按 `widgets/park`、`widgets/traffic`、`widgets/beach` 分类。配置递归扫描，文件夹不决定生成行为，仍以显式 `template` 与 `placement` 为准。旧组件 ID 随此次目录迁移更新；已生成的方块不受影响，手动 `/place template` 或外部资源包需使用新路径。
+
+四款路灯位于 `widgets/traffic`，已启用 `placement.enabled: true`。存在 `road_attachment` 的组件由专用道路规划器处理，不加入空地组件池；关闭 enabled 可禁用该路灯。小路使用 small_road，宽路使用 road 并按道路稳定选择一个款式、两侧成对朝向车道；corner 用于骨干路转角。
+
+| 模板 | 尺寸 | ground_y | 杆位 anchor | 朝向 | 用途 |
+|---|---|---|---|---|---|
+| streetlight_0 | 1×7×1 | 0 | [0,0,0] | south（占位朝向） | 小路单灯 |
+| streetlight_1 | 5×25×5 | 1 | [2,1,2] | south、west | 转角双向灯 |
+| streetlight_2 | 1×18×4 | 1 | [0,1,0] | south | 道路两侧成对布置 |
+| streetlight_3 | 7×17×1 | 1 | [4,1,0] | west | 道路两侧成对布置 |
+
+`size` 是已核对的模板尺寸说明，生成器实际仍从 NBT 读取尺寸。`road_attachment` 由交通摆放器读取：`anchor` 使用 NBT 零起始局部 [x,y,z] 坐标，表示地面以上杆身底部；`facing` 列出灯臂方向；`usage` 为 small_road、corner 或 road；`arrangement` 为 single、corner 或 paired。旋转时同时变换杆位与主朝向，不以包围盒角点充当杆位。当前 corner 对应 south/west 双臂模板；facing 数组与 arrangement 是形态说明，生成器按 usage 选择既定摆放方式，暂不解释任意灯臂组合。
+
+1～3 号模板含一层地面，使用 ground_y=1 将杆底放到地面顶面；0 号无地面层，使用 0。3 号的杆位以实际 NBT 为准，是 [4,1,0]。两侧成对意指旋转模板使灯臂朝向对应车道，不是将两个模板按原朝向复制。
+
+`placement.spacing` 是沿道路的采样间距，范围 16～256 格；默认小灯 32、其他直路灯 64。两侧共用同一采样节距。路口附近跳过直路灯，仅在合适的人行道转角放置转角灯；地形、建筑或杆位检查失败时跳过候选，因此实际间距可能变大。斜路灯的落点随路网映射，NBT 仍仅支持四向旋转，不任意旋转方块模型。
+
+交通 NBT 加载时剔除 ground_y 以下的地面层、空气、结构空位和短草。完整灯具占地须适合陆地、避开建筑，杆位须落在人行道上；河桥暂不布灯。模板沿用逐区块裁切放置，所有候选由种子及道路坐标决定。

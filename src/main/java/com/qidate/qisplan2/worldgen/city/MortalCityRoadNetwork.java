@@ -6,13 +6,13 @@ import java.util.List;
  * 相邻区域共用端点，横向与纵向走廊由世界种子确定。
  */
 public final class MortalCityRoadNetwork {
-    public static final double SHIFT=768.0/5;
+    public static final double SHIFT = 768.0 / 5;
     private MortalCityRoadNetwork() {}
-    public record Point(double x,double z) {}
+    public record Point(double x, double z) {}
     /** 局部逆映射的保守尺寸界，用于在斜街地块里放下完整矩形建筑。 */
-    public record Metric(double xx,double xz,double zx,double zz) {
-        public int width(int w,int d){return Math.max(w,(int)Math.ceil(xx*w+xz*d)+2);}
-        public int depth(int w,int d){return Math.max(d,(int)Math.ceil(zx*w+zz*d)+2);}
+    public record Metric(double xx, double xz, double zx, double zz) {
+        public int width(int w, int d){return Math.max(w, (int)Math.ceil(xx * w + xz * d) + 2); }
+        public int depth(int w, int d){return Math.max(d, (int)Math.ceil(zx * w + zz * d) + 2); }
     }
     /** 以六个区域为一个道路走廊单元，连续移动相邻干道节点，避免独立节点造成蛇形折返。 */
     private static double node(long seed,int x,int z,int axis) {
@@ -32,28 +32,28 @@ public final class MortalCityRoadNetwork {
         return new Point(u+dx,v+dz);
     }
     private static double interpolate(long seed,int x,int z,double a,double b,int axis) {
-        return (node(seed,x,z,axis)*(1-a)+node(seed,x+1,z,axis)*a)*(1-b)
-                +(node(seed,x,z+1,axis)*(1-a)+node(seed,x+1,z+1,axis)*a)*b;
+        return (node(seed, x, z, axis) * (1 - a) + node(seed, x + 1, z, axis) * a) * (1 - b)
+                + (node(seed, x, z + 1, axis) * (1 - a) + node(seed, x + 1,z + 1, axis) * a) * b;
     }
     /** 位移场收缩系数不超过 0.4，固定点迭代可稳定反查，不依赖区块加载顺序。 */
     public static Point logical(long seed,double x,double z) {
-        double u=x,v=z;
-        for(int i=0;i<28;i++) {
-            Point w=world(seed,u,v);
-            double nu=x-(w.x-u),nv=z-(w.z-v);
-            if(Math.max(Math.abs(nu-u),Math.abs(nv-v))<1e-9)return new Point(nu,nv);
-            u=nu;v=nv;
+        double u = x, v = z;
+        for (int i = 0; i < 28; i++) {
+            Point w = world(seed, u, v);
+            double nu = x - (w.x - u), nv = z - (w.z - v);
+            if (Math.max(Math.abs(nu - u), Math.abs(nv-v)) < 1e-9) return new Point(nu,nv);
+            u = nu; v = nv;
         }
-        return new Point(u,v);
+        return new Point(u, v);
     }
     /** 从局部雅可比的下界计算逆尺寸上界；直街不额外扩大片区。 */
     public static Metric metric(long seed,int rx,int rz) {
-        double minA=1,minD=1,b=0,c=0;
-        for(int i=0;i<2;i++) {
-            minA=Math.min(minA,1+(node(seed,rx+1,rz+i,1)-node(seed,rx,rz+i,1))/768);
-            minD=Math.min(minD,1+(node(seed,rx+i,rz+1,2)-node(seed,rx+i,rz,2))/768);
-            b=Math.max(b,Math.abs(node(seed,rx+i,rz+1,1)-node(seed,rx+i,rz,1))/768);
-            c=Math.max(c,Math.abs(node(seed,rx+1,rz+i,2)-node(seed,rx,rz+i,2))/768);
+        double minA = 1, minD = 1, b = 0, c = 0;
+        for (int i = 0; i < 2; i++) {
+            minA = Math.min(minA, 1 + (node(seed,rx + 1,rz + i,1) - node(seed,rx,rz+i,1))/768);
+            minD = Math.min(minD, 1 + (node(seed,rx + i,rz + 1,2) - node(seed,rx+i,rz,2))/768);
+            b = Math.max(b, Math.abs(node(seed,rx + i,rz + 1,1) - node(seed,rx+i,rz,1))/768);
+            c = Math.max(c, Math.abs(node(seed,rx + 1,rz + i,2) - node(seed,rx,rz+i,2))/768);
         }
         double det=minA*minD-b*c;
         return new Metric(minD/det,b/det,c/det,minA/det);
@@ -64,16 +64,18 @@ public final class MortalCityRoadNetwork {
         var a=MortalCityRoadStyle.sample(backbone,(int)Math.floor(q.x()),(int)Math.floor(q.z()));
         var b=MortalCityRoadStyle.sampleLocal(local,x,z);
         if(a==MortalCityRoadStyle.Surface.PAVING)return b;
-        if(a==MortalCityRoadStyle.Surface.SIDEWALK && (b==MortalCityRoadStyle.Surface.ROAD||b==MortalCityRoadStyle.Surface.MARKING))return MortalCityRoadStyle.Surface.ROAD;
+        if((a==MortalCityRoadStyle.Surface.SIDEWALK || a==MortalCityRoadStyle.Surface.HEDGE || a==MortalCityRoadStyle.Surface.HEDGE_EDGE || a==MortalCityRoadStyle.Surface.CENTER) && (b==MortalCityRoadStyle.Surface.ROAD||b==MortalCityRoadStyle.Surface.MARKING))return MortalCityRoadStyle.Surface.ROAD;
         return a;
     }
 
     /** 配置西/东侧偏好对应纵向道路，旋转九十度后对应横向道路。 */
     public static int preferredParity(long seed,int rx,int rz,double slope) {
-        var a=world(seed,rx*768+384,rz*768+38);var b=world(seed,rx*768+384,rz*768+730);
-        if(Math.abs((b.x-a.x)/(b.z-a.z)-slope)<0.025)return 0;
-        a=world(seed,rx*768+38,rz*768+384);b=world(seed,rx*768+730,rz*768+384);
-        if(Math.abs(-(b.z-a.z)/(b.x-a.x)-slope)<0.025)return 1;
+        var a = world(seed, rx * 768 + 384, rz * 768 + 38);
+        var b = world(seed, rx * 768 + 384, rz * 768 + 730);
+        if (Math.abs((b.x - a.x) / (b.z - a.z) - slope) < 0.025) return 0;
+        a = world(seed, rx * 768 + 38, rz * 768 + 384);
+        b = world(seed, rx * 768 + 730,rz * 768 + 384);
+        if (Math.abs(-(b.z - a.z) / (b.x - a.x) - slope) < 0.025) return 1;
         return -1;
     }
     /** 映射后地块的世界包围盒仅用于查询；实际占地由逆映射判定。 */
