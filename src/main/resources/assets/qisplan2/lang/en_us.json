@@ -492,5 +492,7 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
+  "itemGroup.qisplan2.mortal_city": "Qis Plan 2: The Mortal City",
+  "block.qisplan2.sand_slab": "Sand Slab"
 }

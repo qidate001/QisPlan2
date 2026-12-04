@@ -1,0 +1,10 @@
+{
+  "kind": "widget",
+  "template": "qisplan2:the_mortal_city/widgets/beach_parasol_red",
+  "ground_y": 0,
+  "front": "south",
+  "placement": {
+    "habitat": "beach",
+    "chance": 0.65
+  }
+}

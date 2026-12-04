@@ -9,6 +9,7 @@ import com.qidate.qisplan2.worldgen.city.MortalCityLayoutTest;
 import com.qidate.qisplan2.worldgen.city.MortalCityRoadTest;
 import com.qidate.qisplan2.worldgen.city.MortalCityAssetTest;
 import com.qidate.qisplan2.worldgen.city.MortalCityPlanningTest;
+import com.qidate.qisplan2.worldgen.city.MortalCityTerrainTest;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.influence.ActiveInfluenceTest;
 import com.qidate.qisplan2.ghost.module.influence.AttackResponseTest;
@@ -51,6 +52,7 @@ public final class FrameworkRegressionTest {
         MortalCityRoadTest.run();
         MortalCityAssetTest.run();
         MortalCityPlanningTest.run();
+        MortalCityTerrainTest.run();
         AbilityFlowTest.run();
         BlockSpreadTest.run();
         GhostIsolationCacheTest.run();

@@ -27,6 +27,16 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /** 人间都市生成器：确定性道路规划、临街摆放和旋转切片，只写当前区块。 */
 public final class MortalCityGenerator extends FlatLevelSource {
@@ -37,8 +47,9 @@ public final class MortalCityGenerator extends FlatLevelSource {
     }
     public static final MapCodec<MortalCityGenerator> CODEC=RecordCodecBuilder.mapCodec(i->i.group(
             FlatLevelGeneratorSettings.CODEC.fieldOf("settings").forGetter(MortalCityGenerator::settings),
-            Building.CODEC.listOf().fieldOf("buildings").forGetter(g->g.buildings)).apply(i,MortalCityGenerator::new));
-    private final List<Building> buildings;
+            Building.CODEC.listOf().optionalFieldOf("buildings", List.of()).forGetter(g->g.legacyBuildings)).apply(i,MortalCityGenerator::new));
+    /** 仅兼容旧存档保存的建筑列表；新维度通过独立资源声明发现建筑。 */
+    private final List<Building> legacyBuildings;
     private List<Prepared> activeTemplates;
     private record Generation(double weight, double chance, int minDistance, String group, int variant) {}
     private record Piece(Prepared template, MortalCityLayout.Rect bounds) {}
@@ -47,17 +58,64 @@ public final class MortalCityGenerator extends FlatLevelSource {
     private record Widget(Prepared template, MortalCityWidgets.Spec spec) {}
     private final Map<ResourceLocation, JsonObject> definitions = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
     private List<Widget> widgets = List.of();
+    private List<Widget> beachWidgets = List.of();
+    /** createState 在生成任务启动前提供种子；所有地形查询使用同一份种子。 */
+    private volatile long terrainSeed;
     private final Map<Long, List<MortalCityLayout.Placement>> widgetPlans = new LinkedHashMap<>(128, 0.75f, true);
     /** 仅缓存最近的大街区规划；探索无限城市不会无限增长规划缓存。 */
     private final Map<Long, MortalCityLayout.Plan> plans = new LinkedHashMap<>(128, 0.75f, true);
     private static final Rotation[] ROTATIONS = {Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90};
     private final Map<ResourceLocation,Prepared> slices=new HashMap<>();
 
-    /** 配置随世界生成设置保存；模板列表为空时拒绝创建错误维度。 */
+    /** 保留旧生成器参数的读取能力；新配置允许省略列表，在首次生成时加载资源目录。 */
     public MortalCityGenerator(FlatLevelGeneratorSettings settings,List<Building> buildings){
-        super(settings);if(buildings.isEmpty())throw new IllegalArgumentException("City requires buildings");this.buildings=List.copyOf(buildings);
+        super(settings);this.legacyBuildings=List.copyOf(buildings);
     }
     @Override protected MapCodec<? extends ChunkGenerator> codec(){return CODEC;}
+
+    /** 在世界生成初始化时记录种子，避免高度查询与实际区块地形使用不同随机源。 */
+    @Override public ChunkGeneratorStructureState createState(HolderLookup<StructureSet> lookup, RandomState random, long seed) {
+        terrainSeed = seed;
+        return super.createState(lookup, random, seed);
+    }
+
+    /** 直接在地形阶段写入海底、河床与岸坡，后续装饰不会再把平地挖成水坑。 */
+    @Override public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random,
+            StructureManager structures, ChunkAccess chunk) {
+        var floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
+        var surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+        var pos = new BlockPos.MutableBlockPos();
+        for (int x=0;x<16;x++) for(int z=0;z<16;z++) {
+            var column = MortalCityTerrain.sample(terrainSeed,chunk.getPos().getMinBlockX()+x,chunk.getPos().getMinBlockZ()+z);
+            for (int y=chunk.getMinBuildHeight();y<MortalCityTerrain.CITY_HEIGHT;y++) {
+                var state = MortalCityTerrainBlocks.at(column,y,chunk.getMinBuildHeight());
+                if (state.isAir()) continue;
+                chunk.setBlockState(pos.set(x,y,z),state,false);
+                floor.update(x,y,z,state); surface.update(x,y,z,state);
+            }
+        }
+        return CompletableFuture.completedFuture(chunk);
+    }
+
+    /** 高度查询与地层写入共享采样，水面和海底高度按请求的高度图类型区分。 */
+    @Override public int getBaseHeight(int x,int z,Heightmap.Types type,LevelHeightAccessor level,RandomState random) {
+        var column=MortalCityTerrain.sample(terrainSeed,x,z);
+        for(int y=Math.min(level.getMaxBuildHeight(),MortalCityTerrain.CITY_HEIGHT)-1;y>=level.getMinBuildHeight();y--)
+            if(type.isOpaque().test(MortalCityTerrainBlocks.at(column,y,level.getMinBuildHeight())))return y+1;
+        return level.getMinBuildHeight();
+    }
+
+    /** 结构查询获得的地层与实际海岸地形一致。 */
+    @Override public NoiseColumn getBaseColumn(int x,int z,LevelHeightAccessor level,RandomState random) {
+        var column=MortalCityTerrain.sample(terrainSeed,x,z);
+        BlockState[] states=new BlockState[level.getHeight()];
+        for(int i=0;i<states.length;i++)states[i]=MortalCityTerrainBlocks.at(column,level.getMinBuildHeight()+i,level.getMinBuildHeight());
+        return new NoiseColumn(level.getMinBuildHeight(),states);
+    }
+    /** 水面顶面采用统一高度。 */
+    @Override public int getSeaLevel(){return MortalCityTerrain.SEA_LEVEL;}
+    /** 都市保留原有 -64 至 320 的构建高度。 */
+    @Override public int getMinY(){return -64;}
 
     /** 规划读取不依赖邻区块；地表和建筑都仅写入当前区块的包围盒。 */
     @Override public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
@@ -74,7 +132,13 @@ public final class MortalCityGenerator extends FlatLevelSource {
         var decorations = widgetPlan(level.getSeed(), chunk.getPos().x, chunk.getPos().z, plan, paths);
         var lawns = MortalCityOpenSpace.lawns(plan);
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
+            var terrain = MortalCityTerrain.sample(level.getSeed(),x,z);
+            boolean bridge = !terrain.urban() && terrain.coastDistance() >= 126 && onArterial(x,z);
+            // 海岸不铺路；河道保留主干道桥面，桥下仍是真实河床与水体。
+            if (!terrain.urban() && !bridge) continue;
             var surface = MortalCityRoadStyle.sample(roads, x, z);
+            if (bridge && (surface == MortalCityRoadStyle.Surface.MEDIAN || surface == MortalCityRoadStyle.Surface.MEDIAN_EDGE))
+                surface = MortalCityRoadStyle.Surface.ROAD;
             var base = switch (surface) {
                 case ROAD -> Blocks.CYAN_TERRACOTTA;
                 case MARKING -> Blocks.SMOOTH_QUARTZ;
@@ -84,8 +148,20 @@ public final class MortalCityGenerator extends FlatLevelSource {
             if (surface == MortalCityRoadStyle.Surface.PAVING)
                 for (var path : paths) if (path.contains(x, z)) { base = Blocks.SMOOTH_QUARTZ; break; }
             boolean lawn = surface == MortalCityRoadStyle.Surface.PAVING && MortalCityOpenSpace.lawnAt(x,z,lawns,paths,decorations);
+            boolean occupiedLot = false;
+            for (var lot : plan.blocks()) if (lot.contains(x,z)) { occupiedLot=true;break; }
+            // 因海岸退让而取消的地块恢复为自然绿地，不留下大片水泥空地。
+            if (surface == MortalCityRoadStyle.Surface.PAVING && !occupiedLot) base = Blocks.GRASS_BLOCK;
             if (lawn) base = Blocks.GRASS_BLOCK;
             level.setBlock(new BlockPos(x, 63, z), base.defaultBlockState(), 2);
+            // 桥面加一层承重底板与外侧栏杆；不填平桥下河床。
+            if (bridge) {
+                level.setBlock(new BlockPos(x,62,z),Blocks.STONE_BRICKS.defaultBlockState(),2);
+                int dx=Math.floorMod(x+384,768)-384, dz=Math.floorMod(z+384,768)-384;
+                if ((dx==-38 || dx==37) && Math.abs(dz+0.5)>=38
+                        || (dz==-38 || dz==37) && Math.abs(dx+0.5)>=38)
+                    level.setBlock(new BlockPos(x,65,z),Blocks.STONE_BRICK_WALL.defaultBlockState(),2);
+            }
             if (lawn && Math.floorMod(level.getSeed() ^ ((long)x*341873128712L) ^ ((long)z*132897987541L),31)==0)
                 level.setBlock(new BlockPos(x,64,z),Blocks.SHORT_GRASS.defaultBlockState(),2);
             // 路面顶面是 Y=64，底半砖放在 Y=64，行走高度恰好提高半格。
@@ -109,6 +185,18 @@ public final class MortalCityGenerator extends FlatLevelSource {
         for (var placement : decorations) {
             if (placement.bounds().intersects(chunkRect)) place(level, widgets.get(placement.template()).template(), placement, box);
         }
+        var beachSpecs=beachWidgets.stream().map(w -> new MortalCityBeachWidgets.Spec(
+                w.template().width(),w.template().depth(),w.spec().chance())).toList();
+        for(var decoration:MortalCityBeachWidgets.plan(level.getSeed(),chunkRect,beachSpecs)) {
+            var placement=decoration.placement();
+            place(level,beachWidgets.get(placement.template()).template(),placement,box,decoration.groundHeight()-64);
+        }
+    }
+
+    /** 主干道的路权范围；河流穿越时保持连续桥面。 */
+    private static boolean onArterial(int x,int z) {
+        int dx=Math.floorMod(x+384,768)-384, dz=Math.floorMod(z+384,768)-384;
+        return Math.abs(dx+0.5)<MortalCityRoadStyle.HALF_WIDTH || Math.abs(dz+0.5)<MortalCityRoadStyle.HALF_WIDTH;
     }
 
     /** 组件规划按区域缓存；所有区块共用同一排组件，不会在区块边界重复或增加数量。 */
@@ -116,7 +204,8 @@ public final class MortalCityGenerator extends FlatLevelSource {
         long key = key(Math.floorDiv(chunkX, MortalCityLayout.REGION_SIZE / 16), Math.floorDiv(chunkZ, MortalCityLayout.REGION_SIZE / 16));
         var result = widgetPlans.get(key);
         if (result != null) return result;
-        result = MortalCityWidgets.plan(seed, plan, paths, widgets.stream().map(Widget::spec).toList());
+        result = MortalCityWidgets.plan(seed, plan, paths, widgets.stream().map(Widget::spec).toList())
+                .stream().filter(p -> MortalCityTerrain.buildable(seed,p.bounds())).toList();
         widgetPlans.put(key, result);
         if (widgetPlans.size() > 128) widgetPlans.remove(widgetPlans.keySet().iterator().next());
         return result;
@@ -155,7 +244,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
     private synchronized List<Prepared> activeTemplates(WorldGenLevel level) {
         if (activeTemplates != null) return activeTemplates;
         Map<ResourceLocation, Building> catalog = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
-        for (Building building : buildings) catalog.put(building.template(), building);
+        for (Building building : legacyBuildings) catalog.put(building.template(), building);
         var resources = level.getLevel().getServer().getResourceManager();
         // 兼容旧声明目录；新目录通过显式 template 解耦配置分类和资源 ID。
         for (String prefix : List.of("city/buildings/the_mortal_city", "city/the_mortal_city")) {
@@ -172,6 +261,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 else throw new IllegalArgumentException("Unknown city asset kind: " + kind);
             } catch (IOException error) { throw new IllegalStateException("Cannot read city definition: " + entry.getKey(), error); }
         }
+        if (catalog.isEmpty()) throw new IllegalStateException("City requires building definitions under city/the_mortal_city");
         List<Prepared> result = new ArrayList<>();
         for (Building building : catalog.values()) {
             Prepared main = templates(level, building);
@@ -187,14 +277,18 @@ public final class MortalCityGenerator extends FlatLevelSource {
             } else result.add(main);
         }
         List<Widget> decorations = new ArrayList<>();
+        List<Widget> beachDecorations = new ArrayList<>();
         for (var entry : definitions.entrySet()) if (GsonHelper.getAsString(entry.getValue(), "kind", "building").equals("widget")) {
             var data = templates(level, new Building(entry.getKey(), 1));
             var settings = GsonHelper.getAsJsonObject(entry.getValue(), "placement", new JsonObject());
-            decorations.add(new Widget(data, new MortalCityWidgets.Spec(data.width(), data.depth(),
+            String habitat=GsonHelper.getAsString(settings,"habitat","city");
+            if (!habitat.equals("city") && !habitat.equals("beach")) throw new IllegalArgumentException("Unknown widget habitat: "+habitat);
+            (habitat.equals("beach") ? beachDecorations : decorations).add(new Widget(data, new MortalCityWidgets.Spec(data.width(), data.depth(),
                     GsonHelper.getAsDouble(settings, "chance", 0.45), GsonHelper.getAsInt(settings, "min_count", 4),
                     GsonHelper.getAsInt(settings, "max_count", 5), GsonHelper.getAsInt(settings, "gap", 3), GsonHelper.getAsInt(settings, "clearance", 2))));
         }
         widgets = List.copyOf(decorations);
+        beachWidgets = List.copyOf(beachDecorations);
         activeTemplates = List.copyOf(result);
         return activeTemplates;
     }
@@ -224,7 +318,10 @@ public final class MortalCityGenerator extends FlatLevelSource {
         var cached = plans.get(key);
         if (cached != null) return cached;
         var footprints = prepared.stream().map(p -> new MortalCityLayout.Footprint(p.width(), p.depth(), p.front(), p.generation().weight(), p.generation().chance(), p.generation().minDistance(), p.generation().group(), p.generation().variant())).toList();
-        cached = MortalCityLayout.plan(seed, x, z, footprints);
+        var original = MortalCityLayout.plan(seed, x, z, footprints);
+        var buildings = original.buildings().stream().filter(b -> MortalCityTerrain.buildable(seed,b.bounds())).toList();
+        var lots = original.blocks().stream().filter(r -> buildings.stream().anyMatch(b -> r.contains(b.bounds().x(),b.bounds().z()))).toList();
+        cached = new MortalCityLayout.Plan(original.roads(),lots,buildings);
         plans.put(key, cached);
         if (plans.size() > 128) plans.remove(plans.keySet().iterator().next());
         return cached;
@@ -235,13 +332,18 @@ public final class MortalCityGenerator extends FlatLevelSource {
      * 原点可以不对齐区块，旋转后的方块状态和方块实体仍由原版结构放置器处理。
      */
     private void place(WorldGenLevel level, Prepared prepared, MortalCityLayout.Placement placement, BoundingBox box) {
+        place(level,prepared,placement,box,0);
+    }
+
+    /** 沙滩组件使用实际地表高度；所有切片共享相同的垂直偏移，跨区块不会错层。 */
+    private void place(WorldGenLevel level, Prepared prepared, MortalCityLayout.Placement placement, BoundingBox box, int offsetY) {
         int turn = placement.rotation();
-        var origin = MortalCityTemplateTransform.templateOrigin(placement, prepared.width(), prepared.depth(), prepared.groundY());
+        var origin = MortalCityTemplateTransform.templateOrigin(placement, prepared.width(), prepared.depth(), prepared.groundY()).offset(0,offsetY,0);
         if (!prepared.pieces().isEmpty()) {
             for (var piece : prepared.pieces()) {
                 var bounds = MortalCityTemplateTransform.worldBounds(piece.bounds(), origin, turn);
                 if (bounds.intersects(new MortalCityLayout.Rect(box.minX(), box.minZ(), box.maxX() + 1, box.maxZ() + 1)))
-                    place(level, piece.template(), new MortalCityLayout.Placement(placement.template(), turn, bounds, placement.seed()), box);
+                    place(level, piece.template(), new MortalCityLayout.Placement(placement.template(), turn, bounds, placement.seed()), box, offsetY);
             }
             return;
         }

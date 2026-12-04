@@ -9,6 +9,8 @@ import com.qidate.qisplan2.ghost.module.implementation.GhostStoneBricksModule;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -22,6 +24,13 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import static com.qidate.qisplan2.core.ModRegistries.*;
 
 public class ModBlocks {
+
+    /** 都市沙滩半格地形；使用普通台阶的碰撞、合并与含水行为，不像沙块一样下落。 */
+    public static final DeferredBlock<SlabBlock> SAND_SLAB = BLOCKS.register("sand_slab",
+            () -> new SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SAND)));
+    public static final DeferredItem<BlockItem> SAND_SLAB_ITEM = ITEMS.register("sand_slab",
+            () -> new BlockItem(SAND_SLAB.get(), new Item.Properties()));
+
 
     public static final DeferredBlock<GhostPorcelainBlock> GHOST_PORCELAIN =
             BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT).pushReaction(PushReaction.BLOCK)));

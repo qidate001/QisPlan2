@@ -41,6 +41,14 @@ public class ModCreativeTabs {
          */
     }
 
+    /** 人间都市的建筑与地形材料统一放在独立分类中。 */
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MORTAL_CITY_TAB =
+            CREATIVE_MODE_TABS.register("mortal_city", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.qisplan2.mortal_city"))
+                    .icon(() -> SAND_SLAB_ITEM.get().getDefaultInstance())
+                    .displayItems((parameters, output) -> output.accept(SAND_SLAB_ITEM))
+                    .build());
+
     // 创造物品栏（齐计划2：鬼）
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> QIS_PLAN_GHOST_TAB =
             CREATIVE_MODE_TABS.register("qis_plan_ghost", () -> CreativeModeTab.builder()
