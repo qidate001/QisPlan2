@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "qisplan2:block/gravel_slab"
+    },
+    "type=top": {
+      "model": "qisplan2:block/gravel_slab_top"
+    },
+    "type=double": {
+      "model": "minecraft:block/gravel"
+    }
+  }
+}

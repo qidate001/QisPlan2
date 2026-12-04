@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.Comparator;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /** 纯坐标城市规划器：先规划道路和街区，再确定临街建筑，不访问世界或邻区块。 */
 public final class MortalCityLayout {
@@ -25,7 +26,13 @@ public final class MortalCityLayout {
         }
     }
     /** 模板完整占地与其原始正门朝向；朝向编码为南、西、北、东。 */
-    public record Footprint(int width, int depth, int front, double weight, double chance, int minDistance, String group, int variant) {
+    public record Footprint(int width, int depth, int front, double weight, double chance, int minDistance, String group, int variant, MortalCityRoadNetwork.Metric networkMetric, int preferredParity) {
+        public Footprint(int width,int depth,int front,double weight,double chance,int minDistance,String group,int variant) {
+            this(width,depth,front,weight,chance,minDistance,group,variant,null,-1);
+        }
+        /** 预留路网变形需要的空间，建筑实际尺寸保持原样。 */
+        public int plotWidth(int turn) { int w=turn%2==0?width:depth,d=turn%2==0?depth:width;return networkMetric==null?w:networkMetric.width(w,d); }
+        public int plotDepth(int turn) { int w=turn%2==0?width:depth,d=turn%2==0?depth:width;return networkMetric==null?d:networkMetric.depth(w,d); }
         /** 旧调用默认普通建筑；同一组合建筑的完整与降级方案共享 group。 */
         public Footprint(int width, int depth, int front) { this(width, depth, front, 10, 1, 0, width + ":" + depth + ":" + front, 0); }
         public Footprint {
@@ -43,7 +50,7 @@ public final class MortalCityLayout {
     /** rotation 为从原始模板起顺时针旋转的次数，bounds 为旋转后的完整占地。 */
     public record Placement(int template, int rotation, Rect bounds, long seed) {}
     /** 一份大街区规划是不可变值，生成结果只由种子、坐标和模板清单决定。 */
-    public record Plan(List<Road> roads, List<Rect> blocks, List<Placement> buildings) {}
+    public record Plan(List<Road> roads,List<Rect> blocks,List<Placement> buildings) {}
 
     private record CandidateKey(long seed, int x, int z, List<Footprint> templates) {}
     private static final Map<CandidateKey, Plan> CANDIDATES = new LinkedHashMap<>(256, 0.75f, true);
@@ -80,6 +87,12 @@ public final class MortalCityLayout {
                         double dx = ((double) candidate.bounds().x() + candidate.bounds().maxX() - other.bounds().x() - other.bounds().maxX()) / 2;
                         double dz = ((double) candidate.bounds().z() + candidate.bounds().maxZ() - other.bounds().z() - other.bounds().maxZ()) / 2;
                         int distance = requiredDistance;
+                        // 路网变形后按世界空间检查稀有建筑间距，避免逻辑距离够但实际距离不足。
+                        if(definition.networkMetric()!=null) {
+                            var a=MortalCityRoadNetwork.world(seed,(candidate.bounds().x()+candidate.bounds().maxX())/2.0,(candidate.bounds().z()+candidate.bounds().maxZ())/2.0);
+                            var b=MortalCityRoadNetwork.world(seed,(other.bounds().x()+other.bounds().maxX())/2.0,(other.bounds().z()+other.bounds().maxZ())/2.0);
+                            dx=a.x()-b.x();dz=a.z()-b.z();distance+=2;
+                        }
                         if (dx * dx + dz * dz < (double) distance * distance && precedes(other, candidate)) { rejected = true; break; }
                     }
                 }
@@ -107,7 +120,9 @@ public final class MortalCityLayout {
     private static long regionKey(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 
     /** 候选缓存以种子、坐标和完整配置为键；邻区裁决不会重复运行昂贵的二维搜索。 */
-    private static Plan candidates(long seed, int rx, int rz, List<Footprint> templates) {
+    private static Plan candidates(long seed, int rx, int rz, List<Footprint> sourceTemplates) {
+        List<Footprint> templates=sourceTemplates.stream().map(f->f.networkMetric()==null?f:new Footprint(f.width(),f.depth(),f.front(),
+                f.weight(),f.chance(),f.minDistance(),f.group(),f.variant(),MortalCityRoadNetwork.metric(seed,rx,rz),f.preferredParity())).toList();
         CandidateKey key = new CandidateKey(seed, rx, rz, List.copyOf(templates));
         synchronized (CANDIDATES) { Plan cached = CANDIDATES.get(key); if (cached != null) return cached; }
         if (templates.isEmpty()) throw new IllegalArgumentException("City requires footprints");
@@ -150,7 +165,7 @@ public final class MortalCityLayout {
         Map<String,Integer> representatives=new TreeMap<>();
         for (int i:enabled) {
             Footprint f=templates.get(i);
-            if (!(f.width()<=district.width() && f.depth()<=district.depth() || f.depth()<=district.width() && f.width()<=district.depth())) continue;
+            if (!(f.plotWidth(0)<=district.width() && f.plotDepth(0)<=district.depth() || f.plotWidth(1)<=district.width() && f.plotDepth(1)<=district.depth())) continue;
             representatives.merge(f.group(),i,(a,b)->templates.get(a).variant()>=templates.get(b).variant()?a:b);
         }
         Random random=new Random(seed ^ ((long)rx*341873128712L) ^ ((long)rz*132897987541L) ^ 0x762abd31L);
@@ -169,7 +184,7 @@ public final class MortalCityLayout {
         Footprint f=templates.get(index);
         double best=-1; int rotation=0; boolean vertical=true;
         for(int turn=0;turn<4;turn++) for(boolean firstVertical:new boolean[]{true,false}) {
-            int w=turn%2==0?f.width():f.depth(),d=turn%2==0?f.depth():f.width();
+            int w=f.plotWidth(turn),d=f.plotDepth(turn);
             if(w>area.width()||d>area.depth())continue;
             int rw=area.width()-w-18,rd=area.depth()-d-18;
             double score=(double)w*d;
@@ -177,7 +192,7 @@ public final class MortalCityLayout {
             else { if(rd>0)score+=packing.solve(area.width(),rd).occupied(); if(rw>0)score+=packing.solve(rw,d).occupied(); }
             if(score>best){best=score;rotation=turn;vertical=firstVertical;}
         }
-        int w=rotation%2==0?f.width():f.depth(),d=rotation%2==0?f.depth():f.width();
+        int w=f.plotWidth(rotation),d=f.plotDepth(rotation);
         // 不够再容纳道路的细条合并为建筑退界，其余单独作为待规划用地。
         int lw=area.width()-w>18?w:area.width(),ld=area.depth()-d>18?d:area.depth();
         Rect lot=new Rect(area.x(),area.z(),area.x()+lw,area.z()+ld);
@@ -233,13 +248,17 @@ public final class MortalCityLayout {
             Footprint f=templates.get(index);
             if (new Random(seed ^ ((long)area.x()<<32) ^ area.z() ^ f.group().hashCode()).nextDouble()>=f.chance()) continue;
             for (int turn=0;turn<4;turn++) {
-                int w=turn%2==0?f.width():f.depth(), d=turn%2==0?f.depth():f.width();
+                int w=f.plotWidth(turn), d=f.plotDepth(turn);
                 if (w>area.width() || d>area.depth()) continue;
                 choices.add(new int[]{index,turn,w,d}); best=Math.max(best,(double)w*d);
                 variants.merge(f.group(),f.variant(),Math::max);
             }
         }
         choices.removeIf(v->templates.get(v[0]).variant()<variants.get(templates.get(v[0]).group()));
+        // 同一建筑有可用的匹配方向时优先沿斜街放置；不通过额外道路迎合建筑。
+        var matching=choices.stream().filter(v->templates.get(v[0]).preferredParity()>=0
+                &&v[1]%2==templates.get(v[0]).preferredParity()).map(v->templates.get(v[0]).group()).collect(Collectors.toSet());
+        choices.removeIf(v->matching.contains(templates.get(v[0]).group())&&v[1]%2!=templates.get(v[0]).preferredParity());
         // 概率不允许以很低的实际利用率换取小建筑：只在面积接近的候选之间比较权重。
         double threshold=best*0.92;
         choices.removeIf(v->(double)v[2]*v[3]<threshold);

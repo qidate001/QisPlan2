@@ -20,7 +20,7 @@ final class MortalCityTerrainBlocks {
             return (y == top - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState();
         }
         if (y == top && (c.halfHeight() & 1) != 0)
-            return ModBlocks.SAND_SLAB.get().defaultBlockState().setValue(SlabBlock.WATERLOGGED, y < MortalCityTerrain.SEA_LEVEL);
+            return (c.beach() ? ModBlocks.SAND_SLAB : ModBlocks.GRAVEL_SLAB).get().defaultBlockState().setValue(SlabBlock.WATERLOGGED, y < MortalCityTerrain.SEA_LEVEL);
         return (y < MortalCityTerrain.SEA_LEVEL ? Blocks.WATER : Blocks.AIR).defaultBlockState();
     }
 }

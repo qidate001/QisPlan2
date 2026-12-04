@@ -41,7 +41,7 @@ final class MortalCityPacking {
                 int length = vertical ? width : depth;
                 LinkedHashSet<Integer> positions = new LinkedHashSet<>();
                 positions.add((length - ROAD_WIDTH) / 2);
-                for (var f : templates) for (int side : new int[]{f.width(), f.depth()}) for (int margin : new int[]{0, 4, 8}) {
+                for (var f : templates) for (int side : new int[]{f.plotWidth(0), f.plotDepth(0),f.plotWidth(1),f.plotDepth(1)}) for (int margin : new int[]{0, 4, 8}) {
                     positions.add(side + margin); positions.add(length - ROAD_WIDTH - side - margin);
                 }
                 for (int cut : positions) {
@@ -71,8 +71,8 @@ final class MortalCityPacking {
     /** 只估计能完整放入的最大模板，不拉伸或裁切 NBT。 */
     private double bestArea(int width, int depth) {
         double best = 0;
-        for (var f : templates) if (f.width() <= width && f.depth() <= depth || f.depth() <= width && f.width() <= depth)
-            best = Math.max(best, (double) f.width() * f.depth());
+        for (var f : templates) for(int turn=0;turn<2;turn++) if (f.plotWidth(turn)<=width && f.plotDepth(turn)<=depth)
+            best = Math.max(best, (double) f.plotWidth(turn) * f.plotDepth(turn));
         return best;
     }
 }

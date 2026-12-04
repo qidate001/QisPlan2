@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "qisplan2:sand_slab"
+    "qisplan2:sand_slab",
+    "qisplan2:gravel_slab"
   ]
 }

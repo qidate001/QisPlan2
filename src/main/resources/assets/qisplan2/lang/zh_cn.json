@@ -3,6 +3,7 @@
   "itemGroup.qisplan2.qis_plan_ghost_entities": "齐计划2：§4厉鬼刷怪蛋",
   "itemGroup.qisplan2.qis_plan_ghost_items": "齐计划2：灵异材料",
   "itemGroup.qisplan2.qis_plan_else": "齐计划2：其他内容",
+  "itemGroup.qisplan2.mortal_city": "齐计划2：人间都市",
 
   "qisplan2.configuration.client": "客户端配置",
   "qisplan2.configuration.apiKey": "API 密钥",
@@ -39,6 +40,9 @@
   "key.qisplan2.wheel_slot_8": "释放轮盘槽位 8",
   "key.qisplan2.wheel_slot_9": "释放轮盘槽位 9",
   "key.qisplan2.wheel_slot_10": "释放轮盘槽位 10",
+
+  "block.qisplan2.sand_slab": "沙子台阶",
+  "block.qisplan2.gravel_slab": "沙砾台阶",
 
   "block.qisplan2.ghost_carpet": "§4鬼地毯",
   "block.qisplan2.ghost_stone_bricks": "§4鬼石砖",
@@ -490,7 +494,5 @@
   "screen.qisplan2.domain.eye_7": "第 7 只鬼眼",
   "screen.qisplan2.domain.eye_8": "第 8 只鬼眼",
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
-  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
-  "itemGroup.qisplan2.mortal_city": "齐计划2：人间都市",
-  "block.qisplan2.sand_slab": "沙子台阶"
+  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼"
 }

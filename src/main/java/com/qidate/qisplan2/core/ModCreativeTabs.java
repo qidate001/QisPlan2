@@ -46,7 +46,7 @@ public class ModCreativeTabs {
             CREATIVE_MODE_TABS.register("mortal_city", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.qisplan2.mortal_city"))
                     .icon(() -> SAND_SLAB_ITEM.get().getDefaultInstance())
-                    .displayItems((parameters, output) -> output.accept(SAND_SLAB_ITEM))
+                    .displayItems((parameters, output) -> { output.accept(SAND_SLAB_ITEM); output.accept(GRAVEL_SLAB_ITEM); })
                     .build());
 
     // 创造物品栏（齐计划2：鬼）

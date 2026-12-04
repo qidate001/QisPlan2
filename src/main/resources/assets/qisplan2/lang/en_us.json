@@ -3,6 +3,7 @@
   "itemGroup.qisplan2.qis_plan_ghost_entities": "Qi's Plan 2：§4Ghost Spawn Egg",
   "itemGroup.qisplan2.qis_plan_ghost_items": "Qi's Plan 2: Paranormal Materials",
   "itemGroup.qisplan2.qis_plan_else": "Qi's Plan 2: Other Content",
+  "itemGroup.qisplan2.mortal_city": "Qis Plan 2: The Mortal City",
 
   "qisplan2.configuration.client": "Client Configuration",
   "qisplan2.configuration.apiKey": "API Key",
@@ -39,6 +40,9 @@
   "key.qisplan2.wheel_slot_8": "Use wheel slot 8",
   "key.qisplan2.wheel_slot_9": "Use wheel slot 9",
   "key.qisplan2.wheel_slot_10": "Use wheel slot 10",
+
+  "block.qisplan2.sand_slab": "Sand Slab",
+  "block.qisplan2.gravel_slab": "Gravel Slab",
 
   "block.qisplan2.ghost_carpet": "§4Ghost Carpet",
   "block.qisplan2.ghost_stone_bricks": "§4Ghost Stone Bricks",
@@ -492,7 +496,5 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
-  "itemGroup.qisplan2.mortal_city": "Qis Plan 2: The Mortal City",
-  "block.qisplan2.sand_slab": "Sand Slab"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
 }

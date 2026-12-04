@@ -14,22 +14,38 @@ public final class MortalCityTerrain {
 
     /** 大尺度陆块叠加低频海湾，河道采用连续弯曲的中心线；出生点周围保留陆地。 */
     public static Column sample(long seed, int x, int z) {
-        double coast = noise(seed, x / 2200.0, z / 2200.0) * 1400
+        // 在大陆噪声的中心控制点保留陆地，再扭曲采样坐标；不再叠加圆形距离场。
+        double wx=x+noise(seed+31,x/850.0,z/850.0)*240;
+        double wz=z+noise(seed+32,x/850.0,z/850.0)*240;
+        double coast = continent(seed, wx / 2200.0, wz / 2200.0) * 1400
                 + noise(seed + 1, x / 700.0, z / 700.0) * 180
-                + noise(seed + 2, x / 190.0, z / 190.0) * 24 + 180;
-        coast = Math.max(coast, 850 - Math.hypot(x, z));
+                + noise(seed + 2, x / 190.0, z / 190.0) * 35 + 180;
         double shift = noise(seed + 7, 0, z / 950.0) * 280
                 + noise(seed + 8, 0, z / 270.0) * 40;
         double riverAxis = x - 1300 - shift;
         double river = Math.abs(riverAxis - Math.floor(riverAxis / 2800 + 0.5) * 2800)
                 - (28 + 12 * (noise(seed + 9, 0, z / 500.0) + 1));
-        river = Math.max(river, 700 - Math.hypot(x, z));
+        // 岸型以低频场连续变化：宽沙滩、窄草岸和陡岸分别占据成片岸线。
+        double shore = smooth(Math.max(0,Math.min(1,(noise(seed+41,x/430.0,z/430.0)+0.25)/0.65)));
+        double width = 5 + shore*85;
         double coastTop = coast < 0 ? SEA_LEVEL - Math.min(34, -coast * 0.075)
-                : SEA_LEVEL + 4 * Math.min(1, coast / 90);
+                : SEA_LEVEL + 4 * Math.min(1, coast / width);
         double riverTop = river < 0 ? SEA_LEVEL - Math.min(9, -river * 0.24)
-                : SEA_LEVEL + 4 * Math.min(1, river / 28);
-        int half = (int)Math.floor(Math.min(coastTop, riverTop) * 2);
-        return new Column(half, coast, river, coast >= -35 && coast < 95 || river >= -8 && river < 30);
+                : SEA_LEVEL + 4 * Math.min(1, river / (8+shore*20));
+        double top=Math.min(coastTop,riverTop);
+        // 海底细尺度起伏打散等距深度条带，临水线渐隐，避免水面出现噪声孔洞。
+        if(top<SEA_LEVEL) top += noise(seed+43,x/23.0,z/23.0)*0.65*Math.min(1,(SEA_LEVEL-top)/3);
+        top=Math.max(26,top);
+        boolean nearCoast=coast>=-35 && coast<width+8;
+        boolean nearRiver=river>=-8 && river<30;
+        double edge=nearCoast ? (width-coast)/14 : (28-river)/10;
+        double sandChance=Math.max(0,Math.min(1,edge))*Math.max(0,Math.min(1,(shore-0.28)/0.4));
+        boolean sand=(nearCoast || nearRiver) && (hash(seed+45,x,z)>>>11)*0x1.0p-53<sandChance;
+        int half=(int)Math.floor(top*2);
+        // 草岸使用完整草方块；沙滩和水下沙砾继续保持半格坡面。
+        if(!sand && half>=SEA_LEVEL*2) half=Math.min(CITY_HEIGHT*2,(half+1)/2*2);
+        return new Column(half, coast, river, sand);
+
     }
 
     /** 建筑完整占地必须落在可建设带内；细网格加安全余量避免海湾从检查点之间穿入。 */
@@ -54,6 +70,17 @@ public final class MortalCityTerrain {
         v = (v ^ (v >>> 27)) * 0x94d049bb133111ebL;
         return v ^ (v >>> 31);
     }
+
+    /** 只约束大陆层原点的控制点，出生陆地仍遵循同一套插值与海湾噪声。 */
+    private static double continent(long seed,double x,double z) {
+        int ix=(int)Math.floor(x),iz=(int)Math.floor(z);
+        double tx=smooth(x-ix),tz=smooth(z-iz);
+        double a=landValue(seed,ix,iz),b=landValue(seed,ix+1,iz);
+        double c=landValue(seed,ix,iz+1),d=landValue(seed,ix+1,iz+1);
+        return (a+(b-a)*tx)*(1-tz)+(c+(d-c)*tx)*tz;
+    }
+    /** 出生点对应的控制点固定为高陆地，其余控制点完全由种子决定。 */
+    private static double landValue(long seed,int x,int z) { return x==0 && z==0 ? 0.8 : value(seed,x,z); }
 
     /** 平滑值噪声，使用世界坐标保证正负坐标和区块边缘连续。 */
     private static double noise(long seed, double x, double z) {

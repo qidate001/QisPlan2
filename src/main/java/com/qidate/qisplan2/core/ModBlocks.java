@@ -32,6 +32,12 @@ public class ModBlocks {
             () -> new BlockItem(SAND_SLAB.get(), new Item.Properties()));
 
 
+    /** 沙砾岸与水底的半格坡面，普通台阶行为，不受重力影响。 */
+    public static final DeferredBlock<SlabBlock> GRAVEL_SLAB = BLOCKS.register("gravel_slab",
+            () -> new SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.GRAVEL)));
+    public static final DeferredItem<BlockItem> GRAVEL_SLAB_ITEM = ITEMS.register("gravel_slab",
+            () -> new BlockItem(GRAVEL_SLAB.get(), new Item.Properties()));
+
     public static final DeferredBlock<GhostPorcelainBlock> GHOST_PORCELAIN =
             BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT).pushReaction(PushReaction.BLOCK)));
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<GhostPorcelainBlockEntity>> GHOST_PORCELAIN_BLOCK_ENTITY =

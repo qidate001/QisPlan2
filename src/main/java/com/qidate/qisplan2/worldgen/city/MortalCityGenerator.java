@@ -54,7 +54,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
     private record Generation(double weight, double chance, int minDistance, String group, int variant) {}
     private record Piece(Prepared template, MortalCityLayout.Rect bounds) {}
     private record Prepared(int groundY, int width, int depth, int front, List<MortalCityEntrances.Entrance> entrances,
-                            Map<Long,StructureTemplate> slices, Generation generation, List<Piece> pieces) {}
+                            Map<Long,StructureTemplate> slices, Generation generation, List<Piece> pieces, MortalCityRoadAlignment.Alignment alignment) {}
     private record Widget(Prepared template, MortalCityWidgets.Spec spec) {}
     private final Map<ResourceLocation, JsonObject> definitions = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
     private List<Widget> widgets = List.of();
@@ -121,22 +121,27 @@ public final class MortalCityGenerator extends FlatLevelSource {
     @Override public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
         List<Prepared> prepared = activeTemplates(level);
-        MortalCityLayout.Plan plan = plan(level.getSeed(), Math.floorDiv(x0, MortalCityLayout.REGION_SIZE),
-                Math.floorDiv(z0, MortalCityLayout.REGION_SIZE), prepared);
-        // 主干道支路口同时查询道路两侧的规划，避免相邻区域分别生成造成半个路口或花坛断缝。
-        List<MortalCityLayout.Road> roads = new ArrayList<>();
-        for (int rx = Math.floorDiv(x0 - 80, MortalCityLayout.REGION_SIZE); rx <= Math.floorDiv(x0 + 95, MortalCityLayout.REGION_SIZE); rx++)
-            for (int rz = Math.floorDiv(z0 - 80, MortalCityLayout.REGION_SIZE); rz <= Math.floorDiv(z0 + 95, MortalCityLayout.REGION_SIZE); rz++)
-                roads.addAll(plan(level.getSeed(), rx, rz, prepared).roads());
-        var paths = entrancePaths(plan, prepared);
-        var decorations = widgetPlan(level.getSeed(), chunk.getPos().x, chunk.getPos().z, plan, paths);
-        var lawns = MortalCityOpenSpace.lawns(plan);
+        // 世界区块反查道路坐标范围。建筑跨越原规划区域边界后仍由每个区块写入自己的切片。
+        List<MortalCityLayout.Road> roads=new ArrayList<>();
+        List<MortalCityLayout.Rect> blocks=new ArrayList<>();
+        List<MortalCityLayout.Placement> buildings=new ArrayList<>(),decorations=new ArrayList<>();
+        int minRX=Math.floorDiv(x0-234,768);
+        int maxRX=Math.floorDiv(x0+96,768);
+        for(int rx=minRX;rx<=maxRX;rx++)for(int rz=Math.floorDiv(z0-234,768);rz<=Math.floorDiv(z0+95,768);rz++) {
+            var neighbor=plan(level.getSeed(),rx,rz,prepared);
+            roads.addAll(neighbor.roads());blocks.addAll(neighbor.blocks());buildings.addAll(neighbor.buildings());
+            decorations.addAll(widgetPlan(level.getSeed(),rx*48,rz*48,neighbor,entrancePaths(level.getSeed(),neighbor,prepared)));
+        }
+        var plan=new MortalCityLayout.Plan(List.copyOf(roads),List.copyOf(blocks),List.copyOf(buildings));
+        var paths=entrancePaths(level.getSeed(),plan,prepared);
+        var lawns = new ArrayList<>(MortalCityOpenSpace.lawns(plan));
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
             var terrain = MortalCityTerrain.sample(level.getSeed(),x,z);
-            boolean bridge = !terrain.urban() && terrain.coastDistance() >= 126 && onArterial(x,z);
+            boolean bridge = !terrain.urban() && terrain.coastDistance() >= 126 && onArterial(level.getSeed(),x,z);
             // 海岸不铺路；河道保留主干道桥面，桥下仍是真实河床与水体。
             if (!terrain.urban() && !bridge) continue;
-            var surface = MortalCityRoadStyle.sample(roads, x, z);
+            var logical=MortalCityRoadNetwork.logical(level.getSeed(),x+0.5,z+0.5);
+            var surface = MortalCityRoadStyle.sample(roads,(int)Math.floor(logical.x()),(int)Math.floor(logical.z()));
             if (bridge && (surface == MortalCityRoadStyle.Surface.MEDIAN || surface == MortalCityRoadStyle.Surface.MEDIAN_EDGE))
                 surface = MortalCityRoadStyle.Surface.ROAD;
             var base = switch (surface) {
@@ -157,7 +162,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
             // 桥面加一层承重底板与外侧栏杆；不填平桥下河床。
             if (bridge) {
                 level.setBlock(new BlockPos(x,62,z),Blocks.STONE_BRICKS.defaultBlockState(),2);
-                int dx=Math.floorMod(x+384,768)-384, dz=Math.floorMod(z+384,768)-384;
+                int dx=Math.floorMod((int)Math.floor(logical.x())+384,768)-384, dz=Math.floorMod((int)Math.floor(logical.z())+384,768)-384;
                 if ((dx==-38 || dx==37) && Math.abs(dz+0.5)>=38
                         || (dz==-38 || dz==37) && Math.abs(dx+0.5)>=38)
                     level.setBlock(new BlockPos(x,65,z),Blocks.STONE_BRICK_WALL.defaultBlockState(),2);
@@ -194,8 +199,9 @@ public final class MortalCityGenerator extends FlatLevelSource {
     }
 
     /** 主干道的路权范围；河流穿越时保持连续桥面。 */
-    private static boolean onArterial(int x,int z) {
-        int dx=Math.floorMod(x+384,768)-384, dz=Math.floorMod(z+384,768)-384;
+    private static boolean onArterial(long seed,int x,int z) {
+        var logical=MortalCityRoadNetwork.logical(seed,x+0.5,z+0.5);
+        int dx=Math.floorMod((int)Math.floor(logical.x())+384,768)-384, dz=Math.floorMod((int)Math.floor(logical.z())+384,768)-384;
         return Math.abs(dx+0.5)<MortalCityRoadStyle.HALF_WIDTH || Math.abs(dz+0.5)<MortalCityRoadStyle.HALF_WIDTH;
     }
 
@@ -205,32 +211,45 @@ public final class MortalCityGenerator extends FlatLevelSource {
         var result = widgetPlans.get(key);
         if (result != null) return result;
         result = MortalCityWidgets.plan(seed, plan, paths, widgets.stream().map(Widget::spec).toList())
-                .stream().filter(p -> MortalCityTerrain.buildable(seed,p.bounds())).toList();
+                .stream().filter(p -> MortalCityTerrain.buildable(seed,p.bounds()) && clearOfRoads(seed,p.bounds(),plan.roads())).toList();
         widgetPlans.put(key, result);
         if (widgetPlans.size() > 128) widgetPlans.remove(widgetPlans.keySet().iterator().next());
         return result;
     }
 
-    /** 将所有入口旋转到世界空间，再将模板边界与地块边界之间的铺装余量接通。 */
-    private List<MortalCityLayout.Rect> entrancePaths(MortalCityLayout.Plan plan, List<Prepared> prepared) {
+    /** 世界包围盒包含斜地块的三角余量，组件落点必须逐格避让真实路权。 */
+    private static boolean clearOfRoads(long seed,MortalCityLayout.Rect rect,List<MortalCityLayout.Road> roads) {
+        for(int x=rect.x()-2;x<rect.maxX()+2;x++)for(int z=rect.z()-2;z<rect.maxZ()+2;z++)
+            {
+                var p=MortalCityRoadNetwork.logical(seed,x+0.5,z+0.5);
+                if(MortalCityRoadStyle.sample(roads,(int)Math.floor(p.x()),(int)Math.floor(p.z()))!=MortalCityRoadStyle.Surface.PAVING)return false;
+            }
+        return true;
+    }
+
+    /** 将所有入口旋转到世界空间，再沿入口方向连接真实路网边缘。 */
+    private List<MortalCityLayout.Rect> entrancePaths(long seed,MortalCityLayout.Plan plan, List<Prepared> prepared) {
         List<MortalCityLayout.Rect> result = new ArrayList<>();
         for (var placement : plan.buildings()) {
             var data = prepared.get(placement.template());
-            var b = placement.bounds();
-            var lot = plan.blocks().stream().filter(r -> r.contains(b.x(), b.z()) && r.contains(b.maxX() - 1, b.maxZ() - 1)).findFirst().orElseThrow();
             var origin = MortalCityTemplateTransform.templateOrigin(placement, data.width(), data.depth(), data.groundY());
             for (var entrance : data.entrances()) {
                 int lx = entrance.side() % 2 == 0 ? (int) Math.round(entrance.offset() * (data.width() - 1)) : entrance.side() == 1 ? 0 : data.width() - 1;
                 int lz = entrance.side() % 2 == 1 ? (int) Math.round(entrance.offset() * (data.depth() - 1)) : entrance.side() == 2 ? 0 : data.depth() - 1;
                 var point = StructureTemplate.transform(new BlockPos(lx, 0, lz), Mirror.NONE, ROTATIONS[placement.rotation()], BlockPos.ZERO).offset(origin);
-                int startX = Math.max(lot.x(), point.getX() - entrance.width() / 2), endX = Math.min(lot.maxX(), point.getX() - entrance.width() / 2 + entrance.width());
-                int startZ = Math.max(lot.z(), point.getZ() - entrance.width() / 2), endZ = Math.min(lot.maxZ(), point.getZ() - entrance.width() / 2 + entrance.width());
-                result.add(switch (entrance.worldSide(placement.rotation())) {
-                    case 0 -> new MortalCityLayout.Rect(startX, b.maxZ(), endX, lot.maxZ());
-                    case 1 -> new MortalCityLayout.Rect(lot.x(), startZ, b.x(), endZ);
-                    case 2 -> new MortalCityLayout.Rect(startX, lot.z(), endX, b.z());
-                    default -> new MortalCityLayout.Rect(b.maxX(), startZ, lot.maxX(), endZ);
-                });
+                int side=entrance.worldSide(placement.rotation());
+                int dx=side==1?-1:side==3?1:0,dz=side==2?-1:side==0?1:0;
+                int endX=point.getX(),endZ=point.getZ();
+                // 从真实入口走向所属街道，穿过三角余量；遇到步道即止，不贯穿邻居地块。
+                for(int step=0;step<384;step++) {
+                    endX+=dx;endZ+=dz;
+                    var q=MortalCityRoadNetwork.logical(seed,endX+0.5,endZ+0.5);
+                    if(MortalCityRoadStyle.sample(plan.roads(),(int)Math.floor(q.x()),(int)Math.floor(q.z()))!=MortalCityRoadStyle.Surface.PAVING)break;
+                }
+                int half=entrance.width()/2;
+                result.add(dx!=0?new MortalCityLayout.Rect(Math.min(point.getX(),endX),point.getZ()-half,Math.max(point.getX(),endX)+1,point.getZ()-half+entrance.width())
+                        :new MortalCityLayout.Rect(point.getX()-half,Math.min(point.getZ(),endZ),point.getX()-half+entrance.width(),Math.max(point.getZ(),endZ)+1));
+
             }
         }
         return result;
@@ -309,7 +328,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         }
         var g = main.generation();
         return new Prepared(main.groundY(), geometry.width(), geometry.depth(), main.front(), List.copyOf(entrances), Map.of(),
-                new Generation(g.weight(), g.chance(), g.minDistance(), g.group(), 1), pieces);
+                new Generation(g.weight(), g.chance(), g.minDistance(), g.group(), 1), pieces, main.alignment());
     }
 
     /** 模板元数据与种子固定时，同一街区在任意生成顺序下都有相同规划。 */
@@ -317,11 +336,28 @@ public final class MortalCityGenerator extends FlatLevelSource {
         long key = key(x, z);
         var cached = plans.get(key);
         if (cached != null) return cached;
-        var footprints = prepared.stream().map(p -> new MortalCityLayout.Footprint(p.width(), p.depth(), p.front(), p.generation().weight(), p.generation().chance(), p.generation().minDistance(), p.generation().group(), p.generation().variant())).toList();
-        var original = MortalCityLayout.plan(seed, x, z, footprints);
-        var buildings = original.buildings().stream().filter(b -> MortalCityTerrain.buildable(seed,b.bounds())).toList();
-        var lots = original.blocks().stream().filter(r -> buildings.stream().anyMatch(b -> r.contains(b.bounds().x(),b.bounds().z()))).toList();
-        cached = new MortalCityLayout.Plan(original.roads(),lots,buildings);
+        List<MortalCityLayout.Footprint> footprints=new ArrayList<>();
+        var metric=MortalCityRoadNetwork.metric(seed,x,z);
+        for(var p:prepared) {
+            var g=p.generation();var alignment=p.alignment();
+            int parity=alignment==null?-1:MortalCityRoadNetwork.preferredParity(seed,x,z,alignment.slope());
+            boolean matches=parity>=0;
+            double weight=alignment!=null&&!matches&&!alignment.fallback()?0:g.weight();
+            footprints.add(new MortalCityLayout.Footprint(p.width(),p.depth(),p.front(),weight,g.chance(),g.minDistance(),
+                    g.group(),g.variant(),metric,parity));
+        }
+        var original=MortalCityLayout.plan(seed,x,z,footprints);
+        List<MortalCityLayout.Placement> buildings=new ArrayList<>();
+        List<MortalCityLayout.Rect> lots=new ArrayList<>();
+        for(var candidate:original.buildings()) {
+            var data=prepared.get(candidate.template());
+            var mapped=MortalCityRoadNetwork.place(seed,candidate,data.width(),data.depth());
+            if(!MortalCityTerrain.buildable(seed,mapped.bounds()))continue;
+            var lot=original.blocks().stream().filter(r->r.contains(candidate.bounds().x(),candidate.bounds().z())
+                    &&r.contains(candidate.bounds().maxX()-1,candidate.bounds().maxZ()-1)).findFirst().orElseThrow();
+            buildings.add(mapped);lots.add(MortalCityRoadNetwork.bounds(seed,lot));
+        }
+        cached=new MortalCityLayout.Plan(original.roads(),List.copyOf(lots),List.copyOf(buildings));
         plans.put(key, cached);
         if (plans.size() > 128) plans.remove(plans.keySet().iterator().next());
         return cached;
@@ -407,7 +443,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
             part.put("blocks",entry.getValue());part.put("entities",new ListTag());
             var template=new StructureTemplate();template.load(level.registryAccess().lookupOrThrow(Registries.BLOCK),part);result.put(entry.getKey(),template);
         }
-        cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,entrances,Map.copyOf(result),generation,List.of());slices.put(building.template(),cached);return cached;
+        cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,entrances,Map.copyOf(result),generation,List.of(),MortalCityRoadAlignment.read(json));slices.put(building.template(),cached);return cached;
     }
     /** 有符号坐标无碰撞编码，负坐标区域与正坐标使用相同规则。 */
     private static long key(int x,int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
