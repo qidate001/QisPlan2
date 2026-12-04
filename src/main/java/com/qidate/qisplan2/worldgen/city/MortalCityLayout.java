@@ -50,7 +50,9 @@ public final class MortalCityLayout {
     /** rotation 为从原始模板起顺时针旋转的次数，bounds 为旋转后的完整占地。 */
     public record Placement(int template, int rotation, Rect bounds, long seed) {}
     /** 一份大街区规划是不可变值，生成结果只由种子、坐标和模板清单决定。 */
-    public record Plan(List<Road> roads,List<Rect> blocks,List<Placement> buildings) {}
+    public record Plan(List<Road> roads,List<Rect> blocks,List<Placement> buildings,List<Road> networkRoads) {
+        public Plan(List<Road> roads,List<Rect> blocks,List<Placement> buildings){this(roads,blocks,buildings,List.of());}
+    }
 
     private record CandidateKey(long seed, int x, int z, List<Footprint> templates) {}
     private static final Map<CandidateKey, Plan> CANDIDATES = new LinkedHashMap<>(256, 0.75f, true);
@@ -60,8 +62,9 @@ public final class MortalCityLayout {
      * 先产生确定性候选，再按同类建筑的稳定优先级检查邻区候选，最后用普通建筑填补被拒绝的地块。
      * 不读取已生成区块，不递归查询最终规划，因此无论先生成哪侧边界都得到相同结果。
      */
-    public static Plan plan(long seed, int rx, int rz, List<Footprint> templates) {
-        Plan own = candidates(seed, rx, rz, templates);
+    public static Plan plan(long seed, int rx, int rz, List<Footprint> sourceTemplates) {
+        List<Footprint> templates=plain(sourceTemplates);
+        Plan own = candidates(seed, rx, rz, sourceTemplates);
         Map<Long, Plan> neighbors = new HashMap<>();
         neighbors.put(regionKey(rx, rz), own);
         List<Placement> accepted = new ArrayList<>();
@@ -81,18 +84,12 @@ public final class MortalCityLayout {
                 int radius = (requiredDistance + REGION_SIZE - 1) / REGION_SIZE + 1;
                 for (int x = rx - radius; x <= rx + radius && !rejected; x++) for (int z = rz - radius; z <= rz + radius && !rejected; z++) {
                     final int nx = x, nz = z;
-                    Plan neighbor = neighbors.computeIfAbsent(regionKey(x, z), k -> candidates(seed, nx, nz, templates));
+                    Plan neighbor = neighbors.computeIfAbsent(regionKey(x, z), k -> candidates(seed, nx, nz, sourceTemplates));
                     for (Placement other : neighbor.buildings()) {
                         if (candidate.equals(other) || !definition.group().equals(templates.get(other.template()).group())) continue;
                         double dx = ((double) candidate.bounds().x() + candidate.bounds().maxX() - other.bounds().x() - other.bounds().maxX()) / 2;
                         double dz = ((double) candidate.bounds().z() + candidate.bounds().maxZ() - other.bounds().z() - other.bounds().maxZ()) / 2;
                         int distance = requiredDistance;
-                        // 路网变形后按世界空间检查稀有建筑间距，避免逻辑距离够但实际距离不足。
-                        if(definition.networkMetric()!=null) {
-                            var a=MortalCityRoadNetwork.world(seed,(candidate.bounds().x()+candidate.bounds().maxX())/2.0,(candidate.bounds().z()+candidate.bounds().maxZ())/2.0);
-                            var b=MortalCityRoadNetwork.world(seed,(other.bounds().x()+other.bounds().maxX())/2.0,(other.bounds().z()+other.bounds().maxZ())/2.0);
-                            dx=a.x()-b.x();dz=a.z()-b.z();distance+=2;
-                        }
                         if (dx * dx + dz * dz < (double) distance * distance && precedes(other, candidate)) { rejected = true; break; }
                     }
                 }
@@ -108,7 +105,25 @@ public final class MortalCityLayout {
         }
         for (Rect empty : own.blocks()) if (own.buildings().stream().noneMatch(b -> empty.contains(b.bounds().x(), b.bounds().z())))
             pack(seed, empty, templates, ordinary, refill, roads, blocks, accepted);
-        return new Plan(List.copyOf(roads), List.copyOf(blocks), List.copyOf(accepted));
+        // 间距裁决后的补填也可能产生新支路，必须再次把边缘接头延伸到真实街边。
+        if (!own.networkRoads().isEmpty()) {
+            int x=rx*REGION_SIZE,z=rz*REGION_SIZE;
+            int cx=x+REGION_SIZE/2+((rx&1)==0?16:-16),cz=z+REGION_SIZE/2+((rz&1)==0?-16:16);
+            for (Rect district : List.of(
+                    new Rect(x+ARTERIAL_HALF,z+ARTERIAL_HALF,cx-SECONDARY_HALF,cz-SECONDARY_HALF),
+                    new Rect(cx+SECONDARY_HALF,z+ARTERIAL_HALF,x+REGION_SIZE-ARTERIAL_HALF,cz-SECONDARY_HALF),
+                    new Rect(x+ARTERIAL_HALF,cz+SECONDARY_HALF,cx-SECONDARY_HALF,z+REGION_SIZE-ARTERIAL_HALF),
+                    new Rect(cx+SECONDARY_HALF,cz+SECONDARY_HALF,x+REGION_SIZE-ARTERIAL_HALF,z+REGION_SIZE-ARTERIAL_HALF))) {
+                var shape=MortalCityDistrictPlanner.district(seed,district);
+                for(int i=0;i<roads.size();i++)roads.set(i,MortalCityDistrictPlanner.connect(roads.get(i),shape));
+            }
+        }
+        return new Plan(List.copyOf(roads), List.copyOf(blocks), List.copyOf(accepted),own.networkRoads());
+    }
+
+    /** 内部街区按真实建筑尺寸规划，不能把区域最坏变形量复制到每一栋楼。 */
+    private static List<Footprint> plain(List<Footprint> source) {
+        return source.stream().map(f->new Footprint(f.width(),f.depth(),f.front(),f.weight(),f.chance(),f.minDistance(),f.group(),f.variant(),null,f.preferredParity())).toList();
     }
 
     /** 无符号优先级相同时按坐标打破平局，避免互相淘汰或双方都通过。 */
@@ -121,9 +136,9 @@ public final class MortalCityLayout {
 
     /** 候选缓存以种子、坐标和完整配置为键；邻区裁决不会重复运行昂贵的二维搜索。 */
     private static Plan candidates(long seed, int rx, int rz, List<Footprint> sourceTemplates) {
-        List<Footprint> templates=sourceTemplates.stream().map(f->f.networkMetric()==null?f:new Footprint(f.width(),f.depth(),f.front(),
-                f.weight(),f.chance(),f.minDistance(),f.group(),f.variant(),MortalCityRoadNetwork.metric(seed,rx,rz),f.preferredParity())).toList();
-        CandidateKey key = new CandidateKey(seed, rx, rz, List.copyOf(templates));
+        boolean network=sourceTemplates.stream().anyMatch(f->f.networkMetric()!=null);
+        List<Footprint> templates=plain(sourceTemplates);
+        CandidateKey key = new CandidateKey(seed, rx, rz, List.copyOf(sourceTemplates));
         synchronized (CANDIDATES) { Plan cached = CANDIDATES.get(key); if (cached != null) return cached; }
         if (templates.isEmpty()) throw new IllegalArgumentException("City requires footprints");
         int x = rx * REGION_SIZE, z = rz * REGION_SIZE;
@@ -139,6 +154,13 @@ public final class MortalCityLayout {
                 new Rect(cx+SECONDARY_HALF,minZ,maxX,cz-SECONDARY_HALF),
                 new Rect(minX,cz+SECONDARY_HALF,cx-SECONDARY_HALF,maxZ),
                 new Rect(cx+SECONDARY_HALF,cz+SECONDARY_HALF,maxX,maxZ));
+        List<Road> networkRoads=network?List.copyOf(roads):List.of();
+        List<MortalCityDistrictPlanner.District> shaped=new ArrayList<>();
+        if(network) {
+            for(var district:districts)shaped.add(MortalCityDistrictPlanner.district(seed,district));
+            districts=shaped.stream().map(MortalCityDistrictPlanner.District::interior).toList();
+            roads.clear();
+        }
         List<Rect> blocks = new ArrayList<>(); List<Placement> buildings = new ArrayList<>();
         List<Integer> enabled = new ArrayList<>();
         for (int i=0;i<templates.size();i++) if (templates.get(i).weight()>0 && templates.get(i).chance()>0) enabled.add(i);
@@ -148,11 +170,13 @@ public final class MortalCityLayout {
         Rect landmarkDistrict = districts.stream().max(Comparator.comparingInt(r -> r.width()*r.depth())).orElseThrow();
         int landmark = landmark(seed,rx,rz,templates,enabled,landmarkDistrict);
         for (Rect district : districts) {
+            int roadStart=roads.size();
             if (district.equals(landmarkDistrict) && landmark >= 0)
                 reserve(seed,district,landmark,templates,background,packing,roads,blocks,buildings);
             else pack(seed,district,templates,background,packing,roads,blocks,buildings);
+            if(network)for(int i=roadStart;i<roads.size();i++)roads.set(i,MortalCityDistrictPlanner.connect(roads.get(i),shaped.get(districts.indexOf(district))));
         }
-        Plan result = new Plan(List.copyOf(roads),List.copyOf(blocks),List.copyOf(buildings));
+        Plan result = new Plan(List.copyOf(roads),List.copyOf(blocks),List.copyOf(buildings),networkRoads);
         synchronized (CANDIDATES) {
             CANDIDATES.put(key,result);
             if (CANDIDATES.size()>256) CANDIDATES.remove(CANDIDATES.keySet().iterator().next());

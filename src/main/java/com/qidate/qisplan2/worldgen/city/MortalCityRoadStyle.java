@@ -95,6 +95,11 @@ public final class MortalCityRoadStyle {
             if (lane == 26 || lane == 19 && Math.floorMod(along, 12) < 7) return Surface.MARKING;
             return Surface.ROAD;
         }
+        return sampleLocal(roads,x,z);
+    }
+
+    /** 世界坐标中的内部正交道路，不重复叠加规则网格主干道。 */
+    public static Surface sampleLocal(List<MortalCityLayout.Road> roads,int x,int z) {
         if (secondaryDrive(roads, x, z)) {
             // 普通街道维持窄横断面，换用同一铺装材料；交叉口不贯穿中心线。
             int count = 0; MortalCityLayout.Road chosen = null;

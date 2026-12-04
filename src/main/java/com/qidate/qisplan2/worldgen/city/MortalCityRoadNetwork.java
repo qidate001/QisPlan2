@@ -1,7 +1,9 @@
 package com.qidate.qisplan2.worldgen.city;
 
-/** 稀疏随机的共享路网节点。双线性映射让一个区域内的每条道路保持直线，
- * 穿过节点后可改变方向；横纵向独立变化，大部分节点仍保留原位置。
+import java.util.List;
+
+/** 连续干道走廊的共享节点映射；内部支路保持世界坐标正交，不随干道整体剪切。
+ * 相邻区域共用端点，横向与纵向走廊由世界种子确定。
  */
 public final class MortalCityRoadNetwork {
     public static final double SHIFT=768.0/5;
@@ -12,10 +14,15 @@ public final class MortalCityRoadNetwork {
         public int width(int w,int d){return Math.max(w,(int)Math.ceil(xx*w+xz*d)+2);}
         public int depth(int w,int d){return Math.max(d,(int)Math.ceil(zx*w+zz*d)+2);}
     }
-    /** 八分之一节点沿某一轴移动，两个轴独立；入口所在区域四角不动。 */
+    /** 以六个区域为一个道路走廊单元，连续移动相邻干道节点，避免独立节点造成蛇形折返。 */
     private static double node(long seed,int x,int z,int axis) {
-        if((x==0||x==1)&&(z==0||z==1))return 0;
-        return Math.floorMod(MortalCityTerrain.hash(seed+axis*0x632be59bd9b4e019L,x,z),8)==0?SHIFT:0;
+        int mx=Math.floorDiv(x,6),mz=Math.floorDiv(z,6),lx=Math.floorMod(x,6),lz=Math.floorMod(z,6);
+        long choice=MortalCityTerrain.hash(seed^0x4c414e45L,mx,mz);
+        if((mx!=0||mz!=0)&&Math.floorMod(choice,3)==0)return 0;
+        int direction=(int)Math.floorMod(choice>>>4,2)+1;
+        if(axis!=direction)return 0;
+        int along=axis==1?lz:lx,across=axis==1?lx:lz;
+        return (along==2||along==3)&&(across==2||across==3)?SHIFT:0;
     }
     /** 正向映射：共享节点保证两侧区域在道路交界处使用同一端点。 */
     public static Point world(long seed,double u,double v) {
@@ -51,6 +58,16 @@ public final class MortalCityRoadNetwork {
         double det=minA*minD-b*c;
         return new Metric(minD/det,b/det,c/det,minA/det);
     }
+    /** 合并斜向干道与世界坐标中的正交支路，车道优先打通交界的人行道。 */
+    public static MortalCityRoadStyle.Surface surface(long seed,List<MortalCityLayout.Road> backbone,List<MortalCityLayout.Road> local,int x,int z) {
+        var q=logical(seed,x+0.5,z+0.5);
+        var a=MortalCityRoadStyle.sample(backbone,(int)Math.floor(q.x()),(int)Math.floor(q.z()));
+        var b=MortalCityRoadStyle.sampleLocal(local,x,z);
+        if(a==MortalCityRoadStyle.Surface.PAVING)return b;
+        if(a==MortalCityRoadStyle.Surface.SIDEWALK && (b==MortalCityRoadStyle.Surface.ROAD||b==MortalCityRoadStyle.Surface.MARKING))return MortalCityRoadStyle.Surface.ROAD;
+        return a;
+    }
+
     /** 配置西/东侧偏好对应纵向道路，旋转九十度后对应横向道路。 */
     public static int preferredParity(long seed,int rx,int rz,double slope) {
         var a=world(seed,rx*768+384,rz*768+38);var b=world(seed,rx*768+384,rz*768+730);
@@ -66,17 +83,5 @@ public final class MortalCityRoadNetwork {
             var p=world(seed,x,z);minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);
         }
         return new MortalCityLayout.Rect((int)Math.floor(minX),(int)Math.floor(minZ),(int)Math.ceil(maxX),(int)Math.ceil(maxZ));
-    }
-    /** 完整模板放在预留地块中央；仅平移与四向旋转，不剪切建筑本身。 */
-    public static MortalCityLayout.Placement place(long seed,MortalCityLayout.Placement candidate,int width,int depth) {
-        int turn=candidate.rotation(),w=turn%2==0?width:depth,d=turn%2==0?depth:width;
-        var r=candidate.bounds();var center=world(seed,(r.x()+r.maxX())/2.0,(r.z()+r.maxZ())/2.0);
-        int x=(int)Math.round(center.x-w/2.0),z=(int)Math.round(center.z-d/2.0);
-        var actual=new MortalCityLayout.Rect(x,z,x+w,z+d);
-        for(int px:new int[]{x,x+w-1})for(int pz:new int[]{z,z+d-1}) {
-            var q=logical(seed,px+0.5,pz+0.5);
-            if(q.x<r.x()||q.x>=r.maxX()||q.z<r.z()||q.z>=r.maxZ())throw new IllegalArgumentException("Building outside network parcel");
-        }
-        return new MortalCityLayout.Placement(candidate.template(),turn,actual,candidate.seed());
     }
 }
