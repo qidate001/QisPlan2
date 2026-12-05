@@ -94,7 +94,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         var pos = new BlockPos.MutableBlockPos();
         for (int x=0;x<16;x++) for(int z=0;z<16;z++) {
             var column = MortalCityTerrain.sample(terrainSeed,chunk.getPos().getMinBlockX()+x,chunk.getPos().getMinBlockZ()+z);
-            for (int y=chunk.getMinBuildHeight();y<MortalCityTerrain.CITY_HEIGHT;y++) {
+            for (int y=chunk.getMinBuildHeight();y<Math.min(chunk.getMaxBuildHeight(),Math.max(MortalCityTerrain.SEA_LEVEL,(column.halfHeight()+1)/2));y++) {
                 var state = MortalCityTerrainBlocks.at(column,y,chunk.getMinBuildHeight());
                 if (state.isAir()) continue;
                 chunk.setBlockState(pos.set(x,y,z),state,false);
@@ -107,7 +107,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
     /** 高度查询与地层写入共享采样，水面和海底高度按请求的高度图类型区分。 */
     @Override public int getBaseHeight(int x,int z,Heightmap.Types type,LevelHeightAccessor level,RandomState random) {
         var column=MortalCityTerrain.sample(terrainSeed,x,z);
-        for(int y=Math.min(level.getMaxBuildHeight(),MortalCityTerrain.CITY_HEIGHT)-1;y>=level.getMinBuildHeight();y--)
+        for(int y=Math.min(level.getMaxBuildHeight(),Math.max(MortalCityTerrain.SEA_LEVEL,(column.halfHeight()+1)/2))-1;y>=level.getMinBuildHeight();y--)
             if(type.isOpaque().test(MortalCityTerrainBlocks.at(column,y,level.getMinBuildHeight())))return y+1;
         return level.getMinBuildHeight();
     }
@@ -147,6 +147,11 @@ public final class MortalCityGenerator extends FlatLevelSource {
             var terrain = MortalCityTerrain.sample(level.getSeed(),x,z);
             var city=cityWindow.at(x,z);
             var transport=cityWindow.road(x,z);
+            var highway=cityWindow.highway(x,z);
+            // 高速具有独立净空及桥隧断面；环城交会处在城内保留平面开口，不设阻挡护栏。
+            if(highway!=null&&highway.distance()<MortalCityHighways.HALF_WIDTH && city==null){
+                MortalCityHighwayRenderer.column(level,x,z,highway,terrain);continue;
+            }
             if(city==null && transport==null)continue;
             boolean bridge = !terrain.urban() && (transport!=null || city!=null && onArterial(level.getSeed(),x,z));
             // 海岸不铺路；河道保留主干道桥面，桥下仍是真实河床与水体。
@@ -233,8 +238,16 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 w.template().width(),w.template().depth(),w.spec().chance())).toList();
         for(var decoration:MortalCityBeachWidgets.plan(level.getSeed(),chunkRect,beachSpecs)) {
             var placement=decoration.placement();
-            place(level,beachWidgets.get(placement.template()).template(),placement,box,decoration.groundHeight()-64);
+            if(clearOfTransport(cityWindow,placement.bounds()))
+                place(level,beachWidgets.get(placement.template()).template(),placement,box,decoration.groundHeight()-64);
         }
+        MortalCityWilderness.render(level,box,cityWindow);
+    }
+
+    /** 小组件完整避让新增城际路权，避免沙滩伞生成在高速桥面上。 */
+    private static boolean clearOfTransport(MortalCityAtlas.Window roads,MortalCityLayout.Rect r){
+        for(int x=r.x();x<r.maxX();x++)for(int z=r.z();z<r.maxZ();z++)if(roads.road(x,z)!=null)return false;
+        return true;
     }
 
     /** 公园按固定空间片区缓存，并独立收集完整邻域规划，结果不受区块生成顺序影响。 */

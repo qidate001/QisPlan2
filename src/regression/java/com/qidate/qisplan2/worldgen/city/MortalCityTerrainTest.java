@@ -7,15 +7,18 @@ import java.util.List;
 public final class MortalCityTerrainTest {
     private MortalCityTerrainTest() {}
     public static void run() {
-        int ocean=0,river=0,beach=0,half=0,land=0,grassShore=0,gravelHalf=0;
+        int ocean=0,river=0,beach=0,half=0,land=0,grassShore=0,gravelHalf=0,hills=0,mountains=0;
         for(long seed:new long[]{42,691,-913}) {
             check(MortalCityTerrain.sample(seed,4,4).urban(),"Spawn submerged");
             for(int x=-4096;x<=4096;x+=16) for(int z=-4096;z<=4096;z+=16) {
                 var c=MortalCityTerrain.sample(seed,x,z);
-                check(c.halfHeight()>=52 && c.halfHeight()<=128,"Terrain outside height range");
+                check(c.halfHeight()>=52 && c.halfHeight()<=416,"Terrain outside height range");
                 if(c.coastDistance()<0)ocean++;
                 else if(c.riverDistance()<0)river++;
                 if(c.urban())land++;
+                if(c.halfHeight()>150)hills++;
+                if(c.halfHeight()>240)mountains++;
+                if(MortalCityAtlas.at(seed,x,z)!=null)check(c.halfHeight()<=128,"Mountains invade city plateau");
                 if(!c.beach() && c.coastDistance()>0 && c.coastDistance()<90)grassShore++;
                 if(!c.beach() && c.halfHeight()<120 && (c.halfHeight()&1)!=0)gravelHalf++;
                 if(c.dryBeach()) {
@@ -26,6 +29,7 @@ public final class MortalCityTerrainTest {
             }
         }
         check(ocean>1000 && river>100 && beach>100 && half>100 && land>1000,"Missing terrain type");
+        check(hills>1000&&mountains>100,"Missing hills or mountain ranges");
         check(grassShore>100 && gravelHalf>100,"Missing grass shores or gravel half steps");
         // 出生区海岸不能再由固定的 850 格圆形半径决定。
         double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;

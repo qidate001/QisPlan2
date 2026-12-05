@@ -15,6 +15,8 @@ final class MortalCityTerrainBlocks {
         int top = Math.floorDiv(c.halfHeight(), 2);
         if (y < top) {
             if (y < top - 4) return Blocks.STONE.defaultBlockState();
+            if (top>150 && y==top-1) return Blocks.SNOW_BLOCK.defaultBlockState();
+            if (top>120) return Blocks.STONE.defaultBlockState();
             if (c.beach()) return Blocks.SAND.defaultBlockState();
             if (c.halfHeight() < MortalCityTerrain.SEA_LEVEL * 2) return Blocks.GRAVEL.defaultBlockState();
             return (y == top - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState();

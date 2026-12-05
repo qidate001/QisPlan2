@@ -6,6 +6,7 @@ import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import java.util.Set;
 import com.qidate.qisplan2.worldgen.city.MortalCityResetTest;
 import com.qidate.qisplan2.worldgen.city.MortalCityAtlasTest;
+import com.qidate.qisplan2.worldgen.city.MortalCityHighwayTest;
 import com.qidate.qisplan2.worldgen.city.MortalCityLayoutTest;
 import com.qidate.qisplan2.worldgen.city.MortalCityRoadTest;
 import com.qidate.qisplan2.worldgen.city.MortalCityAssetTest;
@@ -53,6 +54,7 @@ public final class FrameworkRegressionTest {
     public static void main(String[] args) {
         MortalCityResetTest.run();
         MortalCityAtlasTest.run();
+        MortalCityHighwayTest.run();
         MortalCityLayoutTest.run();
         MortalCityRoadTest.run();
         MortalCityAssetTest.run();

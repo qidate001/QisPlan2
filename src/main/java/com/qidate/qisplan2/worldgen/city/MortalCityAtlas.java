@@ -51,33 +51,41 @@ public final class MortalCityAtlas {
             var a=city(seed,gx,gz);if(new MortalCityLayout.Rect(a.x()-800,a.z()-800,a.x()+800,a.z()+800).intersects(r))return true;
         }return false;
     }
-    /** 一段城际主干道；所有区块共享相同端点，水面上按桥面生成。 */
-    private record Link(City a,City b){
-        double distance(double x,double z){
-            double dx=b.x()-a.x(),dz=b.z()-a.z();double t=Math.max(0,Math.min(1,((x-a.x())*dx+(z-a.z())*dz)/(dx*dx+dz*dz)));
-            return Math.hypot(x-a.x()-t*dx,z-a.z()-t*dz);
-        }
-    }
     /** 每个区块/公园片区只建立一次邻域交通查询，逐方块采样不再分配城市或路段列表。 */
     public static final class Window {
         private final List<City> cities=new ArrayList<>();
-        private final List<Link> links=new ArrayList<>();
+        private final List<MortalCityHighways.Route> links=new ArrayList<>();
         public Window(long seed,int x,int z){
             var c=district(seed,x,z);
             for(int gx=c.gridX()-1;gx<=c.gridX()+1;gx++)for(int gz=c.gridZ()-1;gz<=c.gridZ()+1;gz++){
                 var a=city(seed,gx,gz);cities.add(a);
-                links.add(new Link(a,city(seed,gx+1,gz)));links.add(new Link(a,city(seed,gx,gz+1)));
+                for(boolean vertical:new boolean[]{false,true}){
+                    var end=city(seed,gx+(vertical?0:1),gz+(vertical?1:0));
+                    // 窗口用于一个区块或 128 格公园片区，预留片区尺寸和选线最大绕行距离。
+                    if(x>=Math.min(a.x(),end.x())-850&&x<=Math.max(a.x(),end.x())+850
+                            &&z>=Math.min(a.z(),end.z())-850&&z<=Math.max(a.z(),end.z())+850)
+                        links.add(MortalCityHighways.route(seed,gx,gz,vertical));
+                }
             }
         }
         public City at(int x,int z){for(var c:cities)if(Math.abs(x-c.x())<=800&&Math.abs(z-c.z())<=800&&c.contains(x+0.5,z+0.5))return c;return null;}
+        /** 高速采样与铺路、隧道、植被避让共用，城市内部只允许环城接头范围。 */
+        public MortalCityHighways.Sample highway(int x,int z){
+            var city=at(x,z);if(city!=null&&city.inward(x+0.5,z+0.5)>48)return null;
+            MortalCityHighways.Sample best=null;
+            for(var route:links){var s=route.sample(x+0.5,z+0.5);if(s!=null&&(best==null||s.distance()<best.distance()))best=s;}
+            return best;
+        }
         /** 环城路和城际路先合并路面，再画标线及步道，避免交会处被中央障碍阻断。 */
         public MortalCityRoadStyle.Surface road(int x,int z){
             double d=Double.POSITIVE_INFINITY;
             for(var c:cities)if(Math.abs(x-c.x())<830&&Math.abs(z-c.z())<830)d=Math.min(d,Math.abs(c.inward(x+0.5,z+0.5)-22));
-            for(var l:links){
-                // 城内利用既有主干道，城际段仅延伸到环城道路内侧，避免斜穿整座城区。
-                if(l.a().inward(x+0.5,z+0.5)>42||l.b().inward(x+0.5,z+0.5)>42)continue;
-                d=Math.min(d,l.distance(x+0.5,z+0.5));
+            var highway=highway(x,z);
+            if(highway!=null&&highway.distance()<MortalCityHighways.HALF_WIDTH){
+                double cross=highway.distance();
+                if(d<17)return MortalCityRoadStyle.Surface.ROAD;
+                return cross<1||cross>=23&&cross<24||(Math.abs(cross-8)<0.5||Math.abs(cross-15)<0.5)&&((int)highway.along()%16<8)
+                        ?MortalCityRoadStyle.Surface.MARKING:MortalCityRoadStyle.Surface.ROAD;
             }
             if(d>=22)return null;
             if(d>=17)return MortalCityRoadStyle.Surface.SIDEWALK;

@@ -29,6 +29,9 @@ public final class MortalCityTerrain {
         double riverAxis = x - 1300 - shift;
         double river = Math.abs(riverAxis - Math.floor(riverAxis / 2800 + 0.5) * 2800)
                 - (28 + 12 * (noise(seed + 9, 0, z / 500.0) + 1));
+        // 城外低洼处形成湖泊；用连续距离场接入岸坡，不在城区内部挖湖。
+        double lake=(0.57-noise(seed+71,x/330.0,z/330.0))*420+Math.max(0,city.inward(x,z)+220);
+        river=Math.min(river,lake);
         // 岸型以低频场连续变化：宽沙滩、窄草岸和陡岸分别占据成片岸线。
         double shore = smooth(Math.max(0,Math.min(1,(noise(seed+41,x/430.0,z/430.0)+0.25)/0.65)));
         double width = 5 + shore*85;
@@ -37,6 +40,12 @@ public final class MortalCityTerrain {
         double riverTop = river < 0 ? SEA_LEVEL - Math.min(9, -river * 0.24)
                 : SEA_LEVEL + 4 * Math.min(1, river / (8+shore*20));
         double top=Math.min(coastTop,riverTop);
+        double rural=smooth(clamp(-city.inward(x,z)/300));
+        double inland=smooth(clamp((coast-95)/170))*smooth(clamp((river-30)/95));
+        double hills=8+14*(noise(seed+81,x/170.0,z/170.0)+1)+5*noise(seed+82,x/65.0,z/65.0);
+        double mountain=smooth(clamp((noise(seed+83,x/600.0,z/600.0)+0.15)/0.65));
+        double ridge=1-Math.abs(noise(seed+84,x/230.0,z/230.0));
+        top+=rural*inland*(hills+105*mountain*ridge*ridge);
         // 海底细尺度起伏打散等距深度条带，临水线渐隐，避免水面出现噪声孔洞。
         if(top<SEA_LEVEL) top += noise(seed+43,x/23.0,z/23.0)*0.65*Math.min(1,(SEA_LEVEL-top)/3);
         top=Math.max(26,top);
@@ -47,7 +56,7 @@ public final class MortalCityTerrain {
         boolean sand=(nearCoast || nearRiver) && (hash(seed+45,x,z)>>>11)*0x1.0p-53<sandChance;
         int half=(int)Math.floor(top*2);
         // 草岸使用完整草方块；沙滩和水下沙砾继续保持半格坡面。
-        if(!sand && half>=SEA_LEVEL*2) half=Math.min(CITY_HEIGHT*2,(half+1)/2*2);
+        if(!sand && half>=SEA_LEVEL*2) half=Math.min(416,(half+1)/2*2);
         return new Column(half, coast, river, sand);
 
     }
@@ -87,7 +96,7 @@ public final class MortalCityTerrain {
     private static double landValue(long seed,int x,int z) { return x==0 && z==0 ? 0.8 : value(seed,x,z); }
 
     /** 平滑值噪声，使用世界坐标保证正负坐标和区块边缘连续。 */
-    private static double noise(long seed, double x, double z) {
+    public static double noise(long seed, double x, double z) {
         int ix = (int)Math.floor(x), iz = (int)Math.floor(z);
         double tx = smooth(x - ix), tz = smooth(z - iz);
         double a = value(seed, ix, iz), b = value(seed, ix + 1, iz);
@@ -96,6 +105,9 @@ public final class MortalCityTerrain {
     }
     /** 将散列映射到 [-1, 1)。 */
     private static double value(long seed, int x, int z) { return (hash(seed,x,z) >>> 11) * 0x1.0p-52 - 1; }
+    /** 限制过渡因子，保证城区和水岸不被山地抬高。 */
+    private static double clamp(double value){return Math.max(0,Math.min(1,value));}
+
     /** 三次平滑插值，使海岸及河道不出现格网折角。 */
     private static double smooth(double t) { return t*t*(3-2*t); }
 }

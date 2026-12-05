@@ -16,19 +16,20 @@ public final class MortalCityAtlasTest {
             var next=MortalCityAtlas.city(seed,gx+1,gz);
             double distance=Math.hypot(next.x()-c.x(),next.z()-c.z());
             check(distance>=2816&&distance<3350,"Intercity distance outside bounds");
-            var window=new MortalCityAtlas.Window(seed,c.x(),c.z());
-            // 每段城际道路中心都能走到下一座环城路；用另一个区块窗口反查同一段不能改变结果。
-            var other=new MortalCityAtlas.Window(seed,next.x(),next.z());
-            for(int step=0;step<=200;step++){
-                double t=step/200.0;int x=(int)Math.round(c.x()+(next.x()-c.x())*t),z=(int)Math.round(c.z()+(next.z()-c.z())*t);
-                if(c.inward(x,z)>40||next.inward(x,z)>40)continue;
-                var road=window.road(x,z);
-                check(road!=null&&road!=MortalCityRoadStyle.Surface.SIDEWALK,"Intercity road center blocked");
-                check(road==other.road(x,z),"Road changed with chunk window");
-            }
-            for(int angle=0;angle<360;angle++){
-                double a=Math.toRadians(angle),r=c.edge(a)-22;
-                check(window.road((int)Math.round(c.x()+r*Math.cos(a)),(int)Math.round(c.z()+r*Math.sin(a)))!=null,"Ring road gap");
+            if(gx==0&&gz==0){
+                var route=MortalCityHighways.route(seed,gx,gz,false);
+                var window=new MortalCityAtlas.Window(seed,c.x(),c.z());
+                var other=new MortalCityAtlas.Window(seed,next.x(),next.z());
+                for(var point:route.points){
+                    int x=(int)Math.round(point.x()),z=(int)Math.round(point.z());
+                    var road=window.road(x,z);
+                    check(road!=null&&road!=MortalCityRoadStyle.Surface.SIDEWALK,"Curved highway center blocked");
+                    check(road==other.road(x,z),"Road changed with chunk window");
+                }
+                for(int angle=0;angle<360;angle++){
+                    double a=Math.toRadians(angle),radius=c.edge(a)-22;
+                    check(window.road((int)Math.round(c.x()+radius*Math.cos(a)),(int)Math.round(c.z()+radius*Math.sin(a)))!=null,"Ring road gap");
+                }
             }
             check(!MortalCityAtlas.buildable(seed,new MortalCityLayout.Rect(c.x()+790,c.z(),c.x()+830,c.z()+40)),"Building cuts city boundary");
             check(MortalCityAtlas.at(seed,c.x()+1500,c.z())==null,"Countryside belongs to city");
