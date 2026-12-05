@@ -1,6 +1,7 @@
 
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.host.DomainSourceRemovalTest;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -77,6 +78,7 @@ public final class FrameworkRegressionTest {
         SuppressionLedgerTest.run();
         SuppressionSleepTest.run();
         ModuleDomainTest.run();
+        DomainSourceRemovalTest.run();
         EventSubscriptionTest.run();
         DomainGrowthTest.run();
         DomainConfigurationTest.run();

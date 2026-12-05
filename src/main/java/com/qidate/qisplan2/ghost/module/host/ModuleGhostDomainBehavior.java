@@ -36,12 +36,27 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private final Set<LivingEntity> suppressed = new HashSet<>();
     /** 当前鬼域组件按目标隔离规则阶段，存储由模块数据适配器处理。 */
     private GhostComponentState ruleState(LivingEntity target) {
-        var context=new GhostModuleContext(host,module);
-        String key=target.getUUID().toString();
+        return ruleState(target.getUUID());
+    }
+    /** 状态端口可能跨回调存活；来源移除后读空、拒绝写入，不重建已消失的模块。 */
+    GhostComponentState ruleState(UUID target) {
+        String key=target.toString();
         return new GhostComponentState(
-                () -> context.getCustomData().getCompound("domainRuleStates").getCompound(key),
-                state -> {var data=context.getCustomData();var targets=data.getCompound("domainRuleStates");
-                    targets.put(key,state);data.put("domainRuleStates",targets);context.setCustomData(data);});
+                () -> host.hasModule(module)
+                        ? new GhostModuleContext(host,module).getCustomData().getCompound("domainRuleStates").getCompound(key)
+                        : new CompoundTag(),
+                state -> {
+                    if(!host.hasModule(module))return;
+                    var context=new GhostModuleContext(host,module);
+                    var data=context.getCustomData();var targets=data.getCompound("domainRuleStates");
+                    targets.put(key,state);data.put("domainRuleStates",targets);context.setCustomData(data);
+                });
+    }
+    /** 每个同步回调都可能关闭鬼域、杀死来源或转移模块，不能沿用 tick 开始时的许可。 */
+    private boolean componentRulesAvailable(ServerLevel level,GhostDomain domain) {
+        if(!sourcePresent(level,domain))return false;
+        var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
+        return entry!=null && GhostModuleCombatState.available(entry) && host.suppression(module).canRunRules();
     }
     private int elapsed;
     private int automationTicks;
@@ -106,11 +121,10 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     @Override public void onTick(ServerLevel level,GhostDomain domain,Set<Entity> entities) {
         if (!sourcePresent(level,domain)) { clearSuppression(domain); return; }
         updateSuppression(level,domain,entities);
+        if(!sourcePresent(level,domain))return;
         automate(level,domain,entities);
         if(!sourcePresent(level,domain))return;
         var source=GhostEnvironmentAdapters.bearer(host);
-        var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
-        boolean componentRules=entry!=null&&GhostModuleCombatState.available(entry)&&host.suppression(module).canRunRules();
         boolean exposure=definition.exposureInterval()>0 && ++elapsed>=definition.exposureInterval();
         if(exposure) elapsed=0;
         for(var entity : List.copyOf(entities)) {
@@ -124,10 +138,13 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
             if(process.blocked())continue;
             final boolean exposeNow=exposure;
             GhostDomainInfluenceScope.run(weight,()->{
+            if(!sourcePresent(level,domain))return;
             if(target != source) {
                 if(definition.touch()) GhostContactEvents.sample(host, target);
+                if(!sourcePresent(level,domain))return;
                 if(definition.sight()) {
                     GhostModuleRuntime.dispatch(host,new TargetSeenEvent(target));
+                    if(!sourcePresent(level,domain))return;
                     // “我看见目标”也意味着目标“被我看见”；沿用已有感知语义，不能反转为我被看见。
                     if(source != null) {
                         GhostModuleHost targetHost=target instanceof Player player ? new PlayerGhostModuleHost(player)
@@ -136,15 +153,20 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
                     }
                 }
             }
+            if(!sourcePresent(level,domain))return;
             if(exposeNow) {
                 var event=new GhostDomainExposureEvent(domain.getId(),target,domain.getStrength());
-                if(componentRules)definition.program().dispatch(event,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,event,host.moduleWorld(module),ruleState(target)));
+                if(componentRulesAvailable(level,domain))definition.program().dispatch(event,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,event,host.moduleWorld(module),ruleState(target)));
+                if(!sourcePresent(level,domain))return;
                 GhostModuleRuntime.dispatch(host,event);
             }
+            // 鬼雨曝光可能反噬来源并触发死亡清理；此处不能再构造旧模块的规则上下文。
+            if(!sourcePresent(level,domain))return;
             var tick=new ModuleTickEvent();
-            if(componentRules)definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,tick,host.moduleWorld(module),ruleState(target)));
+            if(componentRulesAvailable(level,domain))definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,tick,host.moduleWorld(module),ruleState(target)));
             });
         }
+        if(!sourcePresent(level,domain))clearSuppression(domain);
     }
     /** 对无生命实体形体的宿主提供同一个声明查询，不执行任何来源能力。 */
     public GhostSuppression suppressionAt(GhostDomain domain,double weight){
