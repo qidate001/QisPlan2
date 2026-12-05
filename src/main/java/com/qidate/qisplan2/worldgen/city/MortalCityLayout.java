@@ -135,7 +135,7 @@ public final class MortalCityLayout {
         CandidateKey key = new CandidateKey(seed, rx, rz, List.copyOf(sourceTemplates));
         synchronized (CANDIDATES) { Plan cached = CANDIDATES.get(key); if (cached != null) return cached; }
         if (templates.isEmpty()) throw new IllegalArgumentException("City requires footprints");
-        int collectorHalf=network?29:SECONDARY_HALF;
+        int collectorHalf=network?MortalCityRoadStyle.COLLECTOR_HALF_WIDTH:SECONDARY_HALF;
         int x = rx * REGION_SIZE, z = rz * REGION_SIZE;
         int minX = x + ARTERIAL_HALF, minZ = z + ARTERIAL_HALF;
         int maxX = x + REGION_SIZE - ARTERIAL_HALF, maxZ = z + REGION_SIZE - ARTERIAL_HALF;
@@ -340,7 +340,7 @@ public final class MortalCityLayout {
     /** 保留几何查询入口：铺装、车道、人行道、标线、花坛边缘、花坛。 */
     public static int surface(Plan plan, int x, int z) {
         return switch (MortalCityRoadStyle.sample(plan.roads(), x, z)) {
-            case PAVING -> 0; case ROAD -> 1; case SIDEWALK -> 2; case MARKING -> 3; case MEDIAN_EDGE -> 4; case MEDIAN -> 5; case HEDGE -> 6; case HEDGE_EDGE -> 7; case CENTER -> 8;
+            case PAVING -> 0; case ROAD -> 1; case SIDEWALK -> 2; case MARKING -> 3; case MEDIAN_EDGE -> 4; case MEDIAN -> 5; case HEDGE -> 6; case HEDGE_EDGE -> 7; case CENTER -> 8; case MEDIAN_WALK -> 9;
         };
     }
 }

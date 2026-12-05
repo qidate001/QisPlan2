@@ -15,7 +15,7 @@ public final class MortalCityStreetPattern {
         int left=256+128*(int)Math.floorMod(hash>>>11,3),right=256+128*(int)Math.floorMod(hash>>>17,3);
         if(mode==0&&left==right)right=left==512?256:left+128;
         boolean transpose=(hash&256)!=0;
-        int lo=MortalCityLayout.ARTERIAL_HALF,hi=768-lo,h=29;
+        int lo=MortalCityLayout.ARTERIAL_HALF,hi=768-lo,h=MortalCityRoadStyle.COLLECTOR_HALF_WIDTH;
         List<MortalCityLayout.Road> roads=new ArrayList<>();List<MortalCityLayout.Rect> districts=new ArrayList<>();
         roads.add(new MortalCityLayout.Road(new MortalCityLayout.Rect(cx-h,lo,cx+h,hi),true,cx,true));
         if(mode==2) {

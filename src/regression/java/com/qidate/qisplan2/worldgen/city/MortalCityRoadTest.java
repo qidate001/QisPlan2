@@ -10,6 +10,8 @@ public final class MortalCityRoadTest {
 
     /** 固定几何尺寸属于设计约束；防止后续改路口时挤占车道、覆盖花坛或忘记旋转入口。 */
     public static void run() {
+        medianGardens();
+        collectorJunctions();
         var counts = new EnumMap<MortalCityRoadStyle.Surface, Integer>(MortalCityRoadStyle.Surface.class);
         for (int x = -38; x < 38; x++) {
             var surface = MortalCityRoadStyle.sample(List.of(), x, 200);
@@ -43,6 +45,57 @@ public final class MortalCityRoadTest {
         catch (IllegalArgumentException expected) { rejected = true; }
         check(rejected, "Missing main entrance should be rejected");
         System.out.println("Mortal City arterial cross-section, junctions and entrance configuration checks passed");
+    }
+
+    /** 干道与支路分属两个坐标层，必须在最终合并层验证绿篱开口和行人通行。 */
+    private static void collectorJunctions() {
+        for(boolean vertical:new boolean[]{false,true}) {
+            var collector=new MortalCityLayout.Road(vertical
+                    ?new MortalCityLayout.Rect(173,80,227,700):new MortalCityLayout.Rect(80,173,700,227),vertical,200,true);
+            var branches=List.of(
+                    new MortalCityLayout.Road(vertical?new MortalCityLayout.Rect(80,291,173,309):new MortalCityLayout.Rect(291,80,309,173),!vertical,300,false),
+                    new MortalCityLayout.Road(vertical?new MortalCityLayout.Rect(227,291,350,309):new MortalCityLayout.Rect(291,227,309,350),!vertical,300,false));
+            for(int along=173;along<227;along++) {
+                int x=vertical?along:312,z=vertical?312:along;
+                var crossing=MortalCityRoadNetwork.surface(42,List.of(collector),branches,x,z);
+                check(crossing==MortalCityRoadStyle.Surface.ROAD||crossing==MortalCityRoadStyle.Surface.MARKING
+                        ||crossing==MortalCityRoadStyle.Surface.SIDEWALK,"Pedestrian crossing blocked by separator");
+                if(along<194||along>=206) {
+                    var mouth=MortalCityRoadNetwork.surface(42,List.of(collector),branches,vertical?along:300,vertical?300:along);
+                    check(mouth==MortalCityRoadStyle.Surface.ROAD||mouth==MortalCityRoadStyle.Surface.MARKING,"Side street cannot reach motor lane");
+                }
+            }
+            check(MortalCityRoadNetwork.surface(42,List.of(collector),branches,vertical?200:300,vertical?300:200)
+                    ==MortalCityRoadStyle.Surface.CENTER,"Vehicle mouth unexpectedly removes central divider");
+            check(MortalCityRoadNetwork.surface(42,List.of(collector),branches,vertical?175:330,vertical?330:175)
+                    ==MortalCityRoadStyle.Surface.SIDEWALK,"Sidewalk outside junction lost");
+        }
+    }
+
+    /** 横穿步道贯通两侧斑马线，宽路口退让到车道以外；花坛图案不能按区块重复。 */
+    private static void medianGardens() {
+        for(int x=-13;x<13;x++)check(MortalCityRoadStyle.sample(List.of(),x,60)==MortalCityRoadStyle.Surface.MEDIAN_WALK,"Broken median walkway");
+        check(MortalCityRoadStyle.sample(List.of(),20,60)==MortalCityRoadStyle.Surface.MARKING,"Crosswalk disconnected from median walkway");
+        var wide=new MortalCityLayout.Road(new MortalCityLayout.Rect(38,171,200,229),false,200,true);
+        for(int z=178;z<222;z++)check(MortalCityRoadStyle.sample(List.of(wide),0,z)==MortalCityRoadStyle.Surface.ROAD,"Garden intrudes into wide junction");
+        var helix=new MortalCityMedianGarden.Pattern(false,0,200,42);
+        int oak=0,azalea=0,roses=0;
+        for(int along=80;along<400;along++)for(int cross=-11;cross<11;cross++) {
+            var p=new MortalCityMedianGarden.Pattern(false,cross+0.5,along+0.5,42);
+            var plant=MortalCityMedianGarden.plant(p,80);
+            if(plant==MortalCityMedianGarden.Plant.OAK_HEDGE)oak++;
+            if(plant==MortalCityMedianGarden.Plant.AZALEA_HEDGE)azalea++;
+            var rose=MortalCityMedianGarden.plant(new MortalCityMedianGarden.Pattern(true,cross+0.5,along+0.5,42),80);
+            if(rose==MortalCityMedianGarden.Plant.ROSE)roses++;
+            var shifted=MortalCityMedianGarden.plant(new MortalCityMedianGarden.Pattern(false,cross+0.5,along+80.5,42),80);
+            if(plant==MortalCityMedianGarden.Plant.OAK_HEDGE||plant==MortalCityMedianGarden.Plant.AZALEA_HEDGE)
+                check(plant==shifted,"Helix resets instead of following continuous period");
+        }
+        check(oak>0&&azalea>0&&roses>0,"Missing garden pattern");
+        check(MortalCityMedianGarden.tree(helix,5,List.of(),0,200)==null,"Tree blocks crossing approach");
+        boolean first=false,second=false;
+        for(int i=-8;i<8;i++){if(MortalCityMedianGarden.pattern(42,i*768,200).rose())first=true;else second=true;}
+        check(first&&second,"Only one median style selected");
     }
 
     /** 失败信息直接指出违反的道路设计约束。 */

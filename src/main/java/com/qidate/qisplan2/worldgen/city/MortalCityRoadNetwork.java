@@ -64,8 +64,43 @@ public final class MortalCityRoadNetwork {
         var a=MortalCityRoadStyle.sample(backbone,(int)Math.floor(q.x()),(int)Math.floor(q.z()));
         var b=MortalCityRoadStyle.sampleLocal(local,x,z);
         if(a==MortalCityRoadStyle.Surface.PAVING)return b;
+        var access=collectorAccess(seed,backbone,local,x,z,q,a);
+        if(access!=null)return access;
         if((a==MortalCityRoadStyle.Surface.SIDEWALK || a==MortalCityRoadStyle.Surface.HEDGE || a==MortalCityRoadStyle.Surface.HEDGE_EDGE || a==MortalCityRoadStyle.Surface.CENTER) && (b==MortalCityRoadStyle.Surface.ROAD||b==MortalCityRoadStyle.Surface.MARKING))return MortalCityRoadStyle.Surface.ROAD;
         return a;
+    }
+
+    /** 支路接入集散路时穿过近侧绿篱，并在路口旁留出贯通两侧的人行横道。 */
+    private static MortalCityRoadStyle.Surface collectorAccess(long seed,List<MortalCityLayout.Road> backbone,
+            List<MortalCityLayout.Road> local,int x,int z,Point q,MortalCityRoadStyle.Surface surface) {
+        for(var collector:backbone) {
+            if(MortalCityRoadStyle.driveHalf(collector)<=5 || !collector.bounds().contains((int)Math.floor(q.x()),(int)Math.floor(q.z())))continue;
+            for(var branch:local) {
+                if(branch.vertical()==collector.vertical())continue;
+                int across=branch.vertical()?x:z,along=branch.vertical()?z:x;
+                double lateral=Math.abs(across-branch.center()+0.5);
+                if(lateral>=16)continue;
+                int start=branch.vertical()?branch.bounds().z():branch.bounds().x();
+                int end=branch.vertical()?branch.bounds().maxZ():branch.bounds().maxX();
+                for(int side:new int[]{-1,1}) {
+                    int endpoint=side<0?start:end;
+                    double reach=side*(along-endpoint+0.5);
+                    if(reach< -1 || reach>70)continue;
+                    // 使用端点外两格判定实际接到哪条道路，避免切开远处无关的隔离带。
+                    var contact=logical(seed,branch.vertical()?branch.center()+0.5:endpoint+side*2+0.5,
+                            branch.vertical()?endpoint+side*2+0.5:branch.center()+0.5);
+                    if(!collector.bounds().contains((int)Math.floor(contact.x()),(int)Math.floor(contact.z())))continue;
+                    if(lateral>=11&&lateral<16 && surface!=MortalCityRoadStyle.Surface.SIDEWALK) {
+                        // 行人通道横穿绿篱和中央栅栏，斑马线方向随支路轴向决定。
+                        return Math.floorMod(along,4)<2?MortalCityRoadStyle.Surface.MARKING:MortalCityRoadStyle.Surface.ROAD;
+                    }
+                    if(lateral<5&&reach<=22 && surface!=MortalCityRoadStyle.Surface.CENTER) {
+                        return MortalCityRoadStyle.Surface.ROAD;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** 配置西/东侧偏好对应纵向道路，旋转九十度后对应横向道路。 */

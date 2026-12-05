@@ -73,7 +73,9 @@ public final class MortalCityStreetlights {
     private static void add(long seed,MortalCityLayout.Plan plan,MortalCityLayout.Rect chunk,List<Spec> specs,int index,
             int x,int z,int turn,boolean mapped,List<MortalCityLayout.Placement> out,Set<String> used) {
         if(mapped){var p=MortalCityRoadNetwork.world(seed,x+0.5,z+0.5);x=(int)Math.floor(p.x());z=(int)Math.floor(p.z());}
-        if(x<chunk.x()-8||x>chunk.maxX()+8||z<chunk.z()-8||z>chunk.maxZ()+8)return;
+        // 查询余量必须覆盖模板的最长灯臂，不能假设所有路灯都不超过八格。
+        int reach=specs.stream().mapToInt(s->Math.max(s.width(),s.depth())).max().orElse(0);
+        if(x<chunk.x()-reach||x>chunk.maxX()+reach||z<chunk.z()-reach||z>chunk.maxZ()+reach)return;
         if(MortalCityRoadNetwork.surface(seed,plan.networkRoads(),plan.roads(),x,z)!=MortalCityRoadStyle.Surface.SIDEWALK)return;
         Spec s=specs.get(index);
         int ax=s.anchorX(),az=s.anchorZ();
@@ -81,9 +83,11 @@ public final class MortalCityStreetlights {
         int dz=switch(turn){case 1->ax;case 2->s.depth()-1-az;case 3->s.width()-1-ax;default->az;};
         int w=turn%2==0?s.width():s.depth(),d=turn%2==0?s.depth():s.width();
         var bounds=new MortalCityLayout.Rect(x-dx,z-dz,x-dx+w,z-dz+d);
-        if(!bounds.intersects(chunk)||!MortalCityTerrain.buildable(seed,bounds))return;
+        if(!MortalCityTerrain.buildable(seed,bounds))return;
         for(var b:plan.buildings())if(b.bounds().intersects(bounds))return;
+        // 同杆位先确定唯一候选，再按区块裁切；不能因某模板在邻区块没有切片就改选另一个。
         if(!used.add(x+":"+z))return;
+        if(!bounds.intersects(chunk))return;
         out.add(new MortalCityLayout.Placement(index,turn,bounds,MortalCityTerrain.hash(seed,x,z)));
     }
 }

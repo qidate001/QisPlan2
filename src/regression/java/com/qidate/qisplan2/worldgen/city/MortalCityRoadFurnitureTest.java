@@ -10,13 +10,19 @@ import java.util.HashMap;
 public final class MortalCityRoadFurnitureTest {
     private MortalCityRoadFurnitureTest() {}
     public static void run() {
-        var road=new MortalCityLayout.Road(new MortalCityLayout.Rect(171,80,229,700),true,200,true);
+        var road=new MortalCityLayout.Road(new MortalCityLayout.Rect(173,80,227,700),true,200,true);
         var counts=new HashMap<MortalCityRoadStyle.Surface,Integer>();
-        for(int x=171;x<229;x++)counts.merge(MortalCityRoadStyle.sampleLocal(List.of(road),x,300),1,Integer::sum);
+        for(int x=173;x<227;x++)counts.merge(MortalCityRoadStyle.sampleLocal(List.of(road),x,300),1,Integer::sum);
         check(counts.getOrDefault(MortalCityRoadStyle.Surface.SIDEWALK,0)==14,"Sidewalk width");
         check(counts.getOrDefault(MortalCityRoadStyle.Surface.HEDGE,0)==4,"Two two-block hedges");
         check(counts.getOrDefault(MortalCityRoadStyle.Surface.HEDGE_EDGE,0)==4,"Iron edging width");
         check(counts.getOrDefault(MortalCityRoadStyle.Surface.CENTER,0)==2,"Yellow center width");
+        check(MortalCityRoadStyle.sampleLocal(List.of(road),213,300)==MortalCityRoadStyle.Surface.HEDGE_EDGE,"Motor-side edging");
+        check(MortalCityRoadStyle.sampleLocal(List.of(road),214,300)==MortalCityRoadStyle.Surface.HEDGE,"Edging must immediately touch leaves");
+        check(MortalCityRoadStyle.sampleLocal(List.of(road),215,300)==MortalCityRoadStyle.Surface.HEDGE,"Two leaf rows");
+        check(MortalCityRoadStyle.sampleLocal(List.of(road),216,300)==MortalCityRoadStyle.Surface.HEDGE_EDGE,"Cycle-side edging");
+        check(MortalCityRoadStyle.sampleLocal(List.of(road),219,300)==MortalCityRoadStyle.Surface.ROAD,"Cycle lane must retain four blocks including edging overlay");
+        check(MortalCityRoadStyle.sampleLocal(List.of(road),220,300)==MortalCityRoadStyle.Surface.SIDEWALK,"Sidewalk starts immediately after four-block cycle lane");
         var cross=new MortalCityLayout.Road(new MortalCityLayout.Rect(80,291,700,309),false,300,false);
         for(int x=178;x<222;x++) {
             var surface=MortalCityRoadStyle.sampleLocal(List.of(road,cross),x,300);
@@ -37,7 +43,7 @@ public final class MortalCityRoadFurnitureTest {
             check(MortalCityRoadNetwork.surface(42,plan.networkRoads(),plan.roads(),anchor.getX(),anchor.getZ())==MortalCityRoadStyle.Surface.SIDEWALK,"Pole off sidewalk");
             var r=lamp.bounds();
             var chunk=new MortalCityLayout.Rect(Math.floorDiv(r.x(),16)*16,Math.floorDiv(r.z(),16)*16,Math.floorDiv(r.x(),16)*16+16,Math.floorDiv(r.z(),16)*16+16);
-            check(MortalCityStreetlights.plan(42,plan,chunk,specs).contains(lamp),"Chunk-dependent lamp placement");
+            check(MortalCityStreetlights.plan(42,plan,chunk,specs).contains(lamp),"Chunk-dependent lamp placement: "+lamp+" chunk="+chunk+" actual="+MortalCityStreetlights.plan(42,plan,chunk,specs));
         }
         System.out.println("Road furniture cross-section, junction and anchored lamp checks passed");
     }

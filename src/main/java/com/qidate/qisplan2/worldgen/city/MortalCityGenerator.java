@@ -149,11 +149,11 @@ public final class MortalCityGenerator extends FlatLevelSource {
             if (!terrain.urban() && !bridge) continue;
             var logical=MortalCityRoadNetwork.logical(level.getSeed(),x+0.5,z+0.5);
             var surface = MortalCityRoadNetwork.surface(level.getSeed(),backbone,roads,x,z);
-            if (bridge && (surface == MortalCityRoadStyle.Surface.MEDIAN || surface == MortalCityRoadStyle.Surface.MEDIAN_EDGE))
+            if (bridge && (surface == MortalCityRoadStyle.Surface.MEDIAN || surface == MortalCityRoadStyle.Surface.MEDIAN_EDGE || surface == MortalCityRoadStyle.Surface.MEDIAN_WALK))
                 surface = MortalCityRoadStyle.Surface.ROAD;
             var base = switch (surface) {
-                case ROAD -> Blocks.CYAN_TERRACOTTA;
-                case MARKING -> Blocks.SMOOTH_QUARTZ;
+                case ROAD, HEDGE_EDGE -> Blocks.CYAN_TERRACOTTA;
+                case MARKING, MEDIAN_WALK -> Blocks.SMOOTH_QUARTZ;
                 case CENTER -> Blocks.YELLOW_CONCRETE;
                 case MEDIAN -> Blocks.GRASS_BLOCK;
                 default -> Blocks.SMOOTH_STONE;
@@ -181,8 +181,9 @@ public final class MortalCityGenerator extends FlatLevelSource {
             if(surface==MortalCityRoadStyle.Surface.HEDGE)
                 level.setBlock(new BlockPos(x,64,z),Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(BlockStateProperties.PERSISTENT,true),2);
             else if(surface==MortalCityRoadStyle.Surface.HEDGE_EDGE) {
+                // 打开的活板门位于朝向的反侧；反转朝向，薄板才会贴住邻格树叶。
                 Direction facing=Direction.NORTH;
-                for(var direction:Direction.Plane.HORIZONTAL)if(MortalCityRoadNetwork.surface(level.getSeed(),backbone,roads,x+direction.getStepX(),z+direction.getStepZ())==MortalCityRoadStyle.Surface.HEDGE){facing=direction;break;}
+                for(var direction:Direction.Plane.HORIZONTAL)if(MortalCityRoadNetwork.surface(level.getSeed(),backbone,roads,x+direction.getStepX(),z+direction.getStepZ())==MortalCityRoadStyle.Surface.HEDGE){facing=direction.getOpposite();break;}
                 level.setBlock(new BlockPos(x,64,z),Blocks.IRON_TRAPDOOR.defaultBlockState()
                         .setValue(BlockStateProperties.OPEN,true).setValue(BlockStateProperties.HORIZONTAL_FACING,facing),2);
             } else if(surface==MortalCityRoadStyle.Surface.CENTER) {
@@ -197,13 +198,10 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 level.setBlock(new BlockPos(x, 64, z), Blocks.BRICK_SLAB.defaultBlockState(), 2);
             else if (surface == MortalCityRoadStyle.Surface.MEDIAN_EDGE)
                 level.setBlock(new BlockPos(x, 64, z), Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 2);
-            else if (surface == MortalCityRoadStyle.Surface.MEDIAN) {
-                long decoration = level.getSeed() ^ ((long) x * 341873128712L) ^ ((long) z * 132897987541L);
-                int choice = Math.floorMod(decoration, 29);
-                var plant = switch (choice) { case 0 -> Blocks.POPPY; case 1 -> Blocks.DANDELION;
-                    case 2 -> Blocks.OXEYE_DAISY; case 3, 4, 5, 6 -> Blocks.SHORT_GRASS; default -> null; };
-                if (plant != null) level.setBlock(new BlockPos(x, 64, z), plant.defaultBlockState(), 2);
-            }
+            else if(surface==MortalCityRoadStyle.Surface.MEDIAN_WALK)
+                level.setBlock(new BlockPos(x,64,z),Blocks.SMOOTH_STONE_SLAB.defaultBlockState(),2);
+            else if(surface==MortalCityRoadStyle.Surface.MEDIAN)
+                MortalCityMedianGarden.renderColumn(level,backbone,x,z,(int)Math.floor(logical.x()),(int)Math.floor(logical.z()));
         }
         var chunkRect = new MortalCityLayout.Rect(x0, z0, x0 + 16, z0 + 16);
         var box = new BoundingBox(x0, level.getMinBuildHeight(), z0, x0 + 15, level.getMaxBuildHeight() - 1, z0 + 15);
