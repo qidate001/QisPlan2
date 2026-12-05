@@ -137,6 +137,13 @@ public record GhostAbilityContext(
      * 因此不能仅凭上下文创建成功就认定模块一直有效。
      * 自动规则和行为还要求模块未死机；玩家主动调用不受规则死机限制。
      */
+    /** 完全压制与无解压制暂停正在进行的能力；沿用驾驭渠道的体内压制豁免。 */
+    public boolean isActionSuppressed() {
+        boolean controlled=host.controlsIntrinsicModules()
+                && (source==Source.POSSESSION || source==Source.CONTINUATION);
+        return !host.suppression(moduleId).canUseAbility(controlled);
+    }
+
     public boolean isModuleAvailable() {
         // 死机禁用自动规则和行为，但不禁止驭鬼者主动调用；媒介仍由执行器检查。
         boolean controlled = host.controlsIntrinsicModules()

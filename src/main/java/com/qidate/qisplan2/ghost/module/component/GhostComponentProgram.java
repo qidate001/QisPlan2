@@ -87,10 +87,14 @@ public final class GhostComponentProgram<C> {
     /** 主动调用、规则调用和持续推进均检查所调用能力的媒介。 */
     public boolean execute(ResourceLocation id,C context){
         var ability=abilities.get(id);if(ability==null||!ability.medium().test(context))return false;
+        if(context instanceof GhostComponentContext component && (!component.actionAvailable()||component.actionSuppressed()))return false;
         Object owner=context instanceof GhostComponentContext component?component.actionOwner():context;
         Object scope=context instanceof GhostComponentContext component?component.actionScope():context;
         return GhostAbilityActions.start(scope,owner,ability.flow(),context,
-                ()->ability.medium().test(context)&&( !(context instanceof GhostComponentContext component)||component.actionAvailable()),success->{},false);
+                ()->(!(context instanceof GhostComponentContext component)||component.actionAvailable())
+                        && ((context instanceof GhostComponentContext component && component.actionSuppressed())||ability.medium().test(context)),
+                ()->!(context instanceof GhostComponentContext component)||(component.actionAvailable()&&!component.actionSuppressed()),
+                ()->context instanceof GhostComponentContext component && component.actionSuppressed(),success->{},false);
     }
     /** 只查询匹配订阅；同一规则被多个父接口命中时只执行一次，并保持声明顺序。 */
     public void dispatch(GhostEvent event,C context){

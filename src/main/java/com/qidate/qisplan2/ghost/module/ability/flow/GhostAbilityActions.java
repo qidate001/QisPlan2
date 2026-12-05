@@ -20,8 +20,13 @@ public final class GhostAbilityActions {
     /** 行为完成后可能改变媒介（例如已关门），提交时只复核仍需成立的条件。 */
     public static <C> boolean start(Object scope,Object owner,GhostAbilityFlow<C> flow,C context,
             BooleanSupplier valid,BooleanSupplier resultValid,Consumer<Boolean> completion,boolean requireSuccess){
+        return start(scope,owner,flow,context,valid,resultValid,()->false,completion,requireSuccess);
+    }
+    /** 压制许可只暂停已开始的行为，不释放身体或重新收取启动代价。 */
+    public static <C> boolean start(Object scope,Object owner,GhostAbilityFlow<C> flow,C context,
+            BooleanSupplier valid,BooleanSupplier resultValid,BooleanSupplier suppressed,Consumer<Boolean> completion,boolean requireSuccess){
         if (flow.behavior().occupiesBody()&&occupied(owner))return false;
-        var session = new GhostAbilityFlow.Session<>(flow,context,valid,resultValid,completion);
+        var session = new GhostAbilityFlow.Session<>(flow,context,valid,resultValid,suppressed,completion);
         session.scope(scope);
         var running = new Running(scope,owner,flow.behavior().occupiesBody(),session);
         ACTIVE.add(running);

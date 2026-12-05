@@ -85,6 +85,7 @@ public final class GhostWorldAdapters {
      */
     public static GhostWorldAccess bind(GhostModuleHost host, ResourceLocation id) {
         return new GhostWorldAccess() {
+            public boolean actionSuppressed(){return !host.suppression(id).canUseAbility(host.controlsIntrinsicModules());}
             public Object actionOwner(){return GhostAbilityHostAccess.owner(host);}
             public Object actionScope(){return GhostAbilityHostAccess.scope(host);}
             public GhostEffectTarget interactionTarget(GhostAbilityContext context){return GhostEffectTargets.interaction(context);}

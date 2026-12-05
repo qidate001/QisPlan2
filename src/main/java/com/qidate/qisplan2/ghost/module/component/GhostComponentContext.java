@@ -9,6 +9,9 @@ public interface GhostComponentContext {
     /** 延续前重新验证实例仍存在。 */
     default boolean actionAvailable(){return true;}
 
+    /** 来源仍存在但受压制时，只暂停当前行为。 */
+    default boolean actionSuppressed(){return false;}
+
     /** 获取当前组件实例的规则存储端口。 */
     GhostComponentState ruleState();
 }

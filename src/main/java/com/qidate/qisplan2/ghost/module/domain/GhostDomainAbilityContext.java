@@ -16,6 +16,7 @@ public record GhostDomainAbilityContext(UUID domain, LivingEntity target, int gr
         implements GhostComponentContext {
     /** 鬼域能力和本体能力共用来源身体的占用。 */
     @Override public Object actionOwner(){return world==null?domain:world.actionOwner();}
+    @Override public boolean actionSuppressed(){return world!=null&&world.actionSuppressed();}
     @Override public Object actionScope(){return world==null?domain:world.actionScope();}
     @Override public boolean actionAvailable(){return world==null||(world.present()&&world.domain().exists());}
 }

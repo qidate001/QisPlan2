@@ -19,8 +19,7 @@ public final class GhostAbilityExecutor {
     /**
      * 禁止外部实例化此工具类；功能统一通过静态入口调用。
      */
-    private GhostAbilityExecutor() {
-    }
+    private GhostAbilityExecutor() {}
 
     /**
      * 尝试执行能力。
@@ -28,9 +27,7 @@ public final class GhostAbilityExecutor {
      * @return true 表示能力的执行方法已被调用；
      *         false 表示能力未执行。
      */
-    public static boolean tryExecute(
-            GhostAbilityContext context
-    ) {
+    public static boolean tryExecute(GhostAbilityContext context) {
         return execute(context, false);
     }
 
@@ -145,14 +142,16 @@ public final class GhostAbilityExecutor {
         var flow=ability.flow();
         return GhostAbilityActions.start(GhostAbilityHostAccess.scope(context.host()),
                 GhostAbilityHostAccess.owner(context.host()),flow,runningContext,
-                () -> context.isModuleAvailable() && GhostAbilityHostAccess.alive(context.host())
+                () -> context.host().carriesModule(context.moduleId()) && GhostAbilityHostAccess.alive(context.host())
+                        && (context.isActionSuppressed() || (context.isModuleAvailable()
                         && GhostAbilityDefinitions.media(module,context).stream().allMatch(m->m.allows(context))
-                        && GhostPower.canSpend(context.getModuleContext(),powerCost),
+                        && GhostPower.canSpend(context.getModuleContext(),powerCost))),
                 () -> context.isModuleAvailable() && GhostAbilityHostAccess.alive(context.host()),
+                context::isActionSuppressed,
                 success -> {
-                    if(success && timing==GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS)applyStimulation(context,stimulation);
-                    if(success && context.host().hasModule(context.moduleId()))GhostPower.spend(context.getModuleContext(),powerCost);
-                },returnEffectResult);
+                    if (success && timing == GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS) applyStimulation(context,stimulation);
+                    if (success && context.host().hasModule(context.moduleId())) GhostPower.spend(context.getModuleContext(),powerCost);
+                }, returnEffectResult);
     }
 
     /**
@@ -167,10 +166,7 @@ public final class GhostAbilityExecutor {
      * 本方法只负责复苏刺激结算，不负责执行能力效果，
      * 也不负责改变模块的沉睡状态或死机状态。
      */
-    private static boolean applyStimulation(
-            GhostAbilityContext context,
-            GhostAbilityStimulation stimulation
-    ) {
+    private static boolean applyStimulation(GhostAbilityContext context, GhostAbilityStimulation stimulation) {
         // 模块不可用时，不允许结算复苏刺激。
         if (!context.isModuleAvailable()) {
             return false;
@@ -191,8 +187,7 @@ public final class GhostAbilityExecutor {
         // 检查模块自身的复苏策略。
         GhostRevivalPolicy policy = module.getRevivalPolicy();
 
-        if (policy == null
-                || !policy.allowsStimulation(context, stimulation)) {
+        if (policy == null || !policy.allowsStimulation(context, stimulation)) {
             return false;
         }
 
@@ -215,10 +210,7 @@ public final class GhostAbilityExecutor {
      *
      * 只有模块仍然存在时才提交刺激。
      */
-    private static Runnable createManualCheckpoint(
-            GhostAbilityContext context,
-            GhostAbilityStimulation stimulation
-    ) {
+    private static Runnable createManualCheckpoint(GhostAbilityContext context, GhostAbilityStimulation stimulation) {
         boolean[] settled = {false};
 
         return () -> {
@@ -242,9 +234,7 @@ public final class GhostAbilityExecutor {
      * 延迟任务执行时会再次经过 tryExecute()，
      * 因此不会绕过原有的模块、媒介和能力检查。
      */
-    public static Runnable prepareDeferred(
-            GhostAbilityContext context
-    ) {
+    public static Runnable prepareDeferred(GhostAbilityContext context) {
         if (context == null || !context.isModuleAvailable()) {
             return null;
         }

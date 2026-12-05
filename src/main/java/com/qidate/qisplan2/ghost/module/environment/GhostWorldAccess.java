@@ -34,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public interface GhostWorldAccess {
     /** 统一行为调度的身份由宿主提供，模块不得解析它。 */
+    /** 适配层提供最终压制许可，模块不识别来源的物理类型。 */
+    default boolean actionSuppressed(){return false;}
     default Object actionOwner(){return this;}
     default Object actionScope(){return this;}
     /** 解析输入指向的抽象存在。 */

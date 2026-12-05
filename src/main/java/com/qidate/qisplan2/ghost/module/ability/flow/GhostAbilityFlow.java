@@ -17,13 +17,16 @@ public record GhostAbilityFlow<C>(GhostAbilityBehavior<C> behavior,
     public static final class Progress {
         private long ticks;
         private boolean interrupted;
+        private boolean suppressed;
         private boolean interruptionPresented;
         /** 已实际推进的行为 tick 数，干扰时不会增加。 */
         public long ticks(){return ticks;}
         /** 外部干扰是否阻止本次行为继续推进。 */
-        public boolean interrupted(){return interrupted;}
+        public boolean interrupted(){return interrupted || suppressed;}
         /** 设置或解除干扰；不会丢弃行为和身体占用。 */
-        public void interrupt(boolean value){interrupted=value;if(!value)interruptionPresented=false;}
+        public void interrupt(boolean value){interrupted=value;if(!interrupted())interruptionPresented=false;}
+        /** 压制与其他干扰独立记录，解除其中一个不能清除另一个。 */
+        private void suppress(boolean value){suppressed=value;if(!interrupted())interruptionPresented=false;}
     }
     /** 作用于调用自身而非世界对象的管理能力使用此目标。 */
     public static final GhostEffectTarget LOCAL = new GhostEffectTarget(){
@@ -36,6 +39,7 @@ public record GhostAbilityFlow<C>(GhostAbilityBehavior<C> behavior,
         private final C context;
         private final BooleanSupplier valid;
         private final BooleanSupplier resultValid;
+        private final BooleanSupplier suppressed;
         private final Consumer<Boolean> completion;
         private final Progress progress=new Progress();
         private boolean closed, succeeded;
@@ -45,7 +49,12 @@ public record GhostAbilityFlow<C>(GhostAbilityBehavior<C> behavior,
         }
         /** 行为可以合法改变媒介（例如关门）；结果阶段仅复核来源生命周期。 */
         public Session(GhostAbilityFlow<C> flow,C context,BooleanSupplier valid,BooleanSupplier resultValid,Consumer<Boolean> completion){
-            this.flow=flow;this.context=context;this.valid=valid;this.resultValid=resultValid;this.completion=completion;
+            this(flow,context,valid,resultValid,()->false,completion);
+        }
+        /** 压制暂停会话；生命周期失效仍由 valid 独立取消。 */
+        public Session(GhostAbilityFlow<C> flow,C context,BooleanSupplier valid,BooleanSupplier resultValid,
+                BooleanSupplier suppressed,Consumer<Boolean> completion){
+            this.flow=flow;this.context=context;this.valid=valid;this.resultValid=resultValid;this.suppressed=suppressed;this.completion=completion;
         }
         /** 绑定调度范围；无世界的纯逻辑测试可不绑定。 */
         public void scope(Object scope){this.scope=scope;}
@@ -60,6 +69,7 @@ public record GhostAbilityFlow<C>(GhostAbilityBehavior<C> behavior,
             if(closed)return;
             try {
                 if(!valid.getAsBoolean()){close(false);return;}
+                progress.suppress(suppressed.getAsBoolean());
                 flow.behavior.maintain(context,progress);
                 if(progress.interrupted()){if(!progress.interruptionPresented){progress.interruptionPresented=true;flow.behavior.interrupted(context,progress);}return;}
                 var step=Objects.requireNonNull(flow.behavior.advance(context,progress));

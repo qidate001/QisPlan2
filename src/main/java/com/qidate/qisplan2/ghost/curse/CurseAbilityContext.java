@@ -15,7 +15,9 @@ public record CurseAbilityContext(UUID instance, UUID target, double strength, G
     /** 诅咒自身是独立的能力执行来源，不借用受诅咒者身体。 */
     @Override public Object actionOwner(){return instance;}
     @Override public Object actionScope(){var server=ServerLifecycleHooks.getCurrentServer();return server==null?instance:server;}
-    @Override public boolean actionAvailable(){var server=ServerLifecycleHooks.getCurrentServer();if(server==null)return true;var curse=CurseManager.get(instance);return curse!=null&&curse.status(server)==Curse.Status.RUNNING;}
+    @Override public boolean actionAvailable(){var server=ServerLifecycleHooks.getCurrentServer();if(server==null)return true;var curse=CurseManager.get(instance);return curse!=null;}
+    /** 沉寂不会销毁已开始的行为，诅咒恢复运行后继续。 */
+    @Override public boolean actionSuppressed(){var server=ServerLifecycleHooks.getCurrentServer();var curse=CurseManager.get(instance);return server!=null&&curse!=null&&curse.status(server)==Curse.Status.DORMANT;}
     /** 通过实例 ID 获取状态端口；定义不会持有全局共享的可变阶段。 */
     @Override public GhostComponentState ruleState() {
         var curse=CurseManager.get(instance);

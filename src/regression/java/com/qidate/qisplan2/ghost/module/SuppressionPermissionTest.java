@@ -98,9 +98,43 @@ public final class SuppressionPermissionTest {
         check(GhostAbilityExecutor.tryExecuteWithResult(context(host, GhostAbilityContext.Source.POSSESSION)), "解除压制后仍保留死机但允许手动调用");
         check(!context(host, GhostAbilityContext.Source.RULE).isModuleAvailable(), "解除压制不得清除原死机状态");
     }
+    /** 已开始的能力在完全／无解压制中保留进度，解除后续行；独立干扰不能被误清除。 */
+    private static void runningActions() {
+        var id=ResourceLocation.parse("qisplan2_test:suppressed_action");
+        int[] advances={0},results={0},pauses={0};
+        GhostModuleRegistry.register(new GhostModule(){
+            public ResourceLocation getId(){return id;}
+            public List<GhostAbility> getIntrinsicAbilities(){return List.of(new DefinedGhostAbility(ABILITY,
+                    ResourceLocation.parse("minecraft:textures/item/stick.png"),c->true,
+                    new GhostAbilityFlow<>(new GhostAbilityBehavior<GhostAbilityContext>(){
+                        public boolean occupiesBody(){return true;}
+                        public Step advance(GhostAbilityContext c,GhostAbilityFlow.Progress p){advances[0]++;return p.ticks()>=1?Step.READY:Step.RUNNING;}
+                        public void interrupted(GhostAbilityContext c,GhostAbilityFlow.Progress p){pauses[0]++;}
+                    },c->List.of(GhostAbilityFlow.LOCAL),(c,t,i)->{results[0]++;return true;})));}
+        });
+        var host=new Host(id);host.controlled=true;
+        for(var offer:List.of(new GhostSuppression(GhostSuppression.Kind.NORMAL,150),GhostSuppression.absolute())){
+            check(GhostAbilityExecutor.tryExecuteWithResult(context(host,GhostAbilityContext.Source.POSSESSION)),"接受持续能力");
+            var progress=GhostAbilityActions.current(host).getFirst();int before=advances[0],beforeResult=results[0];
+            host.suppression=new GhostSuppressionState(offer.level(100),GhostSuppression.Level.NONE);
+            GhostAbilityActions.tick(host);GhostAbilityActions.tick(host);
+            check(GhostAbilityActions.occupied(host)&&progress.interrupted()&&progress.ticks()==1,"压制保留身体和行为进度");
+            check(advances[0]==before&&results[0]==beforeResult,"压制不能推进或提交结果");
+            progress.interrupt(true);host.suppression=GhostSuppressionState.NONE;GhostAbilityActions.tick(host);
+            check(progress.interrupted()&&GhostAbilityActions.occupied(host),"解除压制不解除独立干扰");
+            progress.interrupt(false);GhostAbilityActions.tick(host);
+            check(results[0]==beforeResult+1&&!GhostAbilityActions.occupied(host),"解除全部干扰后只完成一次");
+        }
+        check(pauses[0]==2,"每次进入干扰只播放一次表现");
+        GhostAbilityExecutor.tryExecuteWithResult(context(host,GhostAbilityContext.Source.POSSESSION));
+        host.suppression=new GhostSuppressionState(GhostSuppression.Level.NONE,GhostSuppression.Level.COMPLETE);
+        GhostAbilityActions.tick(host);
+        check(!GhostAbilityActions.occupied(host),"保留驾驭主动能力的体内压制豁免");
+        GhostAbilityActions.clear(host);
+    }
     /** 仅运行通用压制阈值和调用权限边界，不依赖具体厉鬼实现。 */
     public static void run() {
-        thresholds(); permissions();
+        thresholds(); permissions(); runningActions();
         System.out.println("Suppression thresholds and permission checks passed");
     }
 }

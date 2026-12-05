@@ -84,8 +84,9 @@ public final class GhostInscriptionSystem {
                     && inscriber.level().hasChunkAt(task.pos())
                     && GhostBlockHosts.blockEntity(inscriber.level(),task.pos())==surface
                     && moduleContext.exists()
-                    && host.suppression(moduleId).canUseAbility(host.controlsIntrinsicModules())
-                    && (host.controlsIntrinsicModules() || GhostModuleCombatState.available(moduleContext.getData())),success->{},false);
+                    && (moduleContext.world().actionSuppressed() || host.controlsIntrinsicModules() || GhostModuleCombatState.available(moduleContext.getData())),
+                ()->moduleContext.exists()&&!moduleContext.world().actionSuppressed(),
+                ()->moduleContext.world().actionSuppressed(),success->{},false);
     }
 
     /**
