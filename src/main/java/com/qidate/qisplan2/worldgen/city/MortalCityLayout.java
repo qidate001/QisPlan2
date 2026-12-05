@@ -107,14 +107,7 @@ public final class MortalCityLayout {
             pack(seed, empty, templates, ordinary, refill, roads, blocks, accepted);
         // 间距裁决后的补填也可能产生新支路，必须再次把边缘接头延伸到真实街边。
         if (!own.networkRoads().isEmpty()) {
-            int x=rx*REGION_SIZE,z=rz*REGION_SIZE;
-            int collectorHalf=29;
-            int cx=x+REGION_SIZE/2+((rx&1)==0?16:-16),cz=z+REGION_SIZE/2+((rz&1)==0?-16:16);
-            for (Rect district : List.of(
-                    new Rect(x+ARTERIAL_HALF,z+ARTERIAL_HALF,cx-collectorHalf,cz-collectorHalf),
-                    new Rect(cx+collectorHalf,z+ARTERIAL_HALF,x+REGION_SIZE-ARTERIAL_HALF,cz-collectorHalf),
-                    new Rect(x+ARTERIAL_HALF,cz+collectorHalf,cx-collectorHalf,z+REGION_SIZE-ARTERIAL_HALF),
-                    new Rect(cx+collectorHalf,cz+collectorHalf,x+REGION_SIZE-ARTERIAL_HALF,z+REGION_SIZE-ARTERIAL_HALF))) {
+            for (Rect district : MortalCityStreetPattern.plan(seed,rx,rz).districts()) {
                 var shape=MortalCityDistrictPlanner.district(seed,district);
                 for(int i=0;i<roads.size();i++)roads.set(i,MortalCityDistrictPlanner.connect(roads.get(i),shape));
             }
@@ -156,6 +149,10 @@ public final class MortalCityLayout {
                 new Rect(cx+collectorHalf,minZ,maxX,cz-collectorHalf),
                 new Rect(minX,cz+collectorHalf,cx-collectorHalf,maxZ),
                 new Rect(cx+collectorHalf,cz+collectorHalf,maxX,maxZ));
+        if(network) {
+            var pattern=MortalCityStreetPattern.plan(seed,rx,rz);
+            roads=new ArrayList<>(pattern.roads());districts=pattern.districts();
+        }
         List<Road> networkRoads=network?List.copyOf(roads):List.of();
         List<MortalCityDistrictPlanner.District> shaped=new ArrayList<>();
         if(network) {
@@ -173,9 +170,19 @@ public final class MortalCityLayout {
         int landmark = landmark(seed,rx,rz,templates,enabled,landmarkDistrict);
         for (Rect district : districts) {
             int roadStart=roads.size();
+            // 不同街区先挑选不同的适配模板组合，再按该组合尺寸划地，打破同尺寸最优解的重复。
+            List<Integer> palette=network?districtPalette(seed,district,templates,background,3):background;
+            MortalCityPacking districtPacking=network?new MortalCityPacking(palette.stream().map(templates::get).toList()):packing;
+            if(network) {
+                double baseline=packing.solve(district.width(),district.depth()).occupied();
+                for(int count=4;count<=background.size() && districtPacking.solve(district.width(),district.depth()).occupied()<baseline*0.95;count++) {
+                    palette=districtPalette(seed,district,templates,background,count);
+                    districtPacking=new MortalCityPacking(palette.stream().map(templates::get).toList());
+                }
+            }
             if (district.equals(landmarkDistrict) && landmark >= 0)
-                reserve(seed,district,landmark,templates,background,packing,roads,blocks,buildings);
-            else pack(seed,district,templates,background,packing,roads,blocks,buildings);
+                reserve(seed,district,landmark,templates,palette,districtPacking,roads,blocks,buildings);
+            else pack(seed,district,templates,palette,districtPacking,roads,blocks,buildings);
             if(network)for(int i=roadStart;i<roads.size();i++)roads.set(i,MortalCityDistrictPlanner.connect(roads.get(i),shaped.get(districts.indexOf(district))));
         }
         Plan result = new Plan(List.copyOf(roads),List.copyOf(blocks),List.copyOf(buildings),networkRoads);
@@ -184,6 +191,22 @@ public final class MortalCityLayout {
             if (CANDIDATES.size()>256) CANDIDATES.remove(CANDIDATES.keySet().iterator().next());
         }
         return result;
+    }
+
+    /** 按组进行稳定的加权抽样；仅从能完整放入街区的普通建筑中选择，稀有建筑仍走间距裁决。 */
+    private static List<Integer> districtPalette(long seed,Rect district,List<Footprint> templates,List<Integer> available,int count) {
+        Map<String,Double> order=new HashMap<>();
+        for(int i:available) {
+            var f=templates.get(i);
+            if(!(f.width()<=district.width()&&f.depth()<=district.depth()||f.depth()<=district.width()&&f.width()<=district.depth()))continue;
+            long hash=MortalCityTerrain.hash(seed^f.group().hashCode(),district.x(),district.z());
+            double u=((hash>>>11)+1.0)/9007199254740993.0;
+            order.putIfAbsent(f.group(),-Math.log(u)/Math.max(0.001,f.weight()*f.chance()));
+        }
+        var selected=order.entrySet().stream().sorted(Map.Entry.<String,Double>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+                .limit(count).map(Map.Entry::getKey).collect(Collectors.toSet());
+        var result=available.stream().filter(i->selected.contains(templates.get(i).group())).toList();
+        return result.isEmpty()?available:result;
     }
 
     /** 先按建筑组权重决定是否设置地标；普通建筑被选中就不预留大地块。完整与降级方案不重复计权。 */

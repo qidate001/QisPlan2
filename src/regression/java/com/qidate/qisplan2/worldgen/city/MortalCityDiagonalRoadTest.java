@@ -1,11 +1,13 @@
 package com.qidate.qisplan2.worldgen.city;
 
 import java.util.List;
+import java.util.HashSet;
 
 /** 对现有实际尺寸验证干道走廊、正交内部道路、建筑覆盖率和餐厅重复上限。 */
 public final class MortalCityDiagonalRoadTest {
     private MortalCityDiagonalRoadTest() {}
     public static void run() {
+        streetPatterns();
         int horizontal=0,vertical=0,straight=0,food=0,total=0;double used=0,area=0;
         for(int rx=-8;rx<=8;rx++)for(int rz=-8;rz<=8;rz++) {
             var a=MortalCityRoadNetwork.world(42,rx*768,rz*768);
@@ -40,6 +42,28 @@ public final class MortalCityDiagonalRoadTest {
         check(food<total/10,"Restaurant dominates city");
         System.out.println("Corridor city: buildings="+total+", restaurants="+food+", footprint/lot="+used/area+", horizontal="+horizontal+", vertical="+vertical);
     }
+    /** 街区拓扑必须真正不同，且所有道路与地块恰好分割同一片路权内用地。 */
+    private static void streetPatterns() {
+        var counts=new HashSet<Integer>();var signatures=new HashSet<String>();int transposed=0;
+        for(int rx=-3;rx<=3;rx++)for(int rz=-3;rz<=3;rz++) {
+            var p=MortalCityStreetPattern.plan(42,rx,rz);
+            check(p.equals(MortalCityStreetPattern.plan(42,rx,rz)),"Street pattern not deterministic");
+            counts.add(p.districts().size());if(!p.roads().getFirst().vertical())transposed++;
+            long area=0;
+            for(var r:p.roads())area+=(long)r.bounds().width()*r.bounds().depth();
+            for(var r:p.districts()) {
+                check(r.width()>=180&&r.depth()>=180,"Unusable sliver district");
+                area+=(long)r.width()*r.depth();
+                for(var road:p.roads())check(!r.intersects(road.bounds()),"District crosses collector");
+            }
+            for(int i=0;i<p.districts().size();i++)for(int j=i+1;j<p.districts().size();j++)check(!p.districts().get(i).intersects(p.districts().get(j)),"Overlapping districts");
+            check(area==692L*692,"Unaccounted street-pattern area");
+            var signature=new StringBuilder();for(var r:p.roads())signature.append(r.vertical()).append(':').append(r.center()-(r.vertical()?rx:rz)*768).append(';');
+            signatures.add(signature.toString());
+        }
+        check(counts.size()==3&&signatures.size()>12&&transposed>0&&transposed<49,"Repeating collector topology");
+    }
+
     private static MortalCityLayout.Footprint f(int w,int d,int front,double weight,int distance,String group,MortalCityRoadNetwork.Metric m) {
         return new MortalCityLayout.Footprint(w,d,front,weight,1,distance,group,0,m,-1);
     }
