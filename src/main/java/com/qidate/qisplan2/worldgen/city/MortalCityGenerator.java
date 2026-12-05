@@ -53,7 +53,9 @@ public final class MortalCityGenerator extends FlatLevelSource {
     /** 仅兼容旧存档保存的建筑列表；新维度通过独立资源声明发现建筑。 */
     private final List<Building> legacyBuildings;
     private List<Prepared> activeTemplates;
-    private record Generation(double weight, double chance, int minDistance, String group, int variant) {}
+    private record Generation(double weight, double chance, int minDistance, String group, int variant,int minimum) {
+        private Generation {if(minimum<0||minimum>8)throw new IllegalArgumentException("min_per_city must be between 0 and 8: "+group);}
+    }
     private record Piece(Prepared template, MortalCityLayout.Rect bounds) {}
     private record Prepared(int groundY, int width, int depth, int front, List<MortalCityEntrances.Entrance> entrances,
                             Map<Long,StructureTemplate> slices, Generation generation, List<Piece> pieces, MortalCityRoadAlignment.Alignment alignment) {}
@@ -429,7 +431,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         }
         var g = main.generation();
         return new Prepared(main.groundY(), geometry.width(), geometry.depth(), main.front(), List.copyOf(entrances), Map.of(),
-                new Generation(g.weight(), g.chance(), g.minDistance(), g.group(), 1), pieces, main.alignment());
+                new Generation(g.weight(), g.chance(), g.minDistance(), g.group(), 1,g.minimum()), pieces, main.alignment());
     }
 
     /** 模板元数据与种子固定时，同一街区在任意生成顺序下都有相同规划。 */
@@ -449,18 +451,28 @@ public final class MortalCityGenerator extends FlatLevelSource {
         }
         if(!MortalCityAtlas.intersects(seed,new MortalCityLayout.Rect(x*768-234,z*768-234,x*768+1002,z*768+1002)))
             return new MortalCityLayout.Plan(List.of(),List.of(),List.of(),List.of());
+        var civicSpecs=new ArrayList<MortalCityCivicSites.Spec>();
+        for(int i=0;i<prepared.size();i++){
+            var p=prepared.get(i);if(p.generation().minimum()>0)civicSpecs.add(new MortalCityCivicSites.Spec(i,p.width(),p.depth(),p.generation().minimum(),p.generation().group()));
+        }
+        var civic=MortalCityCivicSites.near(seed,x,z,civicSpecs);
         var original=MortalCityLayout.plan(seed,x,z,footprints);
         List<MortalCityLayout.Placement> buildings=new ArrayList<>();
         List<MortalCityLayout.Rect> lots=new ArrayList<>();
         for(var candidate:original.buildings()) {
             var data=prepared.get(candidate.template());
             var mapped=candidate;
+            if(civic.stream().anyMatch(site->site.reserve().intersects(mapped.bounds())))continue;
             if(!MortalCityAtlas.buildable(seed,mapped.bounds()) || !MortalCityTerrain.buildable(seed,mapped.bounds()))continue;
             var lot=original.blocks().stream().filter(r->r.contains(candidate.bounds().x(),candidate.bounds().z())
                     &&r.contains(candidate.bounds().maxX()-1,candidate.bounds().maxZ()-1)).findFirst().orElseThrow();
             buildings.add(mapped);lots.add(lot);
         }
-        cached=new MortalCityLayout.Plan(original.roads(),List.copyOf(lots),List.copyOf(buildings),original.networkRoads());
+        var roads=new ArrayList<>(MortalCityCivicSites.clip(original.roads(),civic));
+        for(var site:civic)if(site.regionX()==x&&site.regionZ()==z){
+            buildings.add(site.building());lots.add(site.building().bounds());roads.addAll(site.roads());
+        }
+        cached=new MortalCityLayout.Plan(List.copyOf(roads),List.copyOf(lots),List.copyOf(buildings),original.networkRoads());
         plans.put(key, cached);
         if (plans.size() > 128) plans.remove(plans.keySet().iterator().next());
         return cached;
@@ -518,14 +530,14 @@ public final class MortalCityGenerator extends FlatLevelSource {
             if(config.isPresent()) try(var reader=config.get().openAsReader()) { json = GsonHelper.parse(reader); }
             catch(IOException error) { throw new IllegalStateException("Cannot read city building settings: " + configId, error); }
         }
-        Generation generation = new Generation(10, 1, 0, building.template().toString(), 0);
+        Generation generation = new Generation(10, 1, 0, building.template().toString(), 0,0);
         if (json != null) {
             groundY=GsonHelper.getAsInt(json,"ground_y",groundY);
             entrances = MortalCityEntrances.read(json);
             front = entrances.stream().filter(e -> e.role() == MortalCityEntrances.Role.MAIN).findFirst().orElseThrow().side();
             var settings = GsonHelper.getAsJsonObject(json, "generation", new JsonObject());
             generation = new Generation(GsonHelper.getAsDouble(settings, "weight", 10), GsonHelper.getAsDouble(settings, "chance", 1),
-                    GsonHelper.getAsInt(settings, "min_distance", 0), GsonHelper.getAsString(settings, "group", building.template().toString()), 0);
+                    GsonHelper.getAsInt(settings, "min_distance", 0), GsonHelper.getAsString(settings, "group", building.template().toString()), 0,GsonHelper.getAsInt(settings,"min_per_city",0));
         }
         var size=data.getList("size",3);
         if(64-groundY<level.getMinBuildHeight() || size.size()!=3 || size.getInt(0)<=0 || size.getInt(2)<=0 || size.getInt(1)<=0

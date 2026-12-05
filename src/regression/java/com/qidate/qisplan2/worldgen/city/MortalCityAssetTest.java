@@ -59,7 +59,8 @@ public final class MortalCityAssetTest {
         for (int x = -8; x <= 8; x++) for (var b : MortalCityLayout.plan(893,x,0,weights).buildings()) {
             check(b.template() != 2, "Zero weight generated"); if (b.template() == 0) common++; else rare++;
         }
-        check(common > rare * 5 && rare > 0, "Weights do not affect selection");
+        // 重复抑制后不再要求最终频率仍接近原始 20:1；高权重仍应明显占优，低权重也必须出现。
+        check(common > rare * 2 && rare > 0, "Weights lost under diversity policy: "+common+"/"+rare);
         var lot = new MortalCityLayout.Rect(0,0,100,100);
         var building = new MortalCityLayout.Placement(0,0,new MortalCityLayout.Rect(20,20,80,80),10);
         var plan = new MortalCityLayout.Plan(List.of(),List.of(lot),List.of(building));

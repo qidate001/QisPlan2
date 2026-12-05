@@ -32,8 +32,9 @@
     }
   ],
   "generation": {
-    "weight": 10,
+    "weight": 0,
     "chance": 1.0,
-    "min_distance": 0
+    "min_distance": 0,
+    "min_per_city": 1
   }
 }

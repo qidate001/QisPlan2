@@ -308,25 +308,35 @@ public final class MortalCityLayout {
         var matching=choices.stream().filter(v->templates.get(v[0]).preferredParity()>=0
                 &&v[1]%2==templates.get(v[0]).preferredParity()).map(v->templates.get(v[0]).group()).collect(Collectors.toSet());
         choices.removeIf(v->matching.contains(templates.get(v[0]).group())&&v[1]%2!=templates.get(v[0]).preferredParity());
-        // 概率不允许以很低的实际利用率换取小建筑：只在面积接近的候选之间比较权重。
-        double threshold=best*0.92;
+        // 概率不允许以很低的实际利用率换取小建筑：在占地接近的候选中按权重和邻近重复程度选择，避免最大面积模板垄断。
+        double threshold=best*0.78;
         choices.removeIf(v->(double)v[2]*v[3]<threshold);
         if (choices.isEmpty()) { blocks.add(area); return; }
         Random random=new Random(seed ^ ((long)area.x()*341873128712L) ^ ((long)area.z()*132897987541L));
-        int[] chosen=choose(choices,templates,area,random);
+        int[] chosen=choose(choices,templates,area,random,buildings);
         blocks.add(area); buildings.add(position(chosen,templates,area,random.nextLong()));
     }
 
     /** 权重是合适候选中的相对权重，占地率仍参与评分，避免小建筑长期占据大地块。 */
-    private static int[] choose(List<int[]> choices, List<Footprint> templates, Rect lot, Random random) {
+    private static int[] choose(List<int[]> choices, List<Footprint> templates, Rect lot, Random random,List<Placement> placed) {
         double total = 0;
-        for (int[] v : choices) total += score(v, templates, lot);
+        for (int[] v : choices) total += score(v, templates, lot,placed);
         double roll = random.nextDouble() * total;
-        for (int[] v : choices) { roll -= score(v, templates, lot); if (roll <= 0) return v; }
+        for (int[] v : choices) { roll -= score(v, templates, lot,placed); if (roll <= 0) return v; }
         return choices.getLast();
     }
-    private static double score(int[] v, List<Footprint> templates, Rect lot) {
-        return templates.get(v[0]).weight() * Math.pow((double) v[2] * v[3] / ((double) lot.width() * lot.depth()), 8);
+    /** 根据同组数量和空间距离抑制扎堆，同时保留模板权重和土地利用率的作用。 */
+    private static double score(int[] v, List<Footprint> templates, Rect lot,List<Placement> placed) {
+        String group=templates.get(v[0]).group();int count=0;double nearby=0;
+        double x=(lot.x()+lot.maxX())/2.0,z=(lot.z()+lot.maxZ())/2.0;
+        for(var building:placed)if(templates.get(building.template()).group().equals(group)){
+            count++;double distance=Math.hypot(x-(building.bounds().x()+building.bounds().maxX())/2.0,z-(building.bounds().z()+building.bounds().maxZ())/2.0);
+            nearby+=Math.max(0,1-distance/360);
+        }
+        // 保留模板权重，但同一规划区域已经大量出现、尤其紧邻的模板应让位给其他适配候选。
+        return templates.get(v[0]).weight()*Math.pow((double)v[2]*v[3]/((double)lot.width()*lot.depth()),3)
+                /Math.pow(1+count,1.4)/(1+nearby*4);
+
     }
     /** 选中的整个组合占地贴齐主入口侧，子模板再在组合内部变换。 */
     private static Placement position(int[] chosen, List<Footprint> templates, Rect block, long seed) {
