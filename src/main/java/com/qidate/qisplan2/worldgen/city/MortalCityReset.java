@@ -26,10 +26,10 @@ public final class MortalCityReset {
 
     /** 操作需要管理员权限；第一层明确说明破坏范围和停服行为。 */
     public static void register(LiteralArgumentBuilder<CommandSourceStack> root){
-        root.then(Commands.literal("city").requires(s->s.hasPermission(4))
-                .then(Commands.literal("reset").executes(c->{
+        root.then(Commands.literal("city")
+                .then(Commands.literal("reset").requires(s->s.hasPermission(4)).executes(c->{
                     c.getSource().sendSuccess(()->Component.translatable("command.qisplan2.city.reset.warning"),false);return 1;
-                }).then(Commands.literal("confirm").executes(c->request(c.getSource())))));
+                }).then(Commands.literal("confirm").requires(s->s.hasPermission(4)).executes(c->request(c.getSource())))));
     }
 
     /** 先验证路径与写入重置标记，再正常停服；不在运行中的维度上删除文件。 */

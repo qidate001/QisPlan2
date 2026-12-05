@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "separators": {
+    "zh_cn": "",
+    "en_us": ""
+  },
+  "prefixes": [
+    {
+      "id": "qing",
+      "names": {
+        "zh_cn": "清",
+        "en_us": "Clear"
+      }
+    },
+    {
+      "id": "yun",
+      "names": {
+        "zh_cn": "云",
+        "en_us": "Cloud"
+      }
+    },
+    {
+      "id": "lin",
+      "names": {
+        "zh_cn": "林",
+        "en_us": "Wood"
+      }
+    },
+    {
+      "id": "xing",
+      "names": {
+        "zh_cn": "星",
+        "en_us": "Star"
+      }
+    },
+    {
+      "id": "hai",
+      "names": {
+        "zh_cn": "海",
+        "en_us": "Sea"
+      }
+    },
+    {
+      "id": "bai",
+      "names": {
+        "zh_cn": "白",
+        "en_us": "White"
+      }
+    },
+    {
+      "id": "jin",
+      "names": {
+        "zh_cn": "锦",
+        "en_us": "Bright"
+      }
+    },
+    {
+      "id": "an",
+      "names": {
+        "zh_cn": "安",
+        "en_us": "Peace"
+      }
+    },
+    {
+      "id": "yue",
+      "names": {
+        "zh_cn": "月",
+        "en_us": "Moon"
+      }
+    },
+    {
+      "id": "song",
+      "names": {
+        "zh_cn": "松",
+        "en_us": "Pine"
+      }
+    },
+    {
+      "id": "lan",
+      "names": {
+        "zh_cn": "岚",
+        "en_us": "Mist"
+      }
+    },
+    {
+      "id": "chen",
+      "names": {
+        "zh_cn": "晨",
+        "en_us": "Dawn"
+      }
+    },
+    {
+      "id": "qing2",
+      "names": {
+        "zh_cn": "青",
+        "en_us": "Green"
+      }
+    },
+    {
+      "id": "ning",
+      "names": {
+        "zh_cn": "宁",
+        "en_us": "Still"
+      }
+    },
+    {
+      "id": "yu",
+      "names": {
+        "zh_cn": "玉",
+        "en_us": "Jade"
+      }
+    },
+    {
+      "id": "shuang",
+      "names": {
+        "zh_cn": "霜",
+        "en_us": "Frost"
+      }
+    }
+  ],
+  "suffixes": [
+    {
+      "id": "zhou",
+      "names": {
+        "zh_cn": "州",
+        "en_us": "haven"
+      }
+    },
+    {
+      "id": "chuan",
+      "names": {
+        "zh_cn": "川",
+        "en_us": "brook"
+      }
+    },
+    {
+      "id": "gang",
+      "names": {
+        "zh_cn": "港",
+        "en_us": "port"
+      }
+    },
+    {
+      "id": "ling",
+      "names": {
+        "zh_cn": "岭",
+        "en_us": "ridge"
+      }
+    },
+    {
+      "id": "yuan",
+      "names": {
+        "zh_cn": "原",
+        "en_us": "field"
+      }
+    },
+    {
+      "id": "wan",
+      "names": {
+        "zh_cn": "湾",
+        "en_us": "bay"
+      }
+    },
+    {
+      "id": "cheng",
+      "names": {
+        "zh_cn": "城",
+        "en_us": "ford"
+      }
+    },
+    {
+      "id": "jiang",
+      "names": {
+        "zh_cn": "江",
+        "en_us": "water"
+      }
+    }
+  ]
+}

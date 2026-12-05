@@ -161,6 +161,7 @@
 | [**Pixel轩**](https://space.bilibili.com/275630606/) | 🏯 | 鬼灶台木屋 [建筑原型](https://www.bilibili.com/video/BV1F8Nu6GECy/) |
 | [**天涯共磁石**](https://space.bilibili.com/525276096) | 🏯 | 鬼庄园 [建筑原型](https://www.bilibili.com/video/BV1F8Nu6GECy/) |
 | [**mysticat**](https://www.youtube.com/@mysticat) | 🏯 | 鬼坟场 [墙壁建筑原型](https://www.youtube.com/watch?v=3ILX78Bc00E) |
+| [**GNwork团队**](https://space.bilibili.com/403097853) | 🏯 | 凡人都市 [建筑原型](https://www.bilibili.com/video/BV1bPVizYEFs) |
 | [**执掌83个圈子之人**](https://space.bilibili.com/3690999347939733) | 💡 | 模组实现方案的众多建议与陪伴 |
 | [**小迪之**](https://space.bilibili.com/3546981603478187) | 💡 | 参与开发探讨，提出众多建议与陪伴 |
 | [**牢大 / 红尘仙**](https://www.qidate001.com/) | 💡 | 参与开发探讨，提出众多建议与陪伴 |

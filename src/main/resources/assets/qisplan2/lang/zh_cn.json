@@ -300,9 +300,17 @@
   "command.qisplan2.city.reset.warning": "§c此操作将永久清空人间都市维度目录（区块、实体、POI、维度数据），并关闭当前存档/服务器。输入 /qisplan2 city reset confirm 确认；下次启动时删除并重新生成。不会删除玩家存档或其他维度。",
   "command.qisplan2.city.reset.scheduled": "§e人间都市重置已预约，服务器正在正常关闭。下次进入存档时重建该维度。",
   "command.qisplan2.city.reset.failed": "§c无法预约人间都市重置：%s",
+  "command.qisplan2.city.wrong_dimension": "§c请在人间都市维度查询城市。",
+  "command.qisplan2.city.wilderness": "§7当前位置属于城外。可用 /qisplan2 city nearest 查询最近城市。",
+  "command.qisplan2.city.name": "§b城市：§f%s §7/ %s",
+  "command.qisplan2.city.identity": "§7ID：§f%s§7；中心：§f%s, %s",
+  "command.qisplan2.city.extent": "§7规划直径上限：§f%s 格（%s 区块）§7；距中心：§f%s 格",
+  "command.qisplan2.city.connections": "§7连接城市（西、东、北、南）：§f%s / %s / %s / %s",
+  "command.qisplan2.city.names_error": "§c城市词库读取失败：%s",
   "message.qisplan2.mortal_city.unavailable": "人间都市尚未加载，请重新进入存档。",
 
   "screen.qisplan2.ghost_book": "§4鬼书",
+
   "screen.qisplan2.possession.title": "驭鬼面板",
   "screen.qisplan2.possession.status": "状态",
   "screen.qisplan2.possession.supernatural": "灵异配平",

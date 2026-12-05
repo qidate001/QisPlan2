@@ -20,6 +20,10 @@ public final class MortalCityTerrain {
         double coast = continent(seed, wx / 2200.0, wz / 2200.0) * 1400
                 + noise(seed + 1, x / 700.0, z / 700.0) * 180
                 + noise(seed + 2, x / 190.0, z / 190.0) * 35 + 180;
+        // 城市场提供缓慢过渡的陆地基底，避免随机城市身份落在深海且一栋建筑也没有。
+        // 与原大陆取最大值，不挖断已有陆地；河流仍由下方独立河道场保留。
+        var city=MortalCityAtlas.district(seed,x,z);
+        coast=Math.max(coast,(city.inward(x,z)+105)*1.25);
         double shift = noise(seed + 7, 0, z / 950.0) * 280
                 + noise(seed + 8, 0, z / 270.0) * 40;
         double riverAxis = x - 1300 - shift;

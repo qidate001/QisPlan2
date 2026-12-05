@@ -301,6 +301,14 @@
   "command.qisplan2.city.reset.warning": "This permanently clears the Mortal City dimension directory (chunks, entities, POI and dimension data) and stops the world/server. Run /qisplan2 city reset confirm. Deletion happens before the next world load. Player files and other dimensions are preserved.",
   "command.qisplan2.city.reset.scheduled": "Mortal City reset scheduled. The server is shutting down normally. Reopen the world to regenerate the dimension.",
   "command.qisplan2.city.reset.failed": "Cannot schedule Mortal City reset: %s",
+  "command.qisplan2.city.wrong_dimension": "§cQuery cities in the Mortal City dimension.",
+  "command.qisplan2.city.wilderness": "§7Outside city limits. Use /qisplan2 city nearest.",
+  "command.qisplan2.city.name": "§bCity: §f%s §7/ %s",
+  "command.qisplan2.city.identity": "§7ID: §f%s§7; center: §f%s, %s",
+  "command.qisplan2.city.extent": "§7Maximum planned diameter: §f%s blocks (%s chunks)§7; distance to center: §f%s blocks",
+  "command.qisplan2.city.connections": "§7Connected cities (W, E, N, S): §f%s / %s / %s / %s",
+  "command.qisplan2.city.names_error": "§cCannot read city name pool: %s",
+
   "message.qisplan2.mortal_city.unavailable": "The Mortal City is unavailable. Please reopen the world.",
 
   "screen.qisplan2.ghost_book": "§4Ghost Book",

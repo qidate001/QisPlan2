@@ -48,6 +48,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import com.qidate.qisplan2.worldgen.city.MortalCityReset;
+import com.qidate.qisplan2.worldgen.city.MortalCityCommands;
 
 public final class GhostCommands {
 
@@ -58,6 +59,7 @@ public final class GhostCommands {
             LiteralArgumentBuilder<CommandSourceStack> root
     ) {
         MortalCityReset.register(root);
+        MortalCityCommands.register(root);
 
         /*
          * ========================================================
