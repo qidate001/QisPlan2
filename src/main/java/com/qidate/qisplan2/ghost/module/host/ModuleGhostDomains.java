@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host;
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
 
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainSettings;
 import com.qidate.qisplan2.ghost.domain.*;
@@ -47,6 +48,7 @@ public final class ModuleGhostDomains {
 
     /** 解析真实服务端世界；没有世界的纯数据宿主不能展开鬼域。 */
     public static ServerLevel level(GhostModuleHost host) {
+        host=GhostChildModuleHost.physical(host);
         var bearer = GhostEnvironmentAdapters.bearer(host);
         if (bearer != null && bearer.level() instanceof ServerLevel server) return server;
         return host instanceof BlockEntity block && block.getLevel() instanceof ServerLevel server ? server : null;
@@ -54,12 +56,14 @@ public final class ModuleGhostDomains {
 
     /** 根据物品栈身份区分同一个携带者手中的多个同种鬼域。 */
     public static boolean same(GhostModuleHost a, GhostModuleHost b) {
+        a=GhostChildModuleHost.physical(a);b=GhostChildModuleHost.physical(b);
         if (a instanceof GhostItemModuleHost x && b instanceof GhostItemModuleHost y) return x.stack() == y.stack() && x.carrier() == y.carrier();
         return a.equals(b);
     }
 
     /** 查询模块自己的运行时鬼域，不会借用携带者或另一物品上的同名模块。 */
     public static GhostDomain current(GhostModuleHost host, ResourceLocation id) {
+        if(host instanceof GhostChildModuleHost child)return current(child.parent(),child.rootId());
         var level = level(host);
         if (level == null) return null;
         var entries=INDEX.get(key(host));
@@ -71,12 +75,14 @@ public final class ModuleGhostDomains {
 
     /** 默认等级作为成长下限，未声明成长的特殊鬼域维持原行为。 */
     public static int minGrade(GhostModuleHost host, ResourceLocation id) {
+        if(host instanceof GhostChildModuleHost child)return minGrade(child.parent(),child.rootId());
         var module=GhostModuleRegistry.get(id);
         return module==null?1:module.domainDefinition().map(GhostDomainDefinition::minGrade).orElse(1);
     }
 
     /** 只读取模块基础强度，不能用存档 domainStrength 或局部对抗强度计算成长。 */
     public static int maxGrade(GhostModuleHost host, ResourceLocation id) {
+        if(host instanceof GhostChildModuleHost child)return maxGrade(child.parent(),child.rootId());
         var module=GhostModuleRegistry.get(id);
         if(module==null||module.domainDefinition().isEmpty())return 0;
         var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);
@@ -85,6 +91,7 @@ public final class ModuleGhostDomains {
 
     /** 有效展开必须满足承载、压制、沉睡和物理暴露条件。死机只关闭规则，不关闭已启动能力。 */
     public static boolean enabled(GhostModuleHost host, ResourceLocation id) {
+        if(host instanceof GhostChildModuleHost child)return enabled(child.parent(),child.rootId());
         var module = GhostModuleRegistry.get(id);
         if (module == null || module.domainDefinition().isEmpty() || !host.carriesModule(id) || maxGrade(host,id)<1) return false;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
@@ -146,6 +153,7 @@ public final class ModuleGhostDomains {
 
     /** 开关只修改当前模块的 customData，不依赖驭鬼专用状态。 */
     public static boolean toggle(GhostModuleHost host, ResourceLocation id) {
+        if(host instanceof GhostChildModuleHost child)return toggle(child.parent(),child.rootId());
         if (!(host instanceof GhostModuleCustomDataModifier modifier) || level(host) == null) return false;
         var module = GhostModuleRegistry.get(id);
         if (module == null || module.domainDefinition().isEmpty() || !host.hasModule(id)) return false;

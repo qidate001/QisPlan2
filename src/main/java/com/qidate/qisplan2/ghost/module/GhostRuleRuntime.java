@@ -76,7 +76,7 @@ public final class GhostRuleRuntime {
     /** 只执行订阅计划中的规则；不再请求模块全部规则或逐条检查事件类型。 */
     static void dispatchSubscribed(GhostModuleHost host,GhostModuleData.Entry entry,GhostEvent event,
             GhostInfluenceSession session,List<GhostRule> rules) {
-        if(rules.isEmpty())return;
+        if(rules.isEmpty()||!host.allowsRules())return;
         boolean observingSleep = entry.sleeping() && !entry.deadlocked() && host.carriesModule(entry.id());
         if (!observingSleep && !canRunRules(host, entry.id())) {
             return;

@@ -1,4 +1,8 @@
 package com.qidate.qisplan2.ghost.module.host;
+import java.util.List;
+import com.qidate.qisplan2.network.ghostdomain.GhostDomainNetwork;
+import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
+import com.qidate.qisplan2.ghost.module.composition.GhostAreaComposition;
 
 import com.qidate.qisplan2.ghost.module.component.GhostComponentState;
 import com.qidate.qisplan2.ghost.module.process.GhostProcess;
@@ -57,6 +61,11 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         if(!sourcePresent(level,domain))return false;
         var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
         return entry!=null && GhostModuleCombatState.available(entry) && host.suppression(module).canRunRules();
+    }
+    /** 效果变化才增量同步；压制或移除子模块后及时撤下附着表现。 */
+    private List<GhostAreaEffectRef> sentEffects;
+    @Override public List<GhostAreaEffectRef> areaEffects(){
+        return GhostAreaComposition.effects(host,module);
     }
     private int elapsed;
     private int automationTicks;
@@ -120,9 +129,13 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     /** 对有效覆盖集合发出接触、看见及周期曝光，能力仍经过模块执行器。 */
     @Override public void onTick(ServerLevel level,GhostDomain domain,Set<Entity> entities) {
         if (!sourcePresent(level,domain)) { clearSuppression(domain); return; }
+        var currentEffects=areaEffects();
+        if(!currentEffects.equals(sentEffects)){sentEffects=currentEffects;GhostDomainNetwork.sendUpdate(level,domain,false);}
         updateSuppression(level,domain,entities);
         if(!sourcePresent(level,domain))return;
         automate(level,domain,entities);
+        if(!sourcePresent(level,domain))return;
+        GhostAreaComposition.tick(host,module,level,domain,entities);
         if(!sourcePresent(level,domain))return;
         var source=GhostEnvironmentAdapters.bearer(host);
         boolean exposure=definition.exposureInterval()>0 && ++elapsed>=definition.exposureInterval();

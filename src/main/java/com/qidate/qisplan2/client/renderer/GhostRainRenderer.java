@@ -585,6 +585,9 @@ public final class GhostRainRenderer {
                  * ------------------------------------------------
                  */
 
+                // 组合范围可能是球体，雨线两端均需位于实际生效区域。
+                if(!GhostRainClient.isPositionInsideDomain(rainWorldX,rainWorldY,rainWorldZ)
+                        || !GhostRainClient.isPositionInsideDomain(rainWorldBottomX,rainWorldBottomY,rainWorldBottomZ))continue;
                 drawRainLine(
                         buffer,
                         poseStack,

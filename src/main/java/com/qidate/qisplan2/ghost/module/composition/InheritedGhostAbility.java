@@ -1,0 +1,35 @@
+package com.qidate.qisplan2.ghost.module.composition;
+
+import com.qidate.qisplan2.ghost.module.*;
+import com.qidate.qisplan2.ghost.module.ability.*;
+import com.qidate.qisplan2.ghost.module.ability.flow.*;
+import net.minecraft.resources.ResourceLocation;
+import java.util.List;
+
+/** 技能目录中的继承入口。稳定路径仅用于寻址，执行器会进入原子能力的完整流水线。 */
+public record InheritedGhostAbility(GhostChildModuleHost child,GhostAbility original) implements GhostAbility {
+    /** 路径避免不同子实例的同名技能互相覆盖，原技能语言键和图标保持不变。 */
+    public ResourceLocation getId(){return ResourceLocation.fromNamespaceAndPath("qisplan2","inherited/"+
+        String.join("/",child.path().stream().map(Object::toString).toList())+"/"+original.getId().getNamespace()+"/"+original.getId().getPath());}
+    /** 调用时从最新子实例读取模块 ID，不借用父强度与余额。 */
+    public GhostAbilityContext resolve(GhostAbilityContext c){var e=child.entry();return e==null?null:new GhostAbilityContext(child,e.id(),original.getId(),c.source(),c.event(),()->{},c.parameters());}
+    public boolean isPublicSkill(){return original.isPublicSkill();}
+    public String translationKey(){return original.translationKey();}
+    public ResourceLocation iconTexture(){return original.iconTexture();}
+    public GhostIntegerInput integerInput(){return original.integerInput();}
+    public int integerInputInitial(GhostModuleContext context){var e=child.entry();return e==null?0:original.integerInputInitial(new GhostModuleContext(child,e.id()));}
+    public GhostDomainShortcut domainShortcut(){return original.domainShortcut();}
+    public boolean canExecute(GhostAbilityContext c){var resolved=resolve(c);return resolved!=null&&resolved.isModuleAvailable()&&original.canExecute(resolved);}
+    public List<GhostMedium> media(GhostAbilityContext c){return List.of(GhostMedium.of(getId(),ignored->{var resolved=resolve(c);return resolved!=null&&original.media(resolved).stream().allMatch(m->m.allows(resolved));}));}
+    /** 三段均保留原声明；实际执行在执行器中先解析入口，防止把结算记到父实例。 */
+    public GhostAbilityBehavior<GhostAbilityContext> behavior(){return new GhostAbilityBehavior<>(){
+        public boolean occupiesBody(){return original.behavior().occupiesBody();}
+        public Step advance(GhostAbilityContext c,GhostAbilityFlow.Progress p){var r=resolve(c);return r==null?Step.CANCELLED:original.behavior().advance(r,p);}
+        public void interrupted(GhostAbilityContext c,GhostAbilityFlow.Progress p){var r=resolve(c);if(r!=null)original.behavior().interrupted(r,p);}
+        public void maintain(GhostAbilityContext c,GhostAbilityFlow.Progress p){var r=resolve(c);if(r!=null)original.behavior().maintain(r,p);}
+        public void finish(GhostAbilityContext c,boolean complete){var r=resolve(c);if(r!=null)original.behavior().finish(r,complete);}
+    };}
+    public List<GhostEffectTarget> targets(GhostAbilityContext c){var r=resolve(c);return r==null?List.of():original.targets(r);}
+    public boolean result(GhostAbilityContext c,GhostEffectTarget target,double intensity){var r=resolve(c);return r!=null&&original.result(r,target,intensity);}
+    public double resultIntensity(GhostAbilityContext c){var r=resolve(c);return r==null?0:original.resultIntensity(r);}
+}

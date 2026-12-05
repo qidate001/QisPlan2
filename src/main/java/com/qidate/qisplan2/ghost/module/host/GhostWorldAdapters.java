@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host;
 
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+
 import com.qidate.qisplan2.death.GhostAttackMode;
 
 import com.qidate.qisplan2.ghost.domain.GhostDomainInfluenceScope;
@@ -102,10 +104,10 @@ public final class GhostWorldAdapters {
             }
             /** 统一朝向操作；物品不能借用携带者的身体强制转头。 */
             public boolean faceDirection(Vec3 direction) {
-                if(host instanceof GhostItemModuleHost || !present() || direction==null
+                if(GhostChildModuleHost.physical(host) instanceof GhostItemModuleHost || !present() || direction==null
                         || !Double.isFinite(direction.x) || !Double.isFinite(direction.y) || !Double.isFinite(direction.z)
                         || direction.lengthSqr()<1.0E-12) return false;
-                if(host instanceof BlockEntity block) {
+                if(GhostChildModuleHost.physical(host) instanceof BlockEntity block) {
                     var state=block.getBlockState();
                     var facing=Direction.getNearest(direction.x,direction.y,direction.z);
                     if(state.hasProperty(BlockStateProperties.FACING))
@@ -352,7 +354,7 @@ public final class GhostWorldAdapters {
              */
             private Level level() {
                 var source = source();
-                return source != null ? source.level() : host instanceof BlockEntity b ? b.getLevel() : null;
+                return source != null ? source.level() : GhostChildModuleHost.physical(host) instanceof BlockEntity b ? b.getLevel() : null;
             }
 
             /**
@@ -388,7 +390,7 @@ public final class GhostWorldAdapters {
              */
             public Vec3 position() {
                 var source = source();
-                return source != null ? source.position() : host instanceof BlockEntity b
+                return source != null ? source.position() : GhostChildModuleHost.physical(host) instanceof BlockEntity b
                         ? Vec3.atCenterOf(b.getBlockPos()) : Vec3.ZERO;
             }
 
@@ -559,14 +561,14 @@ public final class GhostWorldAdapters {
             /**
              * 检查适配器是否提供题字能力出口。
              */
-            public boolean canInscribe() { return host instanceof GhostInscriptionCapability; }
+            public boolean canInscribe() { return GhostChildModuleHost.physical(host) instanceof GhostInscriptionCapability; }
 
             /**
              * 把题字操作交给具备题字能力的载体，传入实际交互者。
              * 不支持题字时不执行操作。
              */
             public void inscribe(LivingEntity user) {
-                if (host instanceof GhostInscriptionCapability capability) capability.requestInscription(user);
+                if (GhostChildModuleHost.physical(host) instanceof GhostInscriptionCapability capability) capability.requestInscription(user);
             }
         };
     }

@@ -10,6 +10,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
+import java.util.List;
+import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 
 public record GhostDomainAddPayload(
         UUID id,
@@ -22,8 +24,10 @@ public record GhostDomainAddPayload(
         double strength,
         int layer,
         int shapeType,
-        double radius
+        double radius,
+        List<GhostAreaEffectRef> areaEffects
 ) implements CustomPacketPayload {
+    public GhostDomainAddPayload {areaEffects=List.copyOf(areaEffects);}
 
     /**
      * 0 = 圆柱
@@ -68,6 +72,7 @@ public record GhostDomainAddPayload(
                 buf.writeInt(payload.shapeType());
 
                 buf.writeDouble(payload.radius());
+                GhostAreaEffectRef.write(buf,payload.areaEffects());
             },
 
             buf -> new GhostDomainAddPayload(
@@ -87,7 +92,8 @@ public record GhostDomainAddPayload(
 
                     buf.readInt(),
 
-                    buf.readDouble()
+                    buf.readDouble(),
+                    GhostAreaEffectRef.read(buf)
             )
     );
 
@@ -122,7 +128,8 @@ public record GhostDomainAddPayload(
                 domain.getStrength(),
                 domain.getLayer(),
                 shapeType,
-                radius
+                radius,
+                domain.getBehavior().areaEffects()
         );
     }
 

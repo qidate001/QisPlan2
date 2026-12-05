@@ -27,7 +27,7 @@ public final class GhostDomainNetwork {
     ) {
 
         var registrar =
-                event.registrar("1");
+                event.registrar("2");
 
         /*
          * ========================================================
@@ -55,6 +55,7 @@ public final class GhostDomainNetwork {
                                 payload.shapeType(),
                                 payload.radius()
                         );
+                        ClientGhostDomainManager.get(payload.id()).setAreaEffects(payload.areaEffects());
                     });
                 }
         );
@@ -102,6 +103,8 @@ public final class GhostDomainNetwork {
                                 payload.radius(),
                                 payload.immediate()
                         );
+                        var domain=ClientGhostDomainManager.get(payload.id());
+                        if(domain!=null)domain.setAreaEffects(payload.areaEffects());
                     });
                 }
         );
@@ -327,7 +330,8 @@ public final class GhostDomainNetwork {
                         domain.getStrength(),
                         domain.getLayer(),
                         domain.getBaseRadius(),
-                        immediate
+                        immediate,
+                        domain.getBehavior().areaEffects()
                 )
         );
     }

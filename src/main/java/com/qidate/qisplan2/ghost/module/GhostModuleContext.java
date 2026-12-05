@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleChildren;
 
 import com.qidate.qisplan2.ghost.module.host.GhostEnvironmentAdapters;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
@@ -207,10 +208,11 @@ public record GhostModuleContext(
     public boolean setCustomData(CompoundTag customData) {
         Objects.requireNonNull(customData, "customData");
 
-        return getCustomDataModifier().setModuleCustomData(
-                moduleId,
-                customData
-        );
+        var next=customData.copy();
+        var current=getCustomDataModifier().getModuleCustomData(moduleId);
+        String children=GhostModuleChildren.KEY;
+        if(current.contains(children))next.put(children,current.get(children).copy());else next.remove(children);
+        return getCustomDataModifier().setModuleCustomData(moduleId,next);
     }
 
     /**

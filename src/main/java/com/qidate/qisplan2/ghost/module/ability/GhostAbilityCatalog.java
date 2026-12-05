@@ -22,7 +22,7 @@ public final class GhostAbilityCatalog {
         for (var entry : host.getModules()) {
             var module = GhostModuleRegistry.get(entry.id());
             if (module == null || !host.carriesModule(entry.id())) continue;
-            for (var ability : module.getAbilities())
+            for (var ability : GhostAbilityDefinitions.abilities(host,module))
                 if (ability.isPublicSkill()) result.add(new Entry(entry.id(), ability));
         }
         return List.copyOf(result);

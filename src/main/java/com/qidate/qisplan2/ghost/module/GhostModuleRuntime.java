@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.event.GhostDomainExposureEvent;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
@@ -89,9 +91,11 @@ public final class GhostModuleRuntime {
         try {
             for (GhostModuleHost host : List.copyOf(hosts)) {
                 if (host == null) continue;
+                if(!host.allowsRules()){continueAbilities(host,event);continue;}
                 if (event instanceof ModuleTickEvent) {
                     GhostProcesses.sync(host);
                     GhostModuleCombatState.tick(host);
+                    GhostModuleComposition.tickStates(host);
                     if (host.controlsIntrinsicModules()) {
                         var lost = host.getModules().stream().filter(entry -> {
                             var definition = GhostModuleRegistry.get(entry.id());
@@ -105,6 +109,11 @@ public final class GhostModuleRuntime {
                     GhostModuleSoundManager.syncCarriedHost(host);
                 if (event instanceof ModuleTickEvent) ModuleGhostDomains.sync(host);
                 if (event instanceof ModuleTickEvent) GhostCarriedItemObserver.observe(host,session);
+                for(var root:List.copyOf(host.getModules()))
+                    for(var child:GhostModuleComposition.children(host,root.id())){
+                        if(event instanceof ModuleTickEvent)GhostModuleSoundManager.syncCarriedHost(child);
+                        continueAbilities(child,event);
+                    }
                 for (Recipient recipient : recipients(host,event)) {
                     var entry=recipient.entry();var delivery=recipient.delivery();var module=delivery.module();
                     if (!host.hasModule(entry.id())) continue;
@@ -121,6 +130,17 @@ public final class GhostModuleRuntime {
             // 即使某条规则抛出异常，也不能遗留一个
             // 已经无人持有、却尚未完成的事件会话。
             session.resolveAndApply();
+        }
+    }
+    /** 只维护子模块已经启动的能力；范围曝光由组合桥按能力自己的周期提供，避免重复结算。 */
+    private static void continueAbilities(GhostModuleHost host,GhostEvent event){
+        if(event instanceof GhostDomainExposureEvent)return;
+        for(var recipient:recipients(host,event)){
+            var entry=recipient.entry();var delivery=recipient.delivery();
+            if(!abilitiesAvailable(host,entry))continue;
+            if(delivery.abilityEvent())delivery.module().onAbilityEvent(new GhostModuleContext(host,entry.id()),event);
+            if(host.hasModule(entry.id())&&delivery.abilityTick()&&abilitiesAvailable(host,entry))
+                delivery.module().tickAbilities(new GhostModuleContext(host,entry.id()));
         }
     }
     /** 宿主数据快照只用于安装关系查询；不向未订阅模块调用任何事件方法。 */

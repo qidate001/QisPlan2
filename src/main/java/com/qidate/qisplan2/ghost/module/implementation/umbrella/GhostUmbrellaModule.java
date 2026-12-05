@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.umbrella;
+import com.qidate.qisplan2.ghost.module.composition.GhostAreaBinding;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -119,6 +120,8 @@ public final class GhostUmbrellaModule implements GhostModule {
 
         /** 返回当前媒介、规则或能力的稳定标识。 */
         public ResourceLocation getId(){return RAIN;}
+        /** 雨幕可投射到任意父能力提供的有效范围，不要求范围属于鬼伞。 */
+        public GhostAreaBinding areaBinding(){return new GhostAreaBinding(20,GhostAreaBinding.Target.EACH_OCCUPANT,List.of(GhostRainEffect.INSTANCE));}
         /** 内部持续效果不进入技能轮盘。 */
         public boolean isPublicSkill(){return false;}
         /** 检查该能力的环境条件与持续时间限制。 */

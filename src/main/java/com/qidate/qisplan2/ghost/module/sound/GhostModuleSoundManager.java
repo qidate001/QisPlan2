@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module.sound;
+import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
 
 import java.util.UUID;
 import com.qidate.qisplan2.ghost.module.host.GhostEnvironmentAdapters;
@@ -263,6 +265,14 @@ public final class GhostModuleSoundManager {
 
     /** 玩家和手持物品共享实体声源出口，身份按载体分开，避免同模块互相覆盖。 */
     public static void syncCarriedHost(GhostModuleHost host) {
+        if(host instanceof GhostChildModuleHost child){
+            var level=ModuleGhostDomains.level(child);if(level==null)return;
+            for(var entry:child.getModules()){
+                var module=GhostModuleRegistry.get(entry.id());if(module==null||!child.carriesModule(entry.id()))continue;
+                for(var sound:module.getSounds())GhostSoundManager.registerModuleEntitySource(level,child.path().getLast(),child,
+                    entry.id(),sound.soundType(),sound.soundEvent(),child.moduleWorld(entry.id()).position(),sound.range());
+            }return;
+        }
         if (!(host instanceof PlayerGhostModuleHost)
                 && !(host instanceof GhostItemModuleHost)) return;
         var bearer = GhostEnvironmentAdapters.bearer(host);

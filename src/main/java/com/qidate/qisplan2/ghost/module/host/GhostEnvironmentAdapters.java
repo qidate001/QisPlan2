@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host;
 
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
@@ -26,9 +28,10 @@ public final class GhostEnvironmentAdapters {
      * 物品使用其携带者；没有生命实体来源时返回 null，不向模块暴露此对象。
      */
     public static LivingEntity bearer(GhostModuleHost host) {
+        host=GhostChildModuleHost.physical(host);
         if (host instanceof LivingEntity entity) return entity;
         if (host instanceof PlayerGhostModuleHost player) return player.player();
-        if (host instanceof GhostItemModuleHost item) return item.carrier();
+        if (GhostChildModuleHost.physical(host) instanceof GhostItemModuleHost item) return item.carrier();
         return null;
     }
 
@@ -40,7 +43,7 @@ public final class GhostEnvironmentAdapters {
         return new GhostEnvironment() {
             /** 物品燃烧不点燃携带者；生命载体使用原版着火状态。 */
             public void setBurning(boolean burning) {
-                if (host instanceof GhostItemModuleHost) return;
+                if (GhostChildModuleHost.physical(host) instanceof GhostItemModuleHost) return;
                 var entity = bearer(host);
                 if (entity == null) return;
                 if (burning) entity.setRemainingFireTicks(Math.max(entity.getRemainingFireTicks(), 40));
@@ -51,7 +54,7 @@ public final class GhostEnvironmentAdapters {
             public boolean surfaceCovered() {
                 var entity = bearer(host);
                 if (entity == null || !entity.isAlive() || entity.isRemoved()) return false;
-                if (host instanceof GhostItemModuleHost item) {
+                if (GhostChildModuleHost.physical(host) instanceof GhostItemModuleHost item) {
                     if (item.stack().isEmpty()) return false;
                     for (var armor : entity.getArmorSlots())
                         if (armor == item.stack()) return true;
@@ -71,14 +74,14 @@ public final class GhostEnvironmentAdapters {
              * 具体的手持、存活或方块有效性由载体适配器解释。
              */
             public boolean exposed() {
-                if (host instanceof GhostItemModuleHost item) {
+                if (GhostChildModuleHost.physical(host) instanceof GhostItemModuleHost item) {
                     var player = item.carrier();
                     return player != null && player.isAlive() && !item.stack().isEmpty()
                             && (player.getMainHandItem() == item.stack() || player.getOffhandItem() == item.stack());
                 }
                 var entity = bearer(host);
                 if (entity != null) return entity.isAlive() && !entity.isRemoved();
-                return host instanceof BlockEntity block && !block.isRemoved() && block.hasLevel();
+                return GhostChildModuleHost.physical(host) instanceof BlockEntity block && !block.isRemoved() && block.hasLevel();
             }
 
             /**
@@ -123,7 +126,7 @@ public final class GhostEnvironmentAdapters {
              */
             public void consume(double amount) {
                 if (!Double.isFinite(amount) || amount <= 0 || !(host instanceof GhostModuleCustomDataModifier data)) return;
-                if (host instanceof GhostItemModuleHost item) {
+                if (GhostChildModuleHost.physical(host) instanceof GhostItemModuleHost item) {
                     if (!item.stack().isDamageableItem()) {
                         consumeStoredFuel(data, moduleId, amount);
                         return;

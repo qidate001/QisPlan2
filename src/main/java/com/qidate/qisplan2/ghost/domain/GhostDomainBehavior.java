@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.domain;
+import java.util.List;
+import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 
 import net.minecraft.world.phys.Vec3;
 
@@ -12,6 +14,8 @@ import net.minecraft.world.entity.Entity;
 import java.util.Set;
 
 public interface GhostDomainBehavior {
+    /** 当前范围实际附着的视觉声明，与具体厉鬼名称无关。 */
+    default List<GhostAreaEffectRef> areaEffects(){return List.of();}
     /** 默认沿用框架等级范围，模块适配器可提供更低的实时成长上限。 */
     default int maxGrade(){return 10;}
     /** 成长型模块可声明自身天生的最低等级。 */

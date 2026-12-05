@@ -112,7 +112,7 @@ public record GhostAbilityContext(
             );
         }
 
-        boolean abilityExists = GhostAbilityDefinitions.abilities(module).stream()
+        boolean abilityExists = GhostAbilityDefinitions.abilities(host,module).stream()
                 .anyMatch(ability -> ability.getId().equals(abilityId));
 
         if (!abilityExists) {
@@ -165,7 +165,7 @@ public record GhostAbilityContext(
                 "Unknown ghost module: " + moduleId
         );
 
-        return GhostAbilityDefinitions.abilities(module).stream()
+        return GhostAbilityDefinitions.abilities(host,module).stream()
                 .filter(ability -> ability.getId().equals(abilityId))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
@@ -197,9 +197,7 @@ public record GhostAbilityContext(
      * @param checkpoint 本次执行会话的检查点处理器
      * @return 新的执行上下文
      */
-    GhostAbilityContext withStimulationCheckpoint(
-            Runnable checkpoint
-    ) {
+    GhostAbilityContext withStimulationCheckpoint(Runnable checkpoint) {
         return new GhostAbilityContext(
                 host,
                 moduleId,

@@ -22,3 +22,5 @@
 
 可编译示例：[ContactEchoModule.java](examples/ContactEchoModule.java)。承载专题：[宿主灵异承载](ghost-bearing.md)。
 - [形态、存在与过程介入](ghost-module/forms-processes.md)：统一形态、非源头力量、静态不可变边界、鬼瓷与文字呈现。
+
+- [父子模块与能力组合](ghost-module/composition.md)：实例树、能力继承、范围附着、命令与第一阶段边界。

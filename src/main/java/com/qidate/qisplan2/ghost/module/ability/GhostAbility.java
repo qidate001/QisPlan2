@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.ability;
 
+import com.qidate.qisplan2.ghost.module.composition.GhostAreaBinding;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -17,16 +18,18 @@ import net.minecraft.resources.ResourceLocation;
  * 不依赖某个特定的 GhostEvent 才能执行。
  */
 public interface GhostAbility {
+    /** 可选组合输入：声明此能力可在父能力提供的持续范围中运行。 */
+    default GhostAreaBinding areaBinding() { return null; }
     /** 所有能力必须显式声明行为，包括瞬时或空行为。 */
     GhostAbilityBehavior<GhostAbilityContext> behavior();
     /** 行为完成后获取目标。无外部目标的管理操作显式返回 LOCAL。 */
     List<GhostEffectTarget> targets(GhostAbilityContext context);
     /** 对已分配的目标执行结果，不再重新选择受影响对象。 */
-    boolean result(GhostAbilityContext context,GhostEffectTarget target,double intensity);
+    boolean result(GhostAbilityContext context,GhostEffectTarget target, double intensity);
     /** 本次目标分配使用的灵异强度。 */
     default double resultIntensity(GhostAbilityContext context){return context.getModuleContext().effectiveIntensity();}
     /** 三段统一组装；此处没有旧能力执行接口或隐式补充目标。 */
-    default GhostAbilityFlow<GhostAbilityContext> flow(){return new GhostAbilityFlow<>(behavior(),this::targets,this::result,this::resultIntensity);}
+    default GhostAbilityFlow<GhostAbilityContext> flow(){return new GhostAbilityFlow<>(behavior(), this::targets, this::result, this::resultIntensity);}
 
     /** 普通调用消耗一点；按 tick 延续的持续能力折算为每秒一点，可自行覆写。 */
     default double powerCost(GhostAbilityContext context) { return context.event() instanceof ModuleTickEvent ? 0.05 : 1; }

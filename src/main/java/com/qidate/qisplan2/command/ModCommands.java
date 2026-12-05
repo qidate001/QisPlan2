@@ -11,6 +11,8 @@ import com.qidate.qisplan2.agent.DeepSeekService;
 import com.qidate.qisplan2.core.ModGameRules;
 import com.qidate.qisplan2.core.QisConfig;
 
+import com.qidate.qisplan2.worldgen.city.MortalCityCommands;
+import com.qidate.qisplan2.worldgen.city.MortalCityReset;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -31,12 +33,9 @@ public final class ModCommands {
     }
 
     @SubscribeEvent
-    public static void onRegisterCommands(
-            RegisterCommandsEvent event
-    ) {
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
 
-        CommandDispatcher<CommandSourceStack> dispatcher =
-                event.getDispatcher();
+        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
         /*
          * ========================================================
@@ -60,6 +59,17 @@ public final class ModCommands {
          * 世界 / 调试相关命令
          */
         WorldCommands.register(root);
+
+        /*
+         * 鬼画世界
+         */
+        MortalCityReset.register(root);
+        MortalCityCommands.register(root);
+
+        /*
+         * 子父模块
+         */
+        GhostCompositionCommands.register(root);
 
         /*
          * 最终注册一次。

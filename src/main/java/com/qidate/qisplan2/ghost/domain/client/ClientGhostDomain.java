@@ -1,4 +1,7 @@
 package com.qidate.qisplan2.ghost.domain.client;
+import java.util.List;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainEffect;
+import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 
 import net.minecraft.world.phys.Vec3;
 import com.qidate.qisplan2.ghost.domain.GhostDomainConflict;
@@ -10,6 +13,13 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
 
 public final class ClientGhostDomain {
+
+    /** 有效组合表现由服务端增量同步，读取时无需扫描模块树。 */
+    private List<GhostDomainEffect> areaEffects=List.of();
+    public void setAreaEffects(List<GhostAreaEffectRef> refs){
+        areaEffects=refs.stream().flatMap(ref->ref.effects().stream()).distinct().toList();
+    }
+    public List<GhostDomainEffect> areaEffects(){return areaEffects;}
 
     private final UUID id;
     private final UUID sourceUUID;

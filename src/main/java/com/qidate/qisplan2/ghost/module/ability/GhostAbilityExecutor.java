@@ -3,6 +3,8 @@ package com.qidate.qisplan2.ghost.module.ability;
 import com.qidate.qisplan2.ghost.domain.GhostDomainInfluenceScope;
 import com.qidate.qisplan2.ghost.module.*;
 import java.util.List;
+
+import com.qidate.qisplan2.ghost.module.composition.InheritedGhostAbility;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import java.util.Objects;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
@@ -52,21 +54,25 @@ public final class GhostAbilityExecutor {
         Objects.requireNonNull(context, "context");
 
 
-        // 1. 模块必须仍然存在。
+        // 模块必须仍然存在。
         if (!context.isModuleAvailable()) {
             return false;
         }
 
-        GhostModule module =
-                GhostModuleRegistry.get(context.moduleId());
+        // 继承入口只负责寻址；原能力独立支付代价、检查媒介并使用自己的状态。
+        if (context.getAbility() instanceof InheritedGhostAbility inherited){
+            var child = inherited.resolve(context);
+            return child!=null&&execute(child,returnEffectResult);
+        }
+
+        GhostModule module = GhostModuleRegistry.get(context.moduleId());
 
         if (module == null) {
             return false;
         }
 
-        // 2. 检查该模块声明的全部媒介。
-        List<GhostMedium> media =
-                List.copyOf(GhostAbilityDefinitions.media(module, context));
+        // 检查该模块声明的全部媒介。
+        List<GhostMedium> media = List.copyOf(GhostAbilityDefinitions.media(module, context));
 
         for (GhostMedium medium : media) {
             if (!context.isModuleAvailable()) {
@@ -78,7 +84,7 @@ public final class GhostAbilityExecutor {
             }
         }
 
-        // 3. 获取能力定义并检查执行条件。
+        // 获取能力定义并检查执行条件。
         if (!context.isModuleAvailable()) {
             return false;
         }
@@ -90,7 +96,7 @@ public final class GhostAbilityExecutor {
             return false;
         }
 
-        // 4. 检查前置条件判断期间模块是否被移除。
+        // 检查前置条件判断期间模块是否被移除。
         if (!context.isModuleAvailable()) {
             return false;
         }
@@ -109,7 +115,7 @@ public final class GhostAbilityExecutor {
         double powerCost=ability.powerCost(context);
         if (!GhostPower.canSpend(context.getModuleContext(),powerCost)) return false;
 
-        // 5. 获取本次能力声明的复苏刺激。
+        // 获取本次能力声明的复苏刺激。
         GhostAbilityStimulation stimulation =
                 Objects.requireNonNull(
                         ability.getStimulation(context),
@@ -119,7 +125,7 @@ public final class GhostAbilityExecutor {
         GhostAbilityStimulation.Timing timing =
                 stimulation.timing();
 
-        // 6. ON_ACCEPTED：能力被接受执行后结算。
+        // ON_ACCEPTED：能力被接受执行后结算。
         // 在调用能力效果前结算，避免效果执行失败或提前返回
         // 导致已经接受执行的能力无法产生刺激。
         if (timing
@@ -127,14 +133,11 @@ public final class GhostAbilityExecutor {
             applyStimulation(context, stimulation);
         }
 
-        // 7. 创建实际执行上下文。
+        // 创建实际执行上下文。
         GhostAbilityContext executionContext = context;
 
-        if (timing
-                == GhostAbilityStimulation.Timing.MANUAL_CHECKPOINT) {
-            executionContext = context.withStimulationCheckpoint(
-                    createManualCheckpoint(context, stimulation)
-            );
+        if (timing == GhostAbilityStimulation.Timing.MANUAL_CHECKPOINT) {
+            executionContext = context.withStimulationCheckpoint(createManualCheckpoint(context, stimulation));
         }
 
         // 行为可以跨 tick：结算绑定本次会话，受干扰时不重复扣款或重新施加刺激。

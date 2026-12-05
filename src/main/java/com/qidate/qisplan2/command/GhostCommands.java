@@ -55,11 +55,7 @@ public final class GhostCommands {
     private GhostCommands() {
     }
 
-    public static void register(
-            LiteralArgumentBuilder<CommandSourceStack> root
-    ) {
-        MortalCityReset.register(root);
-        MortalCityCommands.register(root);
+    public static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
 
         /*
          * ========================================================

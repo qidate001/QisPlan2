@@ -19,17 +19,22 @@ public final class GhostDomainClientEffects {
     }
     /** 所有模块只注册自身；表现从其效果列表派生，不再维护另一份鬼域清单。 */
     public static void installModules() {
-        for(var module:GhostModuleRegistry.getAll()) module.domainDefinition().ifPresent(domain -> {
-            for(var effect:domain.effects()) binding(effect).install(module.getId(),effect);
-        });
+        for(var module:GhostModuleRegistry.getAll()) {
+            var effects=new LinkedHashSet<GhostDomainEffect>();
+            module.domainDefinition().ifPresent(domain->effects.addAll(domain.effects()));
+            for(var ability:module.getAbilities())if(ability.areaBinding()!=null)effects.addAll(ability.areaBinding().effects());
+            for(var effect:effects)binding(effect).install(module.getId(),effect);
+        }
     }
     /** 每次资源重载重新遍历声明与适配器，缺失实现会给出明确错误。 */
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
         Set<ResourceLocation> loaded=new HashSet<>();
         for(var module:GhostModuleRegistry.getAll()) {
             var domain=module.domainDefinition().orElse(null);
-            if(domain==null) continue;
-            for(var effect:domain.effects()) binding(effect).shaders(event,effect,loaded);
+            var effects=new LinkedHashSet<GhostDomainEffect>();
+            if(domain!=null)effects.addAll(domain.effects());
+            for(var ability:module.getAbilities())if(ability.areaBinding()!=null)effects.addAll(ability.areaBinding().effects());
+            for(var effect:effects)binding(effect).shaders(event,effect,loaded);
         }
     }
     /** 使用精确声明类型，避免多个继承匹配导致同一效果被重复安装。 */
