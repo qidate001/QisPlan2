@@ -63,6 +63,9 @@ public final class MortalCityGenerator extends FlatLevelSource {
     private List<Widget> beachWidgets = List.of();
     private record Streetlight(Prepared template,MortalCityStreetlights.Spec spec) {}
     private List<Streetlight> streetlights=List.of();
+    private record ParkWidget(Prepared template,MortalCityParks.Spec spec) {}
+    private List<ParkWidget> parkWidgets=List.of();
+    private final Map<Long,MortalCityParks.Plan> parkPlans=new LinkedHashMap<>(128,0.75f,true);
     /** createState 在生成任务启动前提供种子；所有地形查询使用同一份种子。 */
     private volatile long terrainSeed;
     private final Map<Long, List<MortalCityLayout.Placement>> widgetPlans = new LinkedHashMap<>(128, 0.75f, true);
@@ -204,6 +207,10 @@ public final class MortalCityGenerator extends FlatLevelSource {
         }
         var chunkRect = new MortalCityLayout.Rect(x0, z0, x0 + 16, z0 + 16);
         var box = new BoundingBox(x0, level.getMinBuildHeight(), z0, x0 + 15, level.getMaxBuildHeight() - 1, z0 + 15);
+        var park=parkPlan(level.getSeed(),Math.floorDiv(x0,MortalCityParks.SIZE),Math.floorDiv(z0,MortalCityParks.SIZE),prepared);
+        MortalCityParkRenderer.render(level,box,park);
+        for(var facility:park.facilities)if(facility.bounds().intersects(chunkRect))
+            place(level,parkWidgets.get(facility.template()).template(),facility,box);
         for (var placement : plan.buildings()) {
             if (placement.bounds().intersects(chunkRect)) place(level, prepared.get(placement.template()), placement, box);
         }
@@ -219,6 +226,30 @@ public final class MortalCityGenerator extends FlatLevelSource {
             var placement=decoration.placement();
             place(level,beachWidgets.get(placement.template()).template(),placement,box,decoration.groundHeight()-64);
         }
+    }
+
+    /** 公园按固定空间片区缓存，并独立收集完整邻域规划，结果不受区块生成顺序影响。 */
+    private synchronized MortalCityParks.Plan parkPlan(long seed,int tileX,int tileZ,List<Prepared> prepared) {
+        long id=key(tileX,tileZ);var cached=parkPlans.get(id);if(cached!=null)return cached;
+        int x=tileX*MortalCityParks.SIZE,z=tileZ*MortalCityParks.SIZE;
+        List<MortalCityLayout.Road> roads=new ArrayList<>(),backbone=new ArrayList<>();
+        List<MortalCityLayout.Rect> forbidden=new ArrayList<>();
+        for(int rx=Math.floorDiv(x-234,768);rx<=Math.floorDiv(x+MortalCityParks.SIZE+96,768);rx++)
+            for(int rz=Math.floorDiv(z-234,768);rz<=Math.floorDiv(z+MortalCityParks.SIZE+96,768);rz++) {
+                var region=plan(seed,rx,rz,prepared);roads.addAll(region.roads());backbone.addAll(region.networkRoads());
+                var paths=entrancePaths(seed,region,prepared);forbidden.addAll(paths);
+                for(var b:region.buildings())forbidden.add(b.bounds());
+                for(var w:widgetPlan(seed,rx*48,rz*48,region,paths))forbidden.add(w.bounds());
+            }
+        // 预先裁切禁入矩形，避免每个采样点遍历远处整座城区的建筑。
+        var tile=new MortalCityLayout.Rect(x-4,z-4,x+MortalCityParks.SIZE+4,z+MortalCityParks.SIZE+4);
+        var obstacles=forbidden.stream().map(r->new MortalCityLayout.Rect(r.x()-2,r.z()-2,r.maxX()+2,r.maxZ()+2)).filter(tile::intersects).toList();
+        cached=MortalCityParks.plan(seed,tileX,tileZ,(wx,wz)-> {
+            for(var r:obstacles)if(r.contains(wx,wz))return false;
+            if(!MortalCityTerrain.sample(seed,wx,wz).urban())return false;
+            return MortalCityRoadNetwork.surface(seed,backbone,roads,wx,wz)==MortalCityRoadStyle.Surface.PAVING;
+        },parkWidgets.stream().map(ParkWidget::spec).toList());
+        parkPlans.put(id,cached);if(parkPlans.size()>128)parkPlans.remove(parkPlans.keySet().iterator().next());return cached;
     }
 
     /** 主干道的路权范围；河流穿越时保持连续桥面。 */
@@ -321,6 +352,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         List<Widget> decorations = new ArrayList<>();
         List<Widget> beachDecorations = new ArrayList<>();
         List<Streetlight> traffic=new ArrayList<>();
+        List<ParkWidget> parkDecorations=new ArrayList<>();
         for (var entry : definitions.entrySet()) if (GsonHelper.getAsString(entry.getValue(), "kind", "building").equals("widget")) {
             var settings = GsonHelper.getAsJsonObject(entry.getValue(), "placement", new JsonObject());
             // 允许先登记尚未接入专用摆放流程的组件，避免交通设施误入空地装饰池。
@@ -339,11 +371,18 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 continue;
             }
             String habitat=GsonHelper.getAsString(settings,"habitat","city");
+            if(habitat.equals("park")) {
+                String role=GsonHelper.getAsString(settings,"role");
+                if(!Set.of("table_tennis","horizontal_bar").contains(role))throw new IllegalArgumentException("Unknown park role: "+role);
+                parkDecorations.add(new ParkWidget(data,new MortalCityParks.Spec(data.width(),data.depth(),role)));
+                continue;
+            }
             if (!habitat.equals("city") && !habitat.equals("beach")) throw new IllegalArgumentException("Unknown widget habitat: "+habitat);
             (habitat.equals("beach") ? beachDecorations : decorations).add(new Widget(data, new MortalCityWidgets.Spec(data.width(), data.depth(),
                     GsonHelper.getAsDouble(settings, "chance", 0.45), GsonHelper.getAsInt(settings, "min_count", 4),
                     GsonHelper.getAsInt(settings, "max_count", 5), GsonHelper.getAsInt(settings, "gap", 3), GsonHelper.getAsInt(settings, "clearance", 2))));
         }
+        parkWidgets=List.copyOf(parkDecorations);
         streetlights=List.copyOf(traffic);
         widgets = List.copyOf(decorations);
         beachWidgets = List.copyOf(beachDecorations);
@@ -472,7 +511,8 @@ public final class MortalCityGenerator extends FlatLevelSource {
         Map<Long,ListTag> groups=new HashMap<>();
         for(int i=0;i<blocks.size();i++){
             var block=blocks.getCompound(i);var pos=block.getList("pos",3);
-            if(json!=null && json.has("road_attachment")) {
+            if(json!=null && (json.has("road_attachment") || json.has("placement")
+                    && GsonHelper.getAsString(json.getAsJsonObject("placement"),"habitat","city").equals("park"))) {
                 // 交通模板只放设施本身，附带路面、草和空气不能挖穿道路或覆盖隔离带。
                 if(pos.getInt(1)<groundY)continue;
                 var palette=data.contains("palette")?data.getList("palette",10):data.getList("palettes",9).getList(0);

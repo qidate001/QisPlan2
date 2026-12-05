@@ -1,0 +1,16 @@
+{
+  "kind": "widget",
+  "template": "qisplan2:the_mortal_city/widgets/park/horizontal_bar_0",
+  "size": [
+    9,
+    5,
+    1
+  ],
+  "ground_y": 0,
+  "front": "north",
+  "placement": {
+    "enabled": true,
+    "habitat": "park",
+    "role": "horizontal_bar"
+  }
+}
