@@ -1,6 +1,6 @@
 {
   "kind": "building",
-  "template": "qisplan2:the_mortal_city/buildings/culture/museum",
+  "template": "qisplan2:the_mortal_city/buildings/public/museum",
   "legacy_templates": [
     "qisplan2:the_mortal_city/museum"
   ],
