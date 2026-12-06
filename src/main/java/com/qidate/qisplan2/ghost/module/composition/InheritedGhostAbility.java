@@ -11,7 +11,7 @@ public record InheritedGhostAbility(GhostChildModuleHost child,GhostAbility orig
     /** 路径避免不同子实例的同名技能互相覆盖，原技能语言键和图标保持不变。 */
     public ResourceLocation getId(){return ResourceLocation.fromNamespaceAndPath("qisplan2","inherited/"+
         String.join("/",child.path().stream().map(Object::toString).toList())+"/"+original.getId().getNamespace()+"/"+original.getId().getPath());}
-    /** 调用时从最新子实例读取模块 ID，不借用父强度与余额。 */
+    /** 调用时从最新子实例读取模块 ID，共享融合强度，保留自己的余额与运行数据。 */
     public GhostAbilityContext resolve(GhostAbilityContext c){var e=child.entry();return e==null?null:new GhostAbilityContext(child,e.id(),original.getId(),c.source(),c.event(),()->{},c.parameters());}
     public boolean isPublicSkill(){return original.isPublicSkill();}
     public String translationKey(){return original.translationKey();}

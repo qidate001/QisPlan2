@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module.process;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
 
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
@@ -24,6 +26,7 @@ public final class GhostProcesses {
     public static void clear(){TARGETS.values().forEach(m->m.values().forEach(l->l.close.run()));TARGETS.clear();INDEX.clear();ACTIVE.remove();}
     /** 由宿主已有生命周期刷新；不创建全世界每 tick 实体遍历。 */
     public static void sync(GhostModuleHost host) {
+        if(!(host instanceof GhostChildModuleHost))for(var component:GhostModuleComposition.hosts(host))if(component!=host)sync(component);
         var level=ModuleGhostDomains.level(host);if(level==null)return;
         var index=INDEX.computeIfAbsent(level.getServer(),ignored->new HashMap<>());
         long now=level.getServer().overworld().getGameTime();
@@ -33,7 +36,7 @@ public final class GhostProcesses {
             for(var declaration:module.processInterceptors()){
                 var target=declaration.target(context);if(target==null)continue;
                 var subscriptions=TARGETS.computeIfAbsent(level.getServer(),s->new HashMap<>());
-                var subscription=new Subscription(GhostAbilityHostAccess.owner(host),entry.id(),declaration);
+                var subscription=new Subscription(host instanceof GhostChildModuleHost?host:GhostAbilityHostAccess.owner(host),entry.id(),declaration);
                 var previous=subscriptions.get(subscription);
                 Runnable close;
                 if(previous!=null&&previous.target.equals(target))close=previous.close;
@@ -53,7 +56,7 @@ public final class GhostProcesses {
                 subscriptions.put(subscription,new Lease(target,close,now));
                 for(var stage:declaration.stages()){
                     var list=index.computeIfAbsent(new Key(target,stage),ignored->new ArrayList<>());
-                    list.removeIf(binding->now-binding.seen()>2 || (ModuleGhostDomains.same(binding.host(),host)&&binding.module().equals(entry.id()) && binding.declaration()==declaration));
+                    list.removeIf(binding->now-binding.seen()>2 || ((host instanceof GhostChildModuleHost || binding.host() instanceof GhostChildModuleHost ? binding.host().equals(host) : ModuleGhostDomains.same(binding.host(),host))&&binding.module().equals(entry.id()) && binding.declaration()==declaration));
                     list.add(new Binding(host,entry.id(),declaration,now));
                 }
             }

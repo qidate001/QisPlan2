@@ -33,7 +33,7 @@ public interface GhostModuleHost {
     /** 查询中间层已建立的持续压制状态；默认没有关系，模块不识别载体类型。 */
     default GhostSuppressionState suppression(ResourceLocation module) { return GhostModuleCombatState.attackSuppression(this, module).merge(GhostPersistentSuppression.environment(this,module)); }
 
-    /** 当前实例是否拥有规则调度权；能力组合视图可以只开放能力而不启动规则。 */
+    /** 当前实例是否拥有规则调度权；融合组件沿用实际宿主的规则许可。 */
     default boolean allowsRules(){return true;}
 
     /** 只有真正的驭鬼承载关系可以豁免体内压制。附着于身体不代表驾驭。 */

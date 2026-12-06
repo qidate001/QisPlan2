@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.influence;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
@@ -18,7 +19,7 @@ public final class GhostAttackResponses {
     /** 收集当前承载有效的模块声明；状态和媒介仍由声明的能力入口检查。 */
     public static List<Response> collect(List<? extends GhostModuleHost> hosts) {
         var responses = new ArrayList<Response>();
-        for (var host : hosts) {
+        for (var original : hosts) for(var host:GhostModuleComposition.hosts(original)) {
             for (var entry : List.copyOf(host.getModules())) {
                 if (!host.carriesModule(entry.id())) continue;
                 var definition = GhostModuleRegistry.get(entry.id());

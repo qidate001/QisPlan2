@@ -17,12 +17,16 @@ public record GhostChildModuleHost(GhostModuleHost parent,ResourceLocation rootI
     public static GhostModuleHost physical(GhostModuleHost host){return host instanceof GhostChildModuleHost child?physical(child.parent()):host;}
     /** 最新数据按路径读取；不存在的子实例不会被缓存复活。 */
     public GhostModuleData.Entry entry(){return GhostModuleChildren.find(GhostModuleChildren.root(parent,rootId),path);}
-    @Override public List<GhostModuleData.Entry> getModules(){var e=entry();return e==null?List.of():List.of(e);}
+    @Override public List<GhostModuleData.Entry> getModules(){
+        var e=entry();var root=GhostModuleChildren.root(parent,rootId);
+        return e==null||root==null?List.of():List.of(new GhostModuleData.Entry(e.id(),root.intensity(),e.revival(),
+            e.sleeping()||root.sleeping(),e.deadlocked()||root.deadlocked(),e.customData()));
+    }
     /** 作为父实例的一部分承载，不再次占用身体部位。 */
     @Override public boolean carriesModule(ResourceLocation id){return parent.carriesModule(rootId)&&hasModule(id)&&ancestorsAvailable();}
     @Override public boolean controlsIntrinsicModules(){return parent.controlsIntrinsicModules();}
-    @Override public boolean allowsAutomaticAbilities(){return false;}
-    @Override public boolean allowsRules(){return false;}
+    @Override public boolean allowsAutomaticAbilities(){return parent.allowsAutomaticAbilities();}
+    @Override public boolean allowsRules(){return parent.allowsRules();}
     @Override public boolean allowsAbilityRevivalStimulation(){return parent.allowsAbilityRevivalStimulation();}
     /** 自身受压与父能力受压都能阻止调用，不能用融合绕过被卡住的父身体。 */
     @Override public GhostSuppressionState suppression(ResourceLocation id){
@@ -47,11 +51,26 @@ public record GhostChildModuleHost(GhostModuleHost parent,ResourceLocation rootI
         var next=GhostModuleChildren.update(root,path,operation);return data.setModuleCustomData(rootId,next.customData());
     }
     @Override public boolean addModule(ResourceLocation id,double value){return false;}
-    @Override public boolean removeModule(ResourceLocation id){return change(id,e->null);}
-    @Override public boolean setIntensity(ResourceLocation id,double value){return Double.isFinite(value)&&value>=0&&change(id,e->new GhostModuleData.Entry(id,value,e.revival(),e.sleeping(),e.deadlocked(),e.customData()));}
+    /** 耗尽只移除当前组成实例，并回退已记录的强度贡献。 */
+    @Override public boolean removeModule(ResourceLocation id){return hasModule(id)&&GhostModuleChildren.remove(parent,rootId,path);}
+    /** 能力看到的是融合总强度，因此强度写入也落在同一个总量，避免读写不同对象。 */
+    @Override public boolean setIntensity(ResourceLocation id,double value){return hasModule(id)&&Double.isFinite(value)&&value>=0
+            && parent instanceof GhostModuleDataModifier state&&state.setIntensity(rootId,value);}
     @Override public boolean setRevival(ResourceLocation id,double value){return Double.isFinite(value)&&value>=0&&change(id,e->new GhostModuleData.Entry(id,e.intensity(),value,e.sleeping(),e.deadlocked(),e.customData()));}
     @Override public boolean setSleeping(ResourceLocation id,boolean value){return change(id,e->e.withSleeping(value));}
     @Override public boolean setDeadlocked(ResourceLocation id,boolean value){return change(id,e->e.withDeadlocked(value));}
-    @Override public CompoundTag getModuleCustomData(ResourceLocation id){var e=entry();return e!=null&&e.id().equals(id)?e.customData():new CompoundTag();}
-    @Override public boolean setModuleCustomData(ResourceLocation id,CompoundTag value){return change(id,e->e.withCustomData(value));}
+    /** 这些是共享空间的只读兼容视图；修改必须走 domain 端口，不能把旧快照写回根状态。 */
+    private static final List<String> DOMAIN_FIELDS=List.of("domainOpen","domainLayer","domainRadius","domainStrength","qisplan2:domain_settings");
+    @Override public CompoundTag getModuleCustomData(ResourceLocation id){
+        var e=entry();if(e==null||!e.id().equals(id))return new CompoundTag();
+        var data=e.customData();var root=GhostModuleChildren.root(parent,rootId);
+        if(root!=null){var shared=root.customData();for(var key:DOMAIN_FIELDS){data.remove(key);if(shared.contains(key))data.put(key,shared.get(key).copy());}}
+        return data;
+    }
+    /** 保存组成业务状态，同时保留拆分前的原鬼域配置，不把根的投影视图复制进子存档。 */
+    @Override public boolean setModuleCustomData(ResourceLocation id,CompoundTag value){return change(id,e->{
+        var data=value.copy();var original=e.customData();
+        for(var key:DOMAIN_FIELDS){data.remove(key);if(original.contains(key))data.put(key,original.get(key).copy());}
+        return e.withCustomData(data);
+    });}
 }

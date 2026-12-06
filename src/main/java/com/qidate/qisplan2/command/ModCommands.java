@@ -24,9 +24,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.util.concurrent.CompletableFuture;
 
-@EventBusSubscriber(
-        modid = QisPlan2.MODID
-)
+@EventBusSubscriber(modid = QisPlan2.MODID)
 public final class ModCommands {
 
     private ModCommands() {
@@ -99,27 +97,17 @@ public final class ModCommands {
         );
     }
 
-    private static int executeIsay(
-            CommandContext<CommandSourceStack> context
-    ) {
+    private static int executeIsay(CommandContext<CommandSourceStack> context) {
 
-        String message =
-                StringArgumentType.getString(
-                        context,
-                        "message"
-                );
-
-        CommandSourceStack source =
-                context.getSource();
+        String message = StringArgumentType.getString(context, "message");
+        CommandSourceStack source = context.getSource();
 
         /*
          * 检查是否由玩家执行。
          */
-        ServerPlayer player =
-                source.getPlayer();
+        ServerPlayer player = source.getPlayer();
 
         if (player == null) {
-
             source.sendFailure(
                     Component.translatable(
                             "command.qisplan2.player_only"
@@ -132,17 +120,8 @@ public final class ModCommands {
         /*
          * 检查游戏规则。
          */
-        if (!source.getLevel()
-                .getGameRules()
-                .getBoolean(
-                        ModGameRules.ISAY_ENABLED
-                )) {
-
-            source.sendFailure(
-                    Component.translatable(
-                            "command.qisplan2.isay.disabled"
-                    )
-            );
+        if (!source.getLevel().getGameRules().getBoolean(ModGameRules.ISAY_ENABLED)) {
+            source.sendFailure(Component.translatable("command.qisplan2.isay.disabled"));
 
             return 0;
         }
@@ -150,30 +129,16 @@ public final class ModCommands {
         /*
          * 检查 API Key。
          */
-        String apiKey =
-                QisConfig.CLIENT.API_KEY.get();
+        String apiKey = QisConfig.CLIENT.API_KEY.get();
+        String modelName = QisConfig.CLIENT.MODEL_NAME.get();
 
-        String modelName =
-                QisConfig.CLIENT.MODEL_NAME.get();
-
-        if (apiKey == null
-                || apiKey.isEmpty()) {
-
-            source.sendFailure(
-                    Component.translatable(
-                            "command.qisplan2.isay.api_key_missing"
-                    )
-            );
+        if (apiKey == null || apiKey.isEmpty()) {
+            source.sendFailure(Component.translatable("command.qisplan2.isay.api_key_missing"));
 
             return 0;
         }
 
-        source.sendSuccess(
-                () -> Component.translatable(
-                        "command.qisplan2.isay.thinking"
-                ),
-                false
-        );
+        source.sendSuccess(() -> Component.translatable("command.qisplan2.isay.thinking"), false);
 
         /*
          * 异步请求 DeepSeek。

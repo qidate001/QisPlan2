@@ -16,7 +16,11 @@ public final class ClientGhostDomain {
 
     /** 有效组合表现由服务端增量同步，读取时无需扫描模块树。 */
     private List<GhostDomainEffect> areaEffects=List.of();
+    private List<GhostAreaEffectRef> components=List.of();
+    /** 查询共享空间包含的原始鬼域声明。 */
+    public boolean hasComponent(ResourceLocation module){return components.stream().anyMatch(ref->ref.module().equals(module));}
     public void setAreaEffects(List<GhostAreaEffectRef> refs){
+        components=List.copyOf(refs);
         areaEffects=refs.stream().flatMap(ref->ref.effects().stream()).distinct().toList();
     }
     public List<GhostDomainEffect> areaEffects(){return areaEffects;}

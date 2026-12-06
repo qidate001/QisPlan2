@@ -1,4 +1,7 @@
 package com.qidate.qisplan2.client.renderer;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleChildren;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -21,15 +24,19 @@ public final class GhostFormRendering {
     /** 只读取身体内在承载；拿着某种模块物品不改变携带者身体外观。 */
     public static List<Projection> collect(LivingEntity entity){
         var result=new ArrayList<Projection>();
-        for(var host:GhostLivingHosts.intrinsic(entity))for(var entry:host.getModules()){
+        for(var original:GhostLivingHosts.intrinsic(entity))for(var host:GhostModuleComposition.hosts(original))for(var entry:host.getModules()){
             if(!host.carriesModule(entry.id()))continue;
             var module=GhostModuleRegistry.get(entry.id());if(module==null)continue;
             for(var appearance:module.form().appearances()){
                 if(appearance.anchor().getPath().equals("embedded"))continue;
                 var data=entry.customData();
+                if(appearance.activeState().equals("domainOpen")&&host instanceof GhostChildModuleHost child){
+                    var root=GhostModuleChildren.root(child.parent(),child.rootId());
+                    if(root!=null)data=root.customData();
+                }
                 boolean active=data.getBoolean(appearance.activeState());
                 if(appearance.activeState().equals("domainOpen")&&!data.contains("domainOpen"))
-                    active=module.domainDefinition().map(d->d.automatic()&&host.allowsAutomaticAbilities()&&!entry.deadlocked()&&!entry.sleeping()).orElse(false);
+                    active=GhostModuleComposition.domain(host,entry.id()).map(d->d.automatic()&&host.allowsAutomaticAbilities()&&!entry.deadlocked()&&!entry.sleeping()).orElse(false);
                 var model=active&&appearance.activeModel()!=null?appearance.activeModel():appearance.closedModel();
                 if(model!=null)result.add(new Projection(appearance,model));
             }

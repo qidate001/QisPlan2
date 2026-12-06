@@ -1,5 +1,4 @@
 package com.qidate.qisplan2.ghost.module.implementation.umbrella;
-import com.qidate.qisplan2.ghost.module.composition.GhostAreaBinding;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -39,29 +38,33 @@ public final class GhostUmbrellaModule implements GhostModule {
     }
 
     /** 所有能力都要求真实暴露，雨幕袭击额外验证本模块鬼域的有效覆盖。 */
-    private static List<GhostMedium> abilityMedia(){return List.of(new GhostMedium(){
-        /** 返回当前媒介、规则或能力的稳定标识。 */
-        public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_umbrella/exposed");}
-        /** 校验真实暴露与有效覆盖，不从宿主类型推断媒介。 */
-        public boolean allows(GhostAbilityContext c){
-            var world=c.getModuleContext().world();
-            if(!world.present())return false;
-            return true;
-        }
-    });}
+    private static List<GhostMedium> abilityMedia(){
+        return List.of(new GhostMedium(){
+            /** 返回当前媒介、规则或能力的稳定标识。 */
+            public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_umbrella/exposed");}
+            /** 校验真实暴露与有效覆盖，不从宿主类型推断媒介。 */
+            public boolean allows(GhostAbilityContext c){
+                var world=c.getModuleContext().world();
+                if(!world.present())return false;
+                return true;
+            }
+        });
+    }
 
     /** 使用事实只请求开关；死机物品规则不触发，但驾驭主动调用仍可使用能力。 */
-    @Override public List<GhostRule> getRules(){return List.of(new GhostRule(){
-        /** 返回当前媒介、规则或能力的稳定标识。 */
-        public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_umbrella/use");}
-        /** 只接受已经发生的使用事实。 */
-        public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(GhostUseEvent.class); }
+    @Override public List<GhostRule> getRules(){
+        return List.of(new GhostRule(){
+            /** 返回当前媒介、规则或能力的稳定标识。 */
+            public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_umbrella/use");}
+            /** 只接受已经发生的使用事实。 */
+            public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(GhostUseEvent.class); }
 
-        /** 规则只在当前环境具备鬼域出口时触发。 */
-        public boolean canTrigger(GhostRuleContext c,GhostEvent e){return c.getModuleContext().world().canToggleDomain();}
-        /** 通过统一执行器请求开关能力。 */
-        public void onTrigger(GhostRuleContext c,GhostEvent e){c.getModuleContext().reactAbility(TOGGLE,e);}
-    });}
+            /** 规则只在当前环境具备鬼域出口时触发。 */
+            public boolean canTrigger(GhostRuleContext c,GhostEvent e){return c.getModuleContext().world().canToggleDomain();}
+            /** 通过统一执行器请求开关能力。 */
+            public void onTrigger(GhostRuleContext c,GhostEvent e){c.getModuleContext().reactAbility(TOGGLE,e);}
+        });
+    }
 
     /** 展开的鬼域维持停步代价；能力状态由统一执行器校验。 */
     @Override public boolean ticksAbilities() { return true; }
@@ -73,40 +76,40 @@ public final class GhostUmbrellaModule implements GhostModule {
     @Override public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(GhostDomainExposureEvent.class); }
 
     /** 仅接收已声明订阅的持续能力事实。 */
-    public void onAbilityEvent(GhostModuleContext c,GhostEvent event){
-        if(event instanceof GhostDomainExposureEvent e && c.world().containsInDomain(e.domainId(),e.target()))c.continueAbility(RAIN,e);
+    public void onAbilityEvent(GhostModuleContext c,GhostEvent event) {
+        if (event instanceof GhostDomainExposureEvent e && c.world().containsInDomain(e.domainId(),e.target())) c.continueAbility(RAIN,e);
     }
 
     /** 开关公开，雨幕和停步是内部持续能力。 */
-    @Override public List<GhostAbility> getIntrinsicAbilities(){List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility(){
+    @Override public List<GhostAbility> getIntrinsicAbilities() {List<GhostAbility> abilities = new ArrayList<>(List.of(
+        new GhostAbility(){
+
             /** 本能力无持续前摇，显式声明瞬时行为。 */
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 
             /** 当前能力的作用范围由此阶段声明。 */
             @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
 
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
-        /** 返回当前媒介、规则或能力的稳定标识。 */
-        public ResourceLocation getId(){return TOGGLE;}
-        /** 公开技能使用现有鬼伞纹理。 */
-        public ResourceLocation iconTexture(){return ResourceLocation.parse("qisplan2:textures/item/ghost_umbrella_open.png");}
-        /** 检查该能力的环境条件与持续时间限制。 */
-        public boolean canExecute(GhostAbilityContext c){
-            var m=c.getModuleContext();
-            return m.world().canToggleDomain() && (!m.world().domain().exists() || m.world().gameTime()-m.getCustomData().getLong("domainOpenedAt")>=200);
-        }
-        /** 执行已通过状态和媒介检查的能力。 */
-
-        /** 返回实际开关结果，并记录展开时间。 */
-        public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
-            var m=c.getModuleContext();
-            if(!m.world().toggleDomain())return false;
-            if(m.world().domain().exists()){var data=m.getCustomData();data.putLong("domainOpenedAt",m.world().gameTime());m.setCustomData(data);}
-            return true;
-        }
-    }, new GhostAbility(){
+            /** 返回当前媒介、规则或能力的稳定标识。 */
+            public ResourceLocation getId(){return TOGGLE;}
+            /** 公开技能使用现有鬼伞纹理。 */
+            public ResourceLocation iconTexture(){return ResourceLocation.parse("qisplan2:textures/item/ghost_umbrella_open.png");}
+            /** 检查该能力的环境条件与持续时间限制。 */
+            public boolean canExecute(GhostAbilityContext c){
+                var m=c.getModuleContext();
+                return m.world().canToggleDomain() && (!m.world().domain().exists() || m.world().gameTime()-m.getCustomData().getLong("domainOpenedAt")>=200);
+            }
+            /** 返回实际开关结果，并记录展开时间。 */
+            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
+                var m=c.getModuleContext();
+                if(!m.world().toggleDomain())return false;
+                if(m.world().domain().exists()){var data=m.getCustomData();data.putLong("domainOpenedAt",m.world().gameTime());m.setCustomData(data);}
+                return true;
+            }
+        }, new GhostAbility(){
             /** 本能力无持续前摇，显式声明瞬时行为。 */
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 
@@ -115,52 +118,54 @@ public final class GhostUmbrellaModule implements GhostModule {
                 return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.event() instanceof GhostDomainExposureEvent e ? e.target() : null));
             }
 
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(RAIN,c -> {var world=c.getModuleContext().world();return world.present() && c.event() instanceof GhostDomainExposureEvent e && world.containsInDomain(e.domainId(),e.target());})); }
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(RAIN,c -> {var world=c.getModuleContext().world();return world.present() && c.event() instanceof GhostDomainExposureEvent e && world.containsInDomain(e.domainId(),e.target());})); }
 
-        /** 返回当前媒介、规则或能力的稳定标识。 */
-        public ResourceLocation getId(){return RAIN;}
-        /** 雨幕可投射到任意父能力提供的有效范围，不要求范围属于鬼伞。 */
-        public GhostAreaBinding areaBinding(){return new GhostAreaBinding(20,GhostAreaBinding.Target.EACH_OCCUPANT,List.of(GhostRainEffect.INSTANCE));}
-        /** 内部持续效果不进入技能轮盘。 */
-        public boolean isPublicSkill(){return false;}
-        /** 检查该能力的环境条件与持续时间限制。 */
-        public boolean canExecute(GhostAbilityContext c){return c.event() instanceof GhostDomainExposureEvent;}
-        /** 自身反噬为鬼雨强度四分之一；仍通过统一影响裁决。 */
-        public GhostAbilityInfluence activeInfluence(GhostAbilityContext c){
-            var e=(GhostDomainExposureEvent)c.event();
-            return GhostAbilityInfluence.of(e.target(),GhostInfluenceType.ATTACK,strength(c,e));
-        }
-        /** 根据模块强度计算雨幕袭击及四分之一的自身反噬。 */
-        private double strength(GhostAbilityContext c,GhostDomainExposureEvent e){return c.getModuleContext().intensity()/10*(c.getModuleContext().world().isOrigin(e.target())?.25:1);}
-        /** 执行已通过状态和媒介检查的能力。 */
-        @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
+            /** 返回当前媒介、规则或能力的稳定标识。 */
+            public ResourceLocation getId(){return RAIN;}
+
+            /** 内部持续效果不进入技能轮盘。 */
+            public boolean isPublicSkill(){return false;}
+
+            /** 检查该能力的环境条件与持续时间限制。 */
+            public boolean canExecute(GhostAbilityContext c){return c.event() instanceof GhostDomainExposureEvent;}
+
+            /** 自身反噬为鬼雨强度四分之一；仍通过统一影响裁决。 */
+            public GhostAbilityInfluence activeInfluence(GhostAbilityContext c){
+                var e = (GhostDomainExposureEvent)c.event();
+                return GhostAbilityInfluence.of(e.target(),GhostInfluenceType.ATTACK,strength(c,e));
+            }
+
+            /** 根据模块强度计算雨幕袭击及四分之一的自身反噬。 */
+            private double strength(GhostAbilityContext c,GhostDomainExposureEvent e){return c.getModuleContext().intensity()/10*(c.getModuleContext().world().isOrigin(e.target())?.25:1);}
+            /** 执行已通过状态和媒介检查的能力。 */
+            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 return resolvedTarget.attack(ModDamageTypes.GHOST_UMBRELLA,resolvedIntensity);
             }
 
-        /** 鬼雨强度在目标路由前确定，顶替后不重新读取原目标。 */
-        public double resultIntensity(GhostAbilityContext c){return strength(c,(GhostDomainExposureEvent)c.event());}
-}, new GhostAbility(){
+            /** 鬼雨强度在目标路由前确定，顶替后不重新读取原目标。 */
+            public double resultIntensity(GhostAbilityContext c){return strength(c,(GhostDomainExposureEvent)c.event());}
+        }, new GhostAbility(){
             /** 本能力无持续前摇，显式声明瞬时行为。 */
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 
             /** 当前能力的作用范围由此阶段声明。 */
             @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
 
-        /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
+            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
-        /** 返回当前媒介、规则或能力的稳定标识。 */
-        public ResourceLocation getId(){return STILL;}
-        /** 内部持续效果不进入技能轮盘。 */
-        public boolean isPublicSkill(){return false;}
-        /** 检查该能力的环境条件与持续时间限制。 */
-        public boolean canExecute(GhostAbilityContext c){return c.getModuleContext().world().domain().exists();}
-        /** 执行已通过状态和媒介检查的能力。 */
-        @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {c.getModuleContext().world().immobilizeSource();
+            /** 返回当前媒介、规则或能力的稳定标识。 */
+            public ResourceLocation getId(){return STILL;}
+            /** 内部持续效果不进入技能轮盘。 */
+            public boolean isPublicSkill(){return false;}
+            /** 检查该能力的环境条件与持续时间限制。 */
+            public boolean canExecute(GhostAbilityContext c){return c.getModuleContext().world().domain().exists();}
+            /** 执行已通过状态和媒介检查的能力。 */
+            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {c.getModuleContext().world().immobilizeSource();
                 return true;
             }
-    }));
+        }));
         abilities.addAll(GhostDomainPresets.commonAbilities(ID));
         return List.copyOf(abilities);
     }

@@ -18,7 +18,7 @@ public record ModuleGhostDomainRenderEffect(ResourceLocation domainType, Resourc
         if(minecraft.level==null) return List.of();
         return ClientGhostDomainManager.getDomains().stream()
                 .filter(domain -> domain.getDimension().equals(minecraft.level.dimension().location()))
-                .filter(domain -> domain.getDomainType().equals(domainType)).toList();
+                .filter(domain -> domain.getDomainType().equals(domainType) || domain.hasComponent(domainType)).toList();
     }
 
     /** 只在本模块的鬼域位于当前维度时绘制。 */

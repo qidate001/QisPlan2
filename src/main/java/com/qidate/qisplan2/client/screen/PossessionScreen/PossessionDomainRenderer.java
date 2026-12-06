@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.client.screen.PossessionScreen;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityDefinitions;
 
 import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -48,9 +50,9 @@ public final class PossessionDomainRenderer {
         selected = id; selectedRule = -1; ruleScroll = 0; selectedFunction = 0; dropdown = -1; fields.clear();
         var host = new PlayerGhostModuleHost(mc.player);
         var module = GhostModuleRegistry.get(id);
-        panel = module.domainPanel();
+        panel = GhostModuleComposition.panel(host,module);
 
-        settings = GhostDomainSettings.forModule(id,host.getModuleCustomData(id)); enterGroups=settings.enter().groups();leaveGroups=settings.leave().groups();
+        settings = GhostDomainSettings.forModule(host,id,host.getModuleCustomData(id)); enterGroups=settings.enter().groups();leaveGroups=settings.leave().groups();
         enterWhite = field(124,119,133,"whitelist"); enterBlack=field(124,137,133,"blacklist");
         leaveWhite = field(124,241,133,"whitelist"); leaveBlack=field(124,259,133,"blacklist");
         targets = field(273,260,207,"targets_hint");
@@ -64,10 +66,12 @@ public final class PossessionDomainRenderer {
         var host = new PlayerGhostModuleHost(mc.player);
 
         modules = host.getModules().stream().filter(e -> host.carriesModule(e.id())).map(e -> GhostModuleRegistry.get(e.id()))
-                .filter(m -> m != null && m.domainDefinition().isPresent()).toList();
+                .filter(m -> m != null && GhostModuleComposition.domain(host,m.getId()).isPresent()).toList();
         if (modules.isEmpty()) { selected = null; fields.clear(); return null; }
         if (selected == null || modules.stream().noneMatch(m -> m.getId().equals(selected))) select(modules.getFirst().getId());
-        settings=GhostDomainSettings.forModule(selected,host.getModuleCustomData(selected));
+        panel=GhostModuleComposition.panel(host,GhostModuleRegistry.get(selected));
+        selectedFunction=Math.clamp(selectedFunction,0,Math.max(0,panel.automations().size()-1));
+        settings=GhostDomainSettings.forModule(host,selected,host.getModuleCustomData(selected));
         selectedRule = Math.min(selectedRule,settings.rules().size()-1);
         moduleScroll = Math.clamp(moduleScroll, 0, Math.max(0, modules.size() - 5));
         ruleScroll = Math.clamp(ruleScroll, 0, Math.max(0, settings.rules().size() - 5));
@@ -145,12 +149,12 @@ public final class PossessionDomainRenderer {
         String[] common={"toggle","domain_up","domain_down","self_up","self_down"};
         for(int i=0;i<common.length;i++){
             String key=common[i];if(!panel.common().containsKey(key))continue;
-            if(key.startsWith("self_") && !module.domainDefinition().orElseThrow().layered())continue;
+            if(key.startsWith("self_") && !GhostModuleComposition.domain(new PlayerGhostModuleHost(mc.player),module.getId()).orElseThrow().layered())continue;
             int x=i==0?15:15+((i-1)%2)*48,y=i==0?77:101+((i-1)/2)*23,w=i==0?94:45;
             button(g,x,y,w,20,text(key),false,()->send("common",key,0,"",""));
         }
         int by=153;for(var id:panel.buttons().stream().limit(5).toList()){
-            var ability=module.getAbilities().stream().filter(a->a.getId().equals(id)&&a.isPublicSkill()).findFirst().orElse(null);
+            var ability=GhostAbilityDefinitions.abilities(new PlayerGhostModuleHost(mc.player),module).stream().filter(a->a.getId().equals(id)&&a.isPublicSkill()).findFirst().orElse(null);
             if(ability==null)continue;
             button(g,15,by,94,25,Component.translatable(ability.translationKey()),false,()->send("ability",id.toString(),0,"",""));by+=29;
         }

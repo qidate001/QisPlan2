@@ -183,6 +183,8 @@ public class ModularGhostEntity extends PathfinderMob
     private final Map<ResourceLocation, List<Goal>> moduleGoals =
             new HashMap<>();
 
+    private final Map<ResourceLocation,List<String>> moduleGoalStructure=new HashMap<>();
+
     /** 同步模块提供的行为；重新读取存档和重复安装不会重复挂载同一组行为。 */
     private void refreshModuleGoals() {
         var iterator = moduleGoals.entrySet().iterator();
@@ -192,18 +194,24 @@ public class ModularGhostEntity extends PathfinderMob
                 GhostModule removedModule = GhostModuleRegistry.get(entry.getKey());
                 if (removedModule != null) GhostModuleGoals.detach(removedModule, this);
                 entry.getValue().forEach(goalSelector::removeGoal);
+                moduleGoalStructure.remove(entry.getKey());
                 iterator.remove();
             }
         }
         for (var entry : getModules()) {
             if (!carriesModule(entry.id())) continue;
             GhostModule module = GhostModuleRegistry.get(entry.id());
-            if (module == null || moduleGoals.containsKey(entry.id())) continue;
-            var definitions = GhostModuleGoals.goals(module, this);
+            if (module == null) continue;
+            var structure=GhostModuleGoals.structure(module,this);
+            if(moduleGoals.containsKey(entry.id())&&structure.equals(moduleGoalStructure.get(entry.id())))continue;
+            var previous=moduleGoals.remove(entry.id());
+            if(previous!=null)previous.forEach(goalSelector::removeGoal);
+            moduleGoalStructure.put(entry.id(),structure);
+            var definitions = GhostModuleGoals.bindings(module, this);
             List<Goal> goals = new ArrayList<>();
             for (int i = 0; i < definitions.size(); i++) {
                 var scheduled = new ModuleScheduledGoal(
-                        this, entry.id(), i, definitions.get(i),
+                        this, definitions.get(i).host(), definitions.get(i).module(), definitions.get(i).order(), definitions.get(i).task(),
                         () -> moduleGoals.values().stream().flatMap(List::stream)
                                 .map(goal -> (ModuleScheduledGoal)goal).toList());
                 goals.add(scheduled);
@@ -653,6 +661,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 推进模块化实体的灵异 AI，具体行为由已安装模块的适配器提供。
      */
     private void tickGhostAI() {
+        refreshModuleGoals();
         // 保留现有的统一模块 Tick 事件
         GhostModuleRuntime.dispatch(this, new ModuleTickEvent());
 

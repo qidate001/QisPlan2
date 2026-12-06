@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.event.GhostDomainExposureEvent;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
 
 import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
@@ -39,7 +40,7 @@ public final class GhostModuleRuntime {
     public static void observeSleeping(List<? extends GhostModuleHost> hosts, GhostEvent event) {
         var session = new GhostInfluenceSession();
         try {
-            for (var host : hosts) for (var recipient : recipients(host,event)) {
+            for (var original : hosts) for(var host:GhostModuleComposition.hosts(original)) for (var recipient : recipients(host,event)) {
                 var entry=recipient.entry();
                 if(entry.sleeping())GhostRuleRuntime.dispatchSubscribed(host,entry,event,session,recipient.delivery().rules());
             }
@@ -91,7 +92,7 @@ public final class GhostModuleRuntime {
         try {
             for (GhostModuleHost host : List.copyOf(hosts)) {
                 if (host == null) continue;
-                if(!host.allowsRules()){continueAbilities(host,event);continue;}
+                if(host instanceof GhostChildModuleHost){dispatchLocal(host,event,session);continue;}
                 if (event instanceof ModuleTickEvent) {
                     GhostProcesses.sync(host);
                     GhostModuleCombatState.tick(host);
@@ -111,19 +112,10 @@ public final class GhostModuleRuntime {
                 if (event instanceof ModuleTickEvent) GhostCarriedItemObserver.observe(host,session);
                 for(var root:List.copyOf(host.getModules()))
                     for(var child:GhostModuleComposition.children(host,root.id())){
-                        if(event instanceof ModuleTickEvent)GhostModuleSoundManager.syncCarriedHost(child);
-                        continueAbilities(child,event);
+                        if(event instanceof ModuleTickEvent){GhostModuleSoundManager.syncCarriedHost(child);GhostCarriedItemObserver.observe(child,session);}
+                        dispatchLocal(child,event,session);
                     }
-                for (Recipient recipient : recipients(host,event)) {
-                    var entry=recipient.entry();var delivery=recipient.delivery();var module=delivery.module();
-                    if (!host.hasModule(entry.id())) continue;
-                    if(delivery.abilityEvent() && abilitiesAvailable(host,entry))
-                        module.onAbilityEvent(new GhostModuleContext(host,entry.id()),event);
-                    if(!host.hasModule(entry.id()))continue;
-                    if(delivery.abilityTick() && abilitiesAvailable(host,entry))
-                        module.tickAbilities(new GhostModuleContext(host,entry.id()));
-                    if(host.hasModule(entry.id()))GhostRuleRuntime.dispatchSubscribed(host,entry,event,session,delivery.rules());
-                }
+                dispatchLocal(host,event,session);
             }
         } finally {
             for(var host:hosts) if(host!=null) GhostProcesses.sync(host);
@@ -132,15 +124,19 @@ public final class GhostModuleRuntime {
             session.resolveAndApply();
         }
     }
-    /** 只维护子模块已经启动的能力；范围曝光由组合桥按能力自己的周期提供，避免重复结算。 */
-    private static void continueAbilities(GhostModuleHost host,GhostEvent event){
-        if(event instanceof GhostDomainExposureEvent)return;
+    /** 组件自己的周期事实只交给其所属实例；公共接触事实仍经过完整融合树。 */
+    public static void dispatchLocal(GhostModuleHost host,GhostEvent event){
+        var session=new GhostInfluenceSession();try{dispatchLocal(host,event,session);}finally{session.resolveAndApply();}
+    }
+    /** 共用一场裁决，规则与能力状态按组成来源隔离。 */
+    private static void dispatchLocal(GhostModuleHost host,GhostEvent event,GhostInfluenceSession session){
         for(var recipient:recipients(host,event)){
-            var entry=recipient.entry();var delivery=recipient.delivery();
-            if(!abilitiesAvailable(host,entry))continue;
-            if(delivery.abilityEvent())delivery.module().onAbilityEvent(new GhostModuleContext(host,entry.id()),event);
-            if(host.hasModule(entry.id())&&delivery.abilityTick()&&abilitiesAvailable(host,entry))
-                delivery.module().tickAbilities(new GhostModuleContext(host,entry.id()));
+            var entry=recipient.entry();var delivery=recipient.delivery();var module=delivery.module();
+            if(!host.hasModule(entry.id()))continue;
+            if(delivery.abilityEvent()&&abilitiesAvailable(host,entry))module.onAbilityEvent(new GhostModuleContext(host,entry.id()),event);
+            if(!host.hasModule(entry.id()))continue;
+            if(delivery.abilityTick()&&abilitiesAvailable(host,entry))module.tickAbilities(new GhostModuleContext(host,entry.id()));
+            if(host.hasModule(entry.id()))GhostRuleRuntime.dispatchSubscribed(host,entry,event,session,delivery.rules());
         }
     }
     /** 宿主数据快照只用于安装关系查询；不向未订阅模块调用任何事件方法。 */

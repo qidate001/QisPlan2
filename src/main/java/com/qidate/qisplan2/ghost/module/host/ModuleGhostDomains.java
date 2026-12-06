@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.host;
 import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
+import com.qidate.qisplan2.network.ghostdomain.GhostDomainNetwork;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleChildren;
 
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainSettings;
 import com.qidate.qisplan2.ghost.domain.*;
@@ -77,37 +80,37 @@ public final class ModuleGhostDomains {
     public static int minGrade(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostChildModuleHost child)return minGrade(child.parent(),child.rootId());
         var module=GhostModuleRegistry.get(id);
-        return module==null?1:module.domainDefinition().map(GhostDomainDefinition::minGrade).orElse(1);
+        return GhostModuleComposition.domain(host,id).map(GhostDomainDefinition::minGrade).orElse(1);
     }
 
     /** 只读取模块基础强度，不能用存档 domainStrength 或局部对抗强度计算成长。 */
     public static int maxGrade(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostChildModuleHost child)return maxGrade(child.parent(),child.rootId());
         var module=GhostModuleRegistry.get(id);
-        if(module==null||module.domainDefinition().isEmpty())return 0;
+        if(GhostModuleComposition.domain(host,id).isEmpty())return 0;
         var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);
-        return entry==null?0:module.domainDefinition().orElseThrow().maxGrade(entry.intensity());
+        return entry==null?0:GhostModuleComposition.domain(host,id).orElseThrow().maxGrade(entry.intensity());
     }
 
     /** 有效展开必须满足承载、压制、沉睡和物理暴露条件。死机只关闭规则，不关闭已启动能力。 */
     public static boolean enabled(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostChildModuleHost child)return enabled(child.parent(),child.rootId());
         var module = GhostModuleRegistry.get(id);
-        if (module == null || module.domainDefinition().isEmpty() || !host.carriesModule(id) || maxGrade(host,id)<1) return false;
+        if (GhostModuleComposition.domain(host,id).isEmpty() || !host.carriesModule(id) || maxGrade(host,id)<1) return false;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
         if (entry == null || (entry.sleeping() && !host.controlsIntrinsicModules())
                 || !host.suppression(id).canUseAbility(host.controlsIntrinsicModules())
                 || !host.moduleEnvironment(id).exposed()) return false;
         var data = entry.customData();
         return data.contains("domainOpen") ? data.getBoolean("domainOpen")
-                : module.domainDefinition().orElseThrow().automatic() && host.allowsAutomaticAbilities() && !entry.deadlocked();
+                : GhostModuleComposition.domain(host,id).orElseThrow().automatic() && host.allowsAutomaticAbilities() && !entry.deadlocked();
     }
 
     /** 读取并补齐通用持久状态；沿用旧 customData 键，保留已有鬼域范围和成长数据。 */
     private static CompoundTag state(GhostModuleHost host, ResourceLocation id, GhostDomainDefinition definition) {
         var data = ((GhostModuleCustomDataModifier)host).getModuleCustomData(id);
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
-        if (!data.contains("domainStrength")) data.putDouble("domainStrength", entry.intensity());
+        if(!data.contains("domainStrength") || data.getBoolean(GhostModuleChildren.SHARED_STRENGTH)) data.putDouble("domainStrength", entry.intensity());
         if (!data.contains("domainRadius")) data.putDouble("domainRadius", definition.radius());
         if (!data.contains(GhostDomainSettings.KEY)) data = definition.defaultSettings().write(data);
         if (!data.contains("domainLayer")) data.putInt("domainLayer", definition.initialLayer());
@@ -119,7 +122,7 @@ public final class ModuleGhostDomains {
     public static void sync(GhostModuleHost host) {
         for (var entry : host.getModules()) {
             var module = GhostModuleRegistry.get(entry.id());
-            if (module != null && module.domainDefinition().isPresent()) sync(host, entry.id());
+            if (GhostModuleComposition.domain(host,entry.id()).isPresent()) sync(host, entry.id());
         }
     }
 
@@ -129,13 +132,27 @@ public final class ModuleGhostDomains {
         if (level == null || !(host instanceof GhostModuleCustomDataModifier modifier)) return;
         var existing = current(host,id);
         if (!enabled(host,id)) { closeRuntime(host,id); return; }
+        var resolved=GhostModuleComposition.domain(host,id).orElseThrow();
+        if(existing!=null&&existing.getBehavior() instanceof ModuleGhostDomainBehavior behavior&&!behavior.sameGeometry(resolved)){
+            closeRuntime(host,id);existing=null;
+        }
         if (existing != null) {
+            {
+                var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElseThrow();
+                double strength=!entry.customData().getBoolean(GhostModuleChildren.SHARED_STRENGTH)
+                        ? finite(entry.customData().contains("domainStrength")?entry.customData().getDouble("domainStrength"):entry.intensity(),entry.intensity()):entry.intensity();
+                if(existing.getStrength()!=strength){
+                    existing.setStrength(strength);
+                    var custom=modifier.getModuleCustomData(id);custom.putDouble("domainStrength",strength);modifier.setModuleCustomData(id,custom);
+                    GhostDomainNetwork.sendUpdate(level,existing,false);
+                }
+            }
             int maximum=maxGrade(host,id);
             int corrected=Math.clamp(existing.getLayer(),minGrade(host,id),maximum);
             if(existing.getLayer()!=corrected)GhostDomainManager.get(level).updateLayer(existing.getId(),corrected);
             return;
         }
-        var definition = GhostModuleRegistry.get(id).domainDefinition().orElseThrow();
+        var definition = GhostModuleComposition.domain(host,id).orElseThrow();
         var data = state(host,id,definition);
         modifier.setModuleCustomData(id,data);
         var position = host.moduleWorld(id).position();
@@ -156,8 +173,8 @@ public final class ModuleGhostDomains {
         if(host instanceof GhostChildModuleHost child)return toggle(child.parent(),child.rootId());
         if (!(host instanceof GhostModuleCustomDataModifier modifier) || level(host) == null) return false;
         var module = GhostModuleRegistry.get(id);
-        if (module == null || module.domainDefinition().isEmpty() || !host.hasModule(id)) return false;
-        var data = state(host,id,module.domainDefinition().orElseThrow());
+        if (GhostModuleComposition.domain(host,id).isEmpty() || !host.hasModule(id)) return false;
+        var data = state(host,id,GhostModuleComposition.domain(host,id).orElseThrow());
         boolean open=data.contains("domainOpen")?data.getBoolean("domainOpen"):enabled(host,id);
         if(!open && maxGrade(host,id)<1)return false;
         data.putBoolean("domainOpen", !open);

@@ -22,7 +22,6 @@ public final class GhostDomainClientEffects {
         for(var module:GhostModuleRegistry.getAll()) {
             var effects=new LinkedHashSet<GhostDomainEffect>();
             module.domainDefinition().ifPresent(domain->effects.addAll(domain.effects()));
-            for(var ability:module.getAbilities())if(ability.areaBinding()!=null)effects.addAll(ability.areaBinding().effects());
             for(var effect:effects)binding(effect).install(module.getId(),effect);
         }
     }
@@ -33,7 +32,6 @@ public final class GhostDomainClientEffects {
             var domain=module.domainDefinition().orElse(null);
             var effects=new LinkedHashSet<GhostDomainEffect>();
             if(domain!=null)effects.addAll(domain.effects());
-            for(var ability:module.getAbilities())if(ability.areaBinding()!=null)effects.addAll(ability.areaBinding().effects());
             for(var effect:effects)binding(effect).shaders(event,effect,loaded);
         }
     }

@@ -7,13 +7,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 import java.util.function.UnaryOperator;
 
-/** 模块树的持久化边界。子实例保存完整数据，不进入宿主顶层安装列表与规则索引。 */
+/** 模块树的持久化边界。子实例保存完整数据，不进入宿主顶层安装列表，运行时按独立来源订阅规则。 */
 public final class GhostModuleChildren {
     public static final String KEY="qisplan2:children";
+    public static final String SHARED_STRENGTH="qisplan2:shared_strength";
     public static final int MAX_DEPTH=8, MAX_NODES=32;
     private GhostModuleChildren(){}
     /** 实例身份不等于模块定义 ID；两个同种子模块仍有各自的状态。 */
-    public record Child(UUID instance, GhostModuleData.Entry entry) {}
+    public record Child(UUID instance, GhostModuleData.Entry entry,double contribution) {
+        public Child(UUID instance,GhostModuleData.Entry entry){this(instance,entry,0);}
+    }
     /** 只解析当前一层；错误数据保留在原存档中，不生成半个有效模块。 */
     public static List<Child> read(GhostModuleData.Entry entry){
         var result=new ArrayList<Child>();var seen=new HashSet<UUID>();
@@ -22,14 +25,16 @@ public final class GhostModuleChildren {
             if(!tag.hasUUID("instance"))continue;
             var id=tag.getUUID("instance");
             GhostModuleData.Entry.CODEC.parse(NbtOps.INSTANCE,tag.getCompound("module")).result()
-                .filter(e->seen.add(id)).ifPresent(e->result.add(new Child(id,e)));
+                .filter(e->seen.add(id)).ifPresent(e->result.add(new Child(id,e,finiteContribution(tag.getDouble("contribution")))));
         }
         return List.copyOf(result);
     }
+    /** 旧存档没有贡献字段时为零；拒绝非有限值污染强度。 */
+    private static double finiteContribution(double value){return Double.isFinite(value)?Math.max(0,value):0;}
     /** 写回完整子实例列表，父模块自己的状态不变。 */
     public static GhostModuleData.Entry write(GhostModuleData.Entry parent,List<Child> children){
         var list=new ListTag();
-        for(var child:children){var tag=new CompoundTag();tag.putUUID("instance",child.instance());
+        for(var child:children){var tag=new CompoundTag();tag.putUUID("instance",child.instance());tag.putDouble("contribution",child.contribution());
             tag.put("module",GhostModuleData.Entry.CODEC.encodeStart(NbtOps.INSTANCE,child.entry()).getOrThrow());list.add(tag);}
         var data=parent.customData();if(list.isEmpty())data.remove(KEY);else data.put(KEY,list);
         return parent.withCustomData(data);
@@ -59,7 +64,7 @@ public final class GhostModuleChildren {
         var children=new ArrayList<>(read(root));
         for(int i=0;i<children.size();i++)if(children.get(i).instance().equals(path.getFirst())){
             var child=children.get(i);var next=update(child.entry(),path.subList(1,path.size()),change);
-            if(next==null)children.remove(i);else children.set(i,new Child(child.instance(),next));
+            if(next==null)children.remove(i);else children.set(i,new Child(child.instance(),next,child.contribution()));
             return write(root,children);
         }return root;
     }
@@ -67,10 +72,41 @@ public final class GhostModuleChildren {
     public static boolean fuse(GhostModuleHost host,ResourceLocation parent,ResourceLocation child){
         if(parent.equals(child)||!(host instanceof GhostModuleCustomDataModifier data)||!(host instanceof GhostModuleDataModifier state))return false;
         var a=root(host,parent);var b=root(host,child);if(a==null||b==null||!host.carriesModule(parent)||!host.carriesModule(child))return false;
-        var children=new ArrayList<>(read(a));children.add(new Child(UUID.randomUUID(),b));var next=write(a,children);
-        if(!valid(next)||!data.setModuleCustomData(parent,next.customData()))return false;
+        var children=new ArrayList<>(read(a));children.add(new Child(UUID.randomUUID(),b,b.intensity()));var next=write(a,children);
+        double total=a.intensity()+b.intensity();
+        if(!Double.isFinite(total)||!valid(next))return false;
+        var custom=next.customData();custom.putBoolean(SHARED_STRENGTH,true);
+        if(!data.setModuleCustomData(parent,custom))return false;
+        if(total!=a.intensity()&&!state.setIntensity(parent,total)){data.setModuleCustomData(parent,a.customData());return false;}
         if(state.removeModule(child))return true;
-        data.setModuleCustomData(parent,a.customData());return false;
+        state.setIntensity(parent,a.intensity());data.setModuleCustomData(parent,a.customData());return false;
+    }
+    /** 删除一个组成实例，同时回退沿途保存的贡献，防止耗尽后拆分凭空恢复已耗尽强度。 */
+    private static GhostModuleData.Entry without(GhostModuleData.Entry root,List<UUID> path){
+        var children=new ArrayList<>(read(root));
+        for(int i=0;i<children.size();i++){
+            var child=children.get(i);if(!child.instance().equals(path.getFirst()))continue;
+            double removed;
+            if(path.size()==1){removed=child.contribution();children.remove(i);}
+            else {
+                var next=without(child.entry(),path.subList(1,path.size()));
+                removed=Math.max(0,child.entry().intensity()-next.intensity());
+                children.set(i,new Child(child.instance(),next,Math.max(0,child.contribution()-removed)));
+            }
+            double strength=Math.max(0,root.intensity()-removed);
+            var data=write(root,children).customData();data.putBoolean(SHARED_STRENGTH,true);
+            return new GhostModuleData.Entry(root.id(),strength,root.revival(),root.sleeping(),root.deadlocked(),data);
+        }
+        return root;
+    }
+    /** 子模块耗尽和主动拆分共用事务；失败时恢复树，不把半次删除留在存档中。 */
+    public static boolean remove(GhostModuleHost host,ResourceLocation rootId,List<UUID> path){
+        if(path.isEmpty()||!(host instanceof GhostModuleCustomDataModifier data)||!(host instanceof GhostModuleDataModifier state))return false;
+        var root=root(host,rootId);if(find(root,path)==null)return false;
+        var next=without(root,path);
+        if(!data.setModuleCustomData(rootId,next.customData()))return false;
+        if(next.intensity()==root.intensity()||state.setIntensity(rootId,next.intensity()))return true;
+        data.setModuleCustomData(rootId,root.customData());return false;
     }
     /** 子树拆出前先检查承载容量；保留全部强度、复苏、死机与自定义数据。 */
     public static boolean detach(GhostModuleHost host,ResourceLocation parent,UUID instance){
@@ -82,7 +118,7 @@ public final class GhostModuleChildren {
         state.setRevival(e.id(),e.revival());state.setSleeping(e.id(),e.sleeping());state.setDeadlocked(e.id(),e.deadlocked());
         data.setModuleCustomData(e.id(),e.customData());
         if(!e.equals(root(host,e.id()))){state.removeModule(e.id());return false;}
-        var fresh=root(host,parent);if(fresh!=null && data.setModuleCustomData(parent,update(fresh,List.of(instance),ignored->null).customData()))return true;
+        if(remove(host,parent,List.of(instance)))return true;
         state.removeModule(e.id());return false;
     }
 }

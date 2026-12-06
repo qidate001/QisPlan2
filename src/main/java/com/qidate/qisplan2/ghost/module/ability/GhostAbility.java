@@ -1,6 +1,5 @@
 package com.qidate.qisplan2.ghost.module.ability;
 
-import com.qidate.qisplan2.ghost.module.composition.GhostAreaBinding;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -18,8 +17,6 @@ import net.minecraft.resources.ResourceLocation;
  * 不依赖某个特定的 GhostEvent 才能执行。
  */
 public interface GhostAbility {
-    /** 可选组合输入：声明此能力可在父能力提供的持续范围中运行。 */
-    default GhostAreaBinding areaBinding() { return null; }
     /** 所有能力必须显式声明行为，包括瞬时或空行为。 */
     GhostAbilityBehavior<GhostAbilityContext> behavior();
     /** 行为完成后获取目标。无外部目标的管理操作显式返回 LOCAL。 */

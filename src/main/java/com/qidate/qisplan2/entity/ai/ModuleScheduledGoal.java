@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.entity.ai;
+import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
 
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
@@ -14,17 +16,20 @@ import java.util.function.Supplier;
 public final class ModuleScheduledGoal extends Goal {
     private final GhostRuleExecution execution;
     /** 把实体状态转换为通用事实；模块任务不会取得来源实体。 */
-    public ModuleScheduledGoal(ModularGhostEntity host, ResourceLocation module, int order,
+    public ModuleScheduledGoal(ModularGhostEntity host, GhostModuleHost logical, ResourceLocation module, int order,
             GhostRuleTask task, Supplier<List<ModuleScheduledGoal>> peers) {
         var flags=EnumSet.noneOf(Goal.Flag.class);
         for(var flag:task.getFlags())flags.add(Goal.Flag.valueOf(flag.name()));
         setFlags(flags);
-        execution=new GhostRuleExecution(module,order,task,
+        // 同种子模块也是不同实例；使用稳定路径参与轮换，不能因定义 ID 相同而互相饿死。
+        var schedulingId=logical instanceof GhostChildModuleHost child
+                ? ResourceLocation.fromNamespaceAndPath("qisplan2","composed_task/"+String.join("/",child.path().stream().map(Object::toString).toList())):module;
+        execution=new GhostRuleExecution(schedulingId,order,task,
                 () -> host.isAlive() && !host.isSupernaturallyStunned()
-                        && host.carriesModule(module) && host.suppression(module).canAct()
-                        && host.suppression(module).canRunRules()
-                        && host.getModules().stream().anyMatch(e -> e.id().equals(module) && GhostModuleCombatState.available(e)),
-                () -> host.getModules().stream().filter(e -> e.id().equals(module)).mapToDouble(e -> e.intensity()).findFirst().orElse(0),
+                        && logical.carriesModule(module) && logical.suppression(module).canAct()
+                        && logical.suppression(module).canRunRules()
+                        && logical.getModules().stream().anyMatch(e -> e.id().equals(module) && GhostModuleCombatState.available(e)),
+                () -> logical.getModules().stream().filter(e -> e.id().equals(module)).mapToDouble(e -> e.intensity()).findFirst().orElse(0),
                 () -> host.level().getGameTime(),
                 () -> peers.get().stream().map(peer -> peer.execution).toList());
     }

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.network;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.ability.*;
@@ -29,8 +30,8 @@ public final class GhostDomainPanelNetwork {
     /** 应用单个白名单操作；规则索引在当前服务器列表中校验。 */
     private static boolean apply(ServerPlayer player,GhostDomainPanelPayload p){
         var host=new PlayerGhostModuleHost(player);var module=GhostModuleRegistry.get(p.module());
-        if(module==null||!host.carriesModule(p.module())||module.domainDefinition().isEmpty())return false;
-        var panel=module.domainPanel();ResourceLocation ability=null;Integer number=null;
+        if(module==null||!host.carriesModule(p.module())||GhostModuleComposition.domain(host,p.module()).isEmpty())return false;
+        var panel=GhostModuleComposition.panel(host,module);ResourceLocation ability=null;Integer number=null;
         if(p.action().equals("control")){
             if(p.value()<0||p.value()>=panel.controls().size())return false;
             var control=panel.controls().get(p.value());ability=control.ability();number=control.integer();
@@ -38,7 +39,7 @@ public final class GhostDomainPanelNetwork {
         else if(p.action().equals("ability")){
             var id=ResourceLocation.tryParse(p.key());if(id!=null&&panel.buttons().stream().limit(5).anyMatch(id::equals))ability=id;
         }else {
-            var custom=host.getModuleCustomData(p.module());var settings=GhostDomainSettings.forModule(p.module(),custom);
+            var custom=host.getModuleCustomData(p.module());var settings=GhostDomainSettings.forModule(host,p.module(),custom);
             var enter=settings.enter();var leave=settings.leave();var rules=new ArrayList<>(settings.rules());
             switch(p.action()){
                 case "enter" -> enter=new GhostDomainSettings.Access(p.value(),p.text(),p.extra());
@@ -59,7 +60,7 @@ public final class GhostDomainPanelNetwork {
         }
         if(ability==null)return false;
         final ResourceLocation selected=ability;
-        var definition=module.getAbilities().stream().filter(a->a.getId().equals(selected)&&a.isPublicSkill()).findFirst().orElse(null);
+        var definition=GhostAbilityDefinitions.abilities(host,module).stream().filter(a->a.getId().equals(selected)&&a.isPublicSkill()).findFirst().orElse(null);
         if(definition==null)return false;
         var input=definition.integerInput();if(input!=null?(number==null||!input.accepts(number)):number!=null)return false;
         return GhostAbilityExecutor.tryExecuteWithResult(new GhostAbilityContext(host,p.module(),ability,GhostAbilityContext.Source.POSSESSION,null,()->{},new GhostInvocationParameters(player,number)));

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
 
@@ -281,7 +282,7 @@ public final class GhostWorldAdapters {
                 // 鬼域是本宿主的身体延伸，其他模块的接触媒介也能复用其有效覆盖。
                 for(var entry : host.getModules()) {
                     var module = GhostModuleRegistry.get(entry.id());
-                    var definition = module == null ? null : module.domainDefinition().orElse(null);
+                    var definition = GhostModuleComposition.domain(host,entry.id()).orElse(null);
                     if(definition == null || !definition.touch()) continue;
                     var domain = ModuleGhostDomains.current(host,entry.id());
                     if(domain != null && ModuleGhostDomains.enabled(host,entry.id())
@@ -530,7 +531,7 @@ public final class GhostWorldAdapters {
             /** 所有暴露在服务端世界的可变宿主都可展开已声明的鬼域。 */
             public boolean canToggleDomain() {
                 var module = GhostModuleRegistry.get(id);
-                return present() && host instanceof GhostModuleCustomDataModifier && module != null && module.domainDefinition().isPresent();
+                return present() && host instanceof GhostModuleCustomDataModifier && GhostModuleComposition.domain(host,id).isPresent();
             }
             /** 修改当前模块的持久开关，再由统一生命周期更新世界。 */
             public boolean toggleDomain() { return canToggleDomain() && ModuleGhostDomains.toggle(host,id); }

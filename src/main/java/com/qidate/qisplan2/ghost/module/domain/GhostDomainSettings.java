@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module.domain;
+import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import net.minecraft.nbt.CompoundTag;
@@ -11,6 +13,10 @@ import java.util.Locale;
 
 /** 鬼域通用配置的唯一序列化边界；只读写自己的命名空间，不覆盖模块其他数据。 */
 public record GhostDomainSettings(Access enter, Access leave, List<Rule> rules) {
+    /** 组合实例的默认配置由选定的共享鬼域声明提供。 */
+    public static GhostDomainSettings forModule(GhostModuleHost host,ResourceLocation module,CompoundTag data){
+        return read(data,GhostModuleComposition.domain(host,module).map(GhostDomainDefinition::defaultSettings).orElse(DEFAULT));
+    }
     public static final String KEY="qisplan2:domain_settings";
     public static final int MAX_RULES=64, MAX_TEXT=512;
     public static final GhostDomainSettings DEFAULT=new GhostDomainSettings(Access.OPEN,Access.CLOSED,List.of());
