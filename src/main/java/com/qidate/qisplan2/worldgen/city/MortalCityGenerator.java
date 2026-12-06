@@ -357,7 +357,8 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 if (kind.equals("building")) catalog.put(template, new Building(template, GsonHelper.getAsInt(json, "ground_y", 1)));
                 else if (kind.equals("part") || kind.equals("widget")) catalog.remove(template);
                 else throw new IllegalArgumentException("Unknown city asset kind: " + kind);
-            } catch (IOException error) { throw new IllegalStateException("Cannot read city definition: " + entry.getKey(), error); }
+            // 将资源 ID 一并写入异常，避免入口数组等配置错误只显示行号而无法定位文件。
+            } catch (IOException | RuntimeException error) { throw new IllegalStateException("Cannot read city definition: " + entry.getKey(), error); }
         }
         if (catalog.isEmpty()) throw new IllegalStateException("City requires building definitions under city/the_mortal_city");
         List<Prepared> result = new ArrayList<>();

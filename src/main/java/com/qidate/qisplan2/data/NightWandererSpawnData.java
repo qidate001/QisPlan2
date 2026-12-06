@@ -15,15 +15,10 @@ public class NightWandererSpawnData extends SavedData {
         return new NightWandererSpawnData();
     }
 
-    public static NightWandererSpawnData load(
-            CompoundTag tag,
-            HolderLookup.Provider registries
-    ) {
-        NightWandererSpawnData data =
-                new NightWandererSpawnData();
+    public static NightWandererSpawnData load(CompoundTag tag, HolderLookup.Provider registries) {
+        NightWandererSpawnData data = new NightWandererSpawnData();
 
-        data.spawned =
-                tag.getBoolean(HAS_SPAWNED);
+        data.spawned = tag.getBoolean(HAS_SPAWNED);
 
         return data;
     }
