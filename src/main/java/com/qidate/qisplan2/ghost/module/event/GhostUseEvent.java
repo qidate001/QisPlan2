@@ -13,10 +13,7 @@ import org.jetbrains.annotations.Nullable;
  * 事件只描述使用行为，不规定使用行为产生的效果，
  * 也不限制使用者手持的物品。
  */
-public record GhostUseEvent(
-        LivingEntity user,
-        @Nullable LivingEntity target
-) implements GhostEvent {
+public record GhostUseEvent(LivingEntity user, @Nullable LivingEntity target) implements GhostEvent {
 
     /** 无指定目标的使用事实，如使用物品、操作工作台。 */
     public GhostUseEvent(LivingEntity user) { this(user, null); }

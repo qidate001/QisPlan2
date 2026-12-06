@@ -53,8 +53,15 @@ public final class CoffinNailModule implements GhostModule {
     /** 插入能力与具体物品无关，能否实施由世界端口决定。 */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new DefinedGhostAbility(EMBED, ResourceLocation.parse("qisplan2:textures/item/coffin_nail.png"),
-                c -> c.getModuleContext().world().attachments().canEmbed(target(c)),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> GhostAbilityTargets.one(c.getModuleContext().world().effectTarget(target(c))), (c, resolvedTarget, resolvedIntensity) ->  resolvedTarget.embed(), context -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia()));
+                c -> c.getModuleContext().world().attachments().canEmbed(target(c)),
+                new GhostAbilityFlow<>(
+                        GhostAbilityBehavior.instant(),
+                        c -> GhostAbilityTargets.one(c.getModuleContext().world().effectTarget(target(c))),
+                        (c, resolvedTarget, resolvedIntensity)
+                                ->  resolvedTarget.embed(), context
+                        -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia()));
     }
+
     /** 交互目标优先，否则使用通用瞄准接口；目标不是模块自己的宿主。 */
     private static LivingEntity target(GhostAbilityContext context) {
         return context.event() instanceof GhostUseEvent event && event.target() != null ? event.target()
