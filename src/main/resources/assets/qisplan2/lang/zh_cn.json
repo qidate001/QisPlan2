@@ -297,6 +297,19 @@
   "command.qisplan2.module.existence.unlimited": "无限",
   "command.qisplan2.module.existence.immutable": "静态不可变（不消耗）",
 
+  "command.qisplan2.composition.fused": "§a已将子模块完整融合到 %s。",
+  "command.qisplan2.composition.detached": "§a已从 %s 拆出子模块。",
+  "command.qisplan2.composition.failed": "§c组合操作失败：检查宿主、已安装模块、承载容量、实例 UUID 与树大小限制。",
+  "command.qisplan2.composition.header": "§b父模块 %s：共 %s 个子模块（规则、能力、形态按类型融合）。",
+  "command.qisplan2.composition.entry": "§7深度 %s §e%s §f%s §7强度 %s；复苏 %s；沉睡 %s；死机 %s",
+  "command.qisplan2.composition.unsupported_host": "§c当前目标不是可操作的模块宿主；物品命令需主手持有灵异物品。",
+  "command.qisplan2.composition.missing_parent": "§c当前宿主没有父模块 %s。请先安装或驾驭该模块。",
+  "command.qisplan2.composition.missing_child": "§c当前宿主没有可用于融合的顶层子模块 %s。fuse 只转移已有实例，不会创建模块；玩家需先驾驭它，仅手持对应物品不算。",
+  "command.qisplan2.composition.same_module": "§c不能将同一个顶层模块实例融合到自身。",
+  "command.qisplan2.composition.unborne": "§c模块 %s 已保存，但没有成功承载。请先解决其部位或容量冲突。",
+  "command.qisplan2.profile.start": "§a已开始 %s 秒服务端性能采样；自动结束后请提供 latest.log 中 [QisProfile] BEGIN 到 END 的内容。",
+  "command.qisplan2.profile.busy": "§e性能采样正在进行，可使用 /qisplan2 profile stop 提前停止。",
+
   "command.qisplan2.city.reset.warning": "§c此操作将永久清空人间都市维度目录（区块、实体、POI、维度数据），并关闭当前存档/服务器。输入 /qisplan2 city reset confirm 确认；下次启动时删除并重新生成。不会删除玩家存档或其他维度。",
   "command.qisplan2.city.reset.scheduled": "§e人间都市重置已预约，服务器正在正常关闭。下次进入存档时重建该维度。",
   "command.qisplan2.city.reset.failed": "§c无法预约人间都市重置：%s",
@@ -502,17 +515,5 @@
   "screen.qisplan2.domain.eye_7": "第 7 只鬼眼",
   "screen.qisplan2.domain.eye_8": "第 8 只鬼眼",
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
-  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
-  "command.qisplan2.composition.fused": "§a已将子模块完整融合到 %s。",
-  "command.qisplan2.composition.detached": "§a已从 %s 拆出子模块。",
-  "command.qisplan2.composition.failed": "§c组合操作失败：检查宿主、已安装模块、承载容量、实例 UUID 与树大小限制。",
-  "command.qisplan2.composition.header": "§b父模块 %s：共 %s 个子模块（规则、能力、形态按类型融合）。",
-  "command.qisplan2.composition.entry": "§7深度 %s §e%s §f%s §7强度 %s；复苏 %s；沉睡 %s；死机 %s",
-  "command.qisplan2.composition.unsupported_host": "§c当前目标不是可操作的模块宿主；物品命令需主手持有灵异物品。",
-  "command.qisplan2.composition.missing_parent": "§c当前宿主没有父模块 %s。请先安装或驾驭该模块。",
-  "command.qisplan2.composition.missing_child": "§c当前宿主没有可用于融合的顶层子模块 %s。fuse 只转移已有实例，不会创建模块；玩家需先驾驭它，仅手持对应物品不算。",
-  "command.qisplan2.composition.same_module": "§c不能将同一个顶层模块实例融合到自身。",
-  "command.qisplan2.composition.unborne": "§c模块 %s 已保存，但没有成功承载。请先解决其部位或容量冲突。",
-  "command.qisplan2.profile.start": "§a已开始 %s 秒服务端性能采样；自动结束后请提供 latest.log 中 [QisProfile] BEGIN 到 END 的内容。",
-  "command.qisplan2.profile.busy": "§e性能采样正在进行，可使用 /qisplan2 profile stop 提前停止。"
+  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼"
 }

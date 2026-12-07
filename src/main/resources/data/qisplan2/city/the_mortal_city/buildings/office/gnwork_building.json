@@ -1,0 +1,14 @@
+{
+  "kind": "building",
+  "template": "qisplan2:the_mortal_city/buildings/office/gnwork_building",
+  "legacy_templates": [
+    "qisplan2:the_mortal_city/gnwork_building"
+  ],
+  "ground_y": 2,
+  "front": "south",
+  "generation": {
+    "weight": 10,
+    "chance": 1.0,
+    "min_distance": 0
+  }
+}

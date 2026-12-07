@@ -298,6 +298,19 @@
   "command.qisplan2.module.existence.unlimited": "Unlimited",
   "command.qisplan2.module.existence.immutable": "Immutable (no consumption)",
 
+  "command.qisplan2.composition.fused": "§aFused the complete child instance into %s.",
+  "command.qisplan2.composition.detached": "§aDetached a child from %s.",
+  "command.qisplan2.composition.failed": "§cComposition failed: check host, installed modules, capacity, instance UUID and tree limits.",
+  "command.qisplan2.composition.header": "§bParent %s: %s child modules (rules, abilities and forms combined).",
+  "command.qisplan2.composition.entry": "§7Depth %s §e%s §f%s §7Stored intensity %s; revival %s; sleeping %s; deadlocked %s",
+  "command.qisplan2.composition.unsupported_host": "§cThe target is not a supported module host. Item commands require a supernatural item in the main hand.",
+  "command.qisplan2.composition.missing_parent": "§cThis host has no parent module %s. Install or possess it first.",
+  "command.qisplan2.composition.missing_child": "§cThis host has no root child module %s to fuse. Fusion transfers existing instances; it does not create them. Possess the child first; holding its item is insufficient.",
+  "command.qisplan2.composition.same_module": "§cA root module instance cannot be fused into itself.",
+  "command.qisplan2.composition.unborne": "§cModule %s is stored but not successfully borne. Resolve its part or capacity conflict first.",
+  "command.qisplan2.profile.start": "§aStarted %s seconds of server sampling. Share [QisProfile] BEGIN through END in latest.log afterwards.",
+  "command.qisplan2.profile.busy": "§eSampling is already active. Use /qisplan2 profile stop to finish early.",
+
   "command.qisplan2.city.reset.warning": "This permanently clears the Mortal City dimension directory (chunks, entities, POI and dimension data) and stops the world/server. Run /qisplan2 city reset confirm. Deletion happens before the next world load. Player files and other dimensions are preserved.",
   "command.qisplan2.city.reset.scheduled": "Mortal City reset scheduled. The server is shutting down normally. Reopen the world to regenerate the dimension.",
   "command.qisplan2.city.reset.failed": "Cannot schedule Mortal City reset: %s",
@@ -504,17 +517,5 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
-  "command.qisplan2.composition.fused": "§aFused the complete child instance into %s.",
-  "command.qisplan2.composition.detached": "§aDetached a child from %s.",
-  "command.qisplan2.composition.failed": "§cComposition failed: check host, installed modules, capacity, instance UUID and tree limits.",
-  "command.qisplan2.composition.header": "§bParent %s: %s child modules (rules, abilities and forms combined).",
-  "command.qisplan2.composition.entry": "§7Depth %s §e%s §f%s §7Stored intensity %s; revival %s; sleeping %s; deadlocked %s",
-  "command.qisplan2.composition.unsupported_host": "§cThe target is not a supported module host. Item commands require a supernatural item in the main hand.",
-  "command.qisplan2.composition.missing_parent": "§cThis host has no parent module %s. Install or possess it first.",
-  "command.qisplan2.composition.missing_child": "§cThis host has no root child module %s to fuse. Fusion transfers existing instances; it does not create them. Possess the child first; holding its item is insufficient.",
-  "command.qisplan2.composition.same_module": "§cA root module instance cannot be fused into itself.",
-  "command.qisplan2.composition.unborne": "§cModule %s is stored but not successfully borne. Resolve its part or capacity conflict first.",
-  "command.qisplan2.profile.start": "§aStarted %s seconds of server sampling. Share [QisProfile] BEGIN through END in latest.log afterwards.",
-  "command.qisplan2.profile.busy": "§eSampling is already active. Use /qisplan2 profile stop to finish early."
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
 }
