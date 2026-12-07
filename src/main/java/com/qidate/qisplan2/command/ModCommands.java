@@ -68,6 +68,7 @@ public final class ModCommands {
          * 子父模块
          */
         GhostCompositionCommands.register(root);
+        GhostPerformanceCommands.register(root);
 
         /*
          * 最终注册一次。

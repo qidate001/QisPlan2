@@ -18,9 +18,8 @@ public record GhostChildModuleHost(GhostModuleHost parent,ResourceLocation rootI
     /** 最新数据按路径读取；不存在的子实例不会被缓存复活。 */
     public GhostModuleData.Entry entry(){return GhostModuleChildren.find(GhostModuleChildren.root(parent,rootId),path);}
     @Override public List<GhostModuleData.Entry> getModules(){
-        var e=entry();var root=GhostModuleChildren.root(parent,rootId);
-        return e==null||root==null?List.of():List.of(new GhostModuleData.Entry(e.id(),root.intensity(),e.revival(),
-            e.sleeping()||root.sleeping(),e.deadlocked()||root.deadlocked(),e.customData()));
+        var entry=GhostModuleChildren.projected(GhostModuleChildren.root(parent,rootId),path);
+        return entry==null?List.of():List.of(entry);
     }
     /** 作为父实例的一部分承载，不再次占用身体部位。 */
     @Override public boolean carriesModule(ResourceLocation id){return parent.carriesModule(rootId)&&hasModule(id)&&ancestorsAvailable();}
@@ -64,7 +63,7 @@ public record GhostChildModuleHost(GhostModuleHost parent,ResourceLocation rootI
     @Override public CompoundTag getModuleCustomData(ResourceLocation id){
         var e=entry();if(e==null||!e.id().equals(id))return new CompoundTag();
         var data=e.customData();var root=GhostModuleChildren.root(parent,rootId);
-        if(root!=null){var shared=root.customData();for(var key:DOMAIN_FIELDS){data.remove(key);if(shared.contains(key))data.put(key,shared.get(key).copy());}}
+        if(root!=null){var shared=root.customDataKeys(DOMAIN_FIELDS.toArray(String[]::new));for(var key:DOMAIN_FIELDS){data.remove(key);if(shared.contains(key))data.put(key,shared.get(key).copy());}}
         return data;
     }
     /** 保存组成业务状态，同时保留拆分前的原鬼域配置，不把根的投影视图复制进子存档。 */

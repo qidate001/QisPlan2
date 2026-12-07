@@ -101,7 +101,7 @@ public final class ModuleGhostDomains {
         if (entry == null || (entry.sleeping() && !host.controlsIntrinsicModules())
                 || !host.suppression(id).canUseAbility(host.controlsIntrinsicModules())
                 || !host.moduleEnvironment(id).exposed()) return false;
-        var data = entry.customData();
+        var data = entry.customDataKeys("domainOpen");
         return data.contains("domainOpen") ? data.getBoolean("domainOpen")
                 : GhostModuleComposition.domain(host,id).orElseThrow().automatic() && host.allowsAutomaticAbilities() && !entry.deadlocked();
     }

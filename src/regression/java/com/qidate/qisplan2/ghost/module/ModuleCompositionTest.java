@@ -131,6 +131,11 @@ public final class ModuleCompositionTest {
         var encoded=GhostModuleData.CODEC.encodeStart(NbtOps.INSTANCE,host.getModules()).getOrThrow();
         var restored=GhostModuleData.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().getFirst();host.entries.put(PARENT,restored);
         var child=GhostModuleComposition.children(host,PARENT).getFirst();check(original.equals(child.entry()),"all child fields survive serialization");
+        var firstProjection=child.getModules().getFirst();
+        check(firstProjection==child.getModules().getFirst(),"stable snapshot reuses projection without NBT copying");
+        var selected=firstProjection.customDataKeys("marker");selected.putString("marker","changed");
+        check(firstProjection.customDataKeys("marker").getString("marker").equals("保留完整数据"),"selected fields preserve immutable storage");
+        host.setIntensity(PARENT,1038);check(child.getModules().getFirst().intensity()==1038,"new root invalidates projected strength");host.setIntensity(PARENT,1037);
         var skills=GhostAbilityCatalog.all(host);check(skills.size()==1&&skills.getFirst().ability().translationKey().equals(ability(true).translationKey()),"only public skill inherited with original name");
         var call=new GhostAbilityContext(host,PARENT,skills.getFirst().ability().getId(),GhostAbilityContext.Source.POSSESSION,null);
         medium=false;check(!GhostAbilityExecutor.tryExecuteWithResult(call),"child media cannot be bypassed");medium=true;

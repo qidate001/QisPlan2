@@ -137,6 +137,14 @@ public final class GhostModuleData {
          * 创建一份专属数据已更新的新实例数据。
          * 其他通用属性保持不变。
          */
+        /** 只复制指定字段；读取小状态不应深拷贝无关的融合树和目标表，仍不泄漏可变引用。 */
+        public CompoundTag customDataKeys(String... keys) {
+            var selected=new CompoundTag();
+            for(var key:keys){var value=customData.get(key);if(value!=null)selected.put(key,value.copy());}
+            return selected;
+        }
+
+        /** 创建业务数据更新后的不可变快照。 */
         public Entry withCustomData(CompoundTag newCustomData) {
             return new Entry(
                     id,

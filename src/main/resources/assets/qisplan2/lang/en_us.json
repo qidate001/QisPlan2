@@ -514,5 +514,7 @@
   "command.qisplan2.composition.missing_parent": "§cThis host has no parent module %s. Install or possess it first.",
   "command.qisplan2.composition.missing_child": "§cThis host has no root child module %s to fuse. Fusion transfers existing instances; it does not create them. Possess the child first; holding its item is insufficient.",
   "command.qisplan2.composition.same_module": "§cA root module instance cannot be fused into itself.",
-  "command.qisplan2.composition.unborne": "§cModule %s is stored but not successfully borne. Resolve its part or capacity conflict first."
+  "command.qisplan2.composition.unborne": "§cModule %s is stored but not successfully borne. Resolve its part or capacity conflict first.",
+  "command.qisplan2.profile.start": "§aStarted %s seconds of server sampling. Share [QisProfile] BEGIN through END in latest.log afterwards.",
+  "command.qisplan2.profile.busy": "§eSampling is already active. Use /qisplan2 profile stop to finish early."
 }

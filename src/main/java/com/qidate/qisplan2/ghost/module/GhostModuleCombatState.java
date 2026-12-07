@@ -26,7 +26,7 @@ public final class GhostModuleCombatState {
     /** 返回持久化沉睡深度，供命令和兼容视图展示。 */
     public static int sleepTicks(GhostModuleData.Entry entry) {
         if (!entry.sleeping()) return 0;
-        var data = entry.customData().getCompound(KEY);
+        var data = entry.customDataKeys(KEY).getCompound(KEY);
         return (int)Math.min(Integer.MAX_VALUE, Math.ceil(Math.max(0,
                 data.contains("sleepTicks") ? data.getDouble("sleepTicks") : 1200)));
     }
@@ -73,7 +73,7 @@ public final class GhostModuleCombatState {
     public static GhostSuppressionState attackSuppression(GhostModuleHost host, ResourceLocation id) {
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
         if (entry == null) return GhostSuppressionState.NONE;
-        var data = entry.customData().getCompound(KEY);
+        var data = entry.customDataKeys(KEY).getCompound(KEY);
         if (!data.contains("attackUntil") || data.getLong("attackUntil") <= host.moduleWorld(id).gameTime()) return GhostSuppressionState.NONE;
         double strength = data.getDouble("attackStrength");
         if (!Double.isFinite(strength) || strength <= 0) return GhostSuppressionState.NONE;

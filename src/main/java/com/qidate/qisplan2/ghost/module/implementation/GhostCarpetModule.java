@@ -78,19 +78,16 @@ public final class GhostCarpetModule implements GhostModule {
             public boolean disturbedWhileSleeping(GhostRuleContext c, GhostEvent event) {
                 if (!canTrigger(c, event)) return false;
                 var touch = (TouchEvent) event; var m = c.getModuleContext();
-                var state = m.targetState().read(touch.target());
-                int attempts = accumulate(state, touch.elapsedTicks(), m.world().integerRule(touch.target(), ModGameRules.GHOST_CARPET_KILL_TIME, CONTACT_TICKS));
-                m.targetState().write(touch.target(), state);
+                int attempts = m.targetState().accumulate(touch.target(), PROGRESS, touch.elapsedTicks(),
+                        m.world().integerRule(touch.target(), ModGameRules.GHOST_CARPET_KILL_TIME, CONTACT_TICKS));
                 return attempts > 0;
             }
             /** 每次先保存新进度，再提交裁决；袭击被挡住也已消耗本轮接触时间。 */
             public void onTrigger(GhostRuleContext c, GhostEvent event) {
                 var touch = (TouchEvent) event;
                 var context = c.getModuleContext();
-                var state = context.targetState().read(touch.target());
                 int interval = context.world().integerRule(touch.target(), ModGameRules.GHOST_CARPET_KILL_TIME, CONTACT_TICKS);
-                int attempts = accumulate(state, touch.elapsedTicks(), interval);
-                context.targetState().write(touch.target(), state);
+                int attempts = context.targetState().accumulate(touch.target(), PROGRESS, touch.elapsedTicks(), interval);
                 if (attempts > 0)
                     GhostInfluenceCollector.collectCurses(c, touch.target().getUUID(), touch.target().getServer());
                 for (int i = 0; i < attempts; i++)
