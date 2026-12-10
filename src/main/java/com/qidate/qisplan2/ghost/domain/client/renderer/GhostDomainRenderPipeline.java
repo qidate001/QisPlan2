@@ -12,8 +12,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 
 public final class GhostDomainRenderPipeline {
 
-    private GhostDomainRenderPipeline() {
-    }
+    private GhostDomainRenderPipeline() {}
 
     /**
      * 执行一个完整的鬼域后处理效果。
@@ -23,16 +22,11 @@ public final class GhostDomainRenderPipeline {
      * 判断 → Shader → 深度准备 → Shader 配置 → 绘制。
      * </p>
      */
-    public static void render(
-            GhostDomainRenderEffect effect
-    ) {
+    public static void render(GhostDomainRenderEffect effect) {
+        Minecraft minecraft = Minecraft.getInstance();
 
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        if (minecraft.level == null) {
+        if (minecraft.level == null)
             return;
-        }
 
         /*
          * ========================================================
@@ -40,11 +34,9 @@ public final class GhostDomainRenderPipeline {
          * ========================================================
          */
 
-        if (!effect.shouldRender(
-                minecraft
-        )) {
+        if (!effect.shouldRender(minecraft))
             return;
-        }
+
 
         /*
          * ========================================================
@@ -60,10 +52,7 @@ public final class GhostDomainRenderPipeline {
          * ========================================================
          */
 
-        renderPrepared(
-                effect,
-                minecraft
-        );
+        renderPrepared(effect, minecraft);
     }
 
     /**
@@ -78,10 +67,7 @@ public final class GhostDomainRenderPipeline {
      * 该方法不会再次复制深度。
      * </p>
      */
-    public static void renderPrepared(
-            GhostDomainRenderEffect effect,
-            Minecraft minecraft
-    ) {
+    public static void renderPrepared(GhostDomainRenderEffect effect, Minecraft minecraft) {
 
         /*
          * ========================================================
@@ -89,11 +75,8 @@ public final class GhostDomainRenderPipeline {
          * ========================================================
          */
 
-        if (!effect.shouldRender(
-                minecraft
-        )) {
+        if (!effect.shouldRender(minecraft))
             return;
-        }
 
         /*
          * ========================================================
@@ -101,19 +84,13 @@ public final class GhostDomainRenderPipeline {
          * ========================================================
          */
 
-        var shaderId =
-                effect.shaderId();
+        var shaderId = effect.shaderId();
 
-        if (!GhostDomainShaderRegistry.isRegistered(
-                shaderId
-        )) {
+        if (!GhostDomainShaderRegistry.isRegistered(shaderId))
             return;
-        }
 
-        ShaderInstance shader =
-                GhostDomainShaderRegistry.get(
-                        shaderId
-                );
+
+        ShaderInstance shader = GhostDomainShaderRegistry.get(shaderId);
 
         /*
          * ========================================================
@@ -121,9 +98,7 @@ public final class GhostDomainRenderPipeline {
          * ========================================================
          */
 
-        for (var domain : effect.getDomains(
-                minecraft
-        )) {
+        for (var domain : effect.getDomains(minecraft)) {
 
             /*
              * ====================================================
@@ -131,18 +106,12 @@ public final class GhostDomainRenderPipeline {
              * ====================================================
              */
 
-            setupShader(
-                    shader
-            );
+            setupShader(shader);
 
             /*
              * 专属纹理由效果自行绑定，管线不识别具体效果或 sampler 名称。
              */
-            effect.setupSamplers(
-                    shader,
-                    minecraft,
-                    domain
-            );
+            effect.setupSamplers(shader, minecraft, domain);
 
             /*
              * ====================================================
@@ -150,11 +119,7 @@ public final class GhostDomainRenderPipeline {
              * ====================================================
              */
 
-            effect.setupUniforms(
-                    shader,
-                    minecraft,
-                    domain
-            );
+            effect.setupUniforms(shader, minecraft, domain);
 
             /*
              * ====================================================
@@ -173,11 +138,9 @@ public final class GhostDomainRenderPipeline {
      */
     public static void drawFullscreenQuad() {
 
-        Minecraft minecraft =
-                Minecraft.getInstance();
+        Minecraft minecraft = Minecraft.getInstance();
 
-        var mainTarget =
-                minecraft.getMainRenderTarget();
+        var mainTarget = minecraft.getMainRenderTarget();
 
         /*
          * 后处理不需要深度测试。
@@ -192,12 +155,7 @@ public final class GhostDomainRenderPipeline {
         /*
          * 确保当前 viewport 对应主渲染目标。
          */
-        RenderSystem.viewport(
-                0,
-                0,
-                mainTarget.width,
-                mainTarget.height
-        );
+        RenderSystem.viewport(0, 0, mainTarget.width, mainTarget.height);
 
         Tesselator tesselator =
                 Tesselator.getInstance();
@@ -208,33 +166,12 @@ public final class GhostDomainRenderPipeline {
                         DefaultVertexFormat.POSITION
                 );
 
-        buffer.addVertex(
-                -1.0F,
-                1.0F,
-                0.0F
-        );
+        buffer.addVertex(-1.0F, 1.0F, 0.0F);
+        buffer.addVertex(-1.0F, -1.0F, 0.0F);
+        buffer.addVertex(1.0F, -1.0F, 0.0F);
+        buffer.addVertex(1.0F, 1.0F, 0.0F);
 
-        buffer.addVertex(
-                -1.0F,
-                -1.0F,
-                0.0F
-        );
-
-        buffer.addVertex(
-                1.0F,
-                -1.0F,
-                0.0F
-        );
-
-        buffer.addVertex(
-                1.0F,
-                1.0F,
-                0.0F
-        );
-
-        BufferUploader.drawWithShader(
-                buffer.buildOrThrow()
-        );
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
 
         /*
          * 恢复后续世界/第一人称渲染需要的状态。
@@ -242,12 +179,7 @@ public final class GhostDomainRenderPipeline {
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
 
-        RenderSystem.setShaderColor(
-                1.0F,
-                1.0F,
-                1.0F,
-                1.0F
-        );
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
 
@@ -261,15 +193,10 @@ public final class GhostDomainRenderPipeline {
      * </p>
      */
     public static void prepareDepth() {
+        Minecraft minecraft = Minecraft.getInstance();
 
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        var mainTarget =
-                minecraft.getMainRenderTarget();
-
-        var depthTarget =
-                GhostDomainDepthTarget.get();
+        var mainTarget = minecraft.getMainRenderTarget();
+        var depthTarget = GhostDomainDepthTarget.get();
 
         /*
          * ========================================================
@@ -336,9 +263,7 @@ public final class GhostDomainRenderPipeline {
      * MainDepthSampler 使用独立复制出来的鬼域深度纹理。
      * </p>
      */
-    public static void setupShader(
-            ShaderInstance shader
-    ) {
+    public static void setupShader(ShaderInstance shader) {
 
         Minecraft minecraft =
                 Minecraft.getInstance();
@@ -349,17 +274,12 @@ public final class GhostDomainRenderPipeline {
         /*
          * 设置当前后处理 Shader。
          */
-        RenderSystem.setShader(
-                () -> shader
-        );
+        RenderSystem.setShader(() -> shader);
 
         /*
          * 本次绘制的只读颜色快照；不可直接采样正在写入的主颜色附件。
          */
-        shader.setSampler(
-                "DiffuseSampler",
-                GhostDomainColorTarget.capture(mainTarget)
-        );
+        shader.setSampler("DiffuseSampler", GhostDomainColorTarget.capture(mainTarget));
 
         /*
          * 安全的深度副本。
@@ -367,10 +287,6 @@ public final class GhostDomainRenderPipeline {
          * 绝对不能直接使用 mainTarget 的 Depth Attachment，
          * 否则会再次触发 Framebuffer Feedback。
          */
-        shader.setSampler(
-                "MainDepthSampler",
-                GhostDomainDepthTarget.get()
-                        .getDepthTextureId()
-        );
+        shader.setSampler("MainDepthSampler", GhostDomainDepthTarget.get().getDepthTextureId());
     }
 }

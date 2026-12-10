@@ -1,0 +1,27 @@
+{
+  "kind": "building",
+  "template": "qisplan2:the_mortal_city/buildings/residential/apartment_complex_5",
+  "legacy_templates": [
+    "qisplan2:the_mortal_city/apartment_complex_5"
+  ],
+  "ground_y": 2,
+  "entrances": [
+    {
+      "side": "west",
+      "role": "main",
+      "offset": 0.5,
+      "width": 7
+    },
+    {
+      "side": "east",
+      "role": "secondary",
+      "offset": 0.5,
+      "width": 5
+    }
+  ],
+  "generation": {
+    "weight": 10,
+    "chance": 1.0,
+    "min_distance": 0
+  }
+}
