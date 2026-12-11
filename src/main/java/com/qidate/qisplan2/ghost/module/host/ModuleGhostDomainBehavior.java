@@ -111,8 +111,10 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     @Override public boolean supportsLayering() { return GhostModuleComposition.domain(host,module).map(GhostDomainDefinition::layered).orElse(false); }
     /** 配置只在变化时重新解码，边界检查不会为每个实体反复解析完整配置。 */
     private GhostDomainSettings settings() {
-        var next=((GhostModuleCustomDataModifier)host).getModuleCustomData(module).getCompound(GhostDomainSettings.KEY);
-        if(!next.equals(settingsTag)){settingsTag=next.copy();settings=GhostDomainSettings.read(((GhostModuleCustomDataModifier)host).getModuleCustomData(module), definition.defaultSettings());}
+        var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
+        var selected=entry==null?new CompoundTag():entry.customDataKeys(GhostDomainSettings.KEY);
+        var next=selected.getCompound(GhostDomainSettings.KEY);
+        if(!next.equals(settingsTag)){settingsTag=next;settings=GhostDomainSettings.read(selected, definition.defaultSettings());}
         return settings;
     }
     /** 来源自身不受自己鬼域的进出限制，其余实体由配置分类判断。 */
@@ -227,14 +229,14 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
             if(!sourcePresent(level,domain))return;
             if(exposeNow) {
                 var event=new GhostDomainExposureEvent(domain.getId(),target,domain.getStrength());
-                if(componentRulesAvailable(level,domain))definition.program().dispatch(event,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,event,host.moduleWorld(module),ruleState(target)));
+                if(definition.program().accepts(GhostDomainExposureEvent.class)&&componentRulesAvailable(level,domain))definition.program().dispatch(event,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,event,host.moduleWorld(module),ruleState(target)));
                 if(!sourcePresent(level,domain))return;
                 GhostModuleRuntime.dispatchLocal(host,event);
             }
             // 鬼雨曝光可能反噬来源并触发死亡清理；此处不能再构造旧模块的规则上下文。
             if(!sourcePresent(level,domain))return;
             var tick=new ModuleTickEvent();
-            if(componentRulesAvailable(level,domain))definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,tick,host.moduleWorld(module),ruleState(target)));
+            if(definition.program().accepts(ModuleTickEvent.class)&&componentRulesAvailable(level,domain))definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,domain.getLayer(),domain.getStrength()*weight,tick,host.moduleWorld(module),ruleState(target)));
             });
         }
         if(!sourcePresent(level,domain))clearSuppression(domain);

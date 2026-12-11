@@ -679,6 +679,8 @@ public final class GhostDomainEntityTracker {
          * ========================================================
          */
         updateDomainSpatialIndex(domain);
+        // 两次查询都走区块实体索引；重叠实体只进行一次关系重算。
+        Set<Entity> candidates=Collections.newSetFromMap(new IdentityHashMap<>());
 
         /*
          * ========================================================
@@ -692,7 +694,7 @@ public final class GhostDomainEntityTracker {
                         EntitySelector.NO_SPECTATORS
                 )) {
 
-            update(entity);
+            candidates.add(entity);
         }
 
         /*
@@ -720,8 +722,9 @@ public final class GhostDomainEntityTracker {
                         EntitySelector.NO_SPECTATORS
                 )) {
 
-            update(entity);
+            candidates.add(entity);
         }
+        for(var entity:candidates)update(entity);
     }
 
     /**

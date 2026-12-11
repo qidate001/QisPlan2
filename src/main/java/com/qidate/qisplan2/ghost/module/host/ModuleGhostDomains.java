@@ -139,8 +139,9 @@ public final class ModuleGhostDomains {
         if (existing != null) {
             {
                 var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElseThrow();
-                double strength=!entry.customData().getBoolean(GhostModuleChildren.SHARED_STRENGTH)
-                        ? finite(entry.customData().contains("domainStrength")?entry.customData().getDouble("domainStrength"):entry.intensity(),entry.intensity()):entry.intensity();
+                var values=entry.customDataKeys(GhostModuleChildren.SHARED_STRENGTH,"domainStrength");
+                double strength=!values.getBoolean(GhostModuleChildren.SHARED_STRENGTH)
+                        ? finite(values.contains("domainStrength")?values.getDouble("domainStrength"):entry.intensity(),entry.intensity()):entry.intensity();
                 if(existing.getStrength()!=strength){
                     existing.setStrength(strength);
                     var custom=modifier.getModuleCustomData(id);custom.putDouble("domainStrength",strength);modifier.setModuleCustomData(id,custom);

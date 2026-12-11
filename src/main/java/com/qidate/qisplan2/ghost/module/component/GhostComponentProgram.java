@@ -98,11 +98,16 @@ public final class GhostComponentProgram<C> {
     }
     /** 只查询匹配订阅；同一规则被多个父接口命中时只执行一次，并保持声明顺序。 */
     public void dispatch(GhostEvent event,C context){
-        var listeners=routes.computeIfAbsent(event.getClass(),type->{
+        for(var rule:listeners(event.getClass()))if(rule.condition().test(context))rule.behavior().accept(new Execution<>(this,rule,context),event);
+    }
+    /** 未订阅时无需创建目标上下文或查询宿主压制状态。 */
+    public boolean accepts(Class<? extends GhostEvent> type){return !listeners(type).isEmpty();}
+    /** 按事件类型缓存路由，不反复扫描声明。 */
+    private List<Rule<C>> listeners(Class<?> eventType){
+        return routes.computeIfAbsent(eventType,type->{
             var selected=new HashSet<Rule<C>>();var seen=new HashSet<Class<?>>();var pending=new ArrayDeque<Class<?>>();pending.add(type);
             while(!pending.isEmpty()){var next=pending.remove();if(!seen.add(next))continue;selected.addAll(rules.getOrDefault(next,List.of()));if(next.getSuperclass()!=null)pending.add(next.getSuperclass());pending.addAll(List.of(next.getInterfaces()));}
             return definitions.stream().filter(selected::contains).toList();
         });
-        for(var rule:listeners)if(rule.condition().test(context))rule.behavior().accept(new Execution<>(this,rule,context),event);
     }
 }
