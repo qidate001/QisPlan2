@@ -19,6 +19,16 @@ public final class DomainEffectExtensionTest {
     private static void check(boolean value,String message) { if(!value) throw new AssertionError(message); }
     /** 使用无渲染适配器验证组合、参数分发和模块身份，同时检查删除后的命令树。 */
     public static void run() {
+        var red=new GhostDomainAtmosphere(1,0,0,0,0,0,0,0,0);
+        var cyan=new GhostDomainAtmosphere(.25F,1,.65F,0,0,0,0,0,0);
+        var white=new GhostDomainAtmosphere(1,1,1,0,0,0,0,0,0);
+        var black=new GhostDomainAtmosphere(.12F,.12F,.12F,0,0,0,0,0,0);
+        var gold=GhostDomainPalette.mix(List.of(red,cyan));
+        check(gold.red()>.99 && gold.green()>.45 && gold.green()<.85 && gold.blue()<.01,"互补附近的色相应产生金色，不得乘出黑色");
+        check(gold.equals(GhostDomainPalette.mix(List.of(cyan,red))),"混色必须与融合顺序无关");
+        check(gold.equals(GhostDomainPalette.mix(List.of(red,cyan,white))),"纯白不得争夺色相");
+        var dark=GhostDomainPalette.mix(List.of(red,cyan,black));
+        check(Math.abs(dark.red()-gold.red()*.12)<1e-6 && Math.abs(dark.green()-gold.green()*.12)<1e-6,"近黑只压暗明度");
         var first=ResourceLocation.parse("qisplan2_test:effect_one");
         var second=ResourceLocation.parse("qisplan2_test:effect_two");
         var shader=ResourceLocation.parse("qisplan2:ghost_mist");
@@ -41,6 +51,7 @@ public final class DomainEffectExtensionTest {
         // 内置声明也必须有绑定；此测试不创建任何窗口或真实 Shader。
         GhostDomainClientEffects.register(GhostDomainShaderEffect.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostDomainAtmosphere.class,(module,effect)->{});
+        GhostDomainClientEffects.register(GhostDomainFlames.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostRainEffect.class,(module,effect)->{});
         GhostDomainClientEffects.register(Pulse.class,(module,effect)->calls.add(module+":pulse:"+effect.speed()));
         GhostDomainClientEffects.register(Sparks.class,(module,effect)->calls.add(module+":sparks:"+effect.count()));

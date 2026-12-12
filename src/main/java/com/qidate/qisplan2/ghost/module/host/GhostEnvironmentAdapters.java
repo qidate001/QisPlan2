@@ -8,12 +8,14 @@ import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.environment.*;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import com.qidate.qisplan2.ghost.module.host.block.PositionedGhostBlockHost;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.ghost.module.sound.GhostSoundManager;
 import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /** 物理载体差异只允许出现在适配层，模块拿到的接口无法反向获得这些对象。 */
@@ -74,7 +76,10 @@ public final class GhostEnvironmentAdapters {
              * 具体的手持、存活或方块有效性由载体适配器解释。
              */
             public boolean exposed() {
+                if(GhostCompositionView.physical(host) instanceof PositionedGhostBlockHost block)
+                    return block.level().hasChunkAt(block.position()) && block.level().getBlockState(block.position()).getBlock()==block.definition();
                 if (GhostCompositionView.physical(host) instanceof GhostItemModuleHost item) {
+                    if(item.anchor() instanceof ItemEntity dropped)return dropped.isAlive() && !item.stack().isEmpty();
                     var player = item.carrier();
                     return player != null && player.isAlive() && !item.stack().isEmpty()
                             && (player.getMainHandItem() == item.stack() || player.getOffhandItem() == item.stack());

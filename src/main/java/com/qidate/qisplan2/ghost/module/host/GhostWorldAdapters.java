@@ -54,6 +54,7 @@ import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityTargetRouter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import com.qidate.qisplan2.ghost.module.host.block.PositionedGhostBlockHost;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -354,6 +355,8 @@ public final class GhostWorldAdapters {
              * 解析当前来源的世界；生命实体和方块均不存在有效世界时返回 null。
              */
             private Level level() {
+                if(GhostCompositionView.physical(host) instanceof PositionedGhostBlockHost block)return block.level();
+                if(GhostCompositionView.physical(host) instanceof GhostItemModuleHost item && item.anchor()!=null)return item.anchor().level();
                 var source = source();
                 return source != null ? source.level() : GhostCompositionView.physical(host) instanceof BlockEntity b ? b.getLevel() : null;
             }
@@ -390,6 +393,8 @@ public final class GhostWorldAdapters {
              * 缺少位置时返回零向量；调用方应先检查环境是否有效。
              */
             public Vec3 position() {
+                if(GhostCompositionView.physical(host) instanceof PositionedGhostBlockHost block)return Vec3.atCenterOf(block.position());
+                if(GhostCompositionView.physical(host) instanceof GhostItemModuleHost item && item.anchor()!=null)return item.anchor().position();
                 var source = source();
                 return source != null ? source.position() : GhostCompositionView.physical(host) instanceof BlockEntity b
                         ? Vec3.atCenterOf(b.getBlockPos()) : Vec3.ZERO;

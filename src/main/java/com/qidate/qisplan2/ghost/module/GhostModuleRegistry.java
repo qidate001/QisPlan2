@@ -16,6 +16,7 @@ import com.qidate.qisplan2.ghost.module.implementation.door.open.OpeningGhostMod
 import com.qidate.qisplan2.ghost.module.implementation.eye.GhostEyeModule;
 import com.qidate.qisplan2.ghost.module.implementation.door.knock.KnockingGhostModule;
 import com.qidate.qisplan2.ghost.module.implementation.mist.GhostMistModule;
+import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModule;
 import com.qidate.qisplan2.ghost.module.implementation.nightwanderer.NightWandererModule;
 import java.util.*;
 
@@ -101,6 +102,7 @@ public final class GhostModuleRegistry {
         register(new NightWandererModule());
         register(new CallingGhostModule());
         register(new GhostMistModule());
+        register(new GhostFireModule());
         register(new GhostEyeModule());
         register(new GhostUmbrellaModule());
         register(new RedGhostCandleModule());

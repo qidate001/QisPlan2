@@ -115,6 +115,21 @@ float fbm(vec3 p) {
 
 
 
+// 稀疏、向上流动的火舌；两次低频噪声扭曲细长的火幕，不用整屏绿色雾代替火焰。
+vec2 flameField(vec3 point, vec4 geometry, vec3 settings) {
+    vec3 p=point*settings.y;
+    p.y-=Time*settings.z*.8;
+    float warp=noise(p*vec3(.62,.24,.62));
+    float strand=noise(p*vec3(1.6,.32,1.6)+vec3(warp*2.1,0.0,warp*1.7));
+    float tongue=pow(max(0.0,1.0-abs(strand-.56)*7.5),3.0);
+    float rise=.5+.5*sin(p.y*2.0+warp*9.0);
+    tongue*=smoothstep(.22,.85,rise);
+    // 三维边界噪声和渐隐：从任何方向看都不出现规则的有色球壳。
+    float edge=1.0-smoothstep(.72,.98,length(point-geometry.xyz)/max(geometry.w,.001));
+    float cloud=smoothstep(.30,.69,warp);
+    return vec2(tongue, pow(tongue,.4)*.12)*cloud*edge*settings.x;
+}
+
 void main() {
     vec4 scene=texture(DiffuseSampler,texCoord);
     float depth=texture(MainDepthSampler,texCoord).r;
@@ -124,6 +139,7 @@ void main() {
     vec3 direction=normalize(worldPosition(xy,1.0)-origin);
     float distance=max(0.0,dot(worldPosition(xy,depth*2.0-1.0)-origin,direction));
     float lengths[BATCH_SIZE];
+    vec2 flames[BATCH_SIZE];
     vec2 intervals[BATCH_SIZE];
     float start=distance, end=0.0;
     for(int slot=0;slot<BatchCount;slot++) {
@@ -131,8 +147,9 @@ void main() {
         vec4 color=texelFetch(AtmosphereData,ivec2(0,index),0);
         vec4 optical=texelFetch(AtmosphereData,ivec2(1,index),0);
         lengths[slot]=0.0;
+        flames[slot]=vec2(0.0);
         intervals[slot]=vec2(distance,0.0);
-        if(abs(color.a-region)>0.001 || (optical.x<=0.0 && optical.y<=0.0))continue;
+        if(abs(color.a-region)>0.001 || (optical.x<=0.0 && optical.y<=0.0 && texelFetch(AtmosphereData,ivec2(2,index),0).x<=0.0))continue;
         vec2 span=qisDomainInterval(index,origin,direction);
         span=vec2(max(0.0,span.x),min(distance,span.y));
         if(span.y<=span.x)continue;
@@ -175,6 +192,18 @@ void main() {
                 weight=total>0.0?own.x/total:1.0/float(max(1,count));
             }
             lengths[slot]+=(next-cursor)*weight;
+            vec3 fire=texelFetch(AtmosphereData,ivec2(2,index),0).xyz;
+            if(weight>0.0 && fire.x>0.0) {
+                vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
+                vec2 light=vec2(0.0);
+                // 只在真实归属片段采样；被内层鬼域挖去的空间绝不泄露外层火光。
+                // 固定六个采样，不随半径和强度增加步数。
+                for(int sampleIndex=0;sampleIndex<6;sampleIndex++) {
+                    float t=mix(cursor,next,(float(sampleIndex)+.5)/6.0);
+                    light+=flameField(origin+direction*t,geometry,fire);
+                }
+                flames[slot]+=light/6.0*(1.0-exp(-(next-cursor)*.055))*weight;
+            }
         }
         cursor=next;
     }
@@ -205,7 +234,12 @@ void main() {
         }
         // 同一融合空间只混色一次，染色和雾的透射率相乘。
         float opacity=1.0-(1.0-tint)*(1.0-fog);
-        result=mix(result,texelFetch(AtmosphereData,ivec2(0,index),0).rgb,opacity);
+        vec3 color=texelFetch(AtmosphereData,ivec2(0,index),0).rgb;
+        result=mix(result,color,opacity);
+        // 发光亮核和宽软辉光直接合成，不额外复制帧缓冲或执行全屏模糊。
+        float core=clamp(flames[slot].x*2.8,0.0,.9);
+        vec3 hot=mix(color,vec3(1.0),.45)*core+color*min(flames[slot].y*2.5,.35);
+        result=result*(1.0-core*.3)+hot;
     }
     fragColor=vec4(result,scene.a);
 }

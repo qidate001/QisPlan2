@@ -4,6 +4,7 @@ import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.HashSet;
 
@@ -28,10 +29,11 @@ public final class GhostBlockHosts {
     public static BlockEntity blockEntity(BlockGetter level,BlockPos pos) {
         var data=dataPosition(level,pos);return data==null?null:level.getBlockEntity(data);
     }
-    /** 优先使用实际方块实体；不可变静态方块继续返回其原有定义。 */
+    /** 优先使用实际方块实体；不可变静态方块绑定当前坐标，但继续共享原有定义。 */
     public static GhostModuleHost find(BlockGetter level,BlockPos pos) {
         var data=dataPosition(level,pos);if(data==null)return null;
         if(level.getBlockEntity(data) instanceof GhostModuleHost host)return host;
-        return level.getBlockState(data).getBlock() instanceof GhostModuleHost host?host:null;
+        return level.getBlockState(data).getBlock() instanceof GhostModuleHost host
+                ? level instanceof Level world?new PositionedGhostBlockHost(host,world,data):host:null;
     }
 }

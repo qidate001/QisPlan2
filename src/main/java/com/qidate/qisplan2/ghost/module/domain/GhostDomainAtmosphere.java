@@ -2,7 +2,7 @@ package com.qidate.qisplan2.ghost.module.domain;
 
 /**
  * 可合批的大气表现。模块只声明颜色与光学参数，不认识宿主或客户端。
- * 颜色按分量相乘融合：浅色雾保留染色，深色降低亮度；不依赖任何厉鬼配方。
+ * 颜色通过 GhostDomainPalette 的色相混合与明度相乘融合，不依赖任何厉鬼配方。
  * tint 为基础染色，tintPerGrade 为每级增量，density 为每点强度的雾密度。
  * noise 控制流动雾，boundaryFade 为摄像机靠近内边界时的柔化距离。
  */

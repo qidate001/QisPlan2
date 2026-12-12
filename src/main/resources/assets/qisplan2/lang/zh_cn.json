@@ -514,5 +514,7 @@
   "screen.qisplan2.domain.eye_7": "第 7 只鬼眼",
   "screen.qisplan2.domain.eye_8": "第 8 只鬼眼",
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
-  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼"
+  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
+  "module.qisplan2.ghost_fire": "鬼火",
+  "ability.qisplan2.ghost_fire.domain": "开关鬼火鬼域"
 }

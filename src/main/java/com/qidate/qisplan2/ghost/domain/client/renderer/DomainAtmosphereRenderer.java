@@ -2,6 +2,7 @@ package com.qidate.qisplan2.ghost.domain.client.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomain;
+import com.qidate.qisplan2.ghost.domain.client.DomainBlockFlames;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainManager;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationManager;
 import com.qidate.qisplan2.ghost.isolation.client.GhostIsolationRegionTarget;
@@ -35,7 +36,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
         if (minecraft.level == null) return false;
         for (var domain : ClientGhostDomainManager.getDomains())
             if (domain.getDimension().equals(minecraft.level.dimension().location())
-                    && !domain.atmospheres().isEmpty() && domain.getRenderRadius() > 0) return true;
+                    && (!domain.atmospheres().isEmpty() || !domain.flames().isEmpty()) && domain.getRenderRadius() > 0) return true;
         return false;
     }
     /** 隔绝空间由共享身份纹理处理。 */
@@ -47,25 +48,31 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
     @Override public boolean renderBatch(ShaderInstance shader, Minecraft minecraft) {
         var ids = GhostDomainConflictTextures.domainIds();
         if (ids.isEmpty() || minecraft.level == null) return true;
-        if (staging.length != ids.size() * 8) staging = new float[ids.size() * 8];
+        if (staging.length != ids.size() * 12) staging = new float[ids.size() * 12];
         Arrays.fill(staging, 0);
         for (int i = 0; i < ids.size(); i++) {
             var domain = ClientGhostDomainManager.get(ids.get(i));
             if (domain == null || !domain.getDimension().equals(minecraft.level.dimension().location())
-                    || domain.atmospheres().isEmpty()) continue;
-            float red=1, green=1, blue=1, transmission=1, density=0, noise=0, fade=0;
+                    || (domain.atmospheres().isEmpty() && domain.flames().isEmpty())) continue;
+            var palette=domain.palette();
+            float transmission=1, density=0, noise=0, fade=0;
             for (var effect : domain.atmospheres()) {
-                red *= effect.red(); green *= effect.green(); blue *= effect.blue();
                 transmission *= 1 - Math.min(effect.maxTint(), effect.tint() + Math.max(0, domain.getLayer()-1)*effect.tintPerGrade());
                 density += effect.density() * (float)Math.clamp(domain.getStrength(), 1, 20);
                 noise = Math.max(noise, effect.noise()); fade = Math.max(fade, effect.boundaryFade());
             }
-            int offset=i*8;
-            staging[offset]=red; staging[offset+1]=green; staging[offset+2]=blue;
+            int offset=i*12;
+            staging[offset]=palette.red(); staging[offset+1]=palette.green(); staging[offset+2]=palette.blue();
             var region=domain.getSourceRegionUUID();
             staging[offset+3]=region==null ? 0 : (ClientGhostIsolationManager.getRegionIndex(region)+1)/256F;
             staging[offset+4]=1-transmission; staging[offset+5]=density;
             staging[offset+6]=noise; staging[offset+7]=fade;
+            // 多个火幕声明共享一次采样；取最大参数，避免叠加次数放大 GPU 成本。
+            for(var effect:domain.flames()) {
+                staging[offset+8]=Math.max(staging[offset+8],effect.intensity());
+                staging[offset+9]=Math.max(staging[offset+9],effect.scale());
+                staging[offset+10]=Math.max(staging[offset+10],effect.speed());
+            }
         }
         upload();
         // 矩阵求逆每帧仅在 CPU 做一次，不再让每个像素、每个域重复求逆。
@@ -75,7 +82,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
         for (int offset=0; offset<ids.size(); offset+=BATCH_SIZE) {
             boolean active=false;
             for (int i=offset; i<Math.min(ids.size(),offset+BATCH_SIZE); i++)
-                if (staging[i*8+4]>0 || staging[i*8+5]>0) { active=true; break; }
+                if (staging[i*12+4]>0 || staging[i*12+5]>0 || staging[i*12+8]>0) { active=true; break; }
             if (!active) continue;
             GhostDomainRenderPipeline.setupShader(shader);
             GhostDomainConflictTextures.bind(shader, ids.get(0));
@@ -105,7 +112,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MIN_FILTER,GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MAG_FILTER,GL11.GL_NEAREST);
             buffer.put(staging).flip();
-            GhostTextureUpload.rgba32f(2, staging.length/8, buffer, uploaded.length!=staging.length);
+            GhostTextureUpload.rgba32f(3, staging.length/12, buffer, uploaded.length!=staging.length);
             uploaded=staging.clone();
         } finally {
             MemoryUtil.memFree(buffer);
@@ -114,6 +121,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
     }
     /** 退出世界释放显存与组合缓存；新世界不会复用旧空间序号。 */
     public void clear() {
+        DomainBlockFlames.clear();
         if (texture!=0) RenderSystem.deleteTexture(texture);
         texture=0; uploaded=new float[0]; staging=new float[0];
     }

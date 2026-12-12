@@ -3,6 +3,7 @@ package com.qidate.qisplan2.event;
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.core.ModBlocks;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.host.block.PositionedGhostBlockHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.TouchEvent;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,8 +27,8 @@ public final class GhostCarpetHandler {
                 || target.level().isClientSide()) return;
         var pos = target.blockPosition();
         var state = target.level().getBlockState(pos);
-        if (!state.is(ModBlocks.GHOST_CARPET.get())) state = target.level().getBlockState(pos.below());
+        if (!state.is(ModBlocks.GHOST_CARPET.get())) { pos=pos.below();state = target.level().getBlockState(pos); }
         if (state.is(ModBlocks.GHOST_CARPET.get()) && state.getBlock() instanceof GhostModuleHost host)
-            GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, false));
+            GhostModuleRuntime.dispatch(new PositionedGhostBlockHost(host,target.level(),pos), TouchEvent.sample(target, false));
     }
 }

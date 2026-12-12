@@ -60,6 +60,7 @@ public final class DomainShaderTest {
             verifyAtmosphere(core);
             verifyIsolationVisibility(core);
             verifyTextureUpload();
+            verifyFlamePixels(core);
         } finally {GLFW.glfwDestroyWindow(window);GLFW.glfwTerminate();}
     }
     /** 在真实 GPU 上验证大气混合、隔绝、嵌套扣除、同级权重及超过一批的空间。 */
@@ -89,27 +90,27 @@ public final class DomainShaderTest {
             }
             for(int test=0;test<8;test++) {
                 int count=test>=6?33:test>=3?2:1;
-                float[] geometry=new float[count*8], optical=new float[count*8], cuts=new float[count*count*4];
+                float[] geometry=new float[count*8], optical=new float[count*12], cuts=new float[count*count*4];
                 for(int i=0;i<count;i++) {
                     geometry[i*8+3]=4; geometry[i*8+4]=100; geometry[i*8+5]=1;
                     geometry[i*8+6]=1; geometry[i*8+7]=i;
-                    optical[i*8]=1; optical[i*8+4]=.5F;
+                    optical[i*12]=1; optical[i*12+4]=.5F;
                     for(int j=0;j<count;j++)cuts[(i*count+j)*4+1]=1;
                 }
                 // 可见长度 2，半径 4，染色系数 .5，故单域红色贡献 .2。
                 float expectedRed=.2F, expectedGreen=0;
                 if(test==1) { optical[0]=.78F;optical[4]=0;optical[5]=.1F;expectedRed=.78F*(1-(float)Math.exp(-.2)); }
                 if(test==2) { optical[3]=1/256F;expectedRed=0; }
-                if(test==3) { optical[8]=0;optical[9]=1;cuts[4]=1;expectedRed=0;expectedGreen=.2F; }
-                if(test==4) { optical[8]=0;optical[9]=1;expectedRed=.09F;expectedGreen=.1F; }
-                if(test==5) { geometry[15]=0;optical[8]=0;optical[9]=1;expectedRed=.16F;expectedGreen=.2F; }
+                if(test==3) { optical[12]=0;optical[13]=1;cuts[4]=1;expectedRed=0;expectedGreen=.2F; }
+                if(test==4) { optical[12]=0;optical[13]=1;expectedRed=.09F;expectedGreen=.1F; }
+                if(test==5) { geometry[15]=0;optical[12]=0;optical[13]=1;expectedRed=.16F;expectedGreen=.2F; }
                 if(test>=6) {
-                    for(int i=0;i<count;i++) { geometry[i*8]=100; optical[i*8+4]=0; }
-                    int index=test==6?0:32;geometry[index*8]=0; optical[index*8+4]=.5F;
+                    for(int i=0;i<count;i++) { geometry[i*8]=100; optical[i*12+4]=0; }
+                    int index=test==6?0:32;geometry[index*8]=0; optical[index*12+4]=.5F;
                     expectedRed=.2F;
                 }
                 float[][] values={{0,0,0,1},{1,0,0,1},{0,0,0,1},optical,geometry,cuts};
-                int[] widths={1,1,1,2,2,count}, heights={1,1,1,count,count,count};
+                int[] widths={1,1,1,3,2,count}, heights={1,1,1,count,count,count};
                 for(int i=0;i<textures.length;i++) {
                     GL13.glActiveTexture(GL13.GL_TEXTURE0+i);
                     GL11.glBindTexture(GL11.GL_TEXTURE_2D,textures[i]);
@@ -135,6 +136,73 @@ public final class DomainShaderTest {
             GL20.glDeleteProgram(program);GL20.glDeleteShader(vertex);GL20.glDeleteShader(fragment);
         }
     }
+    /** 在隐藏帧缓冲中验证火幕实际像素、混色与嵌套裁剪，并导出便于目视检查的预览。 */
+    private static void verifyFlamePixels(Path core) throws Exception {
+        int width=384,height=216;
+        String vertexSource="#version 150\nout vec2 texCoord;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);texCoord=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
+        int vertex=compile(GL20.GL_VERTEX_SHADER,vertexSource,"flame pixel vertex");
+        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,Files.readString(core.resolve("domain_atmosphere.fsh"))),"flame pixel fragment");
+        int program=GL20.glCreateProgram(),vao=GL30.glGenVertexArrays(),fbo=GL30.glGenFramebuffers(),output=GL11.glGenTextures();
+        int[] textures=new int[6];
+        String[] samplers={"DiffuseSampler","MainDepthSampler","RegionIdentity","AtmosphereData","DomainConflictGeometry","DomainConflictCuts"};
+        try {
+            GL20.glAttachShader(program,vertex);GL20.glAttachShader(program,fragment);GL20.glLinkProgram(program);
+            if(GL20.glGetProgrami(program,GL20.GL_LINK_STATUS)==0)throw new AssertionError(GL20.glGetProgramInfoLog(program));
+            GL20.glUseProgram(program);GL30.glBindVertexArray(vao);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D,output);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D,0,GL11.GL_RGBA8,width,height,0,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,(java.nio.ByteBuffer)null);
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER,fbo);
+            GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER,GL30.GL_COLOR_ATTACHMENT0,GL11.GL_TEXTURE_2D,output,0);
+            if(GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER)!=GL30.GL_FRAMEBUFFER_COMPLETE)throw new AssertionError("Flame test FBO");
+            GL11.glViewport(0,0,width,height);
+            GL20.glUniformMatrix4fv(GL20.glGetUniformLocation(program,"InverseProjection"),false,
+                    new org.joml.Matrix4f().perspective((float)Math.toRadians(75),(float)width/height,.1F,128).invert().get(new float[16]));
+            GL20.glUniformMatrix4fv(GL20.glGetUniformLocation(program,"InverseView"),false,new org.joml.Matrix4f().get(new float[16]));
+            GL20.glUniform3f(GL20.glGetUniformLocation(program,"CameraPos"),0,2,0);
+            GL20.glUniform1f(GL20.glGetUniformLocation(program,"Time"),3);
+            GL20.glUniform1i(GL20.glGetUniformLocation(program,"BatchOffset"),0);
+            GL20.glUniform1i(GL20.glGetUniformLocation(program,"BatchCount"),1);
+            for(int i=0;i<6;i++){textures[i]=GL11.glGenTextures();GL20.glUniform1i(GL20.glGetUniformLocation(program,samplers[i]),i);}
+            for(int scenario=0;scenario<4;scenario++) {
+                int count=scenario==3?2:1;
+                float[] optical={.25F,1,.65F,0,0,0,0,8,scenario==2?0:1,.22F,1,0};
+                if(scenario==1){optical[0]=1;optical[1]=.7F;optical[2]=0;}
+                float[] geometry=count==1?new float[]{0,0,0,48,30,3,1,0}:new float[]{0,0,0,48,30,3,1,0,0,0,0,48,30,4,1,1};
+                float[] cuts=count==1?new float[]{0,1,0,0}:new float[]{0,1,0,0,1,1,0,0,0,1,0,0,0,1,0,0};
+                float[][] values={{.04F,.05F,.07F,1},{1,0,0,1},{0,0,0,1},optical,geometry,cuts};
+                int[] widths={1,1,1,3,2,count},heights={1,1,1,1,count,count};
+                for(int i=0;i<6;i++) {
+                    GL13.glActiveTexture(GL13.GL_TEXTURE0+i);GL11.glBindTexture(GL11.GL_TEXTURE_2D,textures[i]);
+                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MIN_FILTER,GL11.GL_NEAREST);
+                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MAG_FILTER,GL11.GL_NEAREST);
+                    var data=BufferUtils.createFloatBuffer(values[i].length);data.put(values[i]).flip();
+                    GhostTextureUpload.rgba32f(widths[i],heights[i],data,true);
+                }
+                GL20.glUniform1i(GL20.glGetUniformLocation(program,"DomainConflictCount"),count);
+                GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
+                var pixels=BufferUtils.createByteBuffer(width*height*4);GL11.glReadPixels(0,0,width,height,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,pixels);
+                var image=new java.awt.image.BufferedImage(width,height,java.awt.image.BufferedImage.TYPE_INT_RGB);
+                int bright=0;long red=0,green=0;
+                for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
+                    int offset=(y*width+x)*4,rv=Byte.toUnsignedInt(pixels.get(offset)),gv=Byte.toUnsignedInt(pixels.get(offset+1)),bv=Byte.toUnsignedInt(pixels.get(offset+2));
+                    if(Math.max(rv,gv)>50)bright++;red+=rv;green+=gv;
+                    image.setRGB(x,height-1-y,(rv<<16)|(gv<<8)|bv);
+                }
+                if(scenario<2 && bright<100)throw new AssertionError("Fire must produce visible luminous tongues: "+bright);
+                if(scenario==0 && green<=red)throw new AssertionError("Cyan flame color lost");
+                if(scenario==1 && red<=green)throw new AssertionError("Golden flame color lost");
+                if(scenario>=2 && bright!=0)throw new AssertionError("Inactive or carved-out flame leaked: "+bright);
+                if(scenario<2)javax.imageio.ImageIO.write(image,"png",Path.of(System.getProperty("java.io.tmpdir"),"qis-fire-preview-"+scenario+".png").toFile());
+            }
+            System.out.println("Flame GPU pixels passed: luminous cyan, gold, disabled effect and nested cutout");
+        } finally {
+            GL20.glUseProgram(0);GL30.glBindVertexArray(0);GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER,0);
+            for(int texture:textures)GL11.glDeleteTextures(texture);
+            GL11.glDeleteTextures(output);GL30.glDeleteFramebuffers(fbo);GL30.glDeleteVertexArrays(vao);
+            GL20.glDeleteProgram(program);GL20.glDeleteShader(vertex);GL20.glDeleteShader(fragment);GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        }
+    }
+
     /** 模拟图集遗留的解包状态，验证分配、增量上传和重建纹理都不会读错地址。 */
     private static void verifyTextureUpload() {
         int pbo=GL15.glGenBuffers();

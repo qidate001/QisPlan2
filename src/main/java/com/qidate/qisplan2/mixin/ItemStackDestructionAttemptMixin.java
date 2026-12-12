@@ -80,7 +80,7 @@ public abstract class ItemStackDestructionAttemptMixin {
             return;
         }
 
-        GhostItemModuleHost host = new GhostItemModuleHost(stack);
+        GhostItemModuleHost host = new GhostItemModuleHost(stack,holder);
         if (host.getModules().isEmpty()) {
             return;
         }

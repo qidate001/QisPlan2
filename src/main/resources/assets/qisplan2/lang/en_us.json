@@ -516,5 +516,7 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
+  "module.qisplan2.ghost_fire": "Ghost Fire",
+  "ability.qisplan2.ghost_fire.domain": "Toggle Ghost Fire Domain"
 }

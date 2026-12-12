@@ -99,6 +99,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         }
         return result.stream().distinct().toList();
     }
+    private int visualCursor;
     private int elapsed;
     private int automationTicks;
     private GhostDomainSettings settings=GhostDomainSettings.DEFAULT;
@@ -190,6 +191,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
             component.onTick(level,domain,entities);
         }
         if(!sourcePresent(level,domain))clearSuppression(domain);
+        else if(composed)visualCursor=GhostDomainTargetVisuals.emit(level,domain,entities,visualCursor);
     }
     /** 每个声明保持自己的曝光间隔、规则状态与媒介。 */
     private void tickComponent(ServerLevel level,GhostDomain domain,Set<Entity> entities){

@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.block;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.host.block.PositionedGhostBlockHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.event.TouchEvent;
@@ -43,7 +44,7 @@ public class GhostGrassBlock extends Block implements GhostModuleHost {
     @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (level.isClientSide() || !(entity instanceof LivingEntity target) || !target.isAlive()) return;
-        GhostModuleRuntime.dispatch(this, new TouchEvent(target));
+        GhostModuleRuntime.dispatch(new PositionedGhostBlockHost(this,level,pos), new TouchEvent(target));
     }
 
     /** 非创造模式不能正常挖掘，创造模式沿用原版处理。 */

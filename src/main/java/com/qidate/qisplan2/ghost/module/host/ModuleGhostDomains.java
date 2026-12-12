@@ -9,6 +9,7 @@ import com.qidate.qisplan2.ghost.domain.*;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import com.qidate.qisplan2.ghost.module.host.block.PositionedGhostBlockHost;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +53,8 @@ public final class ModuleGhostDomains {
     /** 解析真实服务端世界；没有世界的纯数据宿主不能展开鬼域。 */
     public static ServerLevel level(GhostModuleHost host) {
         host=GhostCompositionView.physical(host);
+        if(host instanceof PositionedGhostBlockHost block && block.level() instanceof ServerLevel server)return server;
+        if(host instanceof GhostItemModuleHost item && item.anchor()!=null && item.anchor().level() instanceof ServerLevel server)return server;
         var bearer = GhostEnvironmentAdapters.bearer(host);
         if (bearer != null && bearer.level() instanceof ServerLevel server) return server;
         return host instanceof BlockEntity block && block.getLevel() instanceof ServerLevel server ? server : null;
@@ -60,7 +63,7 @@ public final class ModuleGhostDomains {
     /** 根据物品栈身份区分同一个携带者手中的多个同种鬼域。 */
     public static boolean same(GhostModuleHost a, GhostModuleHost b) {
         a=GhostCompositionView.physical(a);b=GhostCompositionView.physical(b);
-        if (a instanceof GhostItemModuleHost x && b instanceof GhostItemModuleHost y) return x.stack() == y.stack() && x.carrier() == y.carrier();
+        if (a instanceof GhostItemModuleHost x && b instanceof GhostItemModuleHost y) return x.stack() == y.stack() && x.anchor() == y.anchor();
         return a.equals(b);
     }
 

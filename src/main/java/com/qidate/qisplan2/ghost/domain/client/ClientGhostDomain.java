@@ -2,6 +2,8 @@ package com.qidate.qisplan2.ghost.domain.client;
 import java.util.List;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainEffect;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainFlames;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainPalette;
 import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +21,11 @@ public final class ClientGhostDomain {
     private List<GhostDomainEffect> areaEffects=List.of();
     private List<GhostAreaEffectRef> components=List.of();
     private List<GhostDomainAtmosphere> atmospheres=List.of();
+    private List<GhostDomainFlames> flames=List.of();
+    private GhostDomainPalette.Color palette=new GhostDomainPalette.Color(1,1,1);
+    /** 组合发生变化时重算，不在每帧重复混色。 */
+    public List<GhostDomainFlames> flames(){return flames;}
+    public GhostDomainPalette.Color palette(){return palette;}
     /** 已解析的大气声明；只在组合同步发生变化时更新。 */
     public List<GhostDomainAtmosphere> atmospheres() { return atmospheres; }
     /** 查询共享空间包含的原始鬼域声明。 */
@@ -29,6 +36,8 @@ public final class ClientGhostDomain {
         areaEffects=refs.stream().flatMap(ref->ref.effects().stream()).distinct().toList();
         atmospheres=areaEffects.stream().filter(GhostDomainAtmosphere.class::isInstance)
                 .map(GhostDomainAtmosphere.class::cast).toList();
+        flames=areaEffects.stream().filter(GhostDomainFlames.class::isInstance).map(GhostDomainFlames.class::cast).toList();
+        palette=GhostDomainPalette.mix(atmospheres);
     }
     public List<GhostDomainEffect> areaEffects(){return areaEffects;}
 

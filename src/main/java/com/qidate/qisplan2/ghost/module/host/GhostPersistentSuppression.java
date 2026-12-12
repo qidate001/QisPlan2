@@ -49,7 +49,8 @@ public final class GhostPersistentSuppression {
         if(bearer!=null)return protect(bearer,curseState(bearer,new UUID(0,0),id,strength),strength);
         var level=ModuleGhostDomains.level(host);if(level==null)return GhostSuppressionState.NONE;
         var point=host.moduleWorld(id).position();
-        if(point==null || GhostIsolationSystem.getRegionId(level,BlockPos.containing(point))!=null)return GhostSuppressionState.NONE;
+        // 隔绝裁剪已包含在空间归属中；同一隔绝区内的方块仍应受到域内压制。
+        if(point==null)return GhostSuppressionState.NONE;
         var manager=GhostDomainManager.get(level);
         var result=GhostSuppressionState.NONE;
         for(var domain:manager.getDomains())if(domain.getBehavior() instanceof ModuleGhostDomainBehavior behavior && !behavior.belongsTo(host)){
