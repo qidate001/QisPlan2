@@ -1,0 +1,211 @@
+#version 150
+#moj_import <qisplan2:domain_conflict.glsl>
+uniform sampler2D DiffuseSampler;
+uniform sampler2D MainDepthSampler;
+uniform sampler2D RegionIdentity;
+uniform sampler2D AtmosphereData;
+uniform mat4 InverseProjection;
+uniform mat4 InverseView;
+uniform vec3 CameraPos;
+uniform float Time;
+uniform int BatchOffset;
+uniform int BatchCount;
+in vec2 texCoord;
+out vec4 fragColor;
+
+// 批大小与 Java 一致；超过此数自动续批，不丢弃鬼域。
+const int BATCH_SIZE=32;
+vec3 worldPosition(vec2 xy, float z) {
+    vec4 view=InverseProjection*vec4(xy,z,1.0);
+    view/=view.w;
+    vec4 world=InverseView*view;
+    return world.xyz/world.w+CameraPos;
+}
+float hash(vec3 p) {
+
+    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+}
+
+
+/*
+ * =========================================================
+ * Value Noise
+ * =========================================================
+ */
+float noise(vec3 p) {
+
+    vec3 i = floor(p);
+
+    vec3 f = fract(p);
+
+    f = f * f * (3.0 - 2.0 * f);
+
+    float n000 =
+        hash(i + vec3(0.0, 0.0, 0.0));
+
+    float n100 =
+        hash(i + vec3(1.0, 0.0, 0.0));
+
+    float n010 =
+        hash(i + vec3(0.0, 1.0, 0.0));
+
+    float n110 =
+        hash(i + vec3(1.0, 1.0, 0.0));
+
+    float n001 =
+        hash(i + vec3(0.0, 0.0, 1.0));
+
+    float n101 =
+        hash(i + vec3(1.0, 0.0, 1.0));
+
+    float n011 =
+        hash(i + vec3(0.0, 1.0, 1.0));
+
+    float n111 =
+        hash(i + vec3(1.0, 1.0, 1.0));
+
+    float nx00 =
+        mix(n000, n100, f.x);
+
+    float nx10 =
+        mix(n010, n110, f.x);
+
+    float nx01 =
+        mix(n001, n101, f.x);
+
+    float nx11 =
+        mix(n011, n111, f.x);
+
+    float nxy0 =
+        mix(nx00, nx10, f.y);
+
+    float nxy1 =
+        mix(nx01, nx11, f.y);
+
+    return mix(nxy0, nxy1, f.z);
+}
+
+
+/*
+ * =========================================================
+ * FBM
+ * =========================================================
+ *
+ * 多层噪声叠加。
+ */
+float fbm(vec3 p) {
+
+    float value = 0.0;
+    float amplitude = 0.5;
+
+    value += noise(p) * amplitude;
+
+    p *= 2.0;
+    amplitude *= 0.5;
+
+    value += noise(p) * amplitude;
+
+    p *= 2.0;
+    amplitude *= 0.5;
+
+    value += noise(p) * amplitude;
+
+    return value;
+}
+
+
+
+void main() {
+    vec4 scene=texture(DiffuseSampler,texCoord);
+    float depth=texture(MainDepthSampler,texCoord).r;
+    float region=texture(RegionIdentity,texCoord).r;
+    vec2 xy=texCoord*2.0-1.0;
+    vec3 origin=worldPosition(xy,-1.0);
+    vec3 direction=normalize(worldPosition(xy,1.0)-origin);
+    float distance=max(0.0,dot(worldPosition(xy,depth*2.0-1.0)-origin,direction));
+    float lengths[BATCH_SIZE];
+    vec2 intervals[BATCH_SIZE];
+    float start=distance, end=0.0;
+    for(int slot=0;slot<BatchCount;slot++) {
+        int index=BatchOffset+slot;
+        vec4 color=texelFetch(AtmosphereData,ivec2(0,index),0);
+        vec4 optical=texelFetch(AtmosphereData,ivec2(1,index),0);
+        lengths[slot]=0.0;
+        intervals[slot]=vec2(distance,0.0);
+        if(abs(color.a-region)>0.001 || (optical.x<=0.0 && optical.y<=0.0))continue;
+        vec2 span=qisDomainInterval(index,origin,direction);
+        span=vec2(max(0.0,span.x),min(distance,span.y));
+        if(span.y<=span.x)continue;
+        intervals[slot]=span;
+        start=min(start,span.x); end=max(end,span.y);
+    }
+    if(end<=start){fragColor=scene;return;}
+    // 每段边界只寻找一次，所有颜色/雾表现共享积分，不按表现重复裁剪。
+    float cursor=start;
+    for(int step=0;step<DomainConflictCount*2+2 && cursor<end;step++) {
+        float next=end;
+        for(int index=0;index<DomainConflictCount;index++) {
+            vec2 span=qisDomainInterval(index,origin,direction);
+            if(span.x>cursor+0.00001)next=min(next,span.x);
+            if(span.y>cursor+0.00001)next=min(next,span.y);
+        }
+        float middle=(cursor+next)*0.5;
+        vec3 point=origin+direction*middle;
+        // 常见的单批场景：每段只计算一次各域归属，多个域求权重时复用。
+        // 大场景继续使用无数量截断的公共契约，其他批的空间仍参与裁决。
+        bool owned[BATCH_SIZE];
+        if(DomainConflictCount<=BATCH_SIZE)
+            for(int index=0;index<DomainConflictCount;index++)owned[index]=qisDomainOwns(index,point);
+        for(int slot=0;slot<BatchCount;slot++) {
+            if(middle<intervals[slot].x || middle>intervals[slot].y)continue;
+            int index=BatchOffset+slot;
+            float weight=0.0;
+            if(DomainConflictCount>BATCH_SIZE)weight=qisDomainWeightFor(index,point);
+            else if(owned[index]) {
+                vec4 own=texelFetch(DomainConflictGeometry,ivec2(1,index),0);
+                float total=0.0; int count=0;
+                for(int other=0;other<DomainConflictCount;other++) {
+                    if(!owned[other])continue;
+                    vec4 properties=texelFetch(DomainConflictGeometry,ivec2(1,other),0);
+                    if(texelFetch(DomainConflictCuts,ivec2(other,index),0).g>0.5
+                            && (other==index || properties.w!=own.w) && abs(properties.y-own.y)<0.5) {
+                        total+=properties.x; count++;
+                    }
+                }
+                weight=total>0.0?own.x/total:1.0/float(max(1,count));
+            }
+            lengths[slot]+=(next-cursor)*weight;
+        }
+        cursor=next;
+    }
+    vec3 result=scene.rgb;
+    for(int slot=0;slot<BatchCount;slot++) {
+        float visibleLength=lengths[slot];
+        if(visibleLength<=0.0)continue;
+        int index=BatchOffset+slot;
+        vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
+        vec4 optical=texelFetch(AtmosphereData,ivec2(1,index),0);
+        float tint=optical.x*clamp(visibleLength/max(geometry.w*2.0,0.0001)*1.6,0.0,1.0);
+        float fog=0.0;
+        if(optical.y>0.0) {
+            float sampleT=(intervals[slot].x+intervals[slot].y)*0.5;
+            vec3 point=origin+direction*sampleT;
+            float variation=1.0;
+            if(optical.z>0.0) {
+                float value=smoothstep(0.25,0.80,fbm(point*0.045+Time*vec3(0.012,0.006,0.009)));
+                variation=mix(1.0,0.65+value*0.55,optical.z);
+            }
+            float fade=1.0;
+            vec3 offset=CameraPos-geometry.xyz;
+            if(texelFetch(DomainConflictGeometry,ivec2(1,index),0).z<0.5)offset.y=0.0;
+            float cameraDistance=length(offset);
+            if(optical.w>0.0 && cameraDistance<geometry.w)
+                fade=clamp((geometry.w-cameraDistance)/optical.w,0.0,1.0);
+            fog=clamp((1.0-exp(-visibleLength*optical.y))*variation*fade,0.0,0.92);
+        }
+        // 同一融合空间只混色一次，染色和雾的透射率相乘。
+        float opacity=1.0-(1.0-tint)*(1.0-fog);
+        result=mix(result,texelFetch(AtmosphereData,ivec2(0,index),0).rgb,opacity);
+    }
+    fragColor=vec4(result,scene.a);
+}

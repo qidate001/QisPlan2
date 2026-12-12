@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPresets;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
 import com.qidate.qisplan2.ghost.domain.shape.SphereDomainShape;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
@@ -30,5 +30,5 @@ public final class GhostEyeModuleDomain {
     private GhostEyeModuleDomain() {}
     /** 定义不可变，可被所有宿主实例共享；实例状态仍放在模块数据中。 */
     public static final GhostDomainDefinition DEFINITION = new GhostDomainDefinition(80, 1, true, SphereDomainShape::new,
-                true, true, 20, true, true, List.of(new GhostDomainShaderEffect(ID, "GhostEye"))).withLayering(true).withSuppression(new GhostSuppressionAura(5,1));
+                true, true, 20, true, true, List.of(new GhostDomainAtmosphere(1, 0, 0, .25F, .10F, .65F, 0, 0, 0))).withLayering(true).withSuppression(new GhostSuppressionAura(5,1));
 }

@@ -17,9 +17,9 @@ bool qisDomainOwns(int index,vec3 point) {
         if(texelFetch(DomainConflictCuts,ivec2(other,index),0).r>0.5 && qisDomainContains(other,point))return false;
     return true;
 }
-float qisDomainWeight(vec3 point) {
-    int index=DomainConflictIndex;
+float qisDomainWeightFor(int index, vec3 point) {
     if(index<0 || !qisDomainOwns(index,point))return 0.0;
+    if(DomainConflictCount==1)return 1.0;
     vec4 own=texelFetch(DomainConflictGeometry,ivec2(1,index),0);
     float total=0.0;int count=0;
     for(int other=0;other<DomainConflictCount;other++) {
@@ -29,6 +29,7 @@ float qisDomainWeight(vec3 point) {
     }
     return total>0.0 ? own.x/total : 1.0/float(max(1,count));
 }
+float qisDomainWeight(vec3 point) { return qisDomainWeightFor(DomainConflictIndex, point); }
 // 取得每个球体/圆柱与视线的交点，用实际几何边界分段，不用固定步长采样。
 vec2 qisDomainInterval(int index,vec3 origin,vec3 direction) {
     vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);

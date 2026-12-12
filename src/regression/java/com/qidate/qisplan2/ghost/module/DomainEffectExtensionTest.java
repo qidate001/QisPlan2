@@ -40,6 +40,7 @@ public final class DomainEffectExtensionTest {
         var calls=new ArrayList<String>();
         // 内置声明也必须有绑定；此测试不创建任何窗口或真实 Shader。
         GhostDomainClientEffects.register(GhostDomainShaderEffect.class,(module,effect)->{});
+        GhostDomainClientEffects.register(GhostDomainAtmosphere.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostRainEffect.class,(module,effect)->{});
         GhostDomainClientEffects.register(Pulse.class,(module,effect)->calls.add(module+":pulse:"+effect.speed()));
         GhostDomainClientEffects.register(Sparks.class,(module,effect)->calls.add(module+":sparks:"+effect.count()));

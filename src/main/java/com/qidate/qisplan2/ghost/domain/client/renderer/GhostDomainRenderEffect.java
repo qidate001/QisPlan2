@@ -16,6 +16,10 @@ public interface GhostDomainRenderEffect {
      */
     ResourceLocation shaderId();
 
+    /** 可选合批入口；返回 true 表示已完成整批绘制，管线不再逐域绘制。 */
+    default boolean renderBatch(ShaderInstance shader, Minecraft minecraft) { return false; }
+
+
     /**
      * 判断该后处理效果当前是否需要渲染。
      */

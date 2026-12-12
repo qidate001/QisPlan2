@@ -7,7 +7,7 @@ import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
 import com.qidate.qisplan2.ghost.module.event.*;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
 import net.minecraft.resources.ResourceLocation;
@@ -31,5 +31,5 @@ public final class GhostUmbrellaModuleDomain {
                 20,
                 false,
                 false,
-                List.of(new GhostDomainShaderEffect(ID, "GhostUmbrella"), GhostRainEffect.INSTANCE));
+                List.of(new GhostDomainAtmosphere(.12F, .12F, .12F, .45F, .10F, .85F, 0, 0, 0), GhostRainEffect.INSTANCE));
 }

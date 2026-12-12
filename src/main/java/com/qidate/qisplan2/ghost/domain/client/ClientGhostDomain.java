@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.domain.client;
 import java.util.List;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainEffect;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
 import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 
 import net.minecraft.world.phys.Vec3;
@@ -17,11 +18,17 @@ public final class ClientGhostDomain {
     /** 有效组合表现由服务端增量同步，读取时无需扫描模块树。 */
     private List<GhostDomainEffect> areaEffects=List.of();
     private List<GhostAreaEffectRef> components=List.of();
+    private List<GhostDomainAtmosphere> atmospheres=List.of();
+    /** 已解析的大气声明；只在组合同步发生变化时更新。 */
+    public List<GhostDomainAtmosphere> atmospheres() { return atmospheres; }
     /** 查询共享空间包含的原始鬼域声明。 */
     public boolean hasComponent(ResourceLocation module){return components.stream().anyMatch(ref->ref.module().equals(module));}
     public void setAreaEffects(List<GhostAreaEffectRef> refs){
+        if (components.equals(refs)) return;
         components=List.copyOf(refs);
         areaEffects=refs.stream().flatMap(ref->ref.effects().stream()).distinct().toList();
+        atmospheres=areaEffects.stream().filter(GhostDomainAtmosphere.class::isInstance)
+                .map(GhostDomainAtmosphere.class::cast).toList();
     }
     public List<GhostDomainEffect> areaEffects(){return areaEffects;}
 

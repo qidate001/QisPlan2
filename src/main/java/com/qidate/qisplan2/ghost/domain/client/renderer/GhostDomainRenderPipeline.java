@@ -91,6 +91,7 @@ public final class GhostDomainRenderPipeline {
 
 
         ShaderInstance shader = GhostDomainShaderRegistry.get(shaderId);
+        if (effect.renderBatch(shader, minecraft)) return;
 
         /*
          * ========================================================

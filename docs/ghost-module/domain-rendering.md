@@ -10,15 +10,16 @@
 
 ```java
 List.of(
-        new GhostDomainShaderEffect(ID, "GhostUmbrella"),
+        new GhostDomainAtmosphere(.12F, .12F, .12F, .45F, .10F, .85F, 0, 0, 0),
         GhostRainEffect.INSTANCE
 )
 ```
 
-两项声明有各自的实现：
+大气和降雨各有自己的实现；自定义着色器仍是可选扩展：
 
 | 声明 | 客户端适配器 | 负责内容 |
 | --- | --- | --- |
+| `GhostDomainAtmosphere` | `DomainAtmosphereAdapter` → `DomainAtmosphereRenderer` | 合成颜色、雾密度与染色参数；多空间共用后处理 |
 | `GhostDomainShaderEffect` | `StandardDomainShaderAdapter` → `ModuleGhostDomainRenderEffect` | 加载 Shader、筛选所属模块的域、绑定标准纹理与参数、交给总管线绘制 |
 | `GhostRainEffect` | `GhostRainClient` → `GhostRainRenderer` | 鬼雨专属雨柱、雨声、事件监听和清理；当前雨柱实现使用圆柱几何 |
 
@@ -31,13 +32,29 @@ List.of(
 
 新增第十种独有效果时，仍只增加该效果的声明、实现和一次客户端绑定，不修改 `GhostDomainDefinition`、`ModuleGhostDomains` 或总渲染管线。影响服务端世界的效果应继续声明为模块能力，通过语义事实或持续能力入口调用，不能藏进客户端效果。
 
+#### 颜色、融合与大气合批
+
+当前鬼眼、鬼雾、鬼伞的屏幕表现选择 `GhostDomainAtmosphere`。声明仍属于鬼域形态的 `effects()`，不增加具体厉鬼开关，也不涉及宿主。
+
+```java
+// RGB、基础染色、每级染色增量、染色上限、每点强度雾密度、噪声比例、内边界柔化距离
+new GhostDomainAtmosphere(.78F, .80F, .80F, 0, 0, 0, .045F, 1, 12)
+```
+
+- RGB 使用 0～1 的显示色值，融合时分量相乘，不进行平均。白色为中性；浅灰雾被红色染成深红，近黑色会压暗其他颜色。纯黑会使融合结果完全黑，因此鬼伞声明为 `.12F` 的近黑色以保留暗红细节。
+- 同一融合空间的染色透射率相乘，雾密度相加，噪声与柔化距离取最大值。密度中的强度暂沿用 1～20 的视觉钳制，不影响服务端真实强度。
+- 同一空间的所有大气组件只做一次空间积分及颜色输出。单个或五个鬼眼、鬼眼融合鬼雾，都由同一个批量效果渲染；每批最多 32 个空间，超出继续分批，没有悄悄丢弃鬼域的数量上限。
+- 每批仅复制一次当前屏幕颜色；深度与隔绝身份整帧共用。世界射线每像素重建一次，逆矩阵每帧在 CPU 求解一次；空间分段由整批共用，仍按真实球体/圆柱、对抗扣除和隔绝身份积分。
+- 缓存组合声明、光学参数及 GPU 纹理；参数未变化不上传，关系未变化不重建扣除矩阵。不能跨帧缓存最终画面，因为摄像机、遮挡深度、雾噪声与开合动画都会改变。
+- 鬼雨几何、声音及其他独特效果仍由各自适配器处理。任意 `GhostDomainShaderEffect` 不会自动拼接 GLSL，继续走独立后处理；想参与合批的大气应选择上述参数声明。
+
 #### 标准着色器前缀到底由谁实现
 
 前缀现在只属于可选效果 `GhostDomainShaderEffect(shaderId, uniformPrefix)`，不再是 `GhostDomainDefinition` 的字段，也不是所有效果必须遵守的约定。
 
 调用链与代码位置是：
 
-1. **模块提出声明**：例如 `new GhostDomainShaderEffect(ID, "GhostEye")`。
+1. **模块提出声明**：例如自定义效果使用 `new GhostDomainShaderEffect(ID, "ExampleMist")`（内置大气已经改走合批声明）。
 2. **客户端绑定声明类型**：`QisPlan2Client` 将 `GhostDomainShaderEffect.class` 绑定到 `StandardDomainShaderAdapter`。
 3. **加载资源**：`QisPlan2` 的 Shader 注册事件调用 `GhostDomainClientEffects.registerShaders(event)`，后者委托 `StandardDomainShaderAdapter.registerShaders` 加载声明中的资源 ID。共享的 Shader ID 每次资源重载只加载一次。
 4. **安装表现**：`StandardDomainShaderAdapter.install` 创建 `ModuleGhostDomainRenderEffect(moduleId, shaderId, prefix)`；模块 ID 用于筛选鬼域，Shader ID 用于查资源，两者不能混用。
