@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
@@ -31,11 +32,13 @@ public final class GhostConflictDiagnostics {
 
     /** 仅实际身体宿主有身体压制；手持物品不能冒充其携带者。 */
     public static LivingEntity body(GhostModuleHost host) {
+        host=GhostCompositionView.physical(host);
         return host instanceof PlayerGhostModuleHost player ? player.player()
                 : host instanceof LivingEntity living ? living : null;
     }
     /** 临时适配对象不具有稳定对象身份，分别按真实物品栈或身体匹配。 */
     public static boolean sameHost(GhostModuleHost first, GhostModuleHost second) {
+        first=GhostCompositionView.physical(first);second=GhostCompositionView.physical(second);
         if (first == second) return true;
         if (first instanceof GhostItemModuleHost a && second instanceof GhostItemModuleHost c) return a.stack() == c.stack();
         var a = body(first); var c = body(second);
@@ -43,6 +46,7 @@ public final class GhostConflictDiagnostics {
     }
     /** 来源描述由适配器生成，始终保留语言组件；不把宿主信息交给模块。 */
     public static Component describe(GhostModuleHost host) {
+        host=GhostCompositionView.physical(host);
         if (host instanceof GhostItemModuleHost item) return item.stack().getHoverName();
         var living = body(host);
         if (living != null) return Component.translatable("command.qisplan2.module.conflict.entity", living.getDisplayName(), living.getUUID().toString());

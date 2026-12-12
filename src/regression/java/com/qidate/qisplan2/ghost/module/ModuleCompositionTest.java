@@ -7,6 +7,7 @@ import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 import com.qidate.qisplan2.ghost.module.host.entity.GhostModuleGoals;
 
 import com.qidate.qisplan2.ghost.module.ability.*;
+import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceSession;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import com.qidate.qisplan2.ghost.module.composition.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -65,50 +66,57 @@ public final class ModuleCompositionTest {
         public List<GhostEffectTarget> targets(GhostAbilityContext c){return List.of(GhostAbilityFlow.LOCAL);}
         public boolean result(GhostAbilityContext c,GhostEffectTarget target,double intensity){effects++;c.getModuleContext().setCustomDouble("observed",c.getModuleContext().intensity());return true;}
     };}
-    /** 使用真实声明验证两种排列、父无鬼域、面板别名和视觉来源，不写组合专属逻辑。 */
-    private static void domainComposition(){
-        for(var module:List.of(new GhostEyeModule(),new GhostUmbrellaModule()))if(GhostModuleRegistry.get(module.getId())==null)GhostModuleRegistry.register(module);
-        var host=new Host();host.addModule(GhostEyeModule.ID,100);host.addModule(GhostUmbrellaModule.ID,50);
-        check(GhostModuleChildren.fuse(host,GhostEyeModule.ID,GhostUmbrellaModule.ID),"two domains fuse");
-        var definition=GhostModuleComposition.domain(host,GhostEyeModule.ID).orElseThrow();
-        var behavior=new ModuleGhostDomainBehavior(host,GhostEyeModule.ID,definition);
-        check(behavior.areaEffects().stream().anyMatch(ref->ref.effects().contains(GhostRainEffect.INSTANCE)),"rain comes from child domain declaration");
-        check(behavior.areaEffects().stream().anyMatch(ref->ref.module().equals(GhostEyeModule.ID)),"parent visual retained");
-        check(ModuleGhostDomains.maxGrade(host,GhostEyeModule.ID)==10&&definition.layered(),"shared layering remains available");
-        var child=GhostModuleComposition.children(host,GhostEyeModule.ID).getFirst();
-        check(new GhostModuleContext(child,GhostUmbrellaModule.ID).intensity()==150,"domain ability reads summed strength");
-        check(GhostModuleChildren.detach(host,GhostEyeModule.ID,child.path().getFirst()),"domain child detaches");
-        check(behavior.areaEffects().stream().noneMatch(ref->ref.effects().contains(GhostRainEffect.INSTANCE)),"detachment removes child visual immediately");
-        check(GhostModuleChildren.fuse(host,GhostUmbrellaModule.ID,GhostEyeModule.ID),"reverse order fuses without special cases");
-        var reversed=GhostModuleComposition.domain(host,GhostUmbrellaModule.ID).orElseThrow();
-        check(reversed.layered()&&reversed.sight()&&reversed.radius()==new GhostUmbrellaModule().domainDefinition().orElseThrow().radius(),"capabilities merge while parent geometry wins");
-        var panel=GhostModuleComposition.panel(host,GhostModuleRegistry.get(GhostUmbrellaModule.ID));
-        check(panel.controls().size()==10&&!panel.automations().isEmpty(),"child control layout and automations inherited");
-        var rootData=host.getModuleCustomData(GhostUmbrellaModule.ID);rootData.putBoolean("domainOpen",true);rootData.putInt("domainLayer",4);host.setModuleCustomData(GhostUmbrellaModule.ID,rootData);
-        var eyeChild=GhostModuleComposition.children(host,GhostUmbrellaModule.ID).getFirst();
-        var projected=eyeChild.getModuleCustomData(GhostEyeModule.ID);
-        check(projected.getBoolean("domainOpen")&&projected.getInt("domainLayer")==4,"child reads shared domain state");
-        projected.putInt("domainLayer",1);projected.putInt("eyeMask",15);eyeChild.setModuleCustomData(GhostEyeModule.ID,projected);
-        check(host.getModuleCustomData(GhostUmbrellaModule.ID).getInt("domainLayer")==4&&!eyeChild.entry().customData().contains("domainLayer"),"stale child view cannot overwrite shared domain or its detached data");
-        var ids=GhostAbilityDefinitions.abilities(host,GhostModuleRegistry.get(GhostUmbrellaModule.ID)).stream().map(GhostAbility::getId).toList();
-        check(panel.controls().stream().allMatch(c->ids.contains(c.ability()))&&panel.automations().stream().allMatch(a->ids.contains(a.ability())),"panel aliases resolve through the ordinary skill pipeline");
-        host.addModule(PARENT,7);check(GhostModuleChildren.fuse(host,PARENT,GhostUmbrellaModule.ID),"plain parent can acquire child subtree");
-        check(GhostModuleComposition.domain(host,PARENT).isPresent(),"plain parent acquires one shared domain");
-        check(GhostModuleComposition.panel(host,GhostModuleRegistry.get(PARENT)).controls().size()==10,"nested panel retains original controls");
-        var children=GhostModuleComposition.children(host,PARENT);var nested=children.stream().filter(c->c.entry().id().equals(GhostEyeModule.ID)).findFirst().orElseThrow();
-        check(nested.removeModule(GhostEyeModule.ID),"nested component can be removed");
-        check(host.entries.get(PARENT).intensity()==57,"nested deletion subtracts exactly the nested contribution");
-        check(GhostModuleChildren.detach(host,PARENT,children.getFirst().path().getFirst()),"remaining subtree detaches");
-        check(host.entries.get(PARENT).intensity()==7&&host.entries.get(GhostUmbrellaModule.ID).intensity()==50,"nested contribution cannot be restored on later detach");
+    /** 连续融合已有组合只扩展平铺清单，鬼域、面板与视觉仍完整继承。 */
+    private static void domainComposition() {
+        for(var module:List.of(new GhostEyeModule(),new GhostUmbrellaModule()))
+            if(GhostModuleRegistry.get(module.getId())==null)GhostModuleRegistry.register(module);
+        var host=new Host();host.addModule(GhostUmbrellaModule.ID,50);host.addModule(GhostEyeModule.ID,100);
+        check(GhostModuleComponents.fuse(host,GhostUmbrellaModule.ID,GhostEyeModule.ID),"domain fusion");
+        host.addModule(PARENT,7);
+        check(GhostModuleComponents.fuse(host,PARENT,GhostUmbrellaModule.ID),"absorb existing composition");
+        check(host.entries.get(PARENT).intensity()==157,"add absorbed total once");
+        check(GhostModuleComponents.read(host.entries.get(PARENT)).equals(List.of(GhostUmbrellaModule.ID,GhostEyeModule.ID)),"flat ordered definitions");
+        var definition=GhostModuleComposition.domain(host,PARENT).orElseThrow();
+        var behavior=new ModuleGhostDomainBehavior(host,PARENT,definition);
+        check(definition.layered()&&definition.sight(),"composed domain capabilities retained");
+        check(behavior.areaEffects().stream().anyMatch(ref->ref.effects().contains(GhostRainEffect.INSTANCE)),"rain declaration retained");
+        check(GhostModuleComposition.panel(host,GhostModuleRegistry.get(PARENT)).controls().size()==10,"composed panel retained");
+        var data=host.getModuleCustomData(PARENT);data.putInt("domainLayer",4);host.setModuleCustomData(PARENT,data);
+        for(var view:GhostModuleComposition.components(host,PARENT)) {
+            check(view.parent()==host&&view.entry().intensity()==157,"all definitions directly reference primary");
+            check(view.getModuleCustomData(view.componentId()).getInt("domainLayer")==4,"one shared domain state");
+        }
     }
-    public static void run(){
+    /** 构造真实旧格式，验证 UUID、贡献和子属性不进入新存档。 */
+    private static void legacyMigration() {
+        var inner=new CompoundTag();inner.putString("id",CHILD.toString());inner.putDouble("intensity",3);
+        inner.putDouble("revival",99);inner.putBoolean("deadlocked",true);
+        var business=new CompoundTag();business.putString("legacyMarker","migrated");business.putDouble("spiritualPower",1);inner.put("customData",business);
+        var leaf=new CompoundTag();leaf.putUUID("instance",UUID.randomUUID());leaf.put("module",inner);
+        var leaves=new ListTag();leaves.add(leaf);
+        var middleData=new CompoundTag();middleData.put("qisplan2:children",leaves);
+        var middle=new CompoundTag();middle.putString("id",GhostEyeModule.ID.toString());middle.put("customData",middleData);
+        var branch=new CompoundTag();branch.putUUID("instance",UUID.randomUUID());branch.put("module",middle);
+        var branches=new ListTag();branches.add(branch);
+        var old=new CompoundTag();old.put("qisplan2:children",branches);old.putDouble("spiritualPower",500);
+        var entry=new GhostModuleData.Entry(PARENT,77,8,false,false,old);
+        check(GhostModuleComponents.read(entry).equals(List.of(GhostEyeModule.ID,CHILD)),"old nested tree flattened");
+        check(entry.intensity()==77&&entry.revival()==8&&!entry.deadlocked(),"primary states authoritative during migration");
+        var data=entry.customData();check(!data.contains("qisplan2:children")&&data.getDouble("spiritualPower")==500,"no nested instances or imported child budget");
+        check(data.getString("legacyMarker").equals("migrated"),"unique business data migrated to primary");
+        var encoded=GhostModuleData.Entry.CODEC.encodeStart(NbtOps.INSTANCE,entry).getOrThrow();
+        check(entry.equals(GhostModuleData.Entry.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow()),"normalized storage round trip");
+    }
+    /** 单实例状态、平铺融合、失败回滚和原始能力流水线共同验证。 */
+    public static void run() {
         var root=Commands.literal("qisplan2");root.then(Commands.literal("module").then(Commands.literal("list")));
         GhostCompositionCommands.register(root);var dispatcher=new CommandDispatcher<CommandSourceStack>();dispatcher.register(root);
-        var tree=dispatcher.getRoot().getChild("qisplan2").getChild("module");
-        check(tree.getChild("list")!=null&&tree.getChild("player").getChild("composition").getChild("parent").getChild("fuse")!=null,"composition command merges with existing module tree");
+        var commands=dispatcher.getRoot().getChild("qisplan2").getChild("module").getChild("player").getChild("composition").getChild("parent");
+        check(commands.getChild("fuse")!=null&&commands.getChild("detach")==null,"no hidden detached instance recovery");
         GhostModuleRegistry.register(new GhostModule(){public ResourceLocation getId(){return PARENT;}});
         GhostModuleRegistry.register(new GhostModule(){
             public ResourceLocation getId(){return CHILD;}
+            public double getMaxRevival(){return 10;}
             public List<GhostAbility> getIntrinsicAbilities(){return List.of(ability(true),ability(false));}
             public Set<Class<? extends GhostEvent>> abilityEventTypes(){return Set.of(Fact.class);}
             public void onAbilityEvent(GhostModuleContext c,GhostEvent e){continuations++;}
@@ -121,58 +129,49 @@ public final class ModuleCompositionTest {
             });}
         });
         var host=new Host();host.addModule(PARENT,1000);host.addModule(CHILD,37);
-        var data=new CompoundTag();data.putString("marker","保留完整数据");host.setModuleCustomData(CHILD,data);host.setRevival(CHILD,13);host.setDeadlocked(CHILD,true);
-        var original=host.entries.get(CHILD);
-        host.rejectRemoval=true;check(!GhostModuleChildren.fuse(host,PARENT,CHILD),"failed removal rolls back parent");
-        check(GhostModuleChildren.read(host.entries.get(PARENT)).isEmpty()&&host.hasModule(CHILD),"no duplicate on failure");
-        host.rejectRemoval=false;check(GhostModuleChildren.fuse(host,PARENT,CHILD),"fusion succeeds");
-        check(host.entries.get(PARENT).intensity()==1037,"fusion adds child strength exactly once");
-        check(!host.hasModule(CHILD)&&host.getModules().size()==1,"child is not a root module");
-        var encoded=GhostModuleData.CODEC.encodeStart(NbtOps.INSTANCE,host.getModules()).getOrThrow();
-        var restored=GhostModuleData.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow().getFirst();host.entries.put(PARENT,restored);
-        var child=GhostModuleComposition.children(host,PARENT).getFirst();check(original.equals(child.entry()),"all child fields survive serialization");
-        var firstProjection=child.getModules().getFirst();
-        check(firstProjection==child.getModules().getFirst(),"stable snapshot reuses projection without NBT copying");
-        var selected=firstProjection.customDataKeys("marker");selected.putString("marker","changed");
-        check(firstProjection.customDataKeys("marker").getString("marker").equals("保留完整数据"),"selected fields preserve immutable storage");
-        host.setIntensity(PARENT,1038);check(child.getModules().getFirst().intensity()==1038,"new root invalidates projected strength");host.setIntensity(PARENT,1037);
-        var skills=GhostAbilityCatalog.all(host);check(skills.size()==1&&skills.getFirst().ability().translationKey().equals(ability(true).translationKey()),"only public skill inherited with original name");
+        var data=new CompoundTag();data.putString("marker","primary business");host.setModuleCustomData(CHILD,data);
+        host.setRevival(CHILD,9);host.setDeadlocked(CHILD,true);
+        host.rejectRemoval=true;check(!GhostModuleComponents.fuse(host,PARENT,CHILD),"failure rolls back");
+        check(host.entries.get(PARENT).intensity()==1000&&GhostModuleComponents.read(host.entries.get(PARENT)).isEmpty(),"rollback restores entire primary");
+        host.rejectRemoval=false;check(GhostModuleComponents.fuse(host,PARENT,CHILD),"fusion succeeds");
+        var view=GhostModuleComposition.components(host,PARENT).getFirst();
+        check(host.getModules().size()==1&&view.entry().intensity()==1037,"one instance and summed strength");
+        check(view.entry().revival()==0&&!view.entry().deadlocked(),"absorbed properties do not survive");
+        var session=new GhostInfluenceSession();
+        check(session.getSourceId(host,PARENT).equals(session.getSourceId(view,CHILD)),"one adjudication source for whole ghost");
+        check(view.entry()==view.entry(),"stable projection does not repeatedly copy NBT");
+        var context=new GhostModuleContext(view,CHILD);
+        context.setCustomString("sharedMarker","one storage");
+        check(host.getModuleCustomData(PARENT).getString("sharedMarker").equals("one storage"),"business writes use primary data");
+        context.setRevival(90);check(host.entries.get(PARENT).revival()==90,"revival routed to primary");
+        context.addRevival(2);check(host.entries.get(PARENT).revival()==92,"primary revival maximum used");
+        host.setRevival(PARENT,0);
+        var skills=GhostAbilityCatalog.all(host);check(skills.size()==1,"private ability remains private");
         var call=new GhostAbilityContext(host,PARENT,skills.getFirst().ability().getId(),GhostAbilityContext.Source.POSSESSION,null);
-        medium=false;check(!GhostAbilityExecutor.tryExecuteWithResult(call),"child media cannot be bypassed");medium=true;
-        check(GhostAbilityExecutor.tryExecuteWithResult(call),"deadlocked child still permits direct skills");
-        check(GhostAbilityActions.occupied(host),"child reserves physical parent's body");
-        host.suppression=GhostSuppressionState.EXTERNAL_COMPLETE;GhostAbilityActions.tick(GhostAbilityHostAccess.scope(child));
-        check(effects==0&&GhostAbilityActions.occupied(host),"parent complete suppression pauses child behavior");
-        host.suppression=GhostSuppressionState.NONE;GhostAbilityActions.tick(GhostAbilityHostAccess.scope(child));
-        check(effects==1&&child.entry().revival()==15&&host.entries.get(PARENT).revival()==0,"stimulation paid by child only");
-        check(child.entry().customData().getDouble("observed")==1037,"all components use fused strength");
-        check(!GhostAbilityActions.occupied(host),"body released after completion");
-        child.setDeadlocked(CHILD,false);GhostModuleRuntime.dispatch(host,new Fact());GhostModuleRuntime.dispatch(child,new Fact());
-        check(rules==2&&continuations==2,"child rules and continuations participate in composition");
-        var parentContext=new GhostModuleContext(host,PARENT);parentContext.setCustomData(new CompoundTag());
-        check(child.entry()!=null,"ordinary custom data cannot erase framework tree");
-        var instance=child.path().getLast();var before=child.entry();
-        check(GhostModuleChildren.detach(host,PARENT,instance)&&before.equals(host.entries.get(CHILD)),"detach restores complete instance");
-        check(host.entries.get(PARENT).intensity()==1000,"detach removes recorded contribution once");
-        check(child.entry()==null,"old view cannot resurrect detached instance");
-        check(!child.setIntensity(CHILD,99),"stale writes rejected");
-        check(GhostModuleChildren.fuse(host,PARENT,CHILD),"repeated fusion remains explicit");
-        host.addModule(CHILD,50);check(GhostModuleChildren.fuse(host,PARENT,CHILD),"same definition may appear as distinct instances");
-        check(GhostAbilityCatalog.all(host).stream().map(e->e.ability().getId()).distinct().count()==2,"same ability across children has unique path");
-        var tasks=GhostModuleGoals.bindings(GhostModuleRegistry.get(PARENT),host);
-        check(tasks.size()==2&&tasks.stream().allMatch(t->t.order()==0)&&!tasks.get(0).host().equals(tasks.get(1).host()),"same-type child tasks retain distinct instances and equal local priority");
+        medium=false;check(!GhostAbilityExecutor.tryExecuteWithResult(call),"media enforced");medium=true;
+        check(GhostAbilityExecutor.tryExecuteWithResult(call)&&GhostAbilityActions.occupied(host),"shared body occupied");
+        host.suppression=GhostSuppressionState.EXTERNAL_COMPLETE;GhostAbilityActions.tick(GhostAbilityHostAccess.scope(view));
+        check(effects==0&&GhostAbilityActions.occupied(host),"complete suppression blocks composed behavior");
+        host.suppression=GhostSuppressionState.NONE;GhostAbilityActions.tick(GhostAbilityHostAccess.scope(view));
+        check(effects==1&&host.entries.get(PARENT).revival()==2&&view.entry().revival()==2,"single revival bill");
+        view.setDeadlocked(CHILD,true);check(host.entries.get(PARENT).deadlocked(),"deadlock applies to entire ghost");
+        GhostModuleRuntime.dispatch(host,new Fact());check(rules==0,"primary deadlock blocks composed rules");
+        view.setDeadlocked(CHILD,false);GhostModuleRuntime.dispatch(host,new Fact());check(rules==1,"composed rule active once");
+        host.addModule(CHILD,5);check(GhostModuleComponents.fuse(host,PARENT,CHILD),"repeat definition absorbed");
+        check(GhostModuleComponents.read(host.entries.get(PARENT)).size()==1&&host.entries.get(PARENT).intensity()==1042,"definitions deduplicated, strength added");
+        check(GhostAbilityCatalog.all(host).size()==1&&GhostModuleGoals.bindings(GhostModuleRegistry.get(PARENT),host).size()==1,"no duplicate skills or goals");
+        new GhostModuleContext(host,PARENT).setCustomData(new CompoundTag());
+        check(view.entry()!=null,"business replacement preserves composition metadata");
         if(GhostModuleRegistry.get(GhostPorcelainModule.ID)==null)GhostModuleRegistry.register(new GhostPorcelainModule());
-        host.addModule(GhostPorcelainModule.ID,5);check(GhostModuleChildren.fuse(host,PARENT,GhostPorcelainModule.ID),"finite child can be attached");
-        var finite=GhostModuleComposition.children(host,PARENT).stream().filter(h->h.entry().id().equals(GhostPorcelainModule.ID)).findFirst().orElseThrow();
-        double beforePower=host.entries.get(PARENT).intensity();
-        check(GhostPower.spend(new GhostModuleContext(finite,GhostPorcelainModule.ID),1000)&&finite.entry()==null&&host.hasModule(PARENT),"depletion only removes the exhausted child");
-        check(host.entries.get(PARENT).intensity()==beforePower-5,"depletion removes its intensity contribution");
-        check(!host.entries.get(PARENT).customData().contains("domainStrength"),"non-domain fusion does not invent a domain");
-        domainComposition();
-        var deep=new GhostModuleData.Entry(CHILD,1);
-        for(int i=0;i<=GhostModuleChildren.MAX_DEPTH;i++)deep=GhostModuleChildren.write(new GhostModuleData.Entry(CHILD,1),List.of(new GhostModuleChildren.Child(UUID.randomUUID(),deep)));
-        check(!GhostModuleChildren.valid(deep),"excessively deep trees rejected");
-        GhostAbilityActions.clear(host);
-        System.out.println("Module composition persistence, ability routing, typed rule composition and suppression checks passed");
+        host.addModule(GhostPorcelainModule.ID,5);check(GhostModuleComponents.fuse(host,PARENT,GhostPorcelainModule.ID),"finite definition absorbed by source");
+        var porcelain=GhostModuleComposition.components(host,PARENT).stream().filter(v->v.componentId().equals(GhostPorcelainModule.ID)).findFirst().orElseThrow();
+        check(Double.isInfinite(new GhostModuleContext(porcelain,GhostPorcelainModule.ID).remainingPower()),"existence budget belongs to source primary");
+        var finite=new Host();finite.addModule(GhostPorcelainModule.ID,5);finite.addModule(CHILD,3);
+        check(GhostModuleComponents.fuse(finite,GhostPorcelainModule.ID,CHILD),"source declaration absorbed by finite primary");
+        var finiteView=GhostModuleComposition.components(finite,GhostPorcelainModule.ID).getFirst();
+        check(GhostPower.spend(new GhostModuleContext(finiteView,CHILD),1000)&&finite.getModules().isEmpty(),"exhaustion removes entire primary");
+        check(!finiteView.setRevival(CHILD,10)&&finiteView.entry()==null,"stale view cannot restore removed ghost");
+        domainComposition();legacyMigration();GhostAbilityActions.clear(host);
+        System.out.println("Flat composition, shared state/power, legacy migration, rules and ability routing checks passed");
     }
 }

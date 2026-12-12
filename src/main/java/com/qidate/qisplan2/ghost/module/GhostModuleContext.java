@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
-import com.qidate.qisplan2.ghost.module.composition.GhostModuleChildren;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
 import com.qidate.qisplan2.ghost.module.host.GhostEnvironmentAdapters;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
@@ -44,7 +45,7 @@ public record GhostModuleContext(
 
     /** 按当前宿主的可变性读取力量；不可变定义不创建消耗状态。 */
     public double remainingPower() {
-        return host instanceof GhostModuleCustomDataModifier ? GhostPower.remaining(getData()) : Double.POSITIVE_INFINITY;
+        return host instanceof GhostModuleCustomDataModifier ? GhostPower.remaining(GhostCompositionView.stateContext(this).getData()) : Double.POSITIVE_INFINITY;
     }
     /** 能力只提交消耗，不读取宿主身份；耗尽后的移除由存在运行时完成。 */
     public boolean spendPower(double amount) { return GhostPower.spend(this,amount); }
@@ -158,7 +159,7 @@ public record GhostModuleContext(
             );
         }
 
-        GhostModule module = GhostModuleRegistry.get(moduleId);
+        GhostModule module = GhostModuleRegistry.get(GhostCompositionView.stateContext(this).moduleId());
 
         if (module == null || !host.hasModule(moduleId)) {
             return false;
@@ -210,7 +211,7 @@ public record GhostModuleContext(
 
         var next=customData.copy();
         var current=getCustomDataModifier().getModuleCustomData(moduleId);
-        String children=GhostModuleChildren.KEY;
+        String children=GhostModuleComponents.KEY;
         if(current.contains(children))next.put(children,current.get(children).copy());else next.remove(children);
         return getCustomDataModifier().setModuleCustomData(moduleId,next);
     }

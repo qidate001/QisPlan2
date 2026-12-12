@@ -6,7 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import java.util.*;
 
-/** 网络仅传有效鬼域组件的定义引用，不传子实例 customData；视觉适配器复用原声明。 */
+/** 网络仅传有效鬼域组件的定义引用，不传主实例的业务 customData；视觉适配器复用原声明。 */
 public record GhostAreaEffectRef(ResourceLocation module) {
     /** 服务端和客户端使用同一声明，未知效果引用安全忽略。 */
     public List<GhostDomainEffect> effects(){

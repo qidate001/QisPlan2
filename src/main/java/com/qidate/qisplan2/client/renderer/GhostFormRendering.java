@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.client.renderer;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
-import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
-import com.qidate.qisplan2.ghost.module.composition.GhostModuleChildren;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -30,8 +30,8 @@ public final class GhostFormRendering {
             for(var appearance:module.form().appearances()){
                 if(appearance.anchor().getPath().equals("embedded"))continue;
                 var data=entry.customData();
-                if(appearance.activeState().equals("domainOpen")&&host instanceof GhostChildModuleHost child){
-                    var root=GhostModuleChildren.root(child.parent(),child.rootId());
+                if(appearance.activeState().equals("domainOpen")&&host instanceof GhostCompositionView child){
+                    var root=GhostModuleComponents.root(child.parent(),child.rootId());
                     if(root!=null)data=root.customData();
                 }
                 boolean active=data.getBoolean(appearance.activeState());

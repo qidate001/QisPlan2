@@ -3,7 +3,7 @@ import java.util.List;
 import com.qidate.qisplan2.network.ghostdomain.GhostDomainNetwork;
 import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
-import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import java.nio.charset.StandardCharsets;
 
 import com.qidate.qisplan2.ghost.module.component.GhostComponentState;
@@ -40,27 +40,27 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private final ResourceLocation module;
     private final GhostDomainDefinition definition;
     private final GhostDomainDefinition geometry;
-    /** 主桥接器维护共享空间；子桥接器只运行自己的声明与状态。 */
+    /** 主桥接器维护共享空间；组成桥接器运行各自声明，状态统一存于主模块。 */
     private final boolean composed;
-    private final Map<List<UUID>,ModuleGhostDomainBehavior> components=new LinkedHashMap<>();
+    private final Map<ResourceLocation,ModuleGhostDomainBehavior> components=new LinkedHashMap<>();
     /** 子组件压制关系独立寻址，不能互相撤销。 */
     private UUID relationId(GhostDomain domain){
-        return host instanceof GhostChildModuleHost child
-                ? UUID.nameUUIDFromBytes((domain.getId()+":"+child.path()).getBytes(StandardCharsets.UTF_8)):domain.getId();
+        return host instanceof GhostCompositionView child
+                ? UUID.nameUUIDFromBytes((domain.getId()+":"+child.componentId()).getBytes(StandardCharsets.UTF_8)):domain.getId();
     }
     /** 组件增删时才创建或释放桥接器，不重置持续规则的运行状态。 */
     private void refreshComponents(GhostDomain domain){
         if(!composed)return;
-        var live=new HashSet<List<UUID>>();
-        for(var child:GhostModuleComposition.children(host,module)){
+        var live=new HashSet<ResourceLocation>();
+        for(var child:GhostModuleComposition.components(host,module)){
             var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
             if(type==null||type.domainDefinition().isEmpty())continue;
-            live.add(child.path());components.computeIfAbsent(child.path(),p->new ModuleGhostDomainBehavior(child,entry.id(),type.domainDefinition().orElseThrow(),false));
+            live.add(child.componentId());components.computeIfAbsent(child.componentId(),p->new ModuleGhostDomainBehavior(child,entry.id(),type.domainDefinition().orElseThrow(),false));
         }
         components.entrySet().removeIf(e->{if(live.contains(e.getKey()))return false;e.getValue().clearSuppression(domain);return true;});
     }
-    /** 共享语义进入完整融合树，周期事实仍只进入声明它的组件。 */
-    private GhostModuleHost semanticHost(){return host instanceof GhostChildModuleHost child?child.parent():host;}
+    /** 共享语义进入平铺的声明合集，周期事实仍只进入声明它的组件。 */
+    private GhostModuleHost semanticHost(){return host instanceof GhostCompositionView child?child.parent():host;}
     private final Set<LivingEntity> suppressed = new HashSet<>();
     /** 当前鬼域组件按目标隔离规则阶段，存储由模块数据适配器处理。 */
     private GhostComponentState ruleState(LivingEntity target) {
@@ -86,13 +86,13 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
         return entry!=null && GhostModuleCombatState.available(entry) && host.suppression(module).canRunRules();
     }
-    /** 效果变化才增量同步；压制或移除子模块后及时撤下附着表现。 */
+    /** 效果变化才增量同步；主模块压制或移除后及时撤下附着表现。 */
     private List<GhostAreaEffectRef> sentEffects;
     @Override public List<GhostAreaEffectRef> areaEffects(){
         var result=new ArrayList<GhostAreaEffectRef>();
         var own=GhostModuleRegistry.get(module);
         if(own!=null&&own.domainDefinition().isPresent())result.add(new GhostAreaEffectRef(module));
-        if(composed)for(var child:GhostModuleComposition.children(host,module)){
+        if(composed)for(var child:GhostModuleComposition.components(host,module)){
             var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
             if(type!=null&&type.domainDefinition().isPresent()&&child.carriesModule(entry.id())
                     && child.suppression(entry.id()).canUseAbility(child.controlsIntrinsicModules()))result.add(new GhostAreaEffectRef(entry.id()));
@@ -263,7 +263,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
             double weight=GhostDomainManager.get(level).influence(domain,target);
             var offer=definition.suppression().offer(domain.getLayer(),domain.getStrength()*weight);
             if(offer!=null){current.add(target);GhostPersistentSuppression.put(target,relationId(domain),offer,
-                    new GhostSuppressionLedger.Source("domain",module,GhostConflictDiagnostics.describe(host)));}
+                    new GhostSuppressionLedger.Source("domain",host instanceof GhostCompositionView view?view.rootId():module,GhostConflictDiagnostics.describe(host)));}
         }
         for(var target:suppressed)if(!current.contains(target))GhostPersistentSuppression.remove(target,relationId(domain));
         suppressed.clear();suppressed.addAll(current);

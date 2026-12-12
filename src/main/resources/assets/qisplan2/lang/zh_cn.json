@@ -298,10 +298,9 @@
   "command.qisplan2.module.existence.immutable": "静态不可变（不消耗）",
 
   "command.qisplan2.composition.fused": "§a已将子模块完整融合到 %s。",
-  "command.qisplan2.composition.detached": "§a已从 %s 拆出子模块。",
-  "command.qisplan2.composition.failed": "§c组合操作失败：检查宿主、已安装模块、承载容量、实例 UUID 与树大小限制。",
-  "command.qisplan2.composition.header": "§b父模块 %s：共 %s 个子模块（规则、能力、形态按类型融合）。",
-  "command.qisplan2.composition.entry": "§7深度 %s §e%s §f%s §7强度 %s；复苏 %s；沉睡 %s；死机 %s",
+  "command.qisplan2.composition.failed": "§c融合失败：请检查已承载的主模块与被吸收模块、组成数量及数值。",
+  "command.qisplan2.composition.header": "§6主模块：§f%s§7；组成定义：§e%s§7 项（共用主模块状态）。",
+  "command.qisplan2.composition.entry": "§7  • §b%s",
   "command.qisplan2.composition.unsupported_host": "§c当前目标不是可操作的模块宿主；物品命令需主手持有灵异物品。",
   "command.qisplan2.composition.missing_parent": "§c当前宿主没有父模块 %s。请先安装或驾驭该模块。",
   "command.qisplan2.composition.missing_child": "§c当前宿主没有可用于融合的顶层子模块 %s。fuse 只转移已有实例，不会创建模块；玩家需先驾驭它，仅手持对应物品不算。",

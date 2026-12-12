@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.entity.ai;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
-import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
@@ -22,8 +22,8 @@ public final class ModuleScheduledGoal extends Goal {
         for(var flag:task.getFlags())flags.add(Goal.Flag.valueOf(flag.name()));
         setFlags(flags);
         // 同种子模块也是不同实例；使用稳定路径参与轮换，不能因定义 ID 相同而互相饿死。
-        var schedulingId=logical instanceof GhostChildModuleHost child
-                ? ResourceLocation.fromNamespaceAndPath("qisplan2","composed_task/"+String.join("/",child.path().stream().map(Object::toString).toList())):module;
+        var schedulingId=logical instanceof GhostCompositionView child
+                ? ResourceLocation.fromNamespaceAndPath("qisplan2","composed_task/"+child.componentId().getNamespace()+"/"+child.componentId().getPath()):module;
         execution=new GhostRuleExecution(schedulingId,order,task,
                 () -> host.isAlive() && !host.isSupernaturallyStunned()
                         && logical.carriesModule(module) && logical.suppression(module).canAct()

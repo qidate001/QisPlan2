@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.form;
 
 import com.qidate.qisplan2.ghost.module.*;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import net.minecraft.resources.ResourceLocation;
 
@@ -21,13 +22,13 @@ public final class GhostPower {
     /** 查询预算不扣款，不产生持续压制查询的额外代价。 */
     public static boolean canSpend(GhostModuleContext context,double amount) {
         if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Invalid power cost");
-        return !(context.host() instanceof GhostModuleCustomDataModifier) || remaining(context.getData())+1.0E-8>=amount;
+        return !(context.host() instanceof GhostModuleCustomDataModifier) || remaining(GhostCompositionView.stateContext(context).getData())+1.0E-8>=amount;
     }
     /** 提交一次已发生的消耗；耗尽时通过宿主统一移除模块。 */
     public static boolean spend(GhostModuleContext context,double amount) {
         if(!canSpend(context,amount))return false;
         if(!(context.host() instanceof GhostModuleCustomDataModifier))return true;
-        double left=remaining(context.getData());
+        double left=remaining(GhostCompositionView.stateContext(context).getData());
         if(Double.isInfinite(left)||amount==0)return true;
         if(!(context.host() instanceof GhostModuleDataModifier modifier))return false;
         var data=context.getCustomData();data.putDouble(KEY,Math.max(0,left-amount));

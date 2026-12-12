@@ -31,12 +31,11 @@ public final class GhostCompositionCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> operations(String kind){
         return Commands.literal("composition").requires(s->s.hasPermission(2)).then(actions(kind));
     }
-    /** 统一的父模块参数下提供 fuse、detach、info，UUID 可从 info 复制。 */
+    /** 主模块下仅提供融合与组成查询；组成没有可拆回的旧实例。 */
     private static RequiredArgumentBuilder<CommandSourceStack,ResourceLocation> actions(String kind){
         return Commands.argument("parent",ResourceLocationArgument.id()).suggests((c,b)->{for(var m:GhostModuleRegistry.getAll())b.suggest(m.getId().toString());return b.buildFuture();})
             .then(Commands.literal("fuse").then(Commands.argument("child",ResourceLocationArgument.id()).suggests((c,b)->{for(var m:GhostModuleRegistry.getAll())b.suggest(m.getId().toString());return b.buildFuture();})
-                .executes(c->modify(c,kind,true))))
-            .then(Commands.literal("detach").then(Commands.argument("instance",UuidArgument.uuid()).executes(c->modify(c,kind,false))))
+                .executes(c->modify(c,kind))))
             .then(Commands.literal("info").executes(c->info(c,kind)));
     }
     /** 命令边界选择真实宿主，模块定义不会接收或判断此类别。 */
@@ -47,29 +46,28 @@ public final class GhostCompositionCommands {
         return player.getMainHandItem().is(ModTags.Items.SUPERNATURAL_ITEMS)?new GhostItemModuleHost(player.getMainHandItem(),player):null;
     }
     /** 执行同一宿主内的实例转移；仅报告实际成功写入的操作。 */
-    private static int modify(CommandContext<CommandSourceStack> c,String kind,boolean fuse)throws CommandSyntaxException{
+    private static int modify(CommandContext<CommandSourceStack> c,String kind)throws CommandSyntaxException{
         var host=host(c,kind);var parent=ResourceLocationArgument.getId(c,"parent");
         if(host==null)return failure(c,"unsupported_host");
         if(!host.hasModule(parent))return failure(c,"missing_parent",parent.toString());
-        if(fuse){
+        {
             var child=ResourceLocationArgument.getId(c,"child");
             if(parent.equals(child))return failure(c,"same_module");
             if(!host.hasModule(child))return failure(c,"missing_child",child.toString());
             if(!host.carriesModule(parent))return failure(c,"unborne",parent.toString());
             if(!host.carriesModule(child))return failure(c,"unborne",child.toString());
         }
-        boolean ok=fuse?GhostModuleChildren.fuse(host,parent,ResourceLocationArgument.getId(c,"child"))
-            :GhostModuleChildren.detach(host,parent,UuidArgument.getUuid(c,"instance"));
-        if(ok)c.getSource().sendSuccess(()->text(fuse?"fused":"detached",parent.toString()),true);
+        boolean ok=GhostModuleComponents.fuse(host,parent,ResourceLocationArgument.getId(c,"child"));
+        if(ok)c.getSource().sendSuccess(()->text("fused",parent.toString()),true);
         else c.getSource().sendFailure(text("failed"));return ok?1:0;
     }
-    /** 列出整个子树以及可用于拆分的实例身份。 */
+    /** 只列出平铺的组成定义；数值在主模块 info 中查看，不伪造独立状态。 */
     private static int info(CommandContext<CommandSourceStack> c,String kind)throws CommandSyntaxException{
         var host=host(c,kind);var id=ResourceLocationArgument.getId(c,"parent");
         if(host==null||!host.hasModule(id)){c.getSource().sendFailure(text("failed"));return 0;}
-        var children=GhostModuleComposition.children(host,id);
+        var children=GhostModuleComposition.components(host,id);
         c.getSource().sendSuccess(()->text("header",id.toString(),children.size()),false);
-        for(var child:children){var e=child.entry();c.getSource().sendSuccess(()->text("entry",child.path().size(),child.path().getLast().toString(),e.id().toString(),e.intensity(),e.revival(),e.sleeping(),e.deadlocked()),false);}
+        for(var component:children)c.getSource().sendSuccess(()->text("entry",component.componentId().toString()),false);
         return children.size();
     }
     /** 在执行转移前报告明确缺失条件，不把缺少模块混同为存档或容量错误。 */

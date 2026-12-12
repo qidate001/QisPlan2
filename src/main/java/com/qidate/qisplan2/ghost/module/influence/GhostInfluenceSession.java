@@ -2,6 +2,7 @@ package com.qidate.qisplan2.ghost.module.influence;
 
 import java.util.function.Consumer;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -60,6 +61,11 @@ public final class GhostInfluenceSession {
     ) {
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(moduleId, "moduleId");
+        if(host instanceof GhostCompositionView view) {
+            if(!view.hasModule(moduleId))throw new IllegalArgumentException("Missing composition definition: "+moduleId);
+            host=view.parent();moduleId=view.rootId();
+        }
+
 
         if (finished) {
             throw new IllegalStateException(

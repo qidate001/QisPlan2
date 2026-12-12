@@ -1,5 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host;
-import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
 import com.qidate.qisplan2.ghost.module.environment.GhostDomainAccess;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
@@ -23,7 +23,7 @@ public final class GhostDomainAdapters {
     private GhostDomainAdapters() {}
     /** 将物理作用来源和模块范围封闭在接口内部。 */
     public static GhostDomainAccess bind(GhostModuleHost host, ResourceLocation moduleId) {
-        if(host instanceof GhostChildModuleHost child)return bind(child.parent(),child.rootId());
+        if(host instanceof GhostCompositionView child)return bind(child.parent(),child.rootId());
         var source = GhostEnvironmentAdapters.bearer(host);
         var level = ModuleGhostDomains.level(host);
         if (level == null) return GhostDomainAccess.NONE;

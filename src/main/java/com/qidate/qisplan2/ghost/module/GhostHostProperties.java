@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import com.qidate.qisplan2.ghost.corrosion.CorrosionMatrix;
 import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
@@ -53,6 +54,8 @@ public final class GhostHostProperties {
     }
     /** 统一从模块复苏单位换算发挥比例，不经过旧驭鬼 DTO，也不按宿主身份分支。 */
     public static double effectiveStrength(GhostModuleHost host,ResourceLocation id) {
+        if(host instanceof GhostCompositionView view)
+            return view.hasModule(id)?effectiveStrength(view.parent(),view.rootId()):0;
         var module=GhostModuleRegistry.get(id);if(module==null||!host.carriesModule(id))return 0;
         var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);if(entry==null)return 0;
         // 自主复苏的厉鬼完整发挥；只有受控关系使用复苏比例，任何宿主都可声明此关系。

@@ -31,12 +31,12 @@ public final class GhostModuleGoals {
 
     /** 每个持续任务保留逻辑来源，身体资源仍交给同一实体调度。 */
     public record Binding(GhostModuleHost host,ResourceLocation module,int order,GhostRuleTask task) {}
-    /** 按融合树展开自主规则；不让具体规则看见父子关系。 */
+    /** 按平铺组成展开自主规则；具体规则不读取融合结构。 */
     public static List<Binding> bindings(GhostModule module,GhostModuleHost host){
         var result=new ArrayList<Binding>();
         var own=goals(module,host);
         for(int i=0;i<own.size();i++)result.add(new Binding(host,module.getId(),i,own.get(i)));
-        for(var child:GhostModuleComposition.children(host,module.getId())){
+        for(var child:GhostModuleComposition.components(host,module.getId())){
             var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
             if(type!=null){var tasks=goals(type,child);for(int i=0;i<tasks.size();i++)result.add(new Binding(child,entry.id(),i,tasks.get(i)));}
         }
@@ -44,7 +44,7 @@ public final class GhostModuleGoals {
     }
     /** 仅结构变化重建任务；复苏、规则状态与普通 customData 更新不会重置寻路。 */
     public static List<String> structure(GhostModule module,GhostModuleHost host){
-        return GhostModuleComposition.children(host,module.getId()).stream().map(c->c.path()+":"+c.entry().id()).toList();
+        return GhostModuleComposition.components(host,module.getId()).stream().map(c->c.componentId().toString()).toList();
     }
     /**
      * 释放该模块在实体上的运行时外部资源。

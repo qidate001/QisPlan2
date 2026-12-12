@@ -1,5 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host;
-import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
 import com.qidate.qisplan2.block.entity.GhostDoorPlateBlockEntity;
 import com.qidate.qisplan2.ghost.doorplate.GhostDoorPlateRegistry;
@@ -35,11 +35,11 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
     private LivingEntity bearer() { return GhostEnvironmentAdapters.bearer(host); }
     /** 仅接受服务端世界。 */
     private ServerLevel level() {
-        var entity = bearer(); var world = entity != null ? entity.level() : GhostChildModuleHost.physical(host) instanceof BlockEntity b ? b.getLevel() : null;
+        var entity = bearer(); var world = entity != null ? entity.level() : GhostCompositionView.physical(host) instanceof BlockEntity b ? b.getLevel() : null;
         return world instanceof ServerLevel server ? server : null;
     }
     /** 返回世界锚点，不向模块公开载体。 */
-    private BlockPos anchor() { return bearer() != null ? bearer().blockPosition() : GhostChildModuleHost.physical(host) instanceof BlockEntity b ? b.getBlockPos() : null; }
+    private BlockPos anchor() { return bearer() != null ? bearer().blockPosition() : GhostCompositionView.physical(host) instanceof BlockEntity b ? b.getBlockPos() : null; }
     /** 保证物品必须暴露，移除或隐藏的来源不能操作门。 */
     private boolean exposed() { return level() != null && GhostEnvironmentAdapters.bind(host, module).exposed(); }
     /** 归一化真实门位置，并拒绝未加载区块。 */
@@ -73,7 +73,7 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
     /** 门牌固定绑定优先；其他来源只使用当前真正站入的门。 */
     public BlockPos linkedDoor() {
         if (!exposed()) return null;
-        if (GhostChildModuleHost.physical(host) instanceof GhostDoorPlateBlockEntity plate) return normalize(plate.getLinkedDoorPos());
+        if (GhostCompositionView.physical(host) instanceof GhostDoorPlateBlockEntity plate) return normalize(plate.getLinkedDoorPos());
         var entity = bearer(); if (entity == null) return normalize(anchor());
         for (var pos : BlockPos.betweenClosed(entity.blockPosition().offset(-1,-1,-1), entity.blockPosition().offset(1,1,1))) {
             var door = normalize(pos);
@@ -124,7 +124,7 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
     /** 各种载体都可以成为实时门端点。物品用物品栈身份，避免与携带者自身模块覆盖。 */
     public void maintainLink(int number) {
         if (level() == null) return;
-        Object key = GhostChildModuleHost.physical(host) instanceof GhostItemModuleHost item ? item.stack() : bearer() != null ? bearer() : host;
+        Object key = GhostCompositionView.physical(host) instanceof GhostItemModuleHost item ? item.stack() : bearer() != null ? bearer() : host;
         var links = LIVE.computeIfAbsent(level().getServer(), ignored -> new WeakHashMap<>());
         var door = linkedDoor();
         if (door == null || !host.carriesModule(module)) { links.remove(key); return; }

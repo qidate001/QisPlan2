@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.event.GhostDomainExposureEvent;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
-import com.qidate.qisplan2.ghost.module.composition.GhostChildModuleHost;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
 import com.qidate.qisplan2.ghost.module.process.GhostProcesses;
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackContext;
@@ -92,11 +92,10 @@ public final class GhostModuleRuntime {
         try {
             for (GhostModuleHost host : List.copyOf(hosts)) {
                 if (host == null) continue;
-                if(host instanceof GhostChildModuleHost){dispatchLocal(host,event,session);continue;}
+                if(host instanceof GhostCompositionView){dispatchLocal(host,event,session);continue;}
                 if (event instanceof ModuleTickEvent) {
                     GhostProcesses.sync(host);
                     GhostModuleCombatState.tick(host);
-                    GhostModuleComposition.tickStates(host);
                     if (host.controlsIntrinsicModules()) {
                         var lost = host.getModules().stream().filter(entry -> {
                             var definition = GhostModuleRegistry.get(entry.id());
@@ -111,7 +110,7 @@ public final class GhostModuleRuntime {
                 if (event instanceof ModuleTickEvent) ModuleGhostDomains.sync(host);
                 if (event instanceof ModuleTickEvent) GhostCarriedItemObserver.observe(host,session);
                 for(var root:List.copyOf(host.getModules()))
-                    for(var child:GhostModuleComposition.children(host,root.id())){
+                    for(var child:GhostModuleComposition.components(host,root.id())){
                         if(event instanceof ModuleTickEvent){GhostModuleSoundManager.syncCarriedHost(child);GhostCarriedItemObserver.observe(child,session);}
                         dispatchLocal(child,event,session);
                     }
@@ -124,7 +123,7 @@ public final class GhostModuleRuntime {
             session.resolveAndApply();
         }
     }
-    /** 组件自己的周期事实只交给其所属实例；公共接触事实仍经过完整融合树。 */
+    /** 组件周期事实只进入对应声明；公共接触事实进入主模块的平铺声明合集。 */
     public static void dispatchLocal(GhostModuleHost host,GhostEvent event){
         var session=new GhostInfluenceSession();try{dispatchLocal(host,event,session);}finally{session.resolveAndApply();}
     }

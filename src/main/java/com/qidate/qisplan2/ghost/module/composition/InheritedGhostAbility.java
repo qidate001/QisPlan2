@@ -6,12 +6,12 @@ import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
-/** 技能目录中的继承入口。稳定路径仅用于寻址，执行器会进入原子能力的完整流水线。 */
-public record InheritedGhostAbility(GhostChildModuleHost child,GhostAbility original) implements GhostAbility {
-    /** 路径避免不同子实例的同名技能互相覆盖，原技能语言键和图标保持不变。 */
+/** 技能目录中的继承入口。定义标识仅用于寻址，执行器会进入原子能力的完整流水线。 */
+public record InheritedGhostAbility(GhostCompositionView child,GhostAbility original) implements GhostAbility {
+    /** 定义 ID 避免不同组成的同名技能互相覆盖，原技能语言键和图标保持不变。 */
     public ResourceLocation getId(){return ResourceLocation.fromNamespaceAndPath("qisplan2","inherited/"+
-        String.join("/",child.path().stream().map(Object::toString).toList())+"/"+original.getId().getNamespace()+"/"+original.getId().getPath());}
-    /** 调用时从最新子实例读取模块 ID，共享融合强度，保留自己的余额与运行数据。 */
+        child.componentId().getNamespace()+"/"+child.componentId().getPath()+"/"+original.getId().getNamespace()+"/"+original.getId().getPath());}
+    /** 调用时选择组成的能力声明，所有结算写入主模块。 */
     public GhostAbilityContext resolve(GhostAbilityContext c){var e=child.entry();return e==null?null:new GhostAbilityContext(child,e.id(),original.getId(),c.source(),c.event(),()->{},c.parameters());}
     public boolean isPublicSkill(){return original.isPublicSkill();}
     public String translationKey(){return original.translationKey();}
@@ -21,7 +21,7 @@ public record InheritedGhostAbility(GhostChildModuleHost child,GhostAbility orig
     public GhostDomainShortcut domainShortcut(){return original.domainShortcut();}
     public boolean canExecute(GhostAbilityContext c){var resolved=resolve(c);return resolved!=null&&resolved.isModuleAvailable()&&original.canExecute(resolved);}
     public List<GhostMedium> media(GhostAbilityContext c){return List.of(GhostMedium.of(getId(),ignored->{var resolved=resolve(c);return resolved!=null&&original.media(resolved).stream().allMatch(m->m.allows(resolved));}));}
-    /** 三段均保留原声明；实际执行在执行器中先解析入口，防止把结算记到父实例。 */
+    /** 三段均保留原声明；实际执行在执行器中先解析入口，使媒介与结果按原能力声明执行。 */
     public GhostAbilityBehavior<GhostAbilityContext> behavior(){return new GhostAbilityBehavior<>(){
         public boolean occupiesBody(){return original.behavior().occupiesBody();}
         public Step advance(GhostAbilityContext c,GhostAbilityFlow.Progress p){var r=resolve(c);return r==null?Step.CANCELLED:original.behavior().advance(r,p);}

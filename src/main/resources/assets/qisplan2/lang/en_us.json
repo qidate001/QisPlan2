@@ -299,10 +299,9 @@
   "command.qisplan2.module.existence.immutable": "Immutable (no consumption)",
 
   "command.qisplan2.composition.fused": "§aFused the complete child instance into %s.",
-  "command.qisplan2.composition.detached": "§aDetached a child from %s.",
-  "command.qisplan2.composition.failed": "§cComposition failed: check host, installed modules, capacity, instance UUID and tree limits.",
-  "command.qisplan2.composition.header": "§bParent %s: %s child modules (rules, abilities and forms combined).",
-  "command.qisplan2.composition.entry": "§7Depth %s §e%s §f%s §7Stored intensity %s; revival %s; sleeping %s; deadlocked %s",
+  "command.qisplan2.composition.failed": "§cFusion failed: check borne modules, component count and values.",
+  "command.qisplan2.composition.header": "§6Primary: §f%s§7; §e%s§7 component definitions (shared primary state).",
+  "command.qisplan2.composition.entry": "§7  • §b%s",
   "command.qisplan2.composition.unsupported_host": "§cThe target is not a supported module host. Item commands require a supernatural item in the main hand.",
   "command.qisplan2.composition.missing_parent": "§cThis host has no parent module %s. Install or possess it first.",
   "command.qisplan2.composition.missing_child": "§cThis host has no root child module %s to fuse. Fusion transfers existing instances; it does not create them. Possess the child first; holding its item is insufficient.",

@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.data;
 
 import com.mojang.serialization.Codec;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -43,6 +44,7 @@ public final class GhostModuleData {
             customData = customData == null
                     ? new CompoundTag()
                     : customData.copy();
+            GhostModuleComponents.migrate(id,customData);
             // 旧玩家缓冲只是历史字段名；迁移到通用模块字段，跨宿主转移不丢失。
             var legacy = customData.getCompound("qisplan2:player");
             if (!customData.contains("revivalReserve") && legacy.contains("shallowStun"))
@@ -137,11 +139,16 @@ public final class GhostModuleData {
          * 创建一份专属数据已更新的新实例数据。
          * 其他通用属性保持不变。
          */
-        /** 只复制指定字段；读取小状态不应深拷贝无关的融合树和目标表，仍不泄漏可变引用。 */
+        /** 只复制指定字段；读取小状态不应深拷贝无关的组成清单和目标表，仍不泄漏可变引用。 */
         public CompoundTag customDataKeys(String... keys) {
             var selected=new CompoundTag();
             for(var key:keys){var value=customData.get(key);if(value!=null)selected.put(key,value.copy());}
             return selected;
+        }
+
+        /** 组成执行时仅改变定义选择，所有属性仍来自这一主快照；不用于持久化。 */
+        public Entry withDefinition(ResourceLocation definition) {
+            return new Entry(definition,intensity,revival,sleeping,deadlocked,customData);
         }
 
         /** 创建业务数据更新后的不可变快照。 */
