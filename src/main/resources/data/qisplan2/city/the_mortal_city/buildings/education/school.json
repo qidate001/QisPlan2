@@ -7,8 +7,9 @@
   "ground_y": 9,
   "front": "west",
   "generation": {
-    "weight": 2,
+    "weight": 0,
     "chance": 1.0,
-    "min_distance": 512
+    "min_distance": 256,
+    "min_per_city": 1
   }
 }

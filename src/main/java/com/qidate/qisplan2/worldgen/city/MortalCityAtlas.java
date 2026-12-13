@@ -6,24 +6,24 @@ import java.util.List;
 /** 有限城市的空间身份与城际交通。算法版本固定为 1，所有查询只依赖种子及坐标。 */
 public final class MortalCityAtlas {
     public static final int SPACING=3072;
-    public static final int MAX_RADIUS=800;
+    public static final int MAX_RADIUS=1040;
     private MortalCityAtlas() {}
 
     /** 城市 ID 独立于显示名称，重名、切换语言均不会改变城市归属。 */
     public record City(int gridX,int gridZ,int x,int z,int radius,long nameSeed) {
         public String id(){return "city_v1_"+gridX+"_"+gridZ;}
-        /** 两种低频边界变化打破正圆轮廓，最大半径始终不超过 800 格。 */
+        /** 两种低频边界变化打破正圆轮廓，最大半径始终不超过 1040 格。 */
         public double edge(double angle){return radius*(0.94+0.035*Math.sin(angle*3+(nameSeed&31))+0.025*Math.sin(angle*5));}
         /** 正数位于城内；城界含环城公路，建筑另留完整道路退距。 */
         public double inward(double px,double pz){double dx=px-x,dz=pz-z;return edge(Math.atan2(dz,dx))-Math.hypot(dx,dz);}
         public boolean contains(double px,double pz){return inward(px,pz)>=0;}
     }
-    /** 出生城市固定中心，其余城市小幅错位；相邻城市之间始终留有千格以上自然间隔。 */
+    /** 出生城市固定中心，其余城市小幅错位；相邻城市之间始终留有自然间隔。 */
     public static City city(long seed,int gx,int gz){
         long h=MortalCityTerrain.hash(seed^0x434954595631L,gx,gz);
         int dx=gx==0&&gz==0?0:(int)Math.floorMod(h,257)-128;
         int dz=gx==0&&gz==0?0:(int)Math.floorMod(h>>>12,257)-128;
-        return new City(gx,gz,gx*SPACING+dx,gz*SPACING+dz,680+(int)Math.floorMod(h>>>24,121),h);
+        return new City(gx,gz,gx*SPACING+dx,gz*SPACING+dz,884+(int)Math.floorMod(h>>>24,157),h);
     }
     /** 一个空间单元最多包含一座城市；边界余量保证不需要扫描整个世界。 */
     public static City district(long seed,int x,int z){return city(seed,Math.floorDiv(x+SPACING/2,SPACING),Math.floorDiv(z+SPACING/2,SPACING));}
@@ -48,7 +48,7 @@ public final class MortalCityAtlas {
     public static boolean intersects(long seed,MortalCityLayout.Rect r){
         var c=district(seed,(r.x()+r.maxX())/2,(r.z()+r.maxZ())/2);
         for(int gx=c.gridX()-1;gx<=c.gridX()+1;gx++)for(int gz=c.gridZ()-1;gz<=c.gridZ()+1;gz++){
-            var a=city(seed,gx,gz);if(new MortalCityLayout.Rect(a.x()-800,a.z()-800,a.x()+800,a.z()+800).intersects(r))return true;
+            var a=city(seed,gx,gz);if(new MortalCityLayout.Rect(a.x()-MAX_RADIUS,a.z()-MAX_RADIUS,a.x()+MAX_RADIUS,a.z()+MAX_RADIUS).intersects(r))return true;
         }return false;
     }
     /** 每个区块/公园片区只建立一次邻域交通查询，逐方块采样不再分配城市或路段列表。 */
@@ -68,7 +68,7 @@ public final class MortalCityAtlas {
                 }
             }
         }
-        public City at(int x,int z){for(var c:cities)if(Math.abs(x-c.x())<=800&&Math.abs(z-c.z())<=800&&c.contains(x+0.5,z+0.5))return c;return null;}
+        public City at(int x,int z){for(var c:cities)if(Math.abs(x-c.x())<=MAX_RADIUS&&Math.abs(z-c.z())<=MAX_RADIUS&&c.contains(x+0.5,z+0.5))return c;return null;}
         /** 高速采样与铺路、隧道、植被避让共用，城市内部只允许环城接头范围。 */
         public MortalCityHighways.Sample highway(int x,int z){
             var city=at(x,z);if(city!=null&&city.inward(x+0.5,z+0.5)>48)return null;
@@ -79,7 +79,7 @@ public final class MortalCityAtlas {
         /** 环城路和城际路先合并路面，再画标线及步道，避免交会处被中央障碍阻断。 */
         public MortalCityRoadStyle.Surface road(int x,int z){
             double d=Double.POSITIVE_INFINITY;
-            for(var c:cities)if(Math.abs(x-c.x())<830&&Math.abs(z-c.z())<830)d=Math.min(d,Math.abs(c.inward(x+0.5,z+0.5)-22));
+            for(var c:cities)if(Math.abs(x-c.x())<MAX_RADIUS+30&&Math.abs(z-c.z())<MAX_RADIUS+30)d=Math.min(d,Math.abs(c.inward(x+0.5,z+0.5)-22));
             var highway=highway(x,z);
             if(highway!=null&&highway.distance()<MortalCityHighways.HALF_WIDTH){
                 double cross=highway.distance();

@@ -517,5 +517,7 @@
   "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
   "module.qisplan2.ghost_fire": "鬼火",
   "ability.qisplan2.ghost_fire.domain": "开关鬼火鬼域",
-  "qisplan2.configuration.unlimitedStructureSize": "取消结构方块大小限制"
+  "qisplan2.configuration.unlimitedStructureSize": "取消结构方块大小限制",
+  "command.qisplan2.city.locate_missing": "最近城市内未找到建筑：%s",
+  "command.qisplan2.city.located": "建筑 %s 的规划中心：[%s, %s, %s]"
 }

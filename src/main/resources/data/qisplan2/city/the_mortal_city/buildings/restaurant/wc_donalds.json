@@ -22,6 +22,6 @@
   "generation": {
     "weight": 3,
     "chance": 1.0,
-    "min_distance": 384
+    "min_distance": 128
   }
 }

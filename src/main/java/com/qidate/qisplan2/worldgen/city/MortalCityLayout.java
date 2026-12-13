@@ -209,11 +209,12 @@ public final class MortalCityLayout {
         return result.isEmpty()?available:result;
     }
 
-    /** 先按建筑组权重决定是否设置地标；普通建筑被选中就不预留大地块。完整与降级方案不重复计权。 */
+    /** 地标使用独立抽选池，普通建筑数量及权重不能稀释公共设施。每个规划区至多预留一处，仍由后续间距裁决限制密度；完整与降级方案不重复计权。 */
     private static int landmark(long seed,int rx,int rz,List<Footprint> templates,List<Integer> enabled,Rect district) {
         Map<String,Integer> representatives=new TreeMap<>();
         for (int i:enabled) {
             Footprint f=templates.get(i);
+            if (templates.stream().noneMatch(g -> g.group().equals(f.group()) && g.minDistance() > 0)) continue;
             if (!(f.plotWidth(0)<=district.width() && f.plotDepth(0)<=district.depth() || f.plotWidth(1)<=district.width() && f.plotDepth(1)<=district.depth())) continue;
             representatives.merge(f.group(),i,(a,b)->templates.get(a).variant()>=templates.get(b).variant()?a:b);
         }
@@ -222,7 +223,7 @@ public final class MortalCityLayout {
         double roll=random.nextDouble()*total;
         for(int i:representatives.values()) {
             Footprint f=templates.get(i); roll-=f.weight()*f.chance();
-            if(roll<0) return templates.stream().anyMatch(g->g.group().equals(f.group()) && g.minDistance()>0)?i:-1;
+            if(roll<0) return i;
         }
         return -1;
     }

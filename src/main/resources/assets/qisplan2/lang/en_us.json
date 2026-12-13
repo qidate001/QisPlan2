@@ -519,5 +519,7 @@
   "screen.qisplan2.domain.eye_10": "Ghost eye 10",
   "module.qisplan2.ghost_fire": "Ghost Fire",
   "ability.qisplan2.ghost_fire.domain": "Toggle Ghost Fire Domain",
-  "qisplan2.configuration.unlimitedStructureSize": "Unlimited structure block size"
+  "qisplan2.configuration.unlimitedStructureSize": "Unlimited structure block size",
+  "command.qisplan2.city.locate_missing": "Building not found in the nearest city: %s",
+  "command.qisplan2.city.located": "Planned center of %s: [%s, %s, %s]"
 }

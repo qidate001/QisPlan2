@@ -28,7 +28,7 @@
   "generation": {
     "weight": 10,
     "chance": 1.0,
-    "min_distance": 0
+    "min_distance": 6
   },
   "road_alignment": {
     "preferred": {

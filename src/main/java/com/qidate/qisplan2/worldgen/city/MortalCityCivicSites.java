@@ -24,7 +24,7 @@ public final class MortalCityCivicSites {
         var center=MortalCityAtlas.district(seed,rx*768+384,rz*768+384);List<Site> result=new ArrayList<>();
         for(int x=center.gridX()-1;x<=center.gridX()+1;x++)for(int z=center.gridZ()-1;z<=center.gridZ()+1;z++){
             var city=MortalCityAtlas.city(seed,x,z);
-            if(!region.intersects(new MortalCityLayout.Rect(city.x()-800,city.z()-800,city.x()+800,city.z()+800)))continue;
+            if(!region.intersects(new MortalCityLayout.Rect(city.x()-MortalCityAtlas.MAX_RADIUS,city.z()-MortalCityAtlas.MAX_RADIUS,city.x()+MortalCityAtlas.MAX_RADIUS,city.z()+MortalCityAtlas.MAX_RADIUS)))continue;
             for(var site:plan(seed,city,specs))if(site.reserve().intersects(region))result.add(site);
         }return List.copyOf(result);
     }
@@ -37,8 +37,8 @@ public final class MortalCityCivicSites {
         for(var spec:specs)required.merge(spec.group(),spec,(a,b)->a.width()*a.depth()>=b.width()*b.depth()?a:b);
         for(var spec:required.values())for(int ordinal=0;ordinal<spec.minimum();ordinal++){
             List<Candidate> candidates=new ArrayList<>();
-            for(int rx=Math.floorDiv(city.x()-954,768);rx<=Math.floorDiv(city.x()+800,768);rx++)
-                for(int rz=Math.floorDiv(city.z()-954,768);rz<=Math.floorDiv(city.z()+800,768);rz++)
+            for(int rx=Math.floorDiv(city.x()-MortalCityAtlas.MAX_RADIUS-154,768);rx<=Math.floorDiv(city.x()+MortalCityAtlas.MAX_RADIUS,768);rx++)
+                for(int rz=Math.floorDiv(city.z()-MortalCityAtlas.MAX_RADIUS-154,768);rz<=Math.floorDiv(city.z()+MortalCityAtlas.MAX_RADIUS,768);rz++)
                     for(var logical:MortalCityStreetPattern.plan(seed,rx,rz).districts()){
                         var district=MortalCityDistrictPlanner.district(seed,logical);var area=district.interior();
                         for(int turn=0;turn<4;turn++){

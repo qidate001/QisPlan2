@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.worldgen.city;
 
+import net.minecraft.server.level.ServerLevel;
+import java.util.IdentityHashMap;
+
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -61,6 +64,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
                             Map<Long,StructureTemplate> slices, Generation generation, List<Piece> pieces, MortalCityRoadAlignment.Alignment alignment) {}
     private record Widget(Prepared template, MortalCityWidgets.Spec spec) {}
     private final Map<ResourceLocation, JsonObject> definitions = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
+    private final Map<Prepared, ResourceLocation> buildingIds = new IdentityHashMap<>();
     private List<Widget> widgets = List.of();
     private List<Widget> beachWidgets = List.of();
     private record Streetlight(Prepared template,MortalCityStreetlights.Spec spec) {}
@@ -123,7 +127,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
     }
     /** 水面顶面采用统一高度。 */
     @Override public int getSeaLevel(){return MortalCityTerrain.SEA_LEVEL;}
-    /** 都市保留原有 -64 至 320 的构建高度。 */
+    /** 都市地下下界保持 -64；上界由维度类型声明，目前最高可放置方块为 Y=511。 */
     @Override public int getMinY(){return -64;}
 
     /** 规划读取不依赖邻区块；地表和建筑都仅写入当前区块的包围盒。 */
@@ -363,6 +367,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         if (catalog.isEmpty()) throw new IllegalStateException("City requires building definitions under city/the_mortal_city");
         List<Prepared> result = new ArrayList<>();
         for (Building building : catalog.values()) {
+            int firstVariant = result.size();
             Prepared main = templates(level, building);
             var json = definitions.get(building.template());
             if (json != null && json.has("parts")) {
@@ -374,6 +379,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 result.add(assemble(main, addition, GsonHelper.getAsString(part, "attach", "north")));
                 if (GsonHelper.getAsBoolean(part, "optional", false)) result.add(main);
             } else result.add(main);
+            for (int i=firstVariant;i<result.size();i++) buildingIds.put(result.get(i),building.template());
         }
         List<Widget> decorations = new ArrayList<>();
         List<Widget> beachDecorations = new ArrayList<>();
@@ -436,6 +442,25 @@ public final class MortalCityGenerator extends FlatLevelSource {
     }
 
     /** 模板元数据与种子固定时，同一街区在任意生成顺序下都有相同规划。 */
+    /** 查询最近城市的最终建筑规划，不加载或生成新区块；结果是模板中心的地面坐标。 */
+    public BlockPos locateBuilding(ServerLevel level, String name, int x, int z) {
+        var prepared=activeTemplates(level);
+        var city=MortalCityAtlas.nearest(level.getSeed(),x,z);
+        BlockPos best=null; double distance=Double.POSITIVE_INFINITY;
+        int radius=MortalCityAtlas.MAX_RADIUS+234;
+        for(int rx=Math.floorDiv(city.x()-radius,768);rx<=Math.floorDiv(city.x()+radius,768);rx++)
+            for(int rz=Math.floorDiv(city.z()-radius,768);rz<=Math.floorDiv(city.z()+radius,768);rz++)
+                for(var b:plan(level.getSeed(),rx,rz,prepared).buildings()) {
+                    var id=buildingIds.get(prepared.get(b.template()));
+                    if(!id.toString().equals(name)&&!id.getPath().endsWith("/"+name))continue;
+                    int bx=(b.bounds().x()+b.bounds().maxX())/2,bz=(b.bounds().z()+b.bounds().maxZ())/2;
+                    if(!city.contains(bx,bz))continue;
+                    double d=Math.hypot(bx-x,bz-z);
+                    if(d<distance){distance=d;best=new BlockPos(bx,64,bz);}
+                }
+        return best;
+    }
+
     private synchronized MortalCityLayout.Plan plan(long seed, int x, int z, List<Prepared> prepared) {
         long key = key(x, z);
         var cached = plans.get(key);

@@ -52,6 +52,12 @@ public final class MortalCityAssetTest {
         }
         check(all.stream().anyMatch(b -> b.template() == 2), "School removed entirely");
         check(all.stream().anyMatch(b -> b.template() == 3 || b.template() == 4), "Museum removed entirely");
+        // 普通建筑权重激增时，公共设施不能重新被挤出地标池。
+        var crowded = List.of(new MortalCityLayout.Footprint(155,98,0,1000000,1,0,"apartments",0), school, museum, museumFallback);
+        int landmarks = 0;
+        for (int x=-1;x<=1;x++) for(int z=-1;z<=1;z++)
+            for(var b:MortalCityLayout.plan(691,x,z,crowded).buildings()) if(b.template()>0) landmarks++;
+        check(landmarks >= 3, "Ordinary weights starved landmark pool: " + landmarks);
         // 等尺寸候选才能直接比较权重，不把地块适配因素误当作概率。
         var weights = List.of(new MortalCityLayout.Footprint(155,98,0,20,1,0,"common",0),
                 new MortalCityLayout.Footprint(155,98,0,1,1,0,"rare",0), new MortalCityLayout.Footprint(155,98,0,0,1,0,"disabled",0));

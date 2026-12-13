@@ -20,9 +20,10 @@
     }
   ],
   "generation": {
-    "weight": 1,
+    "weight": 0,
     "chance": 1.0,
-    "min_distance": 768
+    "min_distance": 768,
+    "min_per_city": 1
   },
   "parts": [
     {

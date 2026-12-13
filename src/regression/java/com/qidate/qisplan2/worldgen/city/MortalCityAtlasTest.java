@@ -12,7 +12,7 @@ public final class MortalCityAtlasTest {
             var c=MortalCityAtlas.city(seed,gx,gz);
             check(c.equals(MortalCityAtlas.city(seed,gx,gz)),"City identity depends on query order");
             check(c.equals(MortalCityAtlas.at(seed,c.x(),c.z())),"City center has no owner");
-            for(int angle=0;angle<360;angle++)check(c.edge(Math.toRadians(angle))<=800,"City exceeds 100 chunk diameter");
+            for(int angle=0;angle<360;angle++)check(c.edge(Math.toRadians(angle))<=MortalCityAtlas.MAX_RADIUS,"City exceeds 130 chunk diameter");
             var next=MortalCityAtlas.city(seed,gx+1,gz);
             double distance=Math.hypot(next.x()-c.x(),next.z()-c.z());
             check(distance>=2816&&distance<3350,"Intercity distance outside bounds");
@@ -31,7 +31,7 @@ public final class MortalCityAtlasTest {
                     check(window.road((int)Math.round(c.x()+radius*Math.cos(a)),(int)Math.round(c.z()+radius*Math.sin(a)))!=null,"Ring road gap");
                 }
             }
-            check(!MortalCityAtlas.buildable(seed,new MortalCityLayout.Rect(c.x()+790,c.z(),c.x()+830,c.z()+40)),"Building cuts city boundary");
+            check(!MortalCityAtlas.buildable(seed,new MortalCityLayout.Rect(c.x()+MortalCityAtlas.MAX_RADIUS-10,c.z(),c.x()+MortalCityAtlas.MAX_RADIUS+30,c.z()+40)),"Building cuts city boundary");
             check(MortalCityAtlas.at(seed,c.x()+1500,c.z())==null,"Countryside belongs to city");
         }
         try(var stream=MortalCityAtlasTest.class.getResourceAsStream("/data/qisplan2/city_names/the_mortal_city.json")) {
