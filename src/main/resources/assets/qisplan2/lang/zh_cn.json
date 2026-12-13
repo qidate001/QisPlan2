@@ -516,5 +516,6 @@
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
   "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
   "module.qisplan2.ghost_fire": "鬼火",
-  "ability.qisplan2.ghost_fire.domain": "开关鬼火鬼域"
+  "ability.qisplan2.ghost_fire.domain": "开关鬼火鬼域",
+  "qisplan2.configuration.unlimitedStructureSize": "取消结构方块大小限制"
 }

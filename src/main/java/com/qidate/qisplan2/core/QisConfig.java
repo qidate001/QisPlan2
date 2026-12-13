@@ -4,6 +4,13 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class QisConfig {
 
+    public static final ModConfigSpec SERVER_SPEC;
+    public static final ModConfigSpec.BooleanValue UNLIMITED_STRUCTURE_SIZE;
+    static {
+        ModConfigSpec.Builder server = new ModConfigSpec.Builder();
+        UNLIMITED_STRUCTURE_SIZE = server.translation("qisplan2.configuration.unlimitedStructureSize").define("unlimitedStructureSize", false);
+        SERVER_SPEC = server.build();
+    }
     public static final ModConfigSpec CLIENT_SPEC;
     public static final ClientConfig CLIENT;
 

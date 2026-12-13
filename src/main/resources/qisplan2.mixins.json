@@ -18,6 +18,8 @@
     "ItemStackDestructionAttemptMixin",
     "GhostDomainBoundaryMixin",
     "GhostDomainPlayerTeleportMixin",
-    "GhostDomainDimensionMixin"
+    "GhostDomainDimensionMixin",
+    "StructureBlockSizeMixin",
+    "StructureBlockPacketMixin"
   ]
 }

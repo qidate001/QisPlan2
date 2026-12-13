@@ -42,6 +42,7 @@ public class QisPlan2 {
                 QisConfig.CLIENT_SPEC
         );
 
+        modContainer.registerConfig(ModConfig.Type.SERVER, QisConfig.SERVER_SPEC);
         // 完整注册模组 Bus
         ModRegistries.registerAll(modEventBus);
         ModRegistries.initAll();
