@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * 同一个主实例执行另一份声明时的短期接口视图；不是子宿主或子实例。
- * componentId 仅选择规则/能力定义，所有状态读写和移除都转给主实例。
+ * componentId 仅选择规则/能力定义，业务数据和强度保存在主实例的组成段，生命周期和移除转给主实例。
  * 此类没有序列化器，不拥有任何保存数据，也不推进通用生命周期。
  */
 public record GhostCompositionView(GhostModuleHost parent,ResourceLocation rootId,ResourceLocation componentId)
@@ -51,16 +51,16 @@ public record GhostCompositionView(GhostModuleHost parent,ResourceLocation rootI
     /** 存在耗尽或规则移除作用于整个厉鬼，不能只移除一种组成。 */
     @Override public boolean removeModule(ResourceLocation id){return hasModule(id)&&parent instanceof GhostModuleDataModifier state&&state.removeModule(rootId);}
     /** 以下数值写入都路由到主模块。 */
-    @Override public boolean setIntensity(ResourceLocation id,double value){return hasModule(id)&&parent instanceof GhostModuleDataModifier state&&state.setIntensity(rootId,value);}
+    @Override public boolean setIntensity(ResourceLocation id,double value){return hasModule(id)&&GhostModuleComponents.setStrength(parent,rootId,componentId,value);}
     @Override public boolean setRevival(ResourceLocation id,double value){return hasModule(id)&&parent instanceof GhostModuleDataModifier state&&state.setRevival(rootId,value);}
     @Override public boolean setSleeping(ResourceLocation id,boolean value){return hasModule(id)&&parent instanceof GhostModuleDataModifier state&&state.setSleeping(rootId,value);}
     @Override public boolean setDeadlocked(ResourceLocation id,boolean value){return hasModule(id)&&parent instanceof GhostModuleDataModifier state&&state.setDeadlocked(rootId,value);}
     /** 唯一的业务数据存储，不保存组成私有 NBT。 */
     @Override public CompoundTag getModuleCustomData(ResourceLocation id) {
-        return hasModule(id)&&parent instanceof GhostModuleCustomDataModifier data?data.getModuleCustomData(rootId):new CompoundTag();
+        var current=entry();return current==null?new CompoundTag():current.customData();
     }
     /** 由主数据适配器负责落盘、同步与不可变边界。 */
     @Override public boolean setModuleCustomData(ResourceLocation id,CompoundTag value) {
-        return hasModule(id)&&parent instanceof GhostModuleCustomDataModifier data&&data.setModuleCustomData(rootId,value);
+        return hasModule(id)&&GhostModuleComponents.setCustom(parent,rootId,componentId,value);
     }
 }

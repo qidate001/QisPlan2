@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.environment.GhostDomainAccess;
@@ -57,23 +58,23 @@ public final class GhostDomainAdapters {
                         && GhostDomainEntityTracker.get(level).getEffectiveEntities(domain).contains(target);
             }
             /** 返回实际鬼域强度。 */
-            public double intensity() { var domain = current(); return domain == null ? 0 : domain.getStrength(); }
+            public double intensity() { return GhostComponentDomains.domainStrength(component,componentId); }
             /** 每次重新取得运行时鬼域，避免保留已经移除的对象。 */
             private GhostDomain current() { return ModuleGhostDomains.current(host,moduleId); }
             /** 仅查询当前模块的鬼域。 */
             public boolean exists() { return current() != null; }
             /** 所有技能入口共享模块声明的成长上限。 */
-            public int maxGrade(){return ModuleGhostDomains.maxGrade(host,moduleId);}
+            public int maxGrade(){return GhostComponentDomains.maxGrade(component,componentId);}
             /** 返回当前总层数。 */
-            public int layer() { var domain = current(); return domain == null ? 0 : domain.getLayer(); }
+            public int layer() { return GhostComponentDomains.grade(component,componentId); }
             /** 写入鬼域层数；接口不规定某个技能的增减步长。 */
             public boolean setLayer(int value) {
-                var domain = current();
-                if(value<ModuleGhostDomains.minGrade(host,moduleId) || value>maxGrade())return false;
-                if(domain==null) { ModuleGhostDomains.saveLayer(host,moduleId,value);return true; }
-                if(domain.getLayer()==value)return true;
-                GhostDomainManager.get(level).updateLayer(domain.getId(), value);
-                if(source != null && domain.getBehavior().supportsLayering()) GhostLayerHandler.setLayer(source, value);
+                if(!GhostComponentDomains.setGrade(component,componentId,value))return false;
+                ModuleGhostDomains.sync(host,moduleId);
+                var domain=current();
+                if(source!=null&&domain!=null&&domain.getBehavior().supportsLayering()
+                        && GhostModuleComposition.dominantDomain(host,moduleId).orElse(moduleId).equals(componentId))
+                    GhostLayerHandler.setLayer(source,Math.min(value,domain.maxOccupiedLayer()));
                 return true;
             }
             /** 读取作用来源当前层数。 */

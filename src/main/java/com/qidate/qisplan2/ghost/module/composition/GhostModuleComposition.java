@@ -26,14 +26,14 @@ public final class GhostModuleComposition {
     /** 选择最高可达等级的鬼域；同级优先分层，仍相同时按定义 ID 固定排序，融合顺序不影响结果。 */
     public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host,ResourceLocation id){
         if(host instanceof GhostCompositionView child)return dominantDomain(child.parent(),child.rootId());
-        var root=GhostModuleComponents.root(host,id);double strength=root==null?0:root.intensity();
+        var root=GhostModuleComponents.root(host,id);
         var ids=new ArrayList<ResourceLocation>();ids.add(id);
         if(root!=null)ids.addAll(GhostModuleComponents.read(root));
         ResourceLocation best=null;int bestGrade=-1;boolean bestLayered=false;
         // 单次线性比较，不在高频世界接口中构造视图后反复排序、解析声明。
         for(var key:ids){
             var type=GhostModuleRegistry.get(key);if(type==null || type.domainDefinition().isEmpty())continue;
-            var definition=type.domainDefinition().orElseThrow();int grade=definition.compositionGrade(strength);
+            var definition=type.domainDefinition().orElseThrow();int grade=GhostComponentDomains.priority(root,key);
             if(best==null || grade>bestGrade || grade==bestGrade &&
                     (definition.layered()&&!bestLayered || definition.layered()==bestLayered && key.toString().compareTo(best.toString())<0)){
                 best=key;bestGrade=grade;bestLayered=definition.layered();
@@ -51,7 +51,7 @@ public final class GhostModuleComposition {
         var space=domain(host,id);if(space.isEmpty() || !space.get().layered())return true;
         var module=GhostModuleRegistry.get(id);if(module==null || module.domainDefinition().isEmpty())return true;
         var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);
-        return Math.max(1,layer)<=module.domainDefinition().orElseThrow().compositionGrade(entry==null?0:entry.intensity());
+        return Math.max(1,layer)<=GhostComponentDomains.coverage(host,id);
     }
     /** 主导鬼域先声明画布和通用按钮，其余组成追加能力；引用统一映射回主实例。 */
     public static GhostDomainPanel panel(GhostModuleHost host,GhostModule module){

@@ -211,6 +211,8 @@ public record GhostModuleContext(
 
         var next=customData.copy();
         var current=getCustomDataModifier().getModuleCustomData(moduleId);
+        String components=GhostModuleComponents.DATA;
+        if(current.contains(components))next.put(components,current.get(components).copy());else next.remove(components);
         String children=GhostModuleComponents.KEY;
         if(current.contains(children))next.put(children,current.get(children).copy());else next.remove(children);
         return getCustomDataModifier().setModuleCustomData(moduleId,next);

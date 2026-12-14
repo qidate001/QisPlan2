@@ -146,6 +146,16 @@ public final class GhostModuleData {
             return selected;
         }
 
+        /** 沿路径选取少量字段，避免读取某个组成时复制全部组成及目标表。空字段列表表示复制该段。 */
+        public CompoundTag customDataPath(String[] path,String... keys) {
+            CompoundTag section=customData;
+            for(var key:path)section=section.getCompound(key);
+            if(keys.length==0)return section.copy();
+            var result=new CompoundTag();
+            for(var key:keys){var value=section.get(key);if(value!=null)result.put(key,value.copy());}
+            return result;
+        }
+
         /** 组成执行时仅改变定义选择，所有属性仍来自这一主快照；不用于持久化。 */
         public Entry withDefinition(ResourceLocation definition) {
             return new Entry(definition,intensity,revival,sleeping,deadlocked,customData);

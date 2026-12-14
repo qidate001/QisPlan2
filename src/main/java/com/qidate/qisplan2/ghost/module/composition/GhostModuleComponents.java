@@ -8,9 +8,10 @@ import java.util.*;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 
-/** 融合后的平铺声明清单。仅主模块是实例，组成没有 UUID、属性或独立存档。 */
+/** 融合后的平铺声明清单。仅主模块是实例，组成没有 UUID 或独立生命周期，仅保存强度、业务数据及鬼域数据。 */
 public final class GhostModuleComponents {
     public static final String KEY="qisplan2:components";
+    public static final String DATA="qisplan2:component_data";
     public static final String SHARED_STRENGTH="qisplan2:shared_strength";
     private static final String LEGACY="qisplan2:children";
     public static final int MAX_COMPONENTS=32;
@@ -31,7 +32,19 @@ public final class GhostModuleComponents {
         var key=new SnapshotKey(root);
         var views=VIEWS.computeIfAbsent(key,ignored->new HashMap<>());
         if(views.containsKey(definition))return views.get(definition);
-        var value=read(root).contains(definition)?root.withDefinition(definition):null;
+        GhostModuleData.Entry value=null;
+        if(root.id().equals(definition)||read(root).contains(definition)) {
+            var record=root.customDataPath(new String[]{DATA,definition.toString()});
+            var type=GhostModuleRegistry.get(definition);
+            double strength=record.contains("intensity")?record.getDouble("intensity")
+                    :root.id().equals(definition)?root.intensity():type==null?0:type.getInitialData().intensity();
+            var custom=root.id().equals(definition)?root.customDataKeys("domainLayer","domainRadius","domainStrength"):record.getCompound("customData").copy();
+            if(root.id().equals(definition)&&!record.isEmpty())custom=record.getCompound("customData").copy();
+            // 仅投影共用状态，绝不把复苏、死机、压制账本保存回组成数据。
+            var shared=root.customDataKeys("domainOpen","qisplan2:combat","spiritualPower","revivalReserve");
+            for(var name:shared.getAllKeys())custom.put(name,shared.get(name).copy());
+            value=new GhostModuleData.Entry(definition,Math.max(0,strength),root.revival(),root.sleeping(),root.deadlocked(),custom);
+        }
         views.put(definition,value);return value;
     }
 
@@ -60,7 +73,7 @@ public final class GhostModuleComponents {
     }
     /**
      * 旧树在 Entry 的持久化边界迁移。父数值是唯一权威，不累加旧贡献、复苏或死机。
-     * 独有业务字段并入主数据，同名字段主优先；递归 compound 合并保留不同规则的状态。
+     * 各组成独立保留强度和业务字段，不导入旧生命周期。
      * 队列有界且不调用 Entry CODEC，避免迁移过程中再次递归构造实例。
      */
     public static void migrate(ResourceLocation primary,CompoundTag data) {
@@ -77,28 +90,24 @@ public final class GhostModuleComponents {
                 if(id!=null&&!id.equals(primary))ids.add(id);
                 var custom=module.getCompound("customData");
                 ids.addAll(readIds(custom,primary));queue.add(custom);
-                mergeBusiness(data,custom);
+                if(id!=null&&!id.equals(primary)) {
+                    var parts=data.getCompound(DATA);
+                    if(!parts.contains(id.toString())) {
+                        var record=new CompoundTag();
+                        if(module.contains("intensity"))record.putDouble("intensity",module.getDouble("intensity"));
+                        record.put("customData",business(custom));parts.put(id.toString(),record);data.put(DATA,parts);
+                    }
+                }
             }
         }
         putIds(data,ids);data.putBoolean(SHARED_STRENGTH,true);
     }
     /** 迁移与融合都不导入被吸收实例的通用账本、空间配置或承载状态。 */
     private static boolean shared(String key) {
-        return key.equals(KEY)||key.equals(LEGACY)||key.equals(SHARED_STRENGTH)
+        return key.equals(KEY)||key.equals(DATA)||key.equals(LEGACY)||key.equals(SHARED_STRENGTH)
                 || key.equals("qisplan2:combat")||key.equals("spiritualPower")
                 || key.equals("revivalReserve")||key.equals("qisplan2:player")
-                || key.startsWith("domain")||key.equals("qisplan2:domain_settings")
-                || key.equals("qisplan2:relation_identity");
-    }
-    /** 将能力业务内容交给主数据；冲突时保留主值，不保留子存档或副本。 */
-    private static void mergeBusiness(CompoundTag target,CompoundTag source) {
-        for(var key:source.getAllKeys()) {
-            if(shared(key))continue;
-            var value=source.get(key);
-            if(!target.contains(key))target.put(key,value.copy());
-            else if(value instanceof CompoundTag from && target.get(key) instanceof CompoundTag to)
-                mergeMissing(to,from);
-        }
+                || key.equals("domainOpen")||key.equals("domainGeometry");
     }
     /** 合并不同规则 ID 对应的状态，不覆盖主模块已有规则阶段。 */
     private static void mergeMissing(CompoundTag target,CompoundTag source) {
@@ -107,6 +116,58 @@ public final class GhostModuleComponents {
             if(!target.contains(key))target.put(key,value.copy());
             else if(value instanceof CompoundTag from && target.get(key) instanceof CompoundTag to)mergeMissing(to,from);
         }
+    }
+    /** 去掉生命周期和组合容器，只保留该组成的业务与鬼域参数。 */
+    private static CompoundTag business(CompoundTag data){
+        var result=new CompoundTag();
+        for(var key:data.getAllKeys())if(!shared(key))result.put(key,data.get(key).copy());
+        return result;
+    }
+    /** 为某个组成取得可持久化记录，不导入投影中的共用生命周期。 */
+    private static CompoundTag capture(GhostModuleData.Entry root,ResourceLocation id){
+        var existing=root.customDataPath(new String[]{DATA,id.toString()});
+        var projected=project(root,id);
+        var record=new CompoundTag();record.putDouble("intensity",projected.intensity());
+        var custom=id.equals(root.id())?business(root.customData()):business(projected.customData());
+        // 再次融合时，顶层几何字段可能属于另一主导鬼域，不能带入当前组成。
+        if(id.equals(root.id())&&!existing.isEmpty()){
+            custom.remove("domainLayer");custom.remove("domainStrength");custom.remove("domainRadius");
+        }
+        if(id.equals(root.id()))for(var key:existing.getCompound("customData").getAllKeys())
+            if(key.startsWith("domain"))custom.put(key,existing.getCompound("customData").get(key).copy());
+        record.put("customData",custom);return record;
+    }
+    /** 首次融合时保留主声明自己的鬼域参数，避免共享空间的值覆盖它。 */
+    private static void seedPrimary(CompoundTag data,GhostModuleData.Entry root){
+        var parts=data.getCompound(DATA);
+        if(!parts.contains(root.id().toString())) {
+            var record=new CompoundTag();record.putDouble("intensity",root.intensity());
+            var domain=new CompoundTag();var original=root.customData();
+            for(var key:original.getAllKeys())if(key.startsWith("domain")&&!shared(key))domain.put(key,original.get(key).copy());
+            record.put("customData",domain);parts.put(root.id().toString(),record);data.put(DATA,parts);
+        }
+    }
+    /** 修改组成业务数据，仅写主实例内的平铺段。共用状态不能由此写入口复制成第二份。 */
+    public static boolean setCustom(GhostModuleHost host,ResourceLocation rootId,ResourceLocation id,CompoundTag value){
+        var root=root(host,rootId);if(root==null||!(host instanceof GhostModuleCustomDataModifier modifier)
+                ||(!id.equals(rootId)&&!read(root).contains(id)))return false;
+        var custom=root.customData();seedPrimary(custom,root);var parts=custom.getCompound(DATA);
+        var record=parts.contains(id.toString())?parts.getCompound(id.toString()):capture(root,id);
+        record.put("customData",business(value));parts.put(id.toString(),record);custom.put(DATA,parts);
+        return modifier.setModuleCustomData(rootId,custom);
+    }
+    /** 组成强度独立调整；总强度按差额更新，复苏/死机不参与这次写入。 */
+    public static boolean setStrength(GhostModuleHost host,ResourceLocation rootId,ResourceLocation id,double value){
+        var root=root(host,rootId);var old=root==null?null:project(root,id);
+        if(old==null||!Double.isFinite(value)||value<0||!(host instanceof GhostModuleCustomDataModifier modifier)
+                ||!(host instanceof GhostModuleDataModifier state))return false;
+        double total=root.intensity()+value-old.intensity();if(!Double.isFinite(total)||total<0)return false;
+        var custom=root.customData();seedPrimary(custom,root);var parts=custom.getCompound(DATA);
+        var record=parts.contains(id.toString())?parts.getCompound(id.toString()):capture(root,id);
+        record.putDouble("intensity",value);parts.put(id.toString(),record);custom.put(DATA,parts);
+        if(!modifier.setModuleCustomData(rootId,custom))return false;
+        if(state.setIntensity(rootId,total))return true;
+        modifier.setModuleCustomData(rootId,root.customData());return false;
     }
     /**
      * 消耗两个已安装实例，生成一个主实例。类型合集平铺去重，强度只相加一次。
@@ -120,7 +181,20 @@ public final class GhostModuleComponents {
         var ids=new LinkedHashSet<>(read(a));ids.add(absorbed);ids.addAll(read(b));ids.remove(primary);
         double total=a.intensity()+b.intensity();
         if(ids.size()>MAX_COMPONENTS||!Double.isFinite(total))return false;
-        var custom=a.customData();mergeBusiness(custom,b.customData());putIds(custom,ids);
+        var custom=a.customData();seedPrimary(custom,a);var parts=custom.getCompound(DATA);
+        var imported=new LinkedHashSet<ResourceLocation>();imported.add(absorbed);imported.addAll(read(b));
+        for(var id:imported){
+            var record=capture(b,id);
+            if(parts.contains(id.toString())) {
+                var previous=parts.getCompound(id.toString());
+                record.putDouble("intensity",record.getDouble("intensity")+previous.getDouble("intensity"));
+                var business=previous.getCompound("customData").copy();var incoming=record.getCompound("customData");
+                int grade=Math.max(business.getInt("domainLayer"),incoming.getInt("domainLayer"));
+                mergeMissing(business,incoming);if(grade>0)business.putInt("domainLayer",grade);record.put("customData",business);
+            }
+            parts.put(id.toString(),record);
+        }
+        custom.put(DATA,parts);putIds(custom,ids);
         custom.putBoolean(SHARED_STRENGTH,true);
         if(!data.setModuleCustomData(primary,custom))return false;
         if(total!=a.intensity()&&!state.setIntensity(primary,total)){data.setModuleCustomData(primary,a.customData());return false;}

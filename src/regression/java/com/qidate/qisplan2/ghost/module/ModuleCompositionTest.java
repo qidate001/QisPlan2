@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.implementation.eye.GhostEyeModule;
+import com.qidate.qisplan2.ghost.module.implementation.mist.GhostMistModule;
 import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModule;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainFlames;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
@@ -80,6 +81,9 @@ public final class ModuleCompositionTest {
             if(GhostModuleRegistry.get(module.getId())==null)GhostModuleRegistry.register(module);
         var host=new Host();host.addModule(GhostUmbrellaModule.ID,50);host.addModule(GhostEyeModule.ID,100);
         check(GhostModuleComponents.fuse(host,GhostUmbrellaModule.ID,GhostEyeModule.ID),"domain fusion");
+        var mirror=host.getModuleCustomData(GhostUmbrellaModule.ID);
+        mirror.putInt("domainLayer",9);mirror.putDouble("domainStrength",999);
+        host.setModuleCustomData(GhostUmbrellaModule.ID,mirror);
         host.addModule(PARENT,7);
         check(GhostModuleComponents.fuse(host,PARENT,GhostUmbrellaModule.ID),"absorb existing composition");
         check(host.entries.get(PARENT).intensity()==157,"add absorbed total once");
@@ -91,8 +95,9 @@ public final class ModuleCompositionTest {
         check(GhostModuleComposition.panel(host,GhostModuleRegistry.get(PARENT)).controls().size()==10,"composed panel retained");
         var data=host.getModuleCustomData(PARENT);data.putInt("domainLayer",4);host.setModuleCustomData(PARENT,data);
         for(var view:GhostModuleComposition.components(host,PARENT)) {
-            check(view.parent()==host&&view.entry().intensity()==157,"all definitions directly reference primary");
-            check(view.getModuleCustomData(view.componentId()).getInt("domainLayer")==4,"one shared domain state");
+            check(GhostComponentDomains.domainStrength(view,view.componentId())==view.entry().intensity(),"do not reimport shared geometry strength");
+            check(view.parent()==host&&view.entry().intensity()==(view.componentId().equals(GhostEyeModule.ID)?100:50),"all definitions directly reference primary");
+            check(GhostComponentDomains.grade(view,view.componentId())==GhostModuleRegistry.get(view.componentId()).domainDefinition().orElseThrow().initialLayer(),"shared geometry does not overwrite component grades");
         }
     }
     /** 验证主次选择与真实压制查询，而不只检查视觉声明。 */
@@ -130,12 +135,35 @@ public final class ModuleCompositionTest {
             check(behavior.suppressionAt(domain,1,3)!=null,"third layer retains fire suppression");
             check(behavior.suppressionAt(domain,1,4)==null,"fourth layer loses fire suppression before eye unlocks its aura");
             domain.setLayer(5);
+            check(GhostComponentDomains.setGrade(root.equals(GhostEyeModule.ID)?host:new GhostCompositionView(host,root,GhostEyeModule.ID),GhostEyeModule.ID,5),"upgrade eye locally");
             check(behavior.suppressionAt(domain,1,4)!=null,"fifth grade eye suppression still uses same aura implementation");
             check(GhostModuleComposition.panel(host,GhostModuleRegistry.get(root)).controls().size()==10,"dominant eye controls survive reversed fusion");
+            var fireHost=root.equals(GhostFireModule.ID)?host:new GhostCompositionView(host,root,GhostFireModule.ID);
+            check(GhostComponentDomains.setGrade(fireHost,GhostFireModule.ID,4),"upgrade fire independently");
+            check(behavior.areaEffects().stream().filter(ref->ref.module().equals(GhostFireModule.ID)).findFirst().orElseThrow().maxLayer()==4,"fire dynamically reaches fourth layer");
             var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
             try {GhostAreaEffectRef.write(buffer,refs);check(GhostAreaEffectRef.read(buffer).equals(refs),"component layer limits survive network round trip");}
             finally {buffer.release();}
         }
+    }
+
+    /** 高强度主域不能自动提升鬼雾；组成的当前等级与成长上限分别持久化。 */
+    private static void independentMist(){
+        var mist=new GhostMistModule();
+        if(GhostModuleRegistry.get(mist.getId())==null)GhostModuleRegistry.register(mist);
+        var host=new Host();host.addModule(GhostEyeModule.ID,1000);host.addModule(mist.getId(),1);
+        check(GhostModuleComponents.fuse(host,GhostEyeModule.ID,mist.getId()),"mist fusion");
+        var view=new GhostCompositionView(host,GhostEyeModule.ID,mist.getId());
+        check(GhostComponentDomains.coverage(view,mist.getId())==1,"mist stays on layer one despite strong primary");
+        check(!GhostComponentDomains.setGrade(view,mist.getId(),2),"growth threshold uses local strength");
+        check(view.setIntensity(mist.getId(),70),"local strength upgrade");
+        check(GhostComponentDomains.coverage(view,mist.getId())==1,"unlocking capacity does not auto upgrade");
+        check(GhostComponentDomains.setGrade(view,mist.getId(),2),"explicit local upgrade");
+        var entry=host.entries.get(GhostEyeModule.ID);
+        var encoded=GhostModuleData.Entry.CODEC.encodeStart(NbtOps.INSTANCE,entry).getOrThrow();
+        host.entries.put(entry.id(),GhostModuleData.Entry.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow());
+        check(GhostComponentDomains.coverage(view,mist.getId())==2&&view.entry().intensity()==70,"local state survives save and load");
+        check(host.entries.get(entry.id()).intensity()==1070,"strength delta updates aggregate");
     }
 
     /** 构造真实旧格式，验证 UUID、贡献和子属性不进入新存档。 */
@@ -154,7 +182,7 @@ public final class ModuleCompositionTest {
         check(GhostModuleComponents.read(entry).equals(List.of(GhostEyeModule.ID,CHILD)),"old nested tree flattened");
         check(entry.intensity()==77&&entry.revival()==8&&!entry.deadlocked(),"primary states authoritative during migration");
         var data=entry.customData();check(!data.contains("qisplan2:children")&&data.getDouble("spiritualPower")==500,"no nested instances or imported child budget");
-        check(data.getString("legacyMarker").equals("migrated"),"unique business data migrated to primary");
+        check(GhostModuleComponents.project(entry,CHILD).customData().getString("legacyMarker").equals("migrated"),"unique business data migrated to primary");
         var encoded=GhostModuleData.Entry.CODEC.encodeStart(NbtOps.INSTANCE,entry).getOrThrow();
         check(entry.equals(GhostModuleData.Entry.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow()),"normalized storage round trip");
     }
@@ -186,14 +214,14 @@ public final class ModuleCompositionTest {
         check(host.entries.get(PARENT).intensity()==1000&&GhostModuleComponents.read(host.entries.get(PARENT)).isEmpty(),"rollback restores entire primary");
         host.rejectRemoval=false;check(GhostModuleComponents.fuse(host,PARENT,CHILD),"fusion succeeds");
         var view=GhostModuleComposition.components(host,PARENT).getFirst();
-        check(host.getModules().size()==1&&view.entry().intensity()==1037,"one instance and summed strength");
+        check(host.getModules().size()==1&&view.entry().intensity()==37&&host.entries.get(PARENT).intensity()==1037,"one instance and summed strength");
         check(view.entry().revival()==0&&!view.entry().deadlocked(),"absorbed properties do not survive");
         var session=new GhostInfluenceSession();
         check(session.getSourceId(host,PARENT).equals(session.getSourceId(view,CHILD)),"one adjudication source for whole ghost");
         check(view.entry()==view.entry(),"stable projection does not repeatedly copy NBT");
         var context=new GhostModuleContext(view,CHILD);
         context.setCustomString("sharedMarker","one storage");
-        check(host.getModuleCustomData(PARENT).getString("sharedMarker").equals("one storage"),"business writes use primary data");
+        check(context.getCustomData().getString("sharedMarker").equals("one storage"),"business writes use primary data");
         context.setRevival(90);check(host.entries.get(PARENT).revival()==90,"revival routed to primary");
         context.addRevival(2);check(host.entries.get(PARENT).revival()==92,"primary revival maximum used");
         host.setRevival(PARENT,0);
@@ -222,7 +250,7 @@ public final class ModuleCompositionTest {
         var finiteView=GhostModuleComposition.components(finite,GhostPorcelainModule.ID).getFirst();
         check(GhostPower.spend(new GhostModuleContext(finiteView,CHILD),1000)&&finite.getModules().isEmpty(),"exhaustion removes entire primary");
         check(!finiteView.setRevival(CHILD,10)&&finiteView.entry()==null,"stale view cannot restore removed ghost");
-        domainComposition();legacyMigration();GhostAbilityActions.clear(host);
+        domainComposition();independentMist();legacyMigration();GhostAbilityActions.clear(host);
         System.out.println("Flat composition, shared state/power, legacy migration, rules and ability routing checks passed");
     }
 }
