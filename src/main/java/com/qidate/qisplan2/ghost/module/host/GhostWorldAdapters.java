@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host;
+import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
@@ -547,6 +548,7 @@ public final class GhostWorldAdapters {
                 var domain = currentDomain();
                 return target != null && target.isAlive() && sameWorld(target.level())
                         && domain != null && domain.getId().equals(domainId)
+                        && GhostModuleComposition.domainAffectsLayer(host,id,GhostLayerHandler.getLayer(target))
                         && GhostDomainEntityTracker.get((ServerLevel)level()).getEffectiveEntities(domain).contains(target);
             }
             /** 普通伤害走原版 hurt，不进入灵异袭击、死机裁决或短时压制。 */

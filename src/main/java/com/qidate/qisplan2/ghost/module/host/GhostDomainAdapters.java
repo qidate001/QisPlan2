@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.environment.GhostDomainAccess;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
@@ -23,7 +24,11 @@ public final class GhostDomainAdapters {
     private GhostDomainAdapters() {}
     /** 将物理作用来源和模块范围封闭在接口内部。 */
     public static GhostDomainAccess bind(GhostModuleHost host, ResourceLocation moduleId) {
-        if(host instanceof GhostCompositionView child)return bind(child.parent(),child.rootId());
+        if(host instanceof GhostCompositionView child)return bind(child.parent(),child.rootId(),host,moduleId);
+        return bind(host,moduleId,host,moduleId);
+    }
+    /** 开关和状态仍指向主实例；目标范围保留调用能力所属的组成声明。 */
+    private static GhostDomainAccess bind(GhostModuleHost host,ResourceLocation moduleId,GhostModuleHost component,ResourceLocation componentId){
         var source = GhostEnvironmentAdapters.bearer(host);
         var level = ModuleGhostDomains.level(host);
         if (level == null) return GhostDomainAccess.NONE;
@@ -48,6 +53,7 @@ public final class GhostDomainAdapters {
             public boolean contains(LivingEntity target) {
                 var domain = current();
                 return domain != null && target != null && target.level() == level
+                        && GhostModuleComposition.domainAffectsLayer(component,componentId,GhostLayerHandler.getLayer(target))
                         && GhostDomainEntityTracker.get(level).getEffectiveEntities(domain).contains(target);
             }
             /** 返回实际鬼域强度。 */

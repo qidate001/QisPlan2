@@ -30,6 +30,7 @@ public final class DomainBlockFlames {
         var host=GhostBlockHosts.find(level,position);
         if(host==null || host.getModules().stream().noneMatch(e->host.carriesModule(e.id())))return;
         for(var domain:domains) {
+            if(domain.flames().isEmpty())continue;
             double x=position.getX()+.5,y=position.getY()+.5,z=position.getZ()+.5;
             if(!domain.contains(x,y,z) || !Objects.equals(domain.getSourceRegionUUID(),
                     ClientGhostIsolationManager.getRegionId(level.dimension().location(),x,y,z)))continue;

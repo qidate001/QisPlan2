@@ -27,7 +27,7 @@ public final class GhostDomainNetwork {
     ) {
 
         var registrar =
-                event.registrar("3");
+                event.registrar("4");
 
         /*
          * ========================================================

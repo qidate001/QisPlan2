@@ -21,7 +21,7 @@ public final class GhostLayerHandler {
             int layer
     ) {
 
-        layer = Math.clamp(layer, 0, 6);
+        layer = Math.clamp(layer, 0, 10);
 
         entity.setData(
                 ModAttachments.GHOST_LAYER,

@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.domain.client;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Collections;
+import net.minecraft.client.Minecraft;
+import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainEffect;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainFlames;
@@ -18,28 +22,36 @@ import java.util.UUID;
 public final class ClientGhostDomain {
 
     /** 有效组合表现由服务端增量同步，读取时无需扫描模块树。 */
-    private List<GhostDomainEffect> areaEffects=List.of();
     private List<GhostAreaEffectRef> components=List.of();
-    private List<GhostDomainAtmosphere> atmospheres=List.of();
-    private List<GhostDomainFlames> flames=List.of();
-    private GhostDomainPalette.Color palette=new GhostDomainPalette.Color(1,1,1);
-    /** 组合发生变化时重算，不在每帧重复混色。 */
-    public List<GhostDomainFlames> flames(){return flames;}
-    public GhostDomainPalette.Color palette(){return palette;}
-    /** 已解析的大气声明；只在组合同步发生变化时更新。 */
-    public List<GhostDomainAtmosphere> atmospheres() { return atmospheres; }
-    /** 查询共享空间包含的原始鬼域声明。 */
-    public boolean hasComponent(ResourceLocation module){return components.stream().anyMatch(ref->ref.module().equals(module));}
-    public void setAreaEffects(List<GhostAreaEffectRef> refs){
-        if (components.equals(refs)) return;
-        components=List.copyOf(refs);
-        areaEffects=refs.stream().flatMap(ref->ref.effects().stream()).distinct().toList();
-        atmospheres=areaEffects.stream().filter(GhostDomainAtmosphere.class::isInstance)
-                .map(GhostDomainAtmosphere.class::cast).toList();
-        flames=areaEffects.stream().filter(GhostDomainFlames.class::isInstance).map(GhostDomainFlames.class::cast).toList();
-        palette=GhostDomainPalette.mix(atmospheres);
+    private record Slice(List<GhostDomainEffect> effects,List<GhostDomainAtmosphere> atmospheres,
+                         List<GhostDomainFlames> flames,GhostDomainPalette.Color palette) {}
+    private static final Slice EMPTY=new Slice(List.of(),List.of(),List.of(),new GhostDomainPalette.Color(1,1,1));
+    private List<Slice> slices=Collections.nCopies(10,EMPTY);
+    /** 摄像机所在层选择表现，不用鬼域展开总等级替代观察者所在层。 */
+    private int viewLayer(){
+        var camera=Minecraft.getInstance().getCameraEntity();
+        return camera==null?1:Math.clamp(GhostLayerHandler.getLayer(camera),1,10);
     }
-    public List<GhostDomainEffect> areaEffects(){return areaEffects;}
+    private Slice currentSlice(){return slices.get(viewLayer()-1);}
+    public List<GhostDomainFlames> flames(){return currentSlice().flames();}
+    public GhostDomainPalette.Color palette(){return currentSlice().palette();}
+    public List<GhostDomainAtmosphere> atmospheres(){return currentSlice().atmospheres();}
+    /** 原始着色器适配器也必须遵循组成层范围，不能靠模块 ID 绕回全层绘制。 */
+    public boolean hasComponent(ResourceLocation module){return components.stream().anyMatch(ref->ref.module().equals(module)&&ref.activeAt(viewLayer()));}
+    /** 只在声明或上限变化时预计算十层表现；切层不复制 NBT、不重复混色。 */
+    public void setAreaEffects(List<GhostAreaEffectRef> refs){
+        if(components.equals(refs))return;
+        components=List.copyOf(refs);var result=new ArrayList<Slice>();
+        for(int layer=1;layer<=10;layer++){
+            final int selected=layer;
+            var effects=refs.stream().flatMap(ref->ref.effectsAt(selected).stream()).distinct().toList();
+            var atmospheres=effects.stream().filter(GhostDomainAtmosphere.class::isInstance).map(GhostDomainAtmosphere.class::cast).toList();
+            var flames=effects.stream().filter(GhostDomainFlames.class::isInstance).map(GhostDomainFlames.class::cast).toList();
+            result.add(new Slice(effects,atmospheres,flames,GhostDomainPalette.mix(atmospheres)));
+        }
+        slices=List.copyOf(result);
+    }
+    public List<GhostDomainEffect> areaEffects(){return currentSlice().effects();}
 
     private final UUID id;
     private final UUID sourceUUID;

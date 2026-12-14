@@ -109,6 +109,11 @@ public record GhostDomainDefinition (double radius, int initialLayer, boolean au
                 Objects.requireNonNull(value), program, suppression, form);
     }
 
+    /** 融合比较用的可达等级：分层域按可达层数，固定域按天生等级，成长域按当前解锁等级。 */
+    public int compositionGrade(double intensity) {
+        return layered || growth!=null ? maxGrade(intensity) : initialLayer;
+    }
+
     /** 成长型鬼域的默认等级是永久下限；特殊鬼域沿用原有调级机制。 */
     public int minGrade() { return growth == null ? 1 : initialLayer; }
 

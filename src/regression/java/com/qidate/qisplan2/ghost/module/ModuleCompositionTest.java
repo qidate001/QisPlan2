@@ -1,5 +1,12 @@
 package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.implementation.eye.GhostEyeModule;
+import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModule;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainFlames;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
+import com.qidate.qisplan2.ghost.domain.shape.SphereDomainShape;
+import com.qidate.qisplan2.ghost.domain.GhostDomain;
+import com.qidate.qisplan2.ghost.domain.GhostDomainUpdateMode;
+import net.minecraft.world.level.Level;
 import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaModule;
 import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostRainEffect;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomainBehavior;
@@ -68,6 +75,7 @@ public final class ModuleCompositionTest {
     };}
     /** 连续融合已有组合只扩展平铺清单，鬼域、面板与视觉仍完整继承。 */
     private static void domainComposition() {
+        layeredDomainComposition();
         for(var module:List.of(new GhostEyeModule(),new GhostUmbrellaModule()))
             if(GhostModuleRegistry.get(module.getId())==null)GhostModuleRegistry.register(module);
         var host=new Host();host.addModule(GhostUmbrellaModule.ID,50);host.addModule(GhostEyeModule.ID,100);
@@ -87,6 +95,49 @@ public final class ModuleCompositionTest {
             check(view.getModuleCustomData(view.componentId()).getInt("domainLayer")==4,"one shared domain state");
         }
     }
+    /** 验证主次选择与真实压制查询，而不只检查视觉声明。 */
+    private static void layeredDomainComposition(){
+        var low=ResourceLocation.parse("qisplan2_test:fixed_low");
+        var high=ResourceLocation.parse("qisplan2_test:fixed_high");
+        for(var id:List.of(low,high))GhostModuleRegistry.register(new GhostModule(){
+            public ResourceLocation getId(){return id;}
+            public Optional<GhostDomainDefinition> domainDefinition(){return Optional.of(
+                new GhostDomainDefinition(16,id.equals(low)?2:6,false,
+                    SphereDomainShape::new,false,false,0,false,false,List.of()));}
+        });
+        var fixed=new Host();fixed.addModule(low,1);fixed.addModule(high,1);
+        check(GhostModuleComponents.fuse(fixed,low,high),"fixed domains fuse");
+        check(GhostModuleComposition.dominantDomain(fixed,low).orElseThrow().equals(high),"fixed domains compare declared grade, not universal command limit ten");
+
+        for(var module:List.of(new GhostEyeModule(),new GhostFireModule()))
+            if(GhostModuleRegistry.get(module.getId())==null)GhostModuleRegistry.register(module);
+        for(boolean reverse:List.of(false,true)){
+            var root=reverse?GhostEyeModule.ID:GhostFireModule.ID;
+            var other=reverse?GhostFireModule.ID:GhostEyeModule.ID;
+            var host=new Host();host.addModule(root,30);host.addModule(other,30);
+            check(GhostModuleComponents.fuse(host,root,other),"fuse layer declarations");
+            var data=host.getModuleCustomData(root);data.putInt("domainLayer",1);host.setModuleCustomData(root,data);
+            check(GhostModuleComposition.dominantDomain(host,root).orElseThrow().equals(GhostEyeModule.ID),"eye reachable ten layers wins even when only one open, in either fusion order");
+            var definition=GhostModuleComposition.domain(host,root).orElseThrow();
+            check(definition.layered() && definition.initialLayer()==1,"geometry belongs to highest reachable declaration");
+            var behavior=new ModuleGhostDomainBehavior(host,root,definition);
+            var refs=behavior.areaEffects();
+            var fire=refs.stream().filter(ref->ref.module().equals(GhostFireModule.ID)).findFirst().orElseThrow();
+            check(fire.maxLayer()==3 && fire.effectsAt(3).stream().anyMatch(GhostDomainFlames.class::isInstance)
+                    && fire.effectsAt(4).isEmpty(),"third layer flame exists; fourth layer contains no flame or flame tint");
+            var domain=new GhostDomain(UUID.randomUUID(),UUID.randomUUID(),root,60,4,80,Level.OVERWORLD,
+                    0,0,0,definition.shape().apply(80),GhostDomainUpdateMode.DISTANCE,0,behavior);
+            check(behavior.suppressionAt(domain,1,3)!=null,"third layer retains fire suppression");
+            check(behavior.suppressionAt(domain,1,4)==null,"fourth layer loses fire suppression before eye unlocks its aura");
+            domain.setLayer(5);
+            check(behavior.suppressionAt(domain,1,4)!=null,"fifth grade eye suppression still uses same aura implementation");
+            check(GhostModuleComposition.panel(host,GhostModuleRegistry.get(root)).controls().size()==10,"dominant eye controls survive reversed fusion");
+            var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
+            try {GhostAreaEffectRef.write(buffer,refs);check(GhostAreaEffectRef.read(buffer).equals(refs),"component layer limits survive network round trip");}
+            finally {buffer.release();}
+        }
+    }
+
     /** 构造真实旧格式，验证 UUID、贡献和子属性不进入新存档。 */
     private static void legacyMigration() {
         var inner=new CompoundTag();inner.putString("id",CHILD.toString());inner.putDouble("intensity",3);

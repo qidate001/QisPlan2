@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host;
 import java.util.List;
+import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.network.ghostdomain.GhostDomainNetwork;
 import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
@@ -91,13 +92,27 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     @Override public List<GhostAreaEffectRef> areaEffects(){
         var result=new ArrayList<GhostAreaEffectRef>();
         var own=GhostModuleRegistry.get(module);
-        if(own!=null&&own.domainDefinition().isPresent())result.add(new GhostAreaEffectRef(module));
+        if(own!=null&&own.domainDefinition().isPresent())result.add(effectRef(module));
         if(composed)for(var child:GhostModuleComposition.components(host,module)){
             var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
             if(type!=null&&type.domainDefinition().isPresent()&&child.carriesModule(entry.id())
-                    && child.suppression(entry.id()).canUseAbility(child.controlsIntrinsicModules()))result.add(new GhostAreaEffectRef(entry.id()));
+                    && child.suppression(entry.id()).canUseAbility(child.controlsIntrinsicModules()))result.add(effectRef(entry.id()));
         }
         return result.stream().distinct().toList();
+    }
+    /** 层范围由共享强度和组成声明推导，不给组成分配实例数值或 NBT。 */
+    private GhostAreaEffectRef effectRef(ResourceLocation id){
+        var type=GhostModuleRegistry.get(id);
+        var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
+        int limit=geometry.layered() && type!=null && type.domainDefinition().isPresent()
+                ?type.domainDefinition().orElseThrow().compositionGrade(entry==null?0:entry.intensity()):10;
+        return new GhostAreaEffectRef(id,limit);
+    }
+    /** 同一门槛用于规则、常态压制和语义事实，避免只隐藏火焰而仍然造成压制。 */
+    private int layerLimit(GhostDomain domain){
+        if(!domain.getBehavior().supportsLayering())return 10;
+        var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
+        return definition.compositionGrade(entry==null?0:entry.intensity());
     }
     private int visualCursor;
     private int elapsed;
@@ -107,7 +122,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     /** 管理器同样校验模块成长上限，命令不能绕过能力入口限制。 */
     @Override public int maxGrade(){return ModuleGhostDomains.maxGrade(host,module);}
     /** 默认等级不受成长门槛或强度降低影响。 */
-    @Override public int minGrade(){return definition.minGrade();}
+    @Override public int minGrade(){return geometry.minGrade();}
     /** 分层是模块声明的能力，等级高并不意味着拥有多个独立层。 */
     @Override public boolean supportsLayering() { return GhostModuleComposition.domain(host,module).map(GhostDomainDefinition::layered).orElse(false); }
     /** 配置只在变化时重新解码，边界检查不会为每个实体反复解析完整配置。 */
@@ -115,7 +130,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
         var selected=entry==null?new CompoundTag():entry.customDataKeys(GhostDomainSettings.KEY);
         var next=selected.getCompound(GhostDomainSettings.KEY);
-        if(!next.equals(settingsTag)){settingsTag=next;settings=GhostDomainSettings.read(selected, definition.defaultSettings());}
+        if(!next.equals(settingsTag)){settingsTag=next;settings=GhostDomainSettings.read(selected, geometry.defaultSettings());}
         return settings;
     }
     /** 来源自身不受自己鬼域的进出限制，其余实体由配置分类判断。 */
@@ -161,7 +176,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     /** 共享几何来源被拆出时重建空间；普通组件状态变化不重建鬼域。 */
     public boolean sameGeometry(GhostDomainDefinition other){
         return geometry!=null&&other!=null&&geometry.radius()==other.radius()&&geometry.shape().equals(other.shape())
-                &&geometry.initialLayer()==other.initialLayer()&&Objects.equals(geometry.growth(),other.growth())
+                &&geometry.initialLayer()==other.initialLayer()&&geometry.layered()==other.layered()&&Objects.equals(geometry.growth(),other.growth())
                 &&geometry.defaultSettings().equals(other.defaultSettings());
     }
     /** 只匹配同一实际宿主上的模块实例。 */
@@ -202,8 +217,9 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         var source=GhostEnvironmentAdapters.bearer(host);
         boolean exposure=definition.exposureInterval()>0 && ++elapsed>=definition.exposureInterval();
         if(exposure) elapsed=0;
+        int limit=layerLimit(domain);
         for(var entity : List.copyOf(entities)) {
-            if(!(entity instanceof LivingEntity target) || !target.isAlive()) continue;
+            if(!(entity instanceof LivingEntity target) || !target.isAlive() || Math.max(1,GhostLayerHandler.getLayer(target))>limit) continue;
             if(!sourcePresent(level,domain)) break;
 
             double weight=GhostDomainManager.get(level).influence(domain,target);
@@ -244,14 +260,16 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         if(!sourcePresent(level,domain))clearSuppression(domain);
     }
     /** 对无生命实体形体的宿主提供同一个声明查询，不执行任何来源能力。 */
-    public GhostSuppression suppressionAt(GhostDomain domain,double weight){
+    public GhostSuppression suppressionAt(GhostDomain domain,double weight){return suppressionAt(domain,weight,1);}
+    /** 无生命载体默认位于外层；有层数的载体可以显式查询同一套压制声明。 */
+    public GhostSuppression suppressionAt(GhostDomain domain,double weight,int layer){
         refreshComponents(domain);
         var own=GhostModuleRegistry.get(module);
-        GhostSuppression strongest=own!=null&&own.domainDefinition().isPresent()?definition.suppression().offer(domain.getLayer(),domain.getStrength()*weight):null;
+        GhostSuppression strongest=own!=null&&own.domainDefinition().isPresent()&&Math.max(1,layer)<=layerLimit(domain)?definition.suppression().offer(domain.getLayer(),domain.getStrength()*weight):null;
         if(composed)for(var component:components.values()){
             // 此查询可能来自另一个静态宿主的压制判定，不能再次递归查询来源环境压制。
             if(!component.host.hasModule(component.module)||!component.host.carriesModule(component.module))continue;
-            var offer=component.suppressionAt(domain,weight);
+            var offer=component.suppressionAt(domain,weight,layer);
             if(offer!=null&&(strongest==null||offer.kind()==GhostSuppression.Kind.ABSOLUTE
                     ||(strongest.kind()!=GhostSuppression.Kind.ABSOLUTE&&offer.strength()>strongest.strength())))strongest=offer;
         }
@@ -261,7 +279,8 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private void updateSuppression(ServerLevel level,GhostDomain domain,Set<Entity> entities){
         var current=new HashSet<LivingEntity>();
         var source=GhostEnvironmentAdapters.bearer(host);
-        for(var entity:entities)if(entity instanceof LivingEntity target && target!=source && target.isAlive()){
+        int limit=layerLimit(domain);
+        for(var entity:entities)if(entity instanceof LivingEntity target && target!=source && target.isAlive() && Math.max(1,GhostLayerHandler.getLayer(target))<=limit){
             double weight=GhostDomainManager.get(level).influence(domain,target);
             var offer=definition.suppression().offer(domain.getLayer(),domain.getStrength()*weight);
             if(offer!=null){current.add(target);GhostPersistentSuppression.put(target,relationId(domain),offer,

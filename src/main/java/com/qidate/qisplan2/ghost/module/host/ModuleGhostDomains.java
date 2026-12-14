@@ -114,6 +114,12 @@ public final class ModuleGhostDomains {
         var data = ((GhostModuleCustomDataModifier)host).getModuleCustomData(id);
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
         if(!data.contains("domainStrength") || data.getBoolean(GhostModuleComponents.SHARED_STRENGTH)) data.putDouble("domainStrength", entry.intensity());
+        var dominant=GhostModuleComposition.dominantDomain(host,id).orElse(id).toString();
+        String previous=data.getString("domainGeometry");
+        if(!previous.equals(dominant) && (!previous.isEmpty() || !dominant.equals(id.toString()))) {
+            data.putDouble("domainRadius",definition.radius());data.putInt("domainLayer",definition.initialLayer());
+        }
+        data.putString("domainGeometry",dominant);
         if (!data.contains("domainRadius")) data.putDouble("domainRadius", definition.radius());
         if (!data.contains(GhostDomainSettings.KEY)) data = definition.defaultSettings().write(data);
         if (!data.contains("domainLayer")) data.putInt("domainLayer", definition.initialLayer());

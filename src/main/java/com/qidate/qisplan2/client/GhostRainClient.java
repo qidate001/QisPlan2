@@ -32,9 +32,7 @@ public final class GhostRainClient {
 
     /** 天气表现由模块的鬼域声明选择，不认识具体厉鬼名称。 */
     private static boolean hasRain(ClientGhostDomain domain) {
-        if(domain.areaEffects().contains(GhostRainEffect.INSTANCE))return true;
-        var module = GhostModuleRegistry.get(domain.getDomainType());
-        return module != null && module.domainDefinition().map(definition -> definition.effects().contains(GhostRainEffect.INSTANCE)).orElse(false);
+        return domain.areaEffects().contains(GhostRainEffect.INSTANCE);
     }
 
     private static final List<GhostRainSource> RAIN_SOURCES =

@@ -123,3 +123,8 @@ new GhostDomainAtmosphere(.78F, .80F, .80F, 0, 0, 0, .045F, 1, 12)
 方块外观通过客户端 `ClientLevel.doAnimateTick` 已有的邻近采样追加，绝不主动扫描世界。每 tick 最多检查二百五十六个采样点、发射二十四颗粒子；空间归属和隔绝身份均参与过滤。静态方块用 `PositionedGhostBlockHost` 临时绑定坐标，仍共享不可变定义；地毯、草丛接触与通用方块交互因此都能接受同位置鬼域的压制。
 
 内置鬼火参考：`implementation/fire/GhostFireModule.java` 与 `GhostFireModuleDomain.java`。初始强度暂定 30、半径 48、默认三级不分层；复苏时自动展开。对域内承载宿主采用有效强度 100% 的常态压制，玩家主动能力为开关鬼域，形态声明源头存在。使用原有注册表、刷怪蛋列表、融合与面板，无独立厉鬼实体或组合配方。
+
+
+### 融合效果的所在层
+
+`GhostAreaEffectRef` 携带组成的 `maxLayer`，可通过 `activeAt(layer)` / `effectsAt(layer)` 查询。客户端在引用列表变化时缓存十层表现，`ClientGhostDomain.areaEffects()`、`atmospheres()`、`flames()`、`palette()` 均返回当前摄像机所在层的切片。自定义渲染器应使用这些入口或 `hasComponent`，不能以域的主模块 ID 作为回退而重新启用被层数过滤的效果。鬼雨、标准着色器和目标火焰均遵守同一限制。

@@ -14,6 +14,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import org.joml.Vector3f;
 import java.util.Set;
+import java.util.HashMap;
+import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import java.util.WeakHashMap;
 
 /** 将目标外观声明映射到物理载体；不包含任何具体厉鬼的判断。 */
@@ -37,11 +39,16 @@ public final class GhostDomainTargetVisuals {
     public static int emit(ServerLevel level,GhostDomain domain,Set<Entity> covered,int cursor){
         long tick=level.getGameTime();
         if(Math.floorMod(tick+domain.getId().hashCode(),10)!=0 || covered.isEmpty())return cursor;
-        var effects=domain.getBehavior().areaEffects().stream().flatMap(ref->ref.effects().stream()).distinct().toList();
-        if(effects.stream().noneMatch(e->e instanceof GhostDomainFlames fire && fire.intensity()>0))return cursor;
-        var color=GhostDomainPalette.mix(effects.stream().filter(GhostDomainAtmosphere.class::isInstance)
-                .map(GhostDomainAtmosphere.class::cast).toList());
-        var options=new DomainFlameOptions(new Vector3f(color.red(),color.green(),color.blue()));
+        var refs=domain.getBehavior().areaEffects();
+        if(refs.stream().flatMap(ref->ref.effects().stream()).noneMatch(e->e instanceof GhostDomainFlames fire && fire.intensity()>0))return cursor;
+        var optionsByLayer=new HashMap<Integer,DomainFlameOptions>();
+        for(int layer=1;layer<=10;layer++) {
+            final int selected=layer;
+            var effects=refs.stream().flatMap(ref->ref.effectsAt(selected).stream()).distinct().toList();
+            if(effects.stream().noneMatch(e->e instanceof GhostDomainFlames fire && fire.intensity()>0))continue;
+            var color=GhostDomainPalette.mix(effects.stream().filter(GhostDomainAtmosphere.class::isInstance).map(GhostDomainAtmosphere.class::cast).toList());
+            optionsByLayer.put(layer,new DomainFlameOptions(new Vector3f(color.red(),color.green(),color.blue())));
+        }
         var budget=BUDGETS.computeIfAbsent(level,k->new Budget());
         if(budget.tick!=tick){budget.tick=tick;budget.remaining=192;}
         var targets=covered.toArray(Entity[]::new);int start=Math.floorMod(cursor,targets.length),visited=0,shown=0;
@@ -49,7 +56,10 @@ public final class GhostDomainTargetVisuals {
             var target=targets[(start+visited++)%targets.length];
             if(!target.isAlive() || target.getUUID().equals(domain.getSourceUUID()) || !carries(target)
                     || GhostDomainManager.get(level).influence(domain,target)<=0)continue;
-            level.sendParticles(options,target.getX(),target.getY()+target.getBbHeight()*.4,target.getZ(),8,
+            var options=optionsByLayer.get(Math.max(1,GhostLayerHandler.getLayer(target)));
+            if(options==null)continue;
+            for(var viewer:level.players())if(optionsByLayer.containsKey(Math.max(1,GhostLayerHandler.getLayer(viewer)))
+                    && GhostLayerHandler.canSee(viewer,target))level.sendParticles(viewer,options,false,target.getX(),target.getY()+target.getBbHeight()*.4,target.getZ(),8,
                     target.getBbWidth()*.35,target.getBbHeight()*.3,target.getBbWidth()*.35,0);
             shown++;budget.remaining-=8;
         }

@@ -23,42 +23,52 @@ public final class GhostModuleComposition {
         if(!(host instanceof GhostCompositionView))for(var entry:host.getModules())result.addAll(components(host,entry.id()));
         return List.copyOf(result);
     }
-    /** 选择共享空间的几何声明；父优先，否则按平铺清单顺序选择首个鬼域。 */
-    public static Optional<GhostDomainDefinition> domain(GhostModuleHost host,ResourceLocation id){
-        if(host instanceof GhostCompositionView child)return domain(child.parent(),child.rootId());
-        var definitions=new ArrayList<GhostDomainDefinition>();
-        var module=GhostModuleRegistry.get(id);
-        if(module!=null)module.domainDefinition().ifPresent(definitions::add);
-        for(var child:components(host,id)){
-            var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
-            if(type!=null)type.domainDefinition().ifPresent(definitions::add);
+    /** 选择最高可达等级的鬼域；同级优先分层，仍相同时按定义 ID 固定排序，融合顺序不影响结果。 */
+    public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host,ResourceLocation id){
+        if(host instanceof GhostCompositionView child)return dominantDomain(child.parent(),child.rootId());
+        var root=GhostModuleComponents.root(host,id);double strength=root==null?0:root.intensity();
+        var ids=new ArrayList<ResourceLocation>();ids.add(id);
+        if(root!=null)ids.addAll(GhostModuleComponents.read(root));
+        ResourceLocation best=null;int bestGrade=-1;boolean bestLayered=false;
+        // 单次线性比较，不在高频世界接口中构造视图后反复排序、解析声明。
+        for(var key:ids){
+            var type=GhostModuleRegistry.get(key);if(type==null || type.domainDefinition().isEmpty())continue;
+            var definition=type.domainDefinition().orElseThrow();int grade=definition.compositionGrade(strength);
+            if(best==null || grade>bestGrade || grade==bestGrade &&
+                    (definition.layered()&&!bestLayered || definition.layered()==bestLayered && key.toString().compareTo(best.toString())<0)){
+                best=key;bestGrade=grade;bestLayered=definition.layered();
+            }
         }
-        if(definitions.isEmpty())return Optional.empty();
-        var base=definitions.getFirst();
-        if(definitions.size()==1)return Optional.of(base);
-        // 几何、默认等级与成长策略采用首个声明；布尔功能是能力合集，不被父的 false 吞掉。
-        return Optional.of(new GhostDomainDefinition(base.radius(),base.initialLayer(),base.automatic(),base.shape(),
-                definitions.stream().anyMatch(GhostDomainDefinition::touch),definitions.stream().anyMatch(GhostDomainDefinition::sight),
-                base.exposureInterval(),definitions.stream().anyMatch(GhostDomainDefinition::entityVision),
-                definitions.stream().anyMatch(GhostDomainDefinition::teleport),base.effects(),
-                definitions.stream().anyMatch(GhostDomainDefinition::layered),base.defaultSettings(),base.growth(),
-                base.program(),base.suppression(),base.form()));
+        return Optional.ofNullable(best);
+    }
+    /** 共享空间完全采用获胜鬼域的几何与配置；各组成的规则和表现仍在各自层范围内运行。 */
+    public static Optional<GhostDomainDefinition> domain(GhostModuleHost host,ResourceLocation id){
+        return dominantDomain(host,id).flatMap(key->GhostModuleRegistry.get(key).domainDefinition());
     }
 
-    /** 面板能力采用相同的定义 ID 寻址；通用按钮冲突按父优先，状态谓词仍读取原组件。 */
+    /** 能力查询只看到当前组成在共享空间中的有效层，不向模块暴露宿主类型。 */
+    public static boolean domainAffectsLayer(GhostModuleHost host,ResourceLocation id,int layer){
+        var space=domain(host,id);if(space.isEmpty() || !space.get().layered())return true;
+        var module=GhostModuleRegistry.get(id);if(module==null || module.domainDefinition().isEmpty())return true;
+        var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);
+        return Math.max(1,layer)<=module.domainDefinition().orElseThrow().compositionGrade(entry==null?0:entry.intensity());
+    }
+    /** 主导鬼域先声明画布和通用按钮，其余组成追加能力；引用统一映射回主实例。 */
     public static GhostDomainPanel panel(GhostModuleHost host,GhostModule module){
-        var base=module.domainPanel();var controls=new ArrayList<>(base.controls());
-        var buttons=new ArrayList<>(base.buttons());var automations=new ArrayList<>(base.automations());
-        var common=new LinkedHashMap<>(base.common());
-        for(var child:components(host,module.getId())){
-            var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
-            if(type==null||type.domainDefinition().isEmpty())continue;
-            var panel=type.domainPanel();var aliases=new HashMap<ResourceLocation,ResourceLocation>();
-            for(var ability:type.getAbilities())aliases.put(ability.getId(),new InheritedGhostAbility(child,ability).getId());
-            // 自定义控制布局只有一个画布；采用第一个非空布局，能力与自动化仍全部合并。
+        var controls=new ArrayList<GhostDomainPanel.Control>();var buttons=new ArrayList<ResourceLocation>();
+        var automations=new ArrayList<GhostDomainPanel.Automation>();var common=new LinkedHashMap<String,ResourceLocation>();
+        var views=new LinkedHashMap<ResourceLocation,GhostCompositionView>();
+        for(var child:components(host,module.getId()))views.put(child.componentId(),child);
+        var ids=new ArrayList<ResourceLocation>();dominantDomain(host,module.getId()).ifPresent(ids::add);
+        if(!ids.contains(module.getId()))ids.add(module.getId());
+        for(var id:views.keySet())if(!ids.contains(id))ids.add(id);
+        for(var id:ids){
+            var type=GhostModuleRegistry.get(id);if(type==null)continue;
+            var view=views.get(id);var panel=type.domainPanel();var aliases=new HashMap<ResourceLocation,ResourceLocation>();
+            for(var ability:type.getAbilities())aliases.put(ability.getId(),view==null?ability.getId():new InheritedGhostAbility(view,ability).getId());
             if(controls.isEmpty())for(var control:panel.controls())if(aliases.containsKey(control.ability()))controls.add(
-                new GhostDomainPanel.Control(control.label(),control.x(),control.y(),control.style(),aliases.get(control.ability()),
-                    control.integer(),ignored->child.hasModule(entry.id())&&control.active().test(new GhostModuleContext(child,entry.id()))));
+                    new GhostDomainPanel.Control(control.label(),control.x(),control.y(),control.style(),aliases.get(control.ability()),
+                            control.integer(),context->control.active().test(view==null?context:new GhostModuleContext(view,id))));
             for(var button:panel.buttons())if(aliases.containsKey(button))buttons.add(aliases.get(button));
             for(var automation:panel.automations())if(aliases.containsKey(automation.ability()))automations.add(new GhostDomainPanel.Automation(aliases.get(automation.ability()),automation.label()));
             panel.common().forEach((key,value)->{if(aliases.containsKey(value))common.putIfAbsent(key,aliases.get(value));});
