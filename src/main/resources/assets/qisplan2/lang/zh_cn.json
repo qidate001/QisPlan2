@@ -9,6 +9,7 @@
   "qisplan2.configuration.apiKey": "API 密钥",
   "qisplan2.configuration.modelName": "模型名称",
   "qisplan2.configuration.whiteBodyTexture": "驭鬼者面板使用纯白人体",
+  "qisplan2.configuration.unlimitedStructureSize": "取消结构方块大小限制",
 
   "gamerule.isayEnabled": "启用§4许愿鬼",
   "gamerule.ghostCarpetKillTime": "§4鬼地毯§r灵异叠加耗时",
@@ -125,6 +126,7 @@
   "module.qisplan2.coffin_nail": "棺材钉",
   "module.qisplan2.ghost_umbrella": "鬼雨伞",
   "module.qisplan2.ghost_porcelain": "鬼瓷",
+  "module.qisplan2.ghost_fire": "鬼火",
 
   "curse.qisplan2.ghost_divination": "生签诅咒",
   "curse.qisplan2.ghost_divination_revival": "鬼签诅咒",
@@ -319,6 +321,8 @@
   "command.qisplan2.city.extent": "§7规划直径上限：§f%s 格（%s 区块）§7；距中心：§f%s 格",
   "command.qisplan2.city.connections": "§7连接城市（西、东、北、南）：§f%s / %s / %s / %s",
   "command.qisplan2.city.names_error": "§c城市词库读取失败：%s",
+  "command.qisplan2.city.locate_missing": "最近城市内未找到建筑：%s",
+  "command.qisplan2.city.located": "建筑 %s 的规划中心：[%s, %s, %s]",
   "message.qisplan2.mortal_city.unavailable": "人间都市尚未加载，请重新进入存档。",
 
   "screen.qisplan2.ghost_book": "§4鬼书",
@@ -413,6 +417,7 @@
   "ability.qisplan2.ghost_mist.domain": "开关鬼域",
   "ability.qisplan2.ghost_mist.attack": "鬼雾侵蚀",
   "ability.qisplan2.ghost_eye.toggle_domain": "开关鬼域",
+  "ability.qisplan2.ghost_fire.domain": "开关鬼火鬼域",
   "ability.qisplan2.ghost_carpet.contact_attack": "地毯袭击",
   "ability.qisplan2.ghost_grass.contact_attack": "草丛袭击",
   "ability.qisplan2.ghost_stone_bricks.retaliation": "灵异反击",
@@ -514,10 +519,5 @@
   "screen.qisplan2.domain.eye_7": "第 7 只鬼眼",
   "screen.qisplan2.domain.eye_8": "第 8 只鬼眼",
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
-  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
-  "module.qisplan2.ghost_fire": "鬼火",
-  "ability.qisplan2.ghost_fire.domain": "开关鬼火鬼域",
-  "qisplan2.configuration.unlimitedStructureSize": "取消结构方块大小限制",
-  "command.qisplan2.city.locate_missing": "最近城市内未找到建筑：%s",
-  "command.qisplan2.city.located": "建筑 %s 的规划中心：[%s, %s, %s]"
+  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼"
 }

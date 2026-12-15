@@ -9,6 +9,7 @@
   "qisplan2.configuration.apiKey": "API Key",
   "qisplan2.configuration.modelName": "Model Name",
   "qisplan2.configuration.whiteBodyTexture": "Use pure white human body for the Ghost Rider panel",
+  "qisplan2.configuration.unlimitedStructureSize": "Unlimited structure block size",
 
   "gamerule.isayEnabled": "Enable §4Wish Ghost",
   "gamerule.ghostCarpetKillTime": "§4Haunted Carpet§r Time-Consuming Overlay",
@@ -127,6 +128,7 @@
   "module.qisplan2.coffin_nail": "Coffin Nail",
   "module.qisplan2.ghost_umbrella": "Ghost Umbrella",
   "module.qisplan2.ghost_porcelain": "Ghost Porcelain",
+  "module.qisplan2.ghost_fire": "Ghost Fire",
 
   "curse.qisplan2.ghost_divination": "Life Sign",
   "curse.qisplan2.ghost_tombstone": "Ghost Tombstone",
@@ -320,6 +322,8 @@
   "command.qisplan2.city.extent": "§7Maximum planned diameter: §f%s blocks (%s chunks)§7; distance to center: §f%s blocks",
   "command.qisplan2.city.connections": "§7Connected cities (W, E, N, S): §f%s / %s / %s / %s",
   "command.qisplan2.city.names_error": "§cCannot read city name pool: %s",
+  "command.qisplan2.city.locate_missing": "Building not found in the nearest city: %s",
+  "command.qisplan2.city.located": "Planned center of %s: [%s, %s, %s]",
 
   "message.qisplan2.mortal_city.unavailable": "The Mortal City is unavailable. Please reopen the world.",
 
@@ -415,6 +419,7 @@
   "ability.qisplan2.ghost_mist.domain": "Toggle Domain",
   "ability.qisplan2.ghost_mist.attack": "Mist Erosion",
   "ability.qisplan2.ghost_eye.toggle_domain": "Toggle Domain",
+  "ability.qisplan2.ghost_fire.domain": "Toggle Ghost Fire Domain",
   "ability.qisplan2.ghost_carpet.contact_attack": "Carpet Attack",
   "ability.qisplan2.ghost_grass.contact_attack": "Grass Attack",
   "ability.qisplan2.ghost_stone_bricks.retaliation": "Supernatural Retaliation",
@@ -516,10 +521,5 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
-  "module.qisplan2.ghost_fire": "Ghost Fire",
-  "ability.qisplan2.ghost_fire.domain": "Toggle Ghost Fire Domain",
-  "qisplan2.configuration.unlimitedStructureSize": "Unlimited structure block size",
-  "command.qisplan2.city.locate_missing": "Building not found in the nearest city: %s",
-  "command.qisplan2.city.located": "Planned center of %s: [%s, %s, %s]"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
 }

@@ -35,8 +35,8 @@ public final class DomainBlockFlames {
             if(!domain.contains(x,y,z) || !Objects.equals(domain.getSourceRegionUUID(),
                     ClientGhostIsolationManager.getRegionId(level.dimension().location(),x,y,z)))continue;
             var color=domain.palette();
-            level.addParticle(new DomainFlameOptions(new Vector3f(color.red(),color.green(),color.blue())),
-                    x+(level.random.nextDouble()-.5)*.8,position.getY()+.85,z+(level.random.nextDouble()-.5)*.8,0,0,0);
+            level.addParticle(new DomainFlameOptions(new Vector3f(color.red(),color.green(),color.blue()),-1),
+                    x,y,z,0,0,0);
             emitted++;break;
         }
     }

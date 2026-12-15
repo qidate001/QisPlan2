@@ -33,7 +33,7 @@ public final class GhostDomainTargetVisuals {
     private static boolean carries(GhostModuleHost host){return host.getModules().stream().anyMatch(e->host.carriesModule(e.id()));}
     /**
      * 使用已算好的空间覆盖集合，十 tick 一次并错开各域；不会遍历世界实体。
-     * 每域最多二十四个目标、每维度每 tick 最多一百九十二颗粒子。
+     * 每域最多二十四个目标、每维度每 tick 最多二十四个附着效果。
      * 轮转下标避免大量目标时永远只显示集合开头；原版发送器另有观察距离裁剪。
      */
     public static int emit(ServerLevel level,GhostDomain domain,Set<Entity> covered,int cursor){
@@ -50,18 +50,18 @@ public final class GhostDomainTargetVisuals {
             optionsByLayer.put(layer,new DomainFlameOptions(new Vector3f(color.red(),color.green(),color.blue())));
         }
         var budget=BUDGETS.computeIfAbsent(level,k->new Budget());
-        if(budget.tick!=tick){budget.tick=tick;budget.remaining=192;}
+        if(budget.tick!=tick){budget.tick=tick;budget.remaining=24;}
         var targets=covered.toArray(Entity[]::new);int start=Math.floorMod(cursor,targets.length),visited=0,shown=0;
-        while(visited<targets.length && shown<24 && budget.remaining>=8){
+        while(visited<targets.length && shown<24 && budget.remaining>0){
             var target=targets[(start+visited++)%targets.length];
             if(!target.isAlive() || target.getUUID().equals(domain.getSourceUUID()) || !carries(target)
                     || GhostDomainManager.get(level).influence(domain,target)<=0)continue;
             var options=optionsByLayer.get(Math.max(1,GhostLayerHandler.getLayer(target)));
             if(options==null)continue;
+            var attached=new DomainFlameOptions(options.color(),target.getId());
             for(var viewer:level.players())if(optionsByLayer.containsKey(Math.max(1,GhostLayerHandler.getLayer(viewer)))
-                    && GhostLayerHandler.canSee(viewer,target))level.sendParticles(viewer,options,false,target.getX(),target.getY()+target.getBbHeight()*.4,target.getZ(),8,
-                    target.getBbWidth()*.35,target.getBbHeight()*.3,target.getBbWidth()*.35,0);
-            shown++;budget.remaining-=8;
+                    && GhostLayerHandler.canSee(viewer,target))level.sendParticles(viewer,attached,false,target.getX(),target.getY(),target.getZ(),1,0,0,0,0);
+            shown++;budget.remaining--;
         }
         return (start+visited)%targets.length;
     }

@@ -1,1 +1,13 @@
-{"textures":["qisplan2:domain_flame"]}
+{
+  "textures": [
+    "qisplan2:domain_flame",
+    "qisplan2:domain_burn_0",
+    "qisplan2:domain_burn_1",
+    "qisplan2:domain_burn_2",
+    "qisplan2:domain_burn_3",
+    "qisplan2:domain_burn_4",
+    "qisplan2:domain_burn_5",
+    "qisplan2:domain_burn_6",
+    "qisplan2:domain_burn_7"
+  ]
+}

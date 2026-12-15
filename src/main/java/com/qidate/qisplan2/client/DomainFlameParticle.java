@@ -14,7 +14,7 @@ public final class DomainFlameParticle extends TextureSheetParticle {
     private DomainFlameParticle(DomainFlameOptions options,ClientLevel level,double x,double y,double z,
             SpriteSet sprites) {
         super(level,x,y,z);
-        pickSprite(sprites);
+        setSprite(sprites.get(0,8));
         var color=options.color();setColor(color.x*.8F+.2F,color.y*.8F+.2F,color.z*.8F+.2F);
         quadSize=.28F+random.nextFloat()*.3F;lifetime=18+random.nextInt(12);
         xd=(random.nextDouble()-.5)*.025;zd=(random.nextDouble()-.5)*.025;
@@ -36,6 +36,7 @@ public final class DomainFlameParticle extends TextureSheetParticle {
         /** 网络数据只决定混色，运动表现由通用粒子解释。 */
         @Override public Particle createParticle(DomainFlameOptions options,ClientLevel level,
                 double x,double y,double z,double xd,double yd,double zd){
+            if(options.targetId()!=0)return AttachedDomainFlame.attach(options,level,x,y,z,sprites);
             return new DomainFlameParticle(options,level,x,y,z,sprites);
         }
     }
