@@ -100,14 +100,16 @@ public final class ModuleGhostDomains {
     public static boolean enabled(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostCompositionView child)return enabled(child.parent(),child.rootId());
         var module = GhostModuleRegistry.get(id);
-        if (GhostModuleComposition.domain(host,id).isEmpty() || !host.carriesModule(id) || maxGrade(host,id)<1) return false;
+        var definition=GhostModuleComposition.domain(host,id);
+        // 已声明的鬼域至少一级，成长上限只在调级时计算。
+        if (definition.isEmpty() || !host.carriesModule(id)) return false;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
         if (entry == null || (entry.sleeping() && !host.controlsIntrinsicModules())
                 || !host.suppression(id).canUseAbility(host.controlsIntrinsicModules())
                 || !host.moduleEnvironment(id).exposed()) return false;
         var data = entry.customDataKeys("domainOpen");
         return data.contains("domainOpen") ? data.getBoolean("domainOpen")
-                : GhostModuleComposition.domain(host,id).orElseThrow().automatic() && host.allowsAutomaticAbilities() && !entry.deadlocked();
+                : definition.orElseThrow().automatic() && host.allowsAutomaticAbilities() && !entry.deadlocked();
     }
 
     /** 读取并补齐通用持久状态；沿用旧 customData 键，保留已有鬼域范围和成长数据。 */

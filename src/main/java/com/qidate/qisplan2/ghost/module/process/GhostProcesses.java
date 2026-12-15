@@ -66,6 +66,12 @@ public final class GhostProcesses {
         // 只清除失去刷新源的短租约，不执行能力，不重新判定世界几何。
         if(now%200==0)index.entrySet().removeIf(e->{e.getValue().removeIf(b->now-b.seen()>2);return e.getValue().isEmpty();});
     }
+    /** 没有任何拦截器时，纯常态效果无需逐个目标构造过程事件。 */
+    public static boolean hasInterceptors(MinecraftServer server){
+        var index=INDEX.get(server);
+        return index!=null&&!index.isEmpty();
+    }
+
     /** 分发前复核来源存活、认证对象及压制状态，避免卸载或改认证留下旧保护。 */
     public static GhostProcess dispatch(MinecraftServer server,GhostProcess process){
         if(server==null || GhostAbilityTargetRouter.delivering(process.target()))return process;

@@ -704,12 +704,8 @@ public final class GhostDomainManager {
             if (domain.getUpdateMode()
                     == GhostDomainUpdateMode.DISTANCE) {
 
-                updatePosition(
-                        domain.getId(),
-                        domain.getBehavior().sourcePosition(level, domain).x,
-                        domain.getBehavior().sourcePosition(level, domain).y,
-                        domain.getBehavior().sourcePosition(level, domain).z
-                );
+                var position=domain.getBehavior().sourcePosition(level,domain);
+                updatePosition(domain.getId(),position.x,position.y,position.z);
             }
 
             /*

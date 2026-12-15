@@ -57,14 +57,15 @@ public final class DomainShaderTest {
                 GL20.glDeleteProgram(program);GL20.glDeleteShader(vertex);GL20.glDeleteShader(fragment);
                 System.out.println(name+" GLSL compile and link passed");
             }
-            verifyAtmosphere(core);
+            verifyAtmosphere(core,"domain_atmosphere");
+            verifyAtmosphere(core,"domain_atmosphere_lite");
             verifyIsolationVisibility(core);
             verifyTextureUpload();
             verifyFlamePixels(core);
         } finally {GLFW.glfwDestroyWindow(window);GLFW.glfwTerminate();}
     }
     /** 在真实 GPU 上验证大气混合、隔绝、嵌套扣除、同级权重及超过一批的空间。 */
-    private static void verifyAtmosphere(Path core) throws Exception {
+    private static void verifyAtmosphere(Path core,String shader) throws Exception {
         String vertexSource="""
                 #version 150
                 out vec2 texCoord;
@@ -74,7 +75,7 @@ public final class DomainShaderTest {
                 }
                 """;
         int vertex=compile(GL20.GL_VERTEX_SHADER,vertexSource,"atmosphere pixel vertex");
-        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,Files.readString(core.resolve("domain_atmosphere.fsh"))),"atmosphere pixel fragment");
+        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,Files.readString(core.resolve(shader+".fsh"))),"atmosphere pixel fragment");
         int program=GL20.glCreateProgram(), vao=GL30.glGenVertexArrays();
         int[] textures=new int[6];
         String[] samplers={"DiffuseSampler","MainDepthSampler","RegionIdentity","AtmosphereData","DomainConflictGeometry","DomainConflictCuts"};

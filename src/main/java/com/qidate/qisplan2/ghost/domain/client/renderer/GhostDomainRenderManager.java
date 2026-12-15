@@ -1,11 +1,14 @@
 package com.qidate.qisplan2.ghost.domain.client.renderer;
 
+import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainManager;
+import com.qidate.qisplan2.ghost.domain.GhostDomainTiming;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class GhostDomainRenderManager {
+    private static final GhostDomainTiming TIMING=new GhostDomainTiming("render-submit");
 
     private GhostDomainRenderManager() {
     }
@@ -27,6 +30,13 @@ public final class GhostDomainRenderManager {
      * </ol>
      */
     public static void render() {
+        long before=System.nanoTime();
+        renderEffects();
+        TIMING.record(before,ClientGhostDomainManager.getDomains().size());
+    }
+
+    /** 轻量模式跳过后处理时仍记录帧间隔，便于区分渲染提交和其他阶段的停顿。 */
+    private static void renderEffects(){
 
         Minecraft minecraft =
                 Minecraft.getInstance();

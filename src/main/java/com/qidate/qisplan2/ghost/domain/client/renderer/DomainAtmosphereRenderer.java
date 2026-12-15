@@ -3,6 +3,7 @@ package com.qidate.qisplan2.ghost.domain.client.renderer;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomain;
 import com.qidate.qisplan2.ghost.domain.client.DomainBlockFlames;
+import com.qidate.qisplan2.ghost.domain.client.DomainFlameQuality;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainManager;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationManager;
 import com.qidate.qisplan2.ghost.isolation.client.GhostIsolationRegionTarget;
@@ -23,6 +24,10 @@ import java.util.Arrays;
 public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
     public static final DomainAtmosphereRenderer INSTANCE = new DomainAtmosphereRenderer();
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("qisplan2", "domain_atmosphere");
+    /** 注册时只加载所选程序，避免移动驱动编译未使用的体积火幕。 */
+    static ResourceLocation programId(){
+        return DomainFlameQuality.volumetric()?ID:ID.withPath("domain_atmosphere_lite");
+    }
     private static final int BATCH_SIZE = 32;
     private int texture;
     private float[] uploaded = new float[0];
@@ -33,10 +38,17 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
     @Override public ResourceLocation shaderId() { return ID; }
     /** 没有当前维度的可见大气时跳过整批颜色复制。 */
     @Override public boolean shouldRender(Minecraft minecraft) {
-        if (minecraft.level == null) return false;
-        for (var domain : ClientGhostDomainManager.getDomains())
-            if (domain.getDimension().equals(minecraft.level.dimension().location())
-                    && (!domain.atmospheres().isEmpty() || !domain.flames().isEmpty()) && domain.getRenderRadius() > 0) return true;
+        if (minecraft.level == null || !DomainFlameQuality.atmosphere()) return false;
+        for (var domain : ClientGhostDomainManager.getDomains()) {
+            if (!domain.getDimension().equals(minecraft.level.dimension().location())
+                    || domain.getRenderRadius() <= 0) continue;
+            if (DomainFlameQuality.volumetric() && !domain.flames().isEmpty()) return true;
+            // 仅参与调色的声明不需要复制场景深度和颜色，也不需要隔绝纹理。
+            for (var effect : domain.atmospheres()) {
+                if (effect.density() > 0 || effect.maxTint() > 0 && (effect.tint() > 0
+                        || domain.getLayer() > 1 && effect.tintPerGrade() > 0)) return true;
+            }
+        }
         return false;
     }
     /** 隔绝空间由共享身份纹理处理。 */
@@ -68,6 +80,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
             staging[offset+4]=1-transmission; staging[offset+5]=density;
             staging[offset+6]=noise; staging[offset+7]=fade;
             // 多个火幕声明共享一次采样；取最大参数，避免叠加次数放大 GPU 成本。
+            if (!DomainFlameQuality.volumetric()) continue;
             for(var effect:domain.flames()) {
                 staging[offset+8]=Math.max(staging[offset+8],effect.intensity());
                 staging[offset+9]=Math.max(staging[offset+9],effect.scale());
@@ -91,7 +104,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
             shader.safeGetUniform("InverseProjection").set(inverseProjection);
             shader.safeGetUniform("InverseView").set(inverseView);
             shader.safeGetUniform("CameraPos").set((float)camera.x,(float)camera.y,(float)camera.z);
-            shader.safeGetUniform("Time").set((minecraft.level.getGameTime()%24000)/20F);
+            if(DomainFlameQuality.volumetric())shader.safeGetUniform("Time").set((minecraft.level.getGameTime()%24000)/20F);
             shader.safeGetUniform("BatchOffset").set(offset);
             shader.safeGetUniform("BatchCount").set(Math.min(BATCH_SIZE, ids.size()-offset));
             GhostDomainRenderPipeline.drawFullscreenQuad();

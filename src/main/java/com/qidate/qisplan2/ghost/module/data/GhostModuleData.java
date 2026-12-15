@@ -139,6 +139,9 @@ public final class GhostModuleData {
          * 创建一份专属数据已更新的新实例数据。
          * 其他通用属性保持不变。
          */
+        /** 只检查键是否存在，不创建临时 NBT，供未融合模块的快速判断使用。 */
+        public boolean hasCustomKey(String key){return customData.contains(key);}
+
         /** 只复制指定字段；读取小状态不应深拷贝无关的组成清单和目标表，仍不泄漏可变引用。 */
         public CompoundTag customDataKeys(String... keys) {
             var selected=new CompoundTag();

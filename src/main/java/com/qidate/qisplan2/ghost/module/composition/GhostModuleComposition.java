@@ -27,6 +27,11 @@ public final class GhostModuleComposition {
     public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host,ResourceLocation id){
         if(host instanceof GhostCompositionView child)return dominantDomain(child.parent(),child.rootId());
         var root=GhostModuleComponents.root(host,id);
+        // 单一声明没有主次竞争，无需读取强度、等级或创建候选列表。
+        if(root==null||!root.hasCustomKey(GhostModuleComponents.KEY)){
+            var type=GhostModuleRegistry.get(id);
+            return type!=null&&type.domainDefinition().isPresent()?Optional.of(id):Optional.empty();
+        }
         var ids=new ArrayList<ResourceLocation>();ids.add(id);
         if(root!=null)ids.addAll(GhostModuleComponents.read(root));
         ResourceLocation best=null;int bestGrade=-1;boolean bestLayered=false;

@@ -18,7 +18,7 @@ public final class DomainAtmosphereAdapter implements GhostDomainClientEffect<Gh
     @Override public void registerShaders(RegisterShadersEvent event, GhostDomainAtmosphere effect,
             Set<ResourceLocation> loaded) throws IOException {
         var id = DomainAtmosphereRenderer.ID;
-        if (loaded.add(id)) event.registerShader(new ShaderInstance(event.getResourceProvider(), id, DefaultVertexFormat.POSITION),
+        if (loaded.add(id)) event.registerShader(new ShaderInstance(event.getResourceProvider(), DomainAtmosphereRenderer.programId(), DefaultVertexFormat.POSITION),
                 shader -> GhostDomainShaderRegistry.register(id, shader));
     }
 }

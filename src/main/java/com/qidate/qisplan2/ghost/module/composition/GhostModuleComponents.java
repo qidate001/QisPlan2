@@ -50,7 +50,7 @@ public final class GhostModuleComponents {
 
     /** 只复制短小的类型清单，不读取整份业务 NBT。 */
     public static List<ResourceLocation> read(GhostModuleData.Entry entry) {
-        return readIds(entry.customDataKeys(KEY),entry.id());
+        return entry.hasCustomKey(KEY)?readIds(entry.customDataKeys(KEY),entry.id()):List.of();
     }
     /** 类型去重，主声明不再次作为组成运行。 */
     private static List<ResourceLocation> readIds(CompoundTag data,ResourceLocation primary) {

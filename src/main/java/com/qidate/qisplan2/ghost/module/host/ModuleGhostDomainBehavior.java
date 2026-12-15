@@ -182,8 +182,9 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     public boolean belongsTo(GhostModuleHost other) { return ModuleGhostDomains.same(host,other); }
     /** 统一检查载体和能力状态；方块来源不依赖实体 UUID 存在。 */
     @Override public boolean sourcePresent(ServerLevel level,GhostDomain domain) {
-        return host.hasModule(module) && host.carriesModule(module) && host.suppression(module).canUseAbility(host.controlsIntrinsicModules())
-                && ModuleGhostDomains.level(host)==level && ModuleGhostDomains.enabled(host,module);
+        // enabled 已检查主实例的承载、压制和暴露。组成只需另行确认仍在清单内。
+        return ModuleGhostDomains.level(host)==level && (!(host instanceof GhostCompositionView)||host.hasModule(module))
+                && ModuleGhostDomains.enabled(host,module);
     }
     /** 位置由宿主世界端口解释。 */
     @Override public Vec3 sourcePosition(ServerLevel level,GhostDomain domain) { return host.moduleWorld(module).position(); }
@@ -207,6 +208,14 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         if(!sourcePresent(level,domain))clearSuppression(domain);
         else if(composed)visualCursor=GhostDomainTargetVisuals.emit(level,domain,entities,visualCursor);
     }
+    /** 先查订阅索引，再检查真实宿主上的所有平铺组成，保留跨模块触碰联动。 */
+    private boolean hasContactListener(){
+        var listeners=GhostEventSubscriptions.subscribers(TouchEvent.class);
+        for(var part:GhostModuleComposition.hosts(semanticHost()))
+            for(var entry:part.getModules())
+                for(var delivery:listeners)if(delivery.module().getId().equals(entry.id()))return true;
+        return false;
+    }
     /** 每个声明保持自己的曝光间隔、规则状态与媒介。 */
     private void tickComponent(ServerLevel level,GhostDomain domain,Set<Entity> entities){
         updateSuppression(level,domain,entities);
@@ -216,6 +225,10 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         var source=GhostEnvironmentAdapters.bearer(host);
         boolean exposure=definition.exposureInterval()>0 && ++elapsed>=definition.exposureInterval();
         if(exposure) elapsed=0;
+        boolean touch=definition.touch()&&hasContactListener();
+        boolean ticks=definition.program().accepts(ModuleTickEvent.class);
+        // 压制和自动化已经维护完毕。没有后续消费者时省去整轮实体快照与逐目标许可查询。
+        if(!touch&&!definition.sight()&&!exposure&&!ticks&&!GhostProcesses.hasInterceptors(level.getServer()))return;
         int limit=layerLimit(domain);
         double componentStrength=GhostComponentDomains.domainStrength(host,module);
         int componentGrade=GhostComponentDomains.grade(host,module);
@@ -232,8 +245,10 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
             GhostDomainInfluenceScope.run(weight,()->{
             if(!sourcePresent(level,domain))return;
             if(target != source) {
-                if(definition.touch()) GhostContactEvents.sample(semanticHost(), target);
-                if(!sourcePresent(level,domain))return;
+                if(touch){
+                    GhostContactEvents.sample(semanticHost(), target);
+                    if(!sourcePresent(level,domain))return;
+                }
                 if(definition.sight()) {
                     GhostModuleRuntime.dispatch(semanticHost(),new TargetSeenEvent(target));
                     if(!sourcePresent(level,domain))return;
@@ -253,9 +268,9 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
                 GhostModuleRuntime.dispatchLocal(host,event);
             }
             // 鬼雨曝光可能反噬来源并触发死亡清理；此处不能再构造旧模块的规则上下文。
-            if(!sourcePresent(level,domain))return;
+            if(!ticks||!sourcePresent(level,domain))return;
             var tick=new ModuleTickEvent();
-            if(definition.program().accepts(ModuleTickEvent.class)&&componentRulesAvailable(level,domain))definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,componentGrade,componentStrength*weight,tick,host.moduleWorld(module),ruleState(target)));
+            if(componentRulesAvailable(level,domain))definition.program().dispatch(tick,new GhostDomainAbilityContext(domain.getId(),target,componentGrade,componentStrength*weight,tick,host.moduleWorld(module),ruleState(target)));
             });
         }
         if(!sourcePresent(level,domain))clearSuppression(domain);
@@ -283,11 +298,21 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         int limit=layerLimit(domain);
         double componentStrength=GhostComponentDomains.domainStrength(host,module);
         int componentGrade=GhostComponentDomains.grade(host,module);
+        var aura=definition.suppression();
+        if(componentGrade<aura.minimumGrade()||aura.multiplier()==0||componentStrength<=0){
+            if(!suppressed.isEmpty()){
+                var key=relationId(domain);
+                for(var target:suppressed)GhostPersistentSuppression.remove(target,key);
+                suppressed.clear();
+            }
+            return;
+        }
+        var relation=relationId(domain);
+        var owner=new GhostSuppressionLedger.Source("domain",host instanceof GhostCompositionView view?view.rootId():module,GhostConflictDiagnostics.describe(host));
         for(var entity:entities)if(entity instanceof LivingEntity target && target!=source && target.isAlive() && Math.max(1,GhostLayerHandler.getLayer(target))<=limit){
             double weight=GhostDomainManager.get(level).influence(domain,target);
             var offer=definition.suppression().offer(componentGrade,componentStrength*weight);
-            if(offer!=null){current.add(target);GhostPersistentSuppression.put(target,relationId(domain),offer,
-                    new GhostSuppressionLedger.Source("domain",host instanceof GhostCompositionView view?view.rootId():module,GhostConflictDiagnostics.describe(host)));}
+            if(offer!=null){current.add(target);GhostPersistentSuppression.put(target,relation,offer,owner);}
         }
         for(var target:suppressed)if(!current.contains(target))GhostPersistentSuppression.remove(target,relationId(domain));
         suppressed.clear();suppressed.addAll(current);

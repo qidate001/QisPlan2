@@ -42,7 +42,7 @@ vec2 qisDomainInterval(int index,vec3 origin,vec3 direction) {
     if(discriminant<0.0)return vec2(1e30);
     float root=sqrt(max(0.0,discriminant));return vec2((-b-root)/a,(-b+root)/a);
 }
-float qisConflictLength(vec3 origin,vec3 direction,float start,float end) {
+float qisConflictLengthFor(int domainIndex,vec3 origin,vec3 direction,float start,float end) {
     if(DomainConflictCount<=0)return max(0.0,end-start);
     float cursor=start,total=0.0;
     // 每个域最多提供两个交点；区间内归属与强度比例恒定，因此积分是精确的。
@@ -53,8 +53,12 @@ float qisConflictLength(vec3 origin,vec3 direction,float start,float end) {
             if(interval.x>cursor+0.00001)next=min(next,interval.x);
             if(interval.y>cursor+0.00001)next=min(next,interval.y);
         }
-        total+=(next-cursor)*qisDomainWeight(origin+direction*((cursor+next)*0.5));
+        total+=(next-cursor)*qisDomainWeightFor(domainIndex,origin+direction*((cursor+next)*0.5));
         cursor=next;
     }
     return total;
+}
+
+float qisConflictLength(vec3 origin,vec3 direction,float start,float end) {
+    return qisConflictLengthFor(DomainConflictIndex,origin,direction,start,end);
 }
