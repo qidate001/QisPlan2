@@ -9,6 +9,8 @@
   "qisplan2.configuration.apiKey": "API Key",
   "qisplan2.configuration.modelName": "Model Name",
   "qisplan2.configuration.whiteBodyTexture": "Use pure white human body for the Ghost Rider panel",
+  "qisplan2.configuration.lightweightDomainRendering": "Lightweight domain rendering",
+  "qisplan2.configuration.lightweightDomainRendering.tooltip": "On by default on Android, off on desktop. Simplifies mist and replaces volumetric flames with a tinted sphere. Keeps fused colors and burning targets. Applies on save.",
   "qisplan2.configuration.unlimitedStructureSize": "Unlimited structure block size",
 
   "gamerule.isayEnabled": "Enable §4Wish Ghost",

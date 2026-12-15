@@ -1,6 +1,10 @@
 package com.qidate.qisplan2.ghost.domain.client.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import java.io.IOException;
+import java.util.Set;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomain;
 import com.qidate.qisplan2.ghost.domain.client.DomainBlockFlames;
 import com.qidate.qisplan2.ghost.domain.client.DomainFlameQuality;
@@ -24,10 +28,17 @@ import java.util.Arrays;
 public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
     public static final DomainAtmosphereRenderer INSTANCE = new DomainAtmosphereRenderer();
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("qisplan2", "domain_atmosphere");
-    /** 注册时只加载所选程序，避免移动驱动编译未使用的体积火幕。 */
-    static ResourceLocation programId(){
-        return DomainFlameQuality.volumetric()?ID:ID.withPath("domain_atmosphere_lite");
+    private static final ResourceLocation LITE_ID = ID.withPath("domain_atmosphere_lite");
+
+    /** 两种程序各注册一次，切换画质时无需重新编译或重载资源。 */
+    static void registerPrograms(RegisterShadersEvent event, Set<ResourceLocation> loaded) throws IOException {
+        for (var id : new ResourceLocation[]{ID, LITE_ID}) {
+            if (loaded.add(id)) event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(), id, DefaultVertexFormat.POSITION),
+                    shader -> GhostDomainShaderRegistry.register(id, shader));
+        }
     }
+
     private static final int BATCH_SIZE = 32;
     private int texture;
     private float[] uploaded = new float[0];
@@ -35,14 +46,14 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
     private DomainAtmosphereRenderer() {}
 
     /** 共享着色器资源。 */
-    @Override public ResourceLocation shaderId() { return ID; }
+    @Override public ResourceLocation shaderId() { return DomainFlameQuality.volumetric() ? ID : LITE_ID; }
     /** 没有当前维度的可见大气时跳过整批颜色复制。 */
     @Override public boolean shouldRender(Minecraft minecraft) {
         if (minecraft.level == null || !DomainFlameQuality.atmosphere()) return false;
         for (var domain : ClientGhostDomainManager.getDomains()) {
             if (!domain.getDimension().equals(minecraft.level.dimension().location())
                     || domain.getRenderRadius() <= 0) continue;
-            if (DomainFlameQuality.volumetric() && !domain.flames().isEmpty()) return true;
+            if (!domain.flames().isEmpty()) return true;
             // 仅参与调色的声明不需要复制场景深度和颜色，也不需要隔绝纹理。
             for (var effect : domain.atmospheres()) {
                 if (effect.density() > 0 || effect.maxTint() > 0 && (effect.tint() > 0
@@ -80,7 +91,15 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
             staging[offset+4]=1-transmission; staging[offset+5]=density;
             staging[offset+6]=noise; staging[offset+7]=fade;
             // 多个火幕声明共享一次采样；取最大参数，避免叠加次数放大 GPU 成本。
-            if (!DomainFlameQuality.volumetric()) continue;
+            if (!DomainFlameQuality.volumetric()) {
+                // 火幕改用同一空间的体积染色，颜色和有效层沿用当前切片。
+                // 与已有染色取较大值，避免融合时重复加深遮挡视野。
+                for (var effect : domain.flames()) {
+                    float tint = Math.min(.65F, .45F * effect.intensity());
+                    staging[offset+4] = Math.max(staging[offset+4], tint);
+                }
+                continue;
+            }
             for(var effect:domain.flames()) {
                 staging[offset+8]=Math.max(staging[offset+8],effect.intensity());
                 staging[offset+9]=Math.max(staging[offset+9],effect.scale());

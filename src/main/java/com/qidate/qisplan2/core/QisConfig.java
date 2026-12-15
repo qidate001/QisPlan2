@@ -2,6 +2,8 @@ package com.qidate.qisplan2.core;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.Locale;
+
 public class QisConfig {
 
     public static final ModConfigSpec SERVER_SPEC;
@@ -36,6 +38,23 @@ public class QisConfig {
          */
         public final ModConfigSpec.BooleanValue WHITE_BODY_TEXTURE;
 
+        /** 客户端自行选择鬼域表现，不影响服务端规则和其他玩家。 */
+        public final ModConfigSpec.BooleanValue LIGHTWEIGHT_DOMAIN_RENDERING;
+
+        /** 配置构建早于图形上下文。安卓启动器常报告 Linux，因此同时检查运行环境与游戏路径。 */
+        private static boolean isAndroidRuntime() {
+            if (System.getenv("ANDROID_ROOT") != null || System.getenv("ANDROID_DATA") != null
+                    || System.getenv("POJAV_RENDERER") != null) return true;
+            for (String key : new String[]{"os.name", "java.runtime.name", "java.vm.name",
+                    "java.home", "user.dir", "java.library.path", "minecraft.launcher.brand"}) {
+                String value = System.getProperty(key, "").toLowerCase(Locale.ROOT);
+                if (value.contains("android") || value.contains("dalvik") || value.contains("pojav")
+                        || value.contains("/storage/emulated/") || value.contains("/data/user/")
+                        || value.contains("/data/data/") || value.contains("/sdcard/")) return true;
+            }
+            return false;
+        }
+
         ClientConfig(
                 ModConfigSpec.Builder builder
         ) {
@@ -61,6 +80,14 @@ public class QisConfig {
                                     "whiteBodyTexture",
                                     false
                             );
+
+            // 安卓单独保存首选项，避免旧版自动写入的 false 阻止首次启用。
+            // 两个平台使用同一个设置界面，后续启动尊重玩家手动保存的值。
+            boolean mobile = isAndroidRuntime();
+            LIGHTWEIGHT_DOMAIN_RENDERING = builder
+                    .comment("使用轻量级鬼域渲染，简化鬼雾并以球形染色替代体积火幕")
+                    .translation("qisplan2.configuration.lightweightDomainRendering")
+                    .define(mobile ? "lightweightDomainRenderingAndroid" : "lightweightDomainRendering", mobile);
 
             builder.pop();
         }

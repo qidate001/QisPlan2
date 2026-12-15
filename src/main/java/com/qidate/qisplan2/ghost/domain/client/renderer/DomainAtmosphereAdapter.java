@@ -1,8 +1,6 @@
 package com.qidate.qisplan2.ghost.domain.client.renderer;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import java.io.IOException;
@@ -14,11 +12,9 @@ public final class DomainAtmosphereAdapter implements GhostDomainClientEffect<Gh
     @Override public void install(ResourceLocation module, GhostDomainAtmosphere effect) {
         GhostDomainRenderEffectRegistry.register(DomainAtmosphereRenderer.INSTANCE);
     }
-    /** 资源重载时只编译一次通用着色器。 */
+    /** 由共享渲染器统一注册两档画质。 */
     @Override public void registerShaders(RegisterShadersEvent event, GhostDomainAtmosphere effect,
             Set<ResourceLocation> loaded) throws IOException {
-        var id = DomainAtmosphereRenderer.ID;
-        if (loaded.add(id)) event.registerShader(new ShaderInstance(event.getResourceProvider(), DomainAtmosphereRenderer.programId(), DefaultVertexFormat.POSITION),
-                shader -> GhostDomainShaderRegistry.register(id, shader));
+        DomainAtmosphereRenderer.registerPrograms(event, loaded);
     }
 }
