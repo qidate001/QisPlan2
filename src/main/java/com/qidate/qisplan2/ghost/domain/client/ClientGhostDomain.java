@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.domain.client;
+import com.qidate.qisplan2.core.QisConfig;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -181,6 +182,13 @@ public final class ClientGhostDomain {
 
     public UUID getId() {
         return id;
+    }
+
+    /** 只比较实际来源，旁观视角、同种鬼域或处在域内均不代表归属。 */
+    public float visibility() {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.getUUID().equals(sourceUUID)
+                ? QisConfig.CLIENT.OWN_DOMAIN_VISIBILITY.get() / 100F : 1F;
     }
 
     public UUID getSourceUUID() {

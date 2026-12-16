@@ -11,6 +11,8 @@
   "qisplan2.configuration.whiteBodyTexture": "Use pure white human body for the Ghost Rider panel",
   "qisplan2.configuration.lightweightDomainRendering": "Lightweight domain rendering",
   "qisplan2.configuration.lightweightDomainRendering.tooltip": "On by default on Android, off on desktop. Simplifies mist and replaces volumetric flames with a tinted sphere. Keeps fused colors and burning targets. Applies on save.",
+  "qisplan2.configuration.ownDomainVisibility": "Own domain visibility (%)",
+  "qisplan2.configuration.ownDomainVisibility.tooltip": "Adjust tint, fog, flames and rain in your own domains. 0 hides them and 100 shows full intensity. Target indicators and other sources are unaffected.",
   "qisplan2.configuration.unlimitedStructureSize": "Unlimited structure block size",
 
   "gamerule.isayEnabled": "Enable §4Wish Ghost",

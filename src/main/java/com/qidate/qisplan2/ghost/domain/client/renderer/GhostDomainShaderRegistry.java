@@ -1,6 +1,5 @@
 package com.qidate.qisplan2.ghost.domain.client.renderer;
 
-import com.qidate.qisplan2.QisPlan2;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 
@@ -28,10 +27,6 @@ public final class GhostDomainShaderRegistry {
                 shader
         );
 
-        QisPlan2.LOGGER.info(
-                "[鬼域渲染] Shader 注册成功: {}",
-                id
-        );
     }
 
     /**

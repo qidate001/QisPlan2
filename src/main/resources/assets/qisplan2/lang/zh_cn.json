@@ -11,6 +11,8 @@
   "qisplan2.configuration.whiteBodyTexture": "驭鬼者面板使用纯白人体",
   "qisplan2.configuration.lightweightDomainRendering": "轻量级鬼域渲染",
   "qisplan2.configuration.lightweightDomainRendering.tooltip": "安卓默认开启，电脑默认关闭。简化鬼雾，以球形染色替代体积火幕。保留融合颜色和目标灼烧效果，保存后生效。",
+  "qisplan2.configuration.ownDomainVisibility": "自身鬼域可见度（%）",
+  "qisplan2.configuration.ownDomainVisibility.tooltip": "调低自己的鬼域染色、雾、火幕和雨线。0 为隐藏，100 为原样。保留目标提示，不影响其他来源。",
   "qisplan2.configuration.unlimitedStructureSize": "取消结构方块大小限制",
 
   "gamerule.isayEnabled": "启用§4许愿鬼",

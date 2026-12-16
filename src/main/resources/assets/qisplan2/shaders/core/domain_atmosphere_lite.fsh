@@ -52,7 +52,8 @@ void main() {
             if(optical.w>0.0 && d<geometry.w)fade=clamp((geometry.w-d)/optical.w,0.0,1.0);
             fog=min(.92,(1.0-exp(-visible*optical.y))*fade);
         }
-        scene.rgb=mix(scene.rgb,color.rgb,1.0-(1.0-tint)*(1.0-fog));
+        float visibility=1.0-texelFetch(AtmosphereData,ivec2(2,index),0).w;
+        scene.rgb=mix(scene.rgb,color.rgb,visibility*(1.0-(1.0-tint)*(1.0-fog)));
     }
     fragColor=scene;
 }

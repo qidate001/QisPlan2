@@ -1,6 +1,5 @@
 package com.qidate.qisplan2.ghost.domain;
 
-import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -61,13 +60,6 @@ public final class GhostDomainLayerHandler {
                 newLayer
         );
 
-        QisPlan2.LOGGER.info(
-                "[鬼域层数] {} 将 {} 的层数从 {} 调整为 {}",
-                player.getGameProfile().getName(),
-                target.getName().getString(),
-                currentLayer,
-                newLayer
-        );
 
         return true;
     }

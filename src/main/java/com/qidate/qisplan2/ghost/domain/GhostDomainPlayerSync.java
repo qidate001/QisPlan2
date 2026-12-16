@@ -1,6 +1,5 @@
 package com.qidate.qisplan2.ghost.domain;
 
-import com.qidate.qisplan2.QisPlan2;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,10 +29,6 @@ public final class GhostDomainPlayerSync {
                 .get(player.serverLevel())
                 .forceVisionSync(player);
 
-        QisPlan2.LOGGER.info(
-                "[GhostDomain] 玩家加入，补发鬼域: {}",
-                player.getGameProfile().getName()
-        );
     }
 
     /**
@@ -72,11 +67,6 @@ public final class GhostDomainPlayerSync {
             GhostDomainManager.get(oldLevel)
                     .removeBySource(player.getUUID());
 
-            QisPlan2.LOGGER.info(
-                    "[GhostDomain] 清理玩家旧维度鬼域: player={} dimension={}",
-                    player.getGameProfile().getName(),
-                    event.getFrom().location()
-            );
         }
 
         /*
@@ -88,12 +78,6 @@ public final class GhostDomainPlayerSync {
                 .get(player.serverLevel())
                 .forceVisionSync(player);
 
-        QisPlan2.LOGGER.info(
-                "[GhostDomain] 玩家切换维度 {} -> {}，补发鬼域: {}",
-                event.getFrom().location(),
-                event.getTo().location(),
-                player.getGameProfile().getName()
-        );
     }
 
     /**

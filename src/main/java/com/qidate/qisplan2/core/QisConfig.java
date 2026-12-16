@@ -55,6 +55,9 @@ public class QisConfig {
             return false;
         }
 
+        /** 自身鬼域环境效果的不透明度百分比，仅影响本地显示。 */
+        public final ModConfigSpec.IntValue OWN_DOMAIN_VISIBILITY;
+
         ClientConfig(
                 ModConfigSpec.Builder builder
         ) {
@@ -88,6 +91,11 @@ public class QisConfig {
                     .comment("使用轻量级鬼域渲染，简化鬼雾并以球形染色替代体积火幕")
                     .translation("qisplan2.configuration.lightweightDomainRendering")
                     .define(mobile ? "lightweightDomainRenderingAndroid" : "lightweightDomainRendering", mobile);
+
+            OWN_DOMAIN_VISIBILITY = builder
+                    .comment("自身鬼域的环境效果可见度（0 到 100），不影响其他来源或实际能力")
+                    .translation("qisplan2.configuration.ownDomainVisibility")
+                    .defineInRange("ownDomainVisibility", 100, 0, 100);
 
             builder.pop();
         }

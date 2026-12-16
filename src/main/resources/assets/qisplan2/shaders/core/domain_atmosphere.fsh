@@ -235,11 +235,13 @@ void main() {
         // 同一融合空间只混色一次，染色和雾的透射率相乘。
         float opacity=1.0-(1.0-tint)*(1.0-fog);
         vec3 color=texelFetch(AtmosphereData,ivec2(0,index),0).rgb;
+        // 单独混合当前来源，已经绘制的其他鬼域不参与淡化。
+        vec3 previous=result;
         result=mix(result,color,opacity);
         // 发光亮核和宽软辉光直接合成，不额外复制帧缓冲或执行全屏模糊。
         float core=clamp(flames[slot].x*2.8,0.0,.9);
         vec3 hot=mix(color,vec3(1.0),.45)*core+color*min(flames[slot].y*2.5,.35);
-        result=result*(1.0-core*.3)+hot;
+        result=mix(result*(1.0-core*.3)+hot,previous,texelFetch(AtmosphereData,ivec2(2,index),0).w);
     }
     fragColor=vec4(result,scene.a);
 }

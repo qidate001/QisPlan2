@@ -89,8 +89,8 @@ public final class DomainShaderTest {
             for(int i=0;i<textures.length;i++) {
                 textures[i]=GL11.glGenTextures(); GL20.glUniform1i(GL20.glGetUniformLocation(program,samplers[i]),i);
             }
-            for(int test=0;test<8;test++) {
-                int count=test>=6?33:test>=3?2:1;
+            for(int test=0;test<10;test++) {
+                int count=test>=8?2:test>=6?33:test>=3?2:1;
                 float[] geometry=new float[count*8], optical=new float[count*12], cuts=new float[count*count*4];
                 for(int i=0;i<count;i++) {
                     geometry[i*8+3]=4; geometry[i*8+4]=100; geometry[i*8+5]=1;
@@ -105,7 +105,12 @@ public final class DomainShaderTest {
                 if(test==3) { optical[12]=0;optical[13]=1;cuts[4]=1;expectedRed=0;expectedGreen=.2F; }
                 if(test==4) { optical[12]=0;optical[13]=1;expectedRed=.09F;expectedGreen=.1F; }
                 if(test==5) { geometry[15]=0;optical[12]=0;optical[13]=1;expectedRed=.16F;expectedGreen=.2F; }
-                if(test>=6) {
+                // 红域淡化一半或完全隐藏时，重叠绿域的贡献始终保持原值。
+                if(test>=8){
+                    optical[11]=test==8?.5F:1F;optical[12]=0;optical[13]=1;
+                    expectedRed=test==8?.045F:0;expectedGreen=.1F;
+                }
+                if(test==6||test==7) {
                     for(int i=0;i<count;i++) { geometry[i*8]=100; optical[i*12+4]=0; }
                     int index=test==6?0:32;geometry[index*8]=0; optical[index*12+4]=.5F;
                     expectedRed=.2F;

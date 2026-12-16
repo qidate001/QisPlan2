@@ -2,7 +2,6 @@ package com.qidate.qisplan2.ghost.isolation.client.renderer;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationCuboid;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationManager;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationRegion;
@@ -589,10 +588,6 @@ public final class GhostIsolationGpuData {
         textureId =
                 GlStateManager._genTexture();
 
-        QisPlan2.LOGGER.info(
-                "[灵异隔绝 GPU] 创建数据纹理：id={}",
-                textureId
-        );
     }
 
     /**
@@ -610,10 +605,6 @@ public final class GhostIsolationGpuData {
                         * 4
         );
 
-        QisPlan2.LOGGER.info(
-                "[灵异隔绝 GPU] 创建上传 Buffer：{} floats",
-                uploadBuffer.capacity()
-        );
     }
 
     /**
@@ -653,9 +644,6 @@ public final class GhostIsolationGpuData {
         dirty =
                 true;
 
-        QisPlan2.LOGGER.info(
-                "[灵异隔绝 GPU] 数据已清空"
-        );
     }
 
     /**
@@ -708,8 +696,5 @@ public final class GhostIsolationGpuData {
 
         clearCpuData();
 
-        QisPlan2.LOGGER.info(
-                "[灵异隔绝 GPU] 数据纹理已销毁"
-        );
     }
 }

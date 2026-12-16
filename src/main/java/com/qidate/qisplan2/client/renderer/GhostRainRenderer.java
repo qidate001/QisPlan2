@@ -597,7 +597,7 @@ public final class GhostRainRenderer {
                         bottomX,
                         bottomY,
                         bottomZ,
-                        RAIN_WIDTH
+                        RAIN_WIDTH, RAIN_ALPHA * source.visibility()
                 );
 
                 hasRain = true;
@@ -623,7 +623,7 @@ public final class GhostRainRenderer {
             double bottomX,
             double bottomY,
             double bottomZ,
-            float width
+            float width, float alpha
     ) {
 
         var pose =
@@ -645,7 +645,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
 
         buffer.addVertex(
@@ -657,7 +657,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
 
         buffer.addVertex(
@@ -669,7 +669,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
 
         buffer.addVertex(
@@ -681,7 +681,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
 
 
@@ -700,7 +700,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
 
         buffer.addVertex(
@@ -712,7 +712,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
 
         buffer.addVertex(
@@ -724,7 +724,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
 
         buffer.addVertex(
@@ -736,7 +736,7 @@ public final class GhostRainRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                RAIN_ALPHA
+                alpha
         );
     }
 

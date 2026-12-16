@@ -182,7 +182,8 @@ public final class GhostRainClient {
                 continue;
             }
 
-            RAIN_SOURCES.add(new GhostRainSource(domain.getX(),domain.getZ(),domain.getBaseRadius()));
+            float visibility=domain.visibility();
+            if(visibility>0)RAIN_SOURCES.add(new GhostRainSource(domain.getX(),domain.getZ(),domain.getBaseRadius(),visibility));
 
         }
 

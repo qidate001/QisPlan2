@@ -3,7 +3,6 @@ package com.qidate.qisplan2.ghost.domain;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 
-import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.isolation.GhostIsolationSystem;
 import com.qidate.qisplan2.ghost.isolation.GhostIsolationSavedData;
 import com.qidate.qisplan2.ghost.isolation.IsolationState;
@@ -185,11 +184,6 @@ public final class GhostDomainManager {
             GhostDomainNetwork.sendSourceRegion(player, domain, sourceRegionIds.get(domain.getId()));
         }
 
-        QisPlan2.LOGGER.info(
-                "[GhostDomain] SYNC {} domains to player {}",
-                domains.size(),
-                player.getGameProfile().getName()
-        );
     }
 
     public void remove(UUID id) {
@@ -650,13 +644,6 @@ public final class GhostDomainManager {
                 currentRegionId
         );
 
-        QisPlan2.LOGGER.info(
-                "[GhostDomain] Source 所在灵异隔绝 Region 发生变化：domain={}, source={}, {} -> {}",
-                domain.getId(),
-                domain.getSourceUUID(),
-                previousRegionId,
-                currentRegionId
-        );
     }
 
     public void tick() {

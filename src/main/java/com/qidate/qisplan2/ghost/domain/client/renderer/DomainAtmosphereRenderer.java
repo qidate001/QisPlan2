@@ -52,7 +52,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
         if (minecraft.level == null || !DomainFlameQuality.atmosphere()) return false;
         for (var domain : ClientGhostDomainManager.getDomains()) {
             if (!domain.getDimension().equals(minecraft.level.dimension().location())
-                    || domain.getRenderRadius() <= 0) continue;
+                    || domain.getRenderRadius() <= 0 || domain.visibility() <= 0) continue;
             if (!domain.flames().isEmpty()) return true;
             // 仅参与调色的声明不需要复制场景深度和颜色，也不需要隔绝纹理。
             for (var effect : domain.atmospheres()) {
@@ -77,6 +77,9 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
             var domain = ClientGhostDomainManager.get(ids.get(i));
             if (domain == null || !domain.getDimension().equals(minecraft.level.dimension().location())
                     || (domain.atmospheres().isEmpty() && domain.flames().isEmpty())) continue;
+            // 保留隐藏域的几何槽位和对抗关系，只跳过它自己的光学贡献。
+            float visibility=domain.visibility();
+            if(visibility<=0)continue;
             var palette=domain.palette();
             float transmission=1, density=0, noise=0, fade=0;
             for (var effect : domain.atmospheres()) {
@@ -90,6 +93,8 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
             staging[offset+3]=region==null ? 0 : (ClientGhostIsolationManager.getRegionIndex(region)+1)/256F;
             staging[offset+4]=1-transmission; staging[offset+5]=density;
             staging[offset+6]=noise; staging[offset+7]=fade;
+            // 第三个像素的 W 保存淡化比例，零值兼容原有的完整显示。
+            staging[offset+11]=1-visibility;
             // 多个火幕声明共享一次采样；取最大参数，避免叠加次数放大 GPU 成本。
             if (!DomainFlameQuality.volumetric()) {
                 // 火幕改用同一空间的体积染色，颜色和有效层沿用当前切片。

@@ -1,8 +1,6 @@
 package com.qidate.qisplan2.ghost.domain.client;
 
-import com.qidate.qisplan2.ghost.domain.GhostDomainTiming;
 import com.qidate.qisplan2.ghost.domain.GhostDomainConflict;
-import com.qidate.qisplan2.QisPlan2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceLocation;
@@ -17,7 +15,6 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class ClientGhostDomainManager {
-    private static final GhostDomainTiming TIMING=new GhostDomainTiming("client-domain");
 
     private static final Map<UUID, ClientGhostDomain> DOMAINS =
             new LinkedHashMap<>();
@@ -50,7 +47,6 @@ public final class ClientGhostDomainManager {
             return;
         }
 
-        long before=System.nanoTime();
         ResourceLocation currentDimension =
                 minecraft.level
                         .dimension()
@@ -76,10 +72,6 @@ public final class ClientGhostDomainManager {
             DOMAINS.values().removeIf(domain -> !currentDimension.equals(domain.getDimension()));
             conflictInputs=List.of();conflict=GhostDomainConflict.solve(List.of());
 
-            QisPlan2.LOGGER.info(
-                    "[GhostDomain] CLIENT 维度切换，清理旧鬼域: {}",
-                    currentDimension
-            );
         }
 
         for (ClientGhostDomain domain : DOMAINS.values()) {
@@ -91,7 +83,6 @@ public final class ClientGhostDomainManager {
         DOMAINS.values().removeIf(
                 ClientGhostDomain::isAnimationFinished
         );
-        TIMING.record(before,DOMAINS.size());
     }
 
     public static void add(
