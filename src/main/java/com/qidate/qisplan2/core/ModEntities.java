@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.core;
 
+import com.qidate.qisplan2.entity.CityNpc;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.entity.CallingGhostEntity;
 import com.qidate.qisplan2.entity.KnockingGhostEntity;
@@ -16,6 +17,12 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
 import static com.qidate.qisplan2.core.ModRegistries.ENTITY_TYPES;
 
 public class ModEntities {
+
+    /** 人间都市的普通路人，由街道补充逻辑生成。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<CityNpc>> NPC =
+            ENTITY_TYPES.register("npc", () -> EntityType.Builder.<CityNpc>of(CityNpc::new, MobCategory.CREATURE)
+                    .sized(0.6F, 1.8F).clientTrackingRange(8)
+                    .build(ResourceLocation.fromNamespaceAndPath(MODID, "npc").toString()));
 
     private ModEntities(){}
 

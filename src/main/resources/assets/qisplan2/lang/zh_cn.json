@@ -523,5 +523,14 @@
   "screen.qisplan2.domain.eye_7": "第 7 只鬼眼",
   "screen.qisplan2.domain.eye_8": "第 8 只鬼眼",
   "screen.qisplan2.domain.eye_9": "第 9 只鬼眼",
-  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼"
+  "screen.qisplan2.domain.eye_10": "第 10 只鬼眼",
+  "entity.qisplan2.npc": "路人",
+  "npc.qisplan2.profile": "§e%1$s§r  ·  %2$s 岁  ·  生日 %3$s 月 %4$s 日  ·  性格 %5$s",
+  "npc.qisplan2.address": "§b住址§r  %1$s%3$s路 %4$s 号 %5$s 室",
+  "npc.qisplan2.outgoing": "外向",
+  "npc.qisplan2.quiet": "内向",
+  "npc.qisplan2.careful": "谨慎",
+  "npc.qisplan2.warm": "热心",
+  "npc.qisplan2.curious": "好奇",
+  "npc.qisplan2.calm": "沉稳"
 }

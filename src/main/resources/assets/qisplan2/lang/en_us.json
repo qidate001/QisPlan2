@@ -525,5 +525,14 @@
   "screen.qisplan2.domain.eye_7": "Ghost eye 7",
   "screen.qisplan2.domain.eye_8": "Ghost eye 8",
   "screen.qisplan2.domain.eye_9": "Ghost eye 9",
-  "screen.qisplan2.domain.eye_10": "Ghost eye 10"
+  "screen.qisplan2.domain.eye_10": "Ghost eye 10",
+  "entity.qisplan2.npc": "Pedestrian",
+  "npc.qisplan2.profile": "%1$s  ·  Age %2$s  ·  Birthday %3$s/%4$s  ·  %5$s",
+  "npc.qisplan2.address": "Home: Room %5$s, %4$s %3$s Road, %2$s",
+  "npc.qisplan2.outgoing": "Outgoing",
+  "npc.qisplan2.quiet": "Quiet",
+  "npc.qisplan2.careful": "Cautious",
+  "npc.qisplan2.warm": "Warm",
+  "npc.qisplan2.curious": "Curious",
+  "npc.qisplan2.calm": "Calm"
 }

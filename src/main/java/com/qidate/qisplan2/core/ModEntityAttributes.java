@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.core;
 
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.entity.CallingGhostEntity;
 import com.qidate.qisplan2.entity.KnockingGhostEntity;
@@ -21,6 +23,7 @@ public final class ModEntityAttributes {
         );
 
         // 独特实体分别声明自身基础属性；静态工厂不会多态分派，必须调用对应实体的方法。
+        event.put(ModEntities.NPC.get(), Mob.createMobAttributes().add(Attributes.MOVEMENT_SPEED, 0.26).add(Attributes.MAX_HEALTH, 20).build());
         event.put(ModEntities.CALLING_GHOST.get(),CallingGhostEntity.createAttributes().build());
         event.put(ModEntities.KNOCKING_GHOST.get(),KnockingGhostEntity.createAttributes().build());
 
