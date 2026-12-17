@@ -36,7 +36,43 @@ public final class MortalCityCivicTest {
             check(groups.size()==3,"One template monopolizes comparable lots");
             for(int count:counts)check(count<plan.buildings().size()*0.5,"Repeated building dominates region");
         }
+        finiteCityCoverage();
         System.out.println("City hospital minimum, full footprint, stable ownership and building diversity passed");
     }
+    /** 用真实的短间距和设施尺寸走最终裁地流程，避免仅测试无限路网时漏掉整排空地。 */
+    private static void finiteCityCoverage(){
+        var specs=List.of(new MortalCityCivicSites.Spec(0,223,233,1,"school"),
+                new MortalCityCivicSites.Spec(1,176,236,1,"hospital"),new MortalCityCivicSites.Spec(2,125,278,1,"museum"));
+        for(long seed:new long[]{0,5,32}){
+            var city=MortalCityAtlas.city(seed,0,0);
+            int occupied=0,total=0,required=0;
+            var used=new java.util.ArrayList<MortalCityLayout.Rect>();
+            for(int x=-1040;x<1040;x+=8)for(int z=-1040;z<1040;z+=8)if(city.contains(x,z))total+=64;
+            for(int rx=-2;rx<2;rx++)for(int rz=-2;rz<2;rz++){
+                var m=MortalCityRoadNetwork.metric(seed,rx,rz);
+                var types=List.of(new MortalCityLayout.Footprint(223,233,1,0,1,256,"school",0,m,-1),
+                        new MortalCityLayout.Footprint(176,236,0,0,1,0,"hospital",0,m,-1),
+                        new MortalCityLayout.Footprint(125,278,1,0,1,768,"museum",0,m,-1),
+                        new MortalCityLayout.Footprint(155,98,0,10,1,4,"apartment",0,m,-1),
+                        new MortalCityLayout.Footprint(88,126,3,10,1,4,"office",0,m,-1),
+                        new MortalCityLayout.Footprint(92,102,0,10,1,4,"residence",0,m,-1),
+                        new MortalCityLayout.Footprint(127,107,3,10,1,16,"training",0,m,-1),
+                        new MortalCityLayout.Footprint(37,25,1,3,1,128,"restaurant",0,m,-1));
+                var plan=MortalCityLayout.planCity(seed,rx,rz,types,specs);
+                for(var b:plan.buildings()){
+                    if(b.template()<3)required++;
+                    var r=b.bounds();
+                    check(used.stream().noneMatch(r::intersects),"Overlapping infill");
+                    check(MortalCityAtlas.buildable(seed,r) && MortalCityTerrain.buildable(seed,r),"Unsafe infill");
+                    for(int x=r.x();x<r.maxX();x+=5)for(int z=r.z();z<r.maxZ();z+=5)
+                        check(MortalCityRoadNetwork.surface(seed,plan.networkRoads(),plan.roads(),x,z)==MortalCityRoadStyle.Surface.PAVING,"Street enters infill");
+                    used.add(r);occupied+=r.width()*r.depth();
+                }
+            }
+            check(required==3,"Public sites lost");
+            check(occupied>total*0.32,"Insufficient building coverage "+seed+" "+(double)occupied/total);
+        }
+    }
+
     private static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
 }

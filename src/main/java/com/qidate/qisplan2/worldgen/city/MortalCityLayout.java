@@ -43,7 +43,11 @@ public final class MortalCityLayout {
     }
     /** 道路中心线与完整路权范围；人行道属于道路，不属于建筑。
      * arterialAccess 表示允许形成贯通主干道花坛的完整路口；否则支路只接通近侧车道。 */
-    public record Road(Rect bounds, boolean vertical, int center, boolean arterialAccess) {
+    public record Road(Rect bounds, boolean vertical, int center, boolean arterialAccess,
+                       boolean extendStart,boolean extendEnd) {
+        public Road(Rect bounds,boolean vertical,int center,boolean arterialAccess){
+            this(bounds,vertical,center,arterialAccess,true,true);
+        }
         /** 兼容显式声明的集散道路；新生成的内部路段必须主动关闭主干道接入。 */
         public Road(Rect bounds, boolean vertical, int center) { this(bounds, vertical, center, true); }
     }
@@ -54,7 +58,7 @@ public final class MortalCityLayout {
         public Plan(List<Road> roads,List<Rect> blocks,List<Placement> buildings){this(roads,blocks,buildings,List.of());}
     }
 
-    private record CandidateKey(long seed, int x, int z, List<Footprint> templates) {}
+    private record CandidateKey(long seed, int x, int z, List<Footprint> templates, List<MortalCityCivicSites.Spec> civic) {}
     private static final Map<CandidateKey, Plan> CANDIDATES = new LinkedHashMap<>(256, 0.75f, true);
     private MortalCityLayout() {}
 
@@ -63,8 +67,46 @@ public final class MortalCityLayout {
      * 不读取已生成区块，不递归查询最终规划，因此无论先生成哪侧边界都得到相同结果。
      */
     public static Plan plan(long seed, int rx, int rz, List<Footprint> sourceTemplates) {
+        return plan(seed,rx,rz,sourceTemplates,null);
+    }
+
+    /** 同组最小短边已经保证的中心距无需另设地标名额，普通楼仍可参与补位。 */
+    private static int spacing(List<Footprint> templates,Footprint f) {
+        int distance=0,minimum=Integer.MAX_VALUE;
+        for(var g:templates)if(g.group().equals(f.group())){
+            distance=Math.max(distance,g.minDistance());
+            minimum=Math.min(minimum,Math.min(g.width(),g.depth()));
+        }
+        return distance>minimum?distance:0;
+    }
+
+    /** 有限城市和查找命令共用最终规划，保留独立的纯路网规划入口供几何测试。 */
+    public static Plan planCity(long seed,int rx,int rz,List<Footprint> templates,List<MortalCityCivicSites.Spec> specs) {
+        var civic=MortalCityCivicSites.near(seed,rx,rz,specs);
+        var original=plan(seed,rx,rz,templates,List.copyOf(specs));
+        List<Placement> buildings=new ArrayList<>();
+        List<Rect> lots=new ArrayList<>();
+        for(var candidate:original.buildings()){
+            var r=candidate.bounds();
+            if(!MortalCityAtlas.buildable(seed,r) || !MortalCityTerrain.buildable(seed,r)
+                    || civic.stream().anyMatch(site->site.reserve().intersects(r)))continue;
+            var lot=original.blocks().stream().filter(b->b.contains(r.x(),r.z())&&b.contains(r.maxX()-1,r.maxZ()-1)).findFirst().orElseThrow();
+            buildings.add(candidate);lots.add(lot);
+        }
+        var roads=new ArrayList<>(MortalCityCivicSites.clip(original.roads(),civic));
+        for(int i=0;i<roads.size();i++)
+            roads.set(i,MortalCityBuildableLand.connect(seed,roads.get(i),buildings,civic,original.networkRoads(),roads));
+        for(var site:civic)if(site.regionX()==rx && site.regionZ()==rz){
+            buildings.add(site.building());lots.add(site.building().bounds());roads.addAll(site.roads());
+        }
+        // 院区周边允许紧邻建筑，支路用于打通人行道的额外九格不能伸进相邻楼内。
+        roads.replaceAll(road->MortalCityBuildableLand.protectEnds(road,buildings));
+        return new Plan(List.copyOf(roads),List.copyOf(lots),List.copyOf(buildings),original.networkRoads());
+    }
+
+    private static Plan plan(long seed,int rx,int rz,List<Footprint> sourceTemplates,List<MortalCityCivicSites.Spec> civic) {
         List<Footprint> templates=plain(sourceTemplates);
-        Plan own = candidates(seed, rx, rz, sourceTemplates);
+        Plan own = candidates(seed, rx, rz, sourceTemplates,civic);
         Map<Long, Plan> neighbors = new HashMap<>();
         neighbors.put(regionKey(rx, rz), own);
         List<Placement> accepted = new ArrayList<>();
@@ -73,18 +115,23 @@ public final class MortalCityLayout {
         List<Integer> ordinary = new ArrayList<>();
         for (int i = 0; i < templates.size(); i++) {
             Footprint f = templates.get(i);
-            if (f.weight() > 0 && f.chance() > 0 && templates.stream().noneMatch(g -> g.group().equals(f.group()) && g.minDistance() > 0)) ordinary.add(i);
+            if (f.weight() > 0 && f.chance() > 0 && spacing(templates,f)==0) ordinary.add(i);
         }
         MortalCityPacking refill = new MortalCityPacking(ordinary.stream().map(templates::get).toList());
         for (Placement candidate : own.buildings()) {
             Footprint definition = templates.get(candidate.template());
             boolean rejected = false;
-            int requiredDistance = templates.stream().filter(f -> f.group().equals(definition.group())).mapToInt(Footprint::minDistance).max().orElse(0);
+            int requiredDistance = spacing(templates,definition);
             if (requiredDistance > 0) {
                 int radius = (requiredDistance + REGION_SIZE - 1) / REGION_SIZE + 1;
                 for (int x = rx - radius; x <= rx + radius && !rejected; x++) for (int z = rz - radius; z <= rz + radius && !rejected; z++) {
+                    // 相邻规划区最远偏移 154 格，超出间距的区域无需提前规划。
+                    int margin=requiredDistance+(int)Math.ceil(MortalCityRoadNetwork.SHIFT);
+                    Rect r=candidate.bounds();
+                    if(r.maxX()<x*REGION_SIZE-margin || r.x()>(x+1)*REGION_SIZE+margin
+                            || r.maxZ()<z*REGION_SIZE-margin || r.z()>(z+1)*REGION_SIZE+margin)continue;
                     final int nx = x, nz = z;
-                    Plan neighbor = neighbors.computeIfAbsent(regionKey(x, z), k -> candidates(seed, nx, nz, sourceTemplates));
+                    Plan neighbor = neighbors.computeIfAbsent(regionKey(x, z), k -> candidates(seed, nx, nz, sourceTemplates,civic));
                     for (Placement other : neighbor.buildings()) {
                         if (candidate.equals(other) || !definition.group().equals(templates.get(other.template()).group())) continue;
                         double dx = ((double) candidate.bounds().x() + candidate.bounds().maxX() - other.bounds().x() - other.bounds().maxX()) / 2;
@@ -129,10 +176,10 @@ public final class MortalCityLayout {
     private static long regionKey(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 
     /** 候选缓存以种子、坐标和完整配置为键；邻区裁决不会重复运行昂贵的二维搜索。 */
-    private static Plan candidates(long seed, int rx, int rz, List<Footprint> sourceTemplates) {
+    private static Plan candidates(long seed, int rx, int rz, List<Footprint> sourceTemplates,List<MortalCityCivicSites.Spec> civic) {
         boolean network=sourceTemplates.stream().anyMatch(f->f.networkMetric()!=null);
         List<Footprint> templates=plain(sourceTemplates);
-        CandidateKey key = new CandidateKey(seed, rx, rz, List.copyOf(sourceTemplates));
+        CandidateKey key = new CandidateKey(seed, rx, rz, List.copyOf(sourceTemplates),civic);
         synchronized (CANDIDATES) { Plan cached = CANDIDATES.get(key); if (cached != null) return cached; }
         if (templates.isEmpty()) throw new IllegalArgumentException("City requires footprints");
         int collectorHalf=network?MortalCityRoadStyle.COLLECTOR_HALF_WIDTH:SECONDARY_HALF;
@@ -163,11 +210,25 @@ public final class MortalCityLayout {
         List<Rect> blocks = new ArrayList<>(); List<Placement> buildings = new ArrayList<>();
         List<Integer> enabled = new ArrayList<>();
         for (int i=0;i<templates.size();i++) if (templates.get(i).weight()>0 && templates.get(i).chance()>0) enabled.add(i);
-        List<Integer> ordinary = enabled.stream().filter(i -> templates.stream().noneMatch(g -> g.group().equals(templates.get(i).group()) && g.minDistance() > 0)).toList();
+        List<Integer> ordinary = enabled.stream().filter(i -> spacing(templates,templates.get(i))==0).toList();
         List<Integer> background = ordinary.isEmpty() ? enabled : ordinary;
         MortalCityPacking packing = new MortalCityPacking(background.stream().map(templates::get).toList());
-        Rect landmarkDistrict = districts.stream().max(Comparator.comparingInt(r -> r.width()*r.depth())).orElseThrow();
-        int landmark = landmark(seed,rx,rz,templates,enabled,landmarkDistrict);
+        if(network && civic!=null){
+            var sites=MortalCityCivicSites.near(seed,rx,rz,civic);
+            int minimum=background.stream().map(templates::get).mapToInt(f->Math.min(f.width(),f.depth())).min().orElse(64);
+            List<Rect> available=new ArrayList<>();
+            List<MortalCityDistrictPlanner.District> owners=new ArrayList<>();
+            for(var district:shaped){
+                for(var r:MortalCityBuildableLand.parcels(seed,district.interior(),sites,minimum,roads)){
+                    available.add(r);
+                    owners.add(district);
+                }
+            }
+            districts=available;
+            shaped=owners;
+        }
+        Rect landmarkDistrict = districts.stream().max(Comparator.comparingInt(r -> r.width()*r.depth())).orElse(null);
+        int landmark = landmarkDistrict==null?-1:landmark(seed,rx,rz,templates,enabled,landmarkDistrict);
         for (Rect district : districts) {
             int roadStart=roads.size();
             // 不同街区先挑选不同的适配模板组合，再按该组合尺寸划地，打破同尺寸最优解的重复。
@@ -214,7 +275,7 @@ public final class MortalCityLayout {
         Map<String,Integer> representatives=new TreeMap<>();
         for (int i:enabled) {
             Footprint f=templates.get(i);
-            if (templates.stream().noneMatch(g -> g.group().equals(f.group()) && g.minDistance() > 0)) continue;
+            if (spacing(templates,f)==0) continue;
             if (!(f.plotWidth(0)<=district.width() && f.plotDepth(0)<=district.depth() || f.plotWidth(1)<=district.width() && f.plotDepth(1)<=district.depth())) continue;
             representatives.merge(f.group(),i,(a,b)->templates.get(a).variant()>=templates.get(b).variant()?a:b);
         }

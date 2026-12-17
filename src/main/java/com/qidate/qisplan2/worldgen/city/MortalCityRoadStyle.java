@@ -22,6 +22,8 @@ public final class MortalCityRoadStyle {
     /** 根据真实端点延长车行道：集散道路接入主干道中心，内部支路仅穿过近侧人行道。
      * 内部支路不贯通中央花坛，但不能被七格人行道封住；普通街道仍延长到相交道路中心。 */
     private static int extension(MortalCityLayout.Road road, int endpoint) {
+        int start=road.vertical()?road.bounds().z():road.bounds().x();
+        if(endpoint==start?!road.extendStart():!road.extendEnd())return 0;
         int local = Math.floorMod(endpoint, MortalCityLayout.REGION_SIZE);
         return local == HALF_WIDTH || local == MortalCityLayout.REGION_SIZE - HALF_WIDTH
                 ? road.arterialAccess() ? HALF_WIDTH : SIDEWALK_WIDTH : MortalCityLayout.SECONDARY_HALF;

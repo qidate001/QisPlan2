@@ -36,11 +36,12 @@ public final class MortalCityParks {
             double center=vertical?(b.x()+b.maxX())/2.0:(b.z()+b.maxZ())/2.0;
             double bend=Math.sin((along+(seed&255))/19.0)*Math.min(5,Math.min(b.width(),b.depth())/8.0);
             double spine=Math.abs(cross-center-bend);
-            // 一圈四格步道和一条连续的曲线主径；狭长绿地只保留主径。
-            boolean ring=r.cells()>60 && depth[index]==1;
+            // 只有成片的公园才铺环道和主径，狭长退界保留树丛和花带。
+            boolean garden=r.cells()>=180 && Math.min(b.width(),b.depth())>=36;
+            boolean ring=garden && depth[index]==1;
             // 活动区中心到主径的横向连接不爬坡，也不会被花坛截断。
             boolean link=r.court()!=null && (vertical?Math.abs(wz-(r.court().z()+r.court().maxZ())/2)<2:Math.abs(wx-(r.court().x()+r.court().maxX())/2)<2);
-            if(ring||spine<1.7||link)return new Sample(Surface.PATH,0);
+            if(ring || garden && spine<1.7 || link)return new Sample(Surface.PATH,0);
             double relief=Math.min(Math.max(0,edge-9),Math.max(0,spine-3));
             if(r.court()!=null) {
                 var c=r.court();double dx=Math.max(Math.max(c.x()-wx,wx-c.maxX()),0),dz=Math.max(Math.max(c.z()-wz,wz-c.maxZ()),0);
@@ -53,6 +54,13 @@ public final class MortalCityParks {
     }
     private MortalCityParks() {}
 
+    /** 每片与四邻比较稳定优先级。只有局部最高的片区能建球场，相邻片区不能连排。 */
+    static boolean sportsTile(long seed,int tileX,int tileZ){
+        long rank=MortalCityTerrain.hash(seed,tileX,tileZ);
+        return rank>MortalCityTerrain.hash(seed,tileX-1,tileZ) && rank>MortalCityTerrain.hash(seed,tileX+1,tileZ)
+                && rank>MortalCityTerrain.hash(seed,tileX,tileZ-1) && rank>MortalCityTerrain.hash(seed,tileX,tileZ+1);
+    }
+
     /** 将可建设空地细分为四格单元；每个单元逐格验证，斜道路不会被方形公园覆盖。 */
     public static Plan plan(long seed,int tileX,int tileZ,BiPredicate<Integer,Integer> available,List<Spec> specs) {
         int x=tileX*SIZE,z=tileZ*SIZE;int[] ids=new int[GRID*GRID],depth=new int[GRID*GRID];Arrays.fill(ids,-1);
@@ -64,6 +72,7 @@ public final class MortalCityParks {
         }
         List<Region> shapes=new ArrayList<>();List<MortalCityLayout.Placement> facilities=new ArrayList<>();
         boolean[] visited=new boolean[free.length];
+        boolean allowCourt=!specs.isEmpty() && sportsTile(seed,tileX,tileZ);
         for(int start=0;start<free.length;start++)if(free[start]&&!visited[start]) {
             List<Integer> component=new ArrayList<>();ArrayDeque<Integer> queue=new ArrayDeque<>();queue.add(start);visited[start]=true;
             int minX=GRID,minZ=GRID,maxX=0,maxZ=0;
@@ -75,13 +84,16 @@ public final class MortalCityParks {
             int id=shapes.size();for(int i:component)ids[i]=id;
             var bounds=new MortalCityLayout.Rect(x+minX*CELL,z+minZ*CELL,x+(maxX+1)*CELL,z+(maxZ+1)*CELL);
             MortalCityLayout.Rect court=null;
-            // 大片空地预留单个活动区，四周留两格缓冲；不按每个区块重复添加设施。
-            if(component.size()>=100&&!specs.isEmpty())outer:for(int gz=minZ+2;gz+7<=maxZ-1;gz++)for(int gx=minX+2;gx+8<=maxX-1;gx++) {
+            // 每片最多一处活动区。按种子从不同角落搜索，避免全部贴在西北角。
+            long corner=MortalCityTerrain.hash(seed+83,tileX,tileZ);
+            if(allowCourt && component.size()>=240)outer:for(int j=0;j<=maxZ-minZ-10;j++)for(int i=0;i<=maxX-minX-11;i++) {
+                int gx=(corner&1)==0?minX+2+i:maxX-9-i;
+                int gz=(corner&2)==0?minZ+2+j:maxZ-8-j;
                 boolean fit=true;for(int a=gx-1;a<gx+9&&fit;a++)for(int b=gz-1;b<gz+8&&fit;b++)fit=ids[b*GRID+a]==id;
                 if(fit){court=new MortalCityLayout.Rect(x+gx*CELL,z+gz*CELL,x+(gx+8)*CELL,z+(gz+7)*CELL);break outer;}
             }
             shapes.add(new Region(bounds,component.size(),court));
-            if(court!=null)facilities(seed,court,specs,facilities);
+            if(court!=null){allowCourt=false;facilities(seed,court,specs,facilities);}
         }
         Arrays.fill(depth,GRID);ArrayDeque<Integer> q=new ArrayDeque<>();
         for(int i=0;i<ids.length;i++)if(ids[i]>=0)for(int n:neighbors(i))if(n<0||ids[n]!=ids[i]){depth[i]=0;q.add(i);break;}

@@ -335,8 +335,24 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 int dx=side==1?-1:side==3?1:0,dz=side==2?-1:side==0?1:0;
                 int endX=point.getX(),endZ=point.getZ();
                 // 从真实入口走向所属街道，穿过三角余量；遇到步道即止，不贯穿邻居地块。
-                for(int step=0;step<384;step++) {
-                    endX+=dx;endZ+=dz;
+                int limit=384;
+                for(var other:plan.buildings()){
+                    if(other==placement)continue;
+                    var r=other.bounds();
+                    if(endZ>=r.z() && endZ<r.maxZ()){
+                        if(dx>0 && endX<r.x())limit=Math.min(limit,r.x()-endX-1);
+                        if(dx<0 && endX>=r.maxX())limit=Math.min(limit,endX-r.maxX());
+                    }
+                    if(endX>=r.x() && endX<r.maxX()){
+                        if(dz>0 && endZ<r.z())limit=Math.min(limit,r.z()-endZ-1);
+                        if(dz<0 && endZ>=r.maxZ())limit=Math.min(limit,endZ-r.maxZ());
+                    }
+                }
+                var city=MortalCityAtlas.district(seed,endX,endZ);
+                for(int step=0;step<limit;step++) {
+                    int nextX=endX+dx,nextZ=endZ+dz;
+                    if(city.inward(nextX,nextZ)<44)break;
+                    endX=nextX;endZ=nextZ;
                     if(MortalCityRoadNetwork.surface(seed,plan.networkRoads(),plan.roads(),endX,endZ)!=MortalCityRoadStyle.Surface.PAVING)break;
                 }
                 int half=entrance.width()/2;
@@ -492,24 +508,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
         for(int i=0;i<prepared.size();i++){
             var p=prepared.get(i);if(p.generation().minimum()>0)civicSpecs.add(new MortalCityCivicSites.Spec(i,p.width(),p.depth(),p.generation().minimum(),p.generation().group()));
         }
-        var civic=MortalCityCivicSites.near(seed,x,z,civicSpecs);
-        var original=MortalCityLayout.plan(seed,x,z,footprints);
-        List<MortalCityLayout.Placement> buildings=new ArrayList<>();
-        List<MortalCityLayout.Rect> lots=new ArrayList<>();
-        for(var candidate:original.buildings()) {
-            var data=prepared.get(candidate.template());
-            var mapped=candidate;
-            if(civic.stream().anyMatch(site->site.reserve().intersects(mapped.bounds())))continue;
-            if(!MortalCityAtlas.buildable(seed,mapped.bounds()) || !MortalCityTerrain.buildable(seed,mapped.bounds()))continue;
-            var lot=original.blocks().stream().filter(r->r.contains(candidate.bounds().x(),candidate.bounds().z())
-                    &&r.contains(candidate.bounds().maxX()-1,candidate.bounds().maxZ()-1)).findFirst().orElseThrow();
-            buildings.add(mapped);lots.add(lot);
-        }
-        var roads=new ArrayList<>(MortalCityCivicSites.clip(original.roads(),civic));
-        for(var site:civic)if(site.regionX()==x&&site.regionZ()==z){
-            buildings.add(site.building());lots.add(site.building().bounds());roads.addAll(site.roads());
-        }
-        cached=new MortalCityLayout.Plan(List.copyOf(roads),List.copyOf(lots),List.copyOf(buildings),original.networkRoads());
+        cached=MortalCityLayout.planCity(seed,x,z,footprints,civicSpecs);
         plans.put(key, cached);
         if (plans.size() > 128) plans.remove(plans.keySet().iterator().next());
         return cached;
