@@ -4,7 +4,7 @@ import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomain;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainManager;
 import com.qidate.qisplan2.client.renderer.GhostRainRenderer;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
-import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostRainEffect;
+import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaModuleDomain.GhostRainEffect;
 import net.neoforged.neoforge.common.NeoForge;
 import com.qidate.qisplan2.ghost.domain.shape.CylinderDomainShape;
 import net.minecraft.client.Minecraft;

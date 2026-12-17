@@ -184,6 +184,7 @@ public final class ClientGhostDomainManager {
 
     public static void clear() {
         LAST_DIMENSION = null;
+        DomainBlockFlames.clear();
         DOMAINS.clear();
         conflictInputs=List.of();conflict=GhostDomainConflict.solve(List.of());
         GhostDomainConflictTextures.clear();

@@ -27,7 +27,8 @@ import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityFlow;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityBehavior;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
+import com.qidate.qisplan2.ghost.module.implementation.mist.GhostMistModuleDomain.DomainMist;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
@@ -45,13 +46,13 @@ public final class ExampleMistModule implements GhostModule {
         return new GhostModuleInitialData(30, 0);
     }
 
-    /** 使用框架球形几何和接触语义，组合一个标准后处理效果。 */
+    /** 使用框架球形几何和接触语义，组合颜色与体积雾。 */
     @Override public Optional<GhostDomainDefinition> domainDefinition() {
         return Optional.of(new GhostDomainDefinition(
                 32, 1, false, SphereDomainShape::new,
                 true, false, 0, true, true,
-                List.of(new GhostDomainShaderEffect(
-                        ResourceLocation.parse("qisplan2:ghost_mist"), "GhostMist"))
+                List.of(new GhostDomainAtmosphere(.78F,.80F,.80F),
+                        new DomainMist(.045F,1,12,false))
         ));
     }
 
@@ -74,7 +75,7 @@ public final class ExampleMistModule implements GhostModule {
 1. 在 `GhostModuleRegistry.bootstrap()` 中添加 `register(new ExampleMistModule())`，并按需要导入类。仅注册模块，不再注册鬼域类型。
 2. 在 `zh_cn.json` 和 `en_us.json` 中分别添加 `module.qisplan2.example_mist` 与 `ability.qisplan2.example_mist.toggle` 的译文。
 3. 通过现有模块命令或宿主的默认模块组件安装该模块。玩家驾驭后，公开开关能力会进入能力目录；物品如果需要右键开关，应另声明响应 `GhostUseEvent` 的规则，参照 `GhostUmbrellaModule`，不能假设定义公开技能就自动绑定物品右键。
-4. 本例直接复用 `ghost_mist.json/.vsh/.fsh`，所以无需新增资源或客户端注册。它只复用视觉，不继承鬼雾伤害能力。运行 `gradlew.bat check --offline`，然后在游戏中验证开关、跨维度、移除模块、隔绝与压制后的清理。
+4. 本例直接复用 `DomainMist` 的两档着色器片段，所以无需新增资源或客户端注册。它只复用视觉，不继承鬼雾伤害能力。运行 `gradlew.bat check --offline`，然后在游戏中验证开关、跨维度、移除模块、隔绝与压制后的清理。
 
 `GhostDomainDefinition` 的参数按顺序为：
 

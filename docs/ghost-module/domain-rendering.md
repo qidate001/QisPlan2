@@ -10,7 +10,8 @@
 
 ```java
 List.of(
-        new GhostDomainAtmosphere(.12F, .12F, .12F, .45F, .10F, .85F, 0, 0, 0),
+        new GhostDomainAtmosphere(.12F, .12F, .12F),
+        new DomainTint(.45F, .10F, .85F, 0),
         GhostRainEffect.INSTANCE
 )
 ```
@@ -19,26 +20,30 @@ List.of(
 
 | 声明 | 客户端适配器 | 负责内容 |
 | --- | --- | --- |
-| `GhostDomainAtmosphere` | `DomainAtmosphereAdapter` → `DomainAtmosphereRenderer` | 合成颜色、雾密度与染色参数；多空间共用后处理 |
+| `GhostDomainAtmosphere` | `GhostDomainPalette` | 提供融合颜色，不单独绘制 |
+| `GhostDomainVisualEffect` | `DomainAtmosphereAdapter` → `DomainAtmosphereRenderer` | 合成颜色、雾密度与染色参数；多空间共用后处理 |
 | `GhostDomainShaderEffect` | `StandardDomainShaderAdapter` → `ModuleGhostDomainRenderEffect` | 加载 Shader、筛选所属模块的域、绑定标准纹理与参数、交给总管线绘制 |
 | `GhostRainEffect` | `GhostRainClient` → `GhostRainRenderer` | 鬼雨专属雨柱、雨声、事件监听和清理；当前雨柱实现使用圆柱几何 |
 
-新增一个独有效果的完整路径为：
+#### 独立绘制、几何体与声音
+
+需要单独绘制或监听世界事件时，按下面的步骤安装适配器。参与大气合批的片段直接看下一节。
 
 1. 在该效果所属模块的包中创建实现 `GhostDomainEffect` 的 record 或类，声明它自己的参数；无参数效果可像 `GhostRainEffect` 一样用单例 enum。
 2. 在客户端包实现 `GhostDomainClientEffect<你的声明类型>`。`install(moduleId, definition)` 负责安装该效果；需要 Shader 时覆盖 `registerShaders(event, definition, loaded)`，需要世界渲染、声音或粒子时在自己的适配器中安装相应事件。多模块共享同一监听器时必须防止重复注册，退出世界时清理表现状态，参照 `GhostRainClient`。
 3. 在 `QisPlan2Client` 的客户端效果绑定区添加一次 `GhostDomainClientEffects.register(声明类型.class, 适配器)`，位置在 `installModules()` 之前。这里注册的是一种声明的客户端实现，不是再注册厉鬼或鬼域。其他模块复用此效果不必再次注册适配器。
-4. 模块在 `domainDefinition().effects()` 中提出该效果。`GhostDomainClientEffects.installModules()` 自动读取所有模块的效果列表；未绑定客户端实现会明确报错，不会静默忽略。匹配采用声明的精确运行时类型。
+4. 模块在 `domainDefinition().effects()` 中提出该效果。`GhostDomainClientEffects.installModules()` 自动读取所有模块的效果列表；未绑定客户端实现会明确报错，不会静默忽略。精确类型优先，合批视觉统一回退到接口适配器。
 
 新增第十种独有效果时，仍只增加该效果的声明、实现和一次客户端绑定，不修改 `GhostDomainDefinition`、`ModuleGhostDomains` 或总渲染管线。影响服务端世界的效果应继续声明为模块能力，通过语义事实或持续能力入口调用，不能藏进客户端效果。
 
 #### 颜色、融合与大气合批
 
-当前鬼眼、鬼雾、鬼伞的屏幕表现选择 `GhostDomainAtmosphere`。声明仍属于鬼域形态的 `effects()`，不增加具体厉鬼开关，也不涉及宿主。
+厉鬼独有的效果声明和参数合并逻辑写在自己的 `XxxModuleDomain.java` 内。鬼雾的 `DomainMist`、鬼火的 `GhostDomainFlames` 和鬼伞的 `GhostRainEffect` 都是嵌套类型。只有通用接口、混色以及跨厉鬼复用的 `DomainTint` 留在框架层。
+
+在鬼域的 `effects()` 中分别加入颜色和表现。鬼雾的示例为
 
 ```java
-// RGB、基础染色、每级染色增量、染色上限、每点强度雾密度、噪声比例、内边界柔化距离
-new GhostDomainAtmosphere(.78F, .80F, .80F, 0, 0, 0, .045F, 1, 12)
+List.of(new GhostDomainAtmosphere(.78F,.80F,.80F), new DomainMist(.045F,1,12,false))
 ```
 
 - RGB 使用 0～1 色值。`GhostDomainPalette` 在色轮上按饱和度加权混合色相，饱和度取最大值、明度相乘，结果与组件顺序无关。纯白不争夺色相，近黑压暗亮度；红色与青绿色可自然混成金色。纯黑仍会令结果全黑，鬼伞用 `.12F` 近黑保留细节。恰好抵消的互补色退化为灰色。
@@ -74,19 +79,57 @@ new GhostDomainAtmosphere(.78F, .80F, .80F, 0, 0, 0, .045F, 1, 12)
 | `P + Time` | 世界时间秒数，按一天循环 | `setupUniforms` |
 | `P + SourceRegion` | 来源空间身份；开放空间为 0，否则编码为 `(regionIndex + 1) / 256` | `setupUniforms` |
 
-标准适配器要求 Shader 声明 `P + RegionIdentity` sampler；其他未使用的 uniform 可省略。矩阵、向量与标量的类型和数量必须与代码一致，参照 `ghost_mist.json`。不要通过其他 uniform 是否存在来猜测 sampler。新的专属 sampler 或参数布局应由自己的 `GhostDomainClientEffect` 和 `GhostDomainRenderEffect` 实现，在各自的 `setupSamplers/setupUniforms` 中绑定，不向总管线加入模块名称分支。
+标准适配器要求 Shader 声明 `P + RegionIdentity` sampler；其他未使用的 uniform 可省略。矩阵、向量与标量的类型和数量必须与代码一致。不要通过其他 uniform 是否存在来猜测 sampler。新的专属 sampler 或参数布局应由自己的 `GhostDomainClientEffect` 和 `GhostDomainRenderEffect` 实现，在各自的 `setupSamplers/setupUniforms` 中绑定，不向总管线加入模块名称分支。
 
-#### 从现有 Shader 构建自己的资源
+## 从零添加可合批的效果
 
-要让上面的示例使用自己的雾气资源，可按以下步骤完成，不需要修改通用 Java 渲染代码：
+例如在有效空间中添加一层脉动微光。在本厉鬼的 `XxxModuleDomain.java` 内嵌下列声明，并将 `new Pulse(.15F)` 加入鬼域的效果列表。仅需现有模块注册，无需在客户端另列效果类型。
 
-1. 将 `src/main/resources/assets/qisplan2/shaders/core/ghost_mist.json`、`ghost_mist.vsh`、`ghost_mist.fsh` 复制为同目录下的 `example_mist.json`、`example_mist.vsh`、`example_mist.fsh`。
-2. 将 JSON 中 `vertex` 与 `fragment` 的资源 ID 改为 `qisplan2:example_mist`。
-3. 在这三个新文件内将 `GhostMist` 参数前缀统一替换为 `ExampleMist`。不要改公共输入 `DiffuseSampler`、`MainDepthSampler` 或顶点属性 `Position`。JSON 的 sampler/uniform 名称必须和 GLSL 完全一致。
-4. 将模块声明改为 `new GhostDomainShaderEffect(ID, "ExampleMist")`，然后修改新 `.fsh` 中颜色、噪声等视觉计算。保留已有深度、鬼域边界和空间身份判定，可避免效果穿透隔绝边界或影响全屏。
-5. 在资源重载或重新启动客户端后验证。模块、Shader 与语言资源都已接通，不需要额外调用旧的逐鬼域 `register()`。
+```java
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainVisualEffect;
+import net.minecraft.resources.ResourceLocation;
+import java.util.Set;
 
-这种方式复用的是标准输入绑定。若自己的效果完全不使用此参数约定，声明自定义 `GhostDomainEffect` 并实现独立适配器即可，不能为了省事给标准前缀适配器不断增加专属判断。
+public record Pulse(float intensity) implements GhostDomainVisualEffect {
+    private static final Fragment PART = new Fragment(
+            ResourceLocation.parse("qisplan2:effects/pulse.glsl"),
+            "examplePulse", Set.of(Stage.EMISSION));
+
+    public Pulse { GhostDomainVisualEffect.validate(intensity); }
+
+    @Override public Fragment fragment() { return PART; }
+
+    @Override public void merge(float[] row, int offset, int grade, double strength) {
+        row[offset] = Math.max(row[offset], intensity);
+    }
+}
+```
+
+在 `assets/qisplan2/shaders/include/effects/pulse.glsl` 中实现相应入口。片段不写版本、主函数或单独的 JSON。
+
+```glsl
+void examplePulseEmission(DomainView view, vec4 p, vec4 state, inout vec3 result) {
+    float pulse = .5 + .5 * sin(Time * 2.0);
+    result += view.color * p.x * pulse * (1.0 - exp(-view.visible * .08));
+}
+```
+
+### 参数和执行阶段
+
+每个片段有一个从零开始的 `vec4` 参数槽。仅写 `row[offset]` 至 `row[offset+3]`，首值大于零表示启用。相同片段的多份声明共享参数槽，合并策略应与顺序无关。每个空间每个像素还拥有独立的 `vec4 state`，初值为零，供各阶段传递数据。阶段内按前缀排序，同一画质下前缀必须唯一。声明的每个阶段都要在 GLSL 中实现对应函数，下面用 P 代指前缀。
+
+| 阶段 | 函数签名 | 调用时机 |
+| --- | --- | --- |
+| PREPARE | `void PPrepare(vec4 p, inout vec4 state)` | 每个空间初始化一次 |
+| VOLUME | `void PVolume(DomainSegment seg, vec4 p, inout vec4 state)` | 每个有效区间，按 seg.weight 累积 |
+| COMPOSITE | `void PComposite(DomainView view, vec4 p, vec4 state, inout DomainSurface surface)` | 修改颜色与透射率 |
+| EMISSION | `void PEmission(DomainView view, vec4 p, vec4 state, inout vec3 result)` | 合成后追加发光 |
+
+`domain_pipeline.glsl` 定义上下文。体积计算使用裁剪后的 `seg.span`，不要把整个 `view.span` 当成实际归属区间。框架统一处理隔绝、深度和本人的鬼域可见度。世界几何和独立后处理仍走前面的适配器。需要在承载宿主上附加粒子时，可实现 `GhostDomainTargetEffect`，由声明提供粒子参数，由宿主层筛选目标、分层和发送。
+
+### 画质和缓存
+
+`lightweight()` 默认复用声明，可返回另一片段或已有的廉价效果。鬼雾替换噪声实现，鬼火复用染色。资源重载时，`DomainShaderLayout` 根据声明生成参数列与阶段调用，`DomainShaderPrograms` 通过原版资源提供器加载片段。普通模式只预热前 3 列的非空组合，最多 7 个专用程序，其余组合走全集。轻量模式只使用轻量全集。开关鬼域、切层和改变强度都不会触发编译。
 
 ## 空间对抗与隔绝遮罩
 
@@ -114,11 +157,11 @@ new GhostDomainAtmosphere(.78F, .80F, .80F, 0, 0, 0, .045F, 1, 12)
 
 ### 可合批的体积火幕
 
-鬼域形态的 `effects()` 可组合 `GhostDomainAtmosphere`（颜色）与 `new GhostDomainFlames(1F, .22F, 1F)`（亮度、空间频率、流动速度）。火幕是通用表现，不判断模块 ID；只有火焰而无需染色、雾气时，将大气的 tint/density 设为零。
+鬼域形态的 `effects()` 可组合 `GhostDomainAtmosphere`（颜色）与 `new GhostDomainFlames(1F, .22F, 1F)`（亮度、空间频率、流动速度）。火幕是通用表现，不判断模块 ID；只有火焰而无需染色、雾气时，仅声明颜色与火幕。
 
-火幕与雾、染色共用 `DomainAtmosphereRenderer`；每空间三列 RGBA 参数，融合不增加全屏绘制。每个有效空间片段固定六个采样，边界通过渐隐和噪声打散，亮核与宽辉光直接合成，不创建额外模糊帧缓冲。它是自发光外观，不是会更新世界光照的动态光源。
+火幕与雾、染色共用 `DomainAtmosphereRenderer`；每个空间两列公共参数，每种片段一列 RGBA 参数，融合不增加全屏绘制。每个有效空间片段固定六个采样，边界通过渐隐和噪声打散，亮核与宽辉光直接合成，不创建额外模糊帧缓冲。它是自发光外观，不是会更新世界光照的动态光源。
 
-`GhostDomainTargetVisuals` 使用已缓存的有效覆盖集合，十 tick 错峰发射全亮目标火舌，混色与天空一致。每域每次最多二十四个目标、每维度每 tick 一百九十二颗粒子，目标轮转并保留原版观察距离限制；不会遍历世界实体。粒子不设置原版燃烧状态，不烧地形或额外扣血。压制仍由 `GhostSuppressionAura` 维护，与客户端粒子预算无关。
+`GhostDomainTargetVisuals` 使用已缓存的有效覆盖集合，十 tick 错峰发射全亮目标火舌，混色与天空一致。每域每次最多二十四个目标、每维度每 tick 二十四个附着效果，目标轮转并保留原版观察距离限制；不会遍历世界实体。粒子不设置原版燃烧状态，不烧地形或额外扣血。压制仍由 `GhostSuppressionAura` 维护，与客户端粒子预算无关。
 
 方块外观通过客户端 `ClientLevel.doAnimateTick` 已有的邻近采样追加，绝不主动扫描世界。每 tick 最多检查二百五十六个采样点、发射二十四颗粒子；空间归属和隔绝身份均参与过滤。静态方块用 `PositionedGhostBlockHost` 临时绑定坐标，仍共享不可变定义；地毯、草丛接触与通用方块交互因此都能接受同位置鬼域的压制。
 
@@ -127,4 +170,4 @@ new GhostDomainAtmosphere(.78F, .80F, .80F, 0, 0, 0, .045F, 1, 12)
 
 ### 融合效果的所在层
 
-`GhostAreaEffectRef` 携带组成的 `maxLayer`，可通过 `activeAt(layer)` / `effectsAt(layer)` 查询。客户端在引用列表变化时缓存十层表现，`ClientGhostDomain.areaEffects()`、`atmospheres()`、`flames()`、`palette()` 均返回当前摄像机所在层的切片。自定义渲染器应使用这些入口或 `hasComponent`，不能以域的主模块 ID 作为回退而重新启用被层数过滤的效果。鬼雨、标准着色器和目标火焰均遵守同一限制。
+`GhostAreaEffectRef` 携带组成的 `maxLayer`，可通过 `activeAt(layer)` / `effectsAt(layer)` 查询。客户端在引用列表变化时缓存十层表现，`ClientGhostDomain.areaEffects()`、`visuals(lite)`、`hasEffect(声明类型.class)`、`palette()` 均返回当前摄像机所在层的切片。自定义渲染器应使用这些入口或 `hasComponent`，不能以域的主模块 ID 作为回退而重新启用被层数过滤的效果。鬼雨、标准着色器和目标火焰均遵守同一限制。

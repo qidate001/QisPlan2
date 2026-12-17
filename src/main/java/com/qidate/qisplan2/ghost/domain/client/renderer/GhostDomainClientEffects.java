@@ -4,6 +4,7 @@ import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainEffect;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainVisualEffect;
 import java.io.IOException;
 import java.util.*;
 
@@ -35,9 +36,10 @@ public final class GhostDomainClientEffects {
             for(var effect:effects)binding(effect).shaders(event,effect,loaded);
         }
     }
-    /** 使用精确声明类型，避免多个继承匹配导致同一效果被重复安装。 */
+    /** 优先使用精确适配器；合批视觉实现共享同一个接口适配器。 */
     private static Binding<?> binding(GhostDomainEffect effect) {
         var binding=BINDINGS.get(effect.getClass());
+        if(binding==null && effect instanceof GhostDomainVisualEffect)binding=BINDINGS.get(GhostDomainVisualEffect.class);
         if(binding==null) throw new IllegalStateException("No client adapter for domain effect: "+effect.getClass().getName());
         return binding;
     }

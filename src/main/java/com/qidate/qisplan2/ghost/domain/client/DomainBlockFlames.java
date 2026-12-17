@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.domain.client;
 
+import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModuleDomain.GhostDomainFlames;
 import com.qidate.qisplan2.ghost.domain.particle.DomainFlameOptions;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationManager;
 import java.util.Objects;
@@ -22,7 +23,7 @@ public final class DomainBlockFlames {
         if(level!=lastLevel || lastTick!=level.getGameTime()) {
             lastLevel=level;lastTick=level.getGameTime();checked=0;emitted=0;
             domains=ClientGhostDomainManager.getDomains().stream()
-                    .filter(d->d.getDimension().equals(level.dimension().location()) && !d.flames().isEmpty()).toList();
+                    .filter(d->d.getDimension().equals(level.dimension().location()) && d.hasEffect(GhostDomainFlames.class)).toList();
         }
         if(domains.isEmpty() || emitted>=24 || checked++>=256)return;
         var state=level.getBlockState(position);
@@ -30,7 +31,7 @@ public final class DomainBlockFlames {
         var host=GhostBlockHosts.find(level,position);
         if(host==null || host.getModules().stream().noneMatch(e->host.carriesModule(e.id())))return;
         for(var domain:domains) {
-            if(domain.flames().isEmpty())continue;
+            if(!domain.hasEffect(GhostDomainFlames.class))continue;
             double x=position.getX()+.5,y=position.getY()+.5,z=position.getZ()+.5;
             if(!domain.contains(x,y,z) || !Objects.equals(domain.getSourceRegionUUID(),
                     ClientGhostIsolationManager.getRegionId(level.dimension().location(),x,y,z)))continue;

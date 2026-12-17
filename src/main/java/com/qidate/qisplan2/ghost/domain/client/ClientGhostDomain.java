@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.domain.client;
 import com.qidate.qisplan2.core.QisConfig;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainVisualEffect;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -7,7 +8,8 @@ import net.minecraft.client.Minecraft;
 import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainEffect;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainFlames;
+import java.util.Set;
+import java.util.stream.Collectors;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPalette;
 import com.qidate.qisplan2.ghost.module.composition.GhostAreaEffectRef;
 
@@ -24,9 +26,9 @@ public final class ClientGhostDomain {
 
     /** 有效组合表现由服务端增量同步，读取时无需扫描模块树。 */
     private List<GhostAreaEffectRef> components=List.of();
-    private record Slice(List<GhostDomainEffect> effects,List<GhostDomainAtmosphere> atmospheres,
-                         List<GhostDomainFlames> flames,GhostDomainPalette.Color palette) {}
-    private static final Slice EMPTY=new Slice(List.of(),List.of(),List.of(),new GhostDomainPalette.Color(1,1,1));
+    private record Slice(List<GhostDomainEffect> effects,List<GhostDomainVisualEffect> visuals, List<GhostDomainVisualEffect> lite,
+                         Set<Class<?>> types,GhostDomainPalette.Color palette) {}
+    private static final Slice EMPTY=new Slice(List.of(),List.of(),List.of(),Set.of(),new GhostDomainPalette.Color(1,1,1));
     private List<Slice> slices=Collections.nCopies(10,EMPTY);
     /** 摄像机所在层选择表现，不用鬼域展开总等级替代观察者所在层。 */
     private int viewLayer(){
@@ -34,9 +36,14 @@ public final class ClientGhostDomain {
         return camera==null?1:Math.clamp(GhostLayerHandler.getLayer(camera),1,10);
     }
     private Slice currentSlice(){return slices.get(viewLayer()-1);}
-    public List<GhostDomainFlames> flames(){return currentSlice().flames();}
+    /** 附着和世界渲染器按声明类型查询当前层，新增表现无需再给切片增加字段。 */
+    public boolean hasEffect(Class<? extends GhostDomainEffect> type){return currentSlice().types().contains(type);}
     public GhostDomainPalette.Color palette(){return currentSlice().palette();}
-    public List<GhostDomainAtmosphere> atmospheres(){return currentSlice().atmospheres();}
+    /** 画质替代只在切片重建时求值。 */
+    public List<GhostDomainVisualEffect> visuals(boolean lite){
+        var slice=currentSlice();
+        return lite?slice.lite():slice.visuals();
+    }
     /** 原始着色器适配器也必须遵循组成层范围，不能靠模块 ID 绕回全层绘制。 */
     public boolean hasComponent(ResourceLocation module){return components.stream().anyMatch(ref->ref.module().equals(module)&&ref.activeAt(viewLayer()));}
     /** 只在声明或上限变化时预计算十层表现；切层不复制 NBT、不重复混色。 */
@@ -47,8 +54,10 @@ public final class ClientGhostDomain {
             final int selected=layer;
             var effects=refs.stream().flatMap(ref->ref.effectsAt(selected).stream()).distinct().toList();
             var atmospheres=effects.stream().filter(GhostDomainAtmosphere.class::isInstance).map(GhostDomainAtmosphere.class::cast).toList();
-            var flames=effects.stream().filter(GhostDomainFlames.class::isInstance).map(GhostDomainFlames.class::cast).toList();
-            result.add(new Slice(effects,atmospheres,flames,GhostDomainPalette.mix(atmospheres)));
+            Set<Class<?>> types=effects.stream().map(Object::getClass).collect(Collectors.toUnmodifiableSet());
+            var visuals=effects.stream().filter(GhostDomainVisualEffect.class::isInstance).map(GhostDomainVisualEffect.class::cast).toList();
+            var lite=visuals.stream().map(GhostDomainVisualEffect::lightweight).toList();
+            result.add(new Slice(effects,visuals,lite,types,GhostDomainPalette.mix(atmospheres)));
         }
         slices=List.copyOf(result);
     }

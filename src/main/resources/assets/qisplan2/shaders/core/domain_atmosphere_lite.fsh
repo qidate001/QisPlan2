@@ -1,6 +1,4 @@
 #version 150
-#moj_import <qisplan2:domain_fog.glsl>
-#define QIS_DOMAIN_FOG
 #moj_import <qisplan2:domain_conflict.glsl>
 uniform sampler2D DiffuseSampler;
 uniform sampler2D MainDepthSampler;
@@ -9,7 +7,6 @@ uniform sampler2D AtmosphereData;
 uniform mat4 InverseProjection;
 uniform mat4 InverseView;
 uniform vec3 CameraPos;
-
 uniform float Time;
 uniform int BatchOffset;
 uniform int BatchCount;
@@ -22,7 +19,7 @@ vec3 worldPosition(vec2 xy, float z) {
     vec4 world=InverseView*view;
     return world.xyz/world.w+CameraPos;
 }
-
+/* PIPELINE */
 // 移动端逐个累积光学贡献，不保留每像素的批量数组，也不执行体积噪声。
 void main() {
     vec4 scene=texture(DiffuseSampler,texCoord);
@@ -37,36 +34,29 @@ void main() {
     for(int slot=0;slot<BatchCount;slot++){
         int index=BatchOffset+slot;
         vec4 color=texelFetch(AtmosphereData,ivec2(0,index),0);
-        vec4 optical=texelFetch(AtmosphereData,ivec2(1,index),0);
-        if(abs(color.a-region)>.001 || (optical.x<=0.0 && optical.y<=0.0))continue;
+        if(abs(color.a-region)>.001 || texelFetch(AtmosphereData,ivec2(1,index),0).y<=0.0)continue;
         vec2 span=qisDomainInterval(index,origin,direction);
         float start=max(0.0,span.x),end=min(reach,span.y);
         if(end<=start)continue;
-        vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
-        float shape=texelFetch(DomainConflictGeometry,ivec2(1,index),0).z;
-        vec2 path=vec2(end-start,0.0);
-        if(DomainConflictCount>1)
-            path=qisConflictPath(index,origin,direction,start,end,geometry,shape,optical.y>0.0?optical.w:-1.0);
-        else if(optical.y>0.0)
-            path.y=qisFogPath(geometry,shape,origin+direction*((start+end)*.5),direction,end-start,optical.w);
-        float visible=path.x;
-        if(visible<=0.0)continue;
-        float tint=optical.x*clamp(visible*.8/max(geometry.w,.0001),0.0,1.0);
-        float fog=0.0, fogLight=1.0;
-        if(optical.y>0.0){
-            // 轻量模式只算两条缓慢漂移的波形，避免三维噪声和额外纹理。
-            float variation=1.0;
-            if(optical.z>0.0){
-                vec3 p=origin+direction*(start+min((end-start)*.55,18.0));
-                float bend=sin(dot(p,vec3(.19,.14,.23))+Time*.13);
-                float band=sin(dot(p,vec3(.27,.83,-.21))+bend*1.35-Time*.19);
-                variation+=optical.z*(.24*band+.13*bend);
-                fogLight+=optical.z*(.060*band+.032*bend-.055);
+        DomainState state;
+        prepareDomain(index,state);
+        if(DomainConflictCount<=1){
+            accumulateDomain(index,origin,direction,vec2(start,end),1.0,state);
+        }else{
+            float cursor=start;
+            for(int step=0;step<DomainConflictCount*2+2 && cursor<end;step++){
+                float next=end;
+                for(int other=0;other<DomainConflictCount;other++){
+                    vec2 interval=qisDomainInterval(other,origin,direction);
+                    if(interval.x>cursor+.00001)next=min(next,interval.x);
+                    if(interval.y>cursor+.00001)next=min(next,interval.y);
+                }
+                float weight=qisDomainWeightFor(index,origin+direction*((cursor+next)*.5));
+                accumulateDomain(index,origin,direction,vec2(cursor,next),weight,state);
+                cursor=next;
             }
-            fog=qisDomainFog(path.y,optical.y,variation);
         }
-        float visibility=1.0-texelFetch(AtmosphereData,ivec2(2,index),0).w;
-        scene.rgb=mix(scene.rgb,color.rgb*mix(1.0,fogLight,fog),visibility*(1.0-(1.0-tint)*(1.0-fog)));
+        scene.rgb=composeDomain(index,origin,direction,vec2(start,end),state,scene.rgb);
     }
     fragColor=scene;
 }

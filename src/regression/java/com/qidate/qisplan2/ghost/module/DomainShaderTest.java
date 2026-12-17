@@ -7,6 +7,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.List;
+import com.qidate.qisplan2.ghost.domain.client.renderer.DomainShaderLayout;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainVisualEffect;
+import com.qidate.qisplan2.ghost.module.domain.DomainTint;
+import com.qidate.qisplan2.ghost.module.implementation.mist.GhostMistModuleDomain.DomainMist;
+import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModuleDomain.GhostDomainFlames;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL20;
@@ -23,6 +29,46 @@ import java.nio.file.Path;
 /** 使用隐藏 OpenGL 上下文编译并链接真实资源；不启动游戏或显示窗口。 */
 public final class DomainShaderTest {
     private DomainShaderTest() {}
+    /** 与实际绘制使用相同的参数布局、降级和组合逻辑。 */
+    private static DomainShaderLayout layout(boolean lite){
+        var effects=List.<GhostDomainVisualEffect>of(new DomainTint(.5F,0,1,0),
+                new DomainMist(.1F,0,2,false),new GhostDomainFlames(1,.22F,1));
+        return new DomainShaderLayout(lite?effects.stream().map(GhostDomainVisualEffect::lightweight).toList():effects);
+    }
+
+    private static String source(Path core,String name) throws IOException {
+        String template=Files.readString(core.resolve(name+".fsh"));
+        if(!name.startsWith("domain_atmosphere"))return template;
+        var layout=layout(name.endsWith("_lite"));
+        String pipeline=Files.readString(core.resolve("../include/domain_pipeline.glsl"));
+        for(var parts:layout.variants().values()){
+            String variant=layout.compose(template,pipeline,parts);
+            GL20.glDeleteShader(compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,variant),parts.toString()));
+        }
+        String combined=layout.compose(template,pipeline,layout.fragments());
+        if(name.endsWith("_lite") && (combined.contains("fire.glsl") || combined.contains("effects/mist.glsl")))
+            throw new AssertionError("Heavy fragments present in lightweight shader");
+        return combined;
+    }
+
+    /** 测例只指定颜色、强度与可见度，实际 GPU 列号由声明派生。 */
+    private static float[] pack(float[] input,boolean lite){
+        var layout=layout(lite);
+        float[] output=new float[input.length/12*4*layout.width()];
+        for(int i=0;i<input.length;i+=12){
+            int row=i/12*4*layout.width();
+            System.arraycopy(input,i,output,row,4);
+            output[row+4]=1-input[i+11];
+            layout.merge(output,row,new DomainTint(input[i+4],0,1,0),1,1);
+            layout.merge(output,row,new DomainMist(input[i+5],input[i+6],input[i+7],lite),1,1);
+            if(input[i+8]>0){
+                var fire=new GhostDomainFlames(input[i+8],input[i+9],input[i+10]);
+                layout.merge(output,row,lite?fire.lightweight():fire,1,1);
+            }
+        }
+        return output;
+    }
+
     public static void main(String[] args) throws Exception {
         if(!GLFW.glfwInit())throw new IllegalStateException("GLFW unavailable");
         GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE,GLFW.GLFW_FALSE);
@@ -50,7 +96,7 @@ public final class DomainShaderTest {
                     default -> name;
                 };
                 int vertex=compile(GL20.GL_VERTEX_SHADER,Files.readString(core.resolve(vertexName+".vsh")),name);
-                String fragmentSource=Files.readString(core.resolve(name+".fsh"));
+                String fragmentSource=source(core,name);
                 String normal=preprocess(core,fragmentSource);
                 // 兼容层会给相对导入补上当前命名空间；绝对导入不应被再次改写。
                 String compatible=preprocess(core,fragmentSource,true);
@@ -80,7 +126,7 @@ public final class DomainShaderTest {
                 }
                 """;
         int vertex=compile(GL20.GL_VERTEX_SHADER,vertexSource,"atmosphere pixel vertex");
-        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,Files.readString(core.resolve(shader+".fsh"))),"atmosphere pixel fragment");
+        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,source(core,shader)),"atmosphere pixel fragment");
         int program=GL20.glCreateProgram(), vao=GL30.glGenVertexArrays();
         int[] textures=new int[6];
         String[] samplers={"DiffuseSampler","MainDepthSampler","RegionIdentity","AtmosphereData","DomainConflictGeometry","DomainConflictCuts"};
@@ -94,7 +140,7 @@ public final class DomainShaderTest {
             for(int i=0;i<textures.length;i++) {
                 textures[i]=GL11.glGenTextures(); GL20.glUniform1i(GL20.glGetUniformLocation(program,samplers[i]),i);
             }
-            for(int test=0;test<17;test++) {
+            for(int test=0;test<19;test++) {
                 int count=test==16?2:test>=10?1:test>=8?2:test>=6?33:test>=3?2:1;
                 float[] geometry=new float[count*8], optical=new float[count*12], cuts=new float[count*count*4];
                 for(int i=0;i<count;i++) {
@@ -106,7 +152,7 @@ public final class DomainShaderTest {
                 // 可见长度 2，半径 4，染色系数 .5，故单域红色贡献 .2。
                 float expectedRed=.2F, expectedGreen=0;
                 // 视线穿过同样两格雾，分别验证源头、半径中点及边缘的消光。
-                if(test==1||test>=10){
+                if(test==1||test>=10 && test<=16){
                     geometry[0]=test==1?0:test==10?2:3;
                     optical[0]=.78F;optical[4]=0;optical[5]=.1F;optical[7]=2;
                     expectedRed=test==1?.325F:test==10?.047F:.003F;
@@ -114,7 +160,7 @@ public final class DomainShaderTest {
                     if(test==12){geometry[0]=3.8F;optical[5]=20;expectedRed=.008F;}
                 }
                 // 相机在域外。分别穿过核心、擦过外沿、只看到前景遮挡前的一小段雾。
-                if(test>=13){
+                if(test>=13 && test<=16){
                     geometry[0]=test==14?.48F:0;
                     geometry[2]=test==15?1.45F:.75F;
                     geometry[3]=.5F;
@@ -128,6 +174,15 @@ public final class DomainShaderTest {
                         optical[16]=0;
                         cuts[4]=1;
                     }
+                }
+                // 同一空间染色与雾的透射率相乘。轻量火幕独立退化成最低染色。
+                if(test==17){optical[5]=.1F;optical[7]=2;expectedRed=.2F+.8F*.325F/.78F;}
+                if(test==18){
+                    optical[4]=0;
+                    if(shader.endsWith("_lite")){
+                        optical[8]=1;optical[9]=.22F;optical[10]=1;
+                        expectedRed=.18F;
+                    }else expectedRed=0;
                 }
                 if(test==2) { optical[3]=1/256F;expectedRed=0; }
                 if(test==3) { optical[12]=0;optical[13]=1;cuts[4]=1;expectedRed=0;expectedGreen=.2F; }
@@ -143,8 +198,8 @@ public final class DomainShaderTest {
                     int index=test==6?0:32;geometry[index*8]=0; optical[index*12+4]=.5F;
                     expectedRed=.2F;
                 }
-                float[][] values={{0,0,0,1},{1,0,0,1},{0,0,0,1},optical,geometry,cuts};
-                int[] widths={1,1,1,3,2,count}, heights={1,1,1,count,count,count};
+                float[][] values={{0,0,0,1},{1,0,0,1},{0,0,0,1},pack(optical,shader.endsWith("_lite")),geometry,cuts};
+                int[] widths={1,1,1,layout(shader.endsWith("_lite")).width(),2,count}, heights={1,1,1,count,count,count};
                 for(int i=0;i<textures.length;i++) {
                     GL13.glActiveTexture(GL13.GL_TEXTURE0+i);
                     GL11.glBindTexture(GL11.GL_TEXTURE_2D,textures[i]);
@@ -175,7 +230,7 @@ public final class DomainShaderTest {
         int width=384,height=216;
         String vertexSource="#version 150\nout vec2 texCoord;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);texCoord=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
         int vertex=compile(GL20.GL_VERTEX_SHADER,vertexSource,"flame pixel vertex");
-        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,Files.readString(core.resolve("domain_atmosphere.fsh"))),"flame pixel fragment");
+        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,source(core,"domain_atmosphere")),"flame pixel fragment");
         int program=GL20.glCreateProgram(),vao=GL30.glGenVertexArrays(),fbo=GL30.glGenFramebuffers(),output=GL11.glGenTextures();
         int[] textures=new int[6];
         String[] samplers={"DiffuseSampler","MainDepthSampler","RegionIdentity","AtmosphereData","DomainConflictGeometry","DomainConflictCuts"};
@@ -203,8 +258,8 @@ public final class DomainShaderTest {
                 if(scenario==1){optical[0]=1;optical[1]=.7F;optical[2]=0;}
                 float[] geometry=count==1?new float[]{0,0,0,48,30,3,1,0}:new float[]{0,0,0,48,30,3,1,0,0,0,0,48,30,4,1,1};
                 float[] cuts=count==1?new float[]{0,1,0,0}:new float[]{0,1,0,0,1,1,0,0,0,1,0,0,0,1,0,0};
-                float[][] values={{.04F,.05F,.07F,1},{1,0,0,1},{0,0,0,1},optical,geometry,cuts};
-                int[] widths={1,1,1,3,2,count},heights={1,1,1,1,count,count};
+                float[][] values={{.04F,.05F,.07F,1},{1,0,0,1},{0,0,0,1},pack(optical,false),geometry,cuts};
+                int[] widths={1,1,1,layout(false).width(),2,count},heights={1,1,1,1,count,count};
                 for(int i=0;i<6;i++) {
                     GL13.glActiveTexture(GL13.GL_TEXTURE0+i);GL11.glBindTexture(GL11.GL_TEXTURE_2D,textures[i]);
                     GL11.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MIN_FILTER,GL11.GL_NEAREST);

@@ -2,6 +2,7 @@ package com.qidate.qisplan2.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainManager;
+import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModuleDomain.GhostDomainFlames;
 import com.qidate.qisplan2.ghost.domain.particle.DomainFlameOptions;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationManager;
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
@@ -84,7 +85,7 @@ final class AttachedDomainFlame extends TextureSheetParticle {
         if(host==null||host.getModules().stream().noneMatch(e->host.carriesModule(e.id())))return false;
         var dim=level.dimension().location();
         for(var domain:ClientGhostDomainManager.getDomains()){
-            if(!domain.getDimension().equals(dim)||domain.flames().isEmpty()||!domain.contains(x,y,z)
+            if(!domain.getDimension().equals(dim)||!domain.hasEffect(GhostDomainFlames.class)||!domain.contains(x,y,z)
                     ||!Objects.equals(domain.getSourceRegionUUID(),ClientGhostIsolationManager.getRegionId(dim,x,y,z)))continue;
             var color=domain.palette();setColor(color.red(),color.green(),color.blue());
             return true;

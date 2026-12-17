@@ -27,3 +27,9 @@ float qisFogPath(vec4 geometry,float shape,vec3 middle,vec3 ray,float span,float
 float qisDomainFog(float path,float density,float variation) {
     return .985*(1.0-exp(-path*density*variation));
 }
+
+void qisMistVolume(DomainSegment seg,vec4 settings,inout vec4 state){
+    float lengthInFog=seg.span.y-seg.span.x;
+    vec3 point=seg.origin+seg.direction*((seg.span.x+seg.span.y)*.5);
+    state.x+=seg.weight*qisFogPath(seg.geometry,seg.shape,point,seg.direction,lengthInFog,settings.z);
+}

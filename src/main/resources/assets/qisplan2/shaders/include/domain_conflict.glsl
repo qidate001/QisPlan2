@@ -42,10 +42,10 @@ vec2 qisDomainInterval(int index,vec3 origin,vec3 direction) {
     if(discriminant<0.0)return vec2(1e30);
     float root=sqrt(max(0.0,discriminant));return vec2((-b-root)/a,(-b+root)/a);
 }
-// 轻量路径在一次裁剪中同时累计有效长度与雾量。
-vec2 qisConflictPath(int domainIndex,vec3 origin,vec3 direction,float start,float end,
-                     vec4 geometry,float shape,float fadeWidth) {
-    vec2 total=vec2(0.0);
+// 可供独立后处理调用的光程接口，不依赖具体视觉效果。
+float qisConflictLengthFor(int domainIndex,vec3 origin,vec3 direction,float start,float end) {
+    if(DomainConflictCount<=0)return max(0.0,end-start);
+    float total=0.0;
     float cursor=start;
     // 每个域最多提供两个交点；区间内归属与强度比例恒定，因此积分是精确的。
     for(int step=0;step<DomainConflictCount*2+2 && cursor<end;step++) {
@@ -56,20 +56,12 @@ vec2 qisConflictPath(int domainIndex,vec3 origin,vec3 direction,float start,floa
             if(interval.y>cursor+0.00001)next=min(next,interval.y);
         }
         float weight=qisDomainWeightFor(domainIndex,origin+direction*((cursor+next)*0.5));
-        total.x+=(next-cursor)*weight;
-#ifdef QIS_DOMAIN_FOG
-        if(weight>0.0 && fadeWidth>=0.0)
-            total.y+=weight*qisFogPath(geometry,shape,origin+direction*((cursor+next)*.5),direction,next-cursor,fadeWidth);
-#endif
+        total+=(next-cursor)*weight;
         cursor=next;
     }
     return total;
 }
 
-float qisConflictLengthFor(int domainIndex,vec3 origin,vec3 direction,float start,float end) {
-    if(DomainConflictCount<=0)return max(0.0,end-start);
-    return qisConflictPath(domainIndex,origin,direction,start,end,vec4(0.0),0.0,-1.0).x;
-}
 float qisConflictLength(vec3 origin,vec3 direction,float start,float end) {
     return qisConflictLengthFor(DomainConflictIndex,origin,direction,start,end);
 }

@@ -6,11 +6,10 @@ import com.qidate.qisplan2.client.renderer.AnimatedModularGhostRenderer;
 import com.qidate.qisplan2.ghost.domain.client.renderer.GhostDomainClientEffects;
 import com.qidate.qisplan2.ghost.domain.client.renderer.StandardDomainShaderAdapter;
 import com.qidate.qisplan2.ghost.domain.client.renderer.DomainAtmosphereAdapter;
-import com.qidate.qisplan2.ghost.domain.client.renderer.DomainFlamesAdapter;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainFlames;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainVisualEffect;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
-import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostRainEffect;
+import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaModuleDomain.GhostRainEffect;
 
 import com.qidate.qisplan2.client.BlackRainParticle;
 import com.qidate.qisplan2.client.DomainFlameParticle;
@@ -100,8 +99,8 @@ public class QisPlan2Client {
 
         // 注册客户端效果实现，不注册具体鬼域；模块通过效果列表选择这些实现。
         GhostDomainClientEffects.register(GhostDomainShaderEffect.class, new StandardDomainShaderAdapter());
-        GhostDomainClientEffects.register(GhostDomainAtmosphere.class, new DomainAtmosphereAdapter());
-        GhostDomainClientEffects.register(GhostDomainFlames.class,new DomainFlamesAdapter());
+        GhostDomainClientEffects.register(GhostDomainAtmosphere.class, (module,color)->{});
+        GhostDomainClientEffects.register(GhostDomainVisualEffect.class,new DomainAtmosphereAdapter());
         GhostDomainClientEffects.register(GhostRainEffect.class, GhostRainClient::install);
 
         // 注册按键
