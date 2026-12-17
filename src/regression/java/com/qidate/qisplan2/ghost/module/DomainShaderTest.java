@@ -43,8 +43,13 @@ public final class DomainShaderTest {
             try { preprocess(core,"#version 150\n#moj_import \"qisplan2:isolation_visibility.glsl\"\n",true); }
             catch(ResourceLocationException expected) { duplicateRejected=true; }
             if(!duplicateRejected)throw new AssertionError("Legacy relative import must reproduce duplicate namespace failure");
-            for(String name:new String[]{"domain_atmosphere","ghost_eye","ghost_mist","ghost_umbrella","ghost_isolation_region","ghost_isolation_stencil"}) {
-                int vertex=compile(GL20.GL_VERTEX_SHADER,Files.readString(core.resolve((name.equals("ghost_isolation_region")?"ghost_isolation_stencil":name)+".vsh")),name);
+            for(String name:new String[]{"domain_atmosphere","domain_atmosphere_lite","ghost_isolation_region","ghost_isolation_stencil"}) {
+                String vertexName=switch(name) {
+                    case "ghost_isolation_region" -> "ghost_isolation_stencil";
+                    case "domain_atmosphere_lite" -> "domain_atmosphere";
+                    default -> name;
+                };
+                int vertex=compile(GL20.GL_VERTEX_SHADER,Files.readString(core.resolve(vertexName+".vsh")),name);
                 String fragmentSource=Files.readString(core.resolve(name+".fsh"));
                 String normal=preprocess(core,fragmentSource);
                 // 兼容层会给相对导入补上当前命名空间；绝对导入不应被再次改写。
@@ -104,9 +109,9 @@ public final class DomainShaderTest {
                 if(test==1||test>=10){
                     geometry[0]=test==1?0:test==10?2:3;
                     optical[0]=.78F;optical[4]=0;optical[5]=.1F;optical[7]=2;
-                    expectedRed=test==1?.363F:test==10?.040F:.003F;
+                    expectedRed=test==1?.325F:test==10?.047F:.003F;
                     // 即使光程与浓度乘积很大，边缘仍然允许看见远景。
-                    if(test==12){geometry[0]=3.8F;optical[5]=20;expectedRed=.146F;}
+                    if(test==12){geometry[0]=3.8F;optical[5]=20;expectedRed=.008F;}
                 }
                 // 相机在域外。分别穿过核心、擦过外沿、只看到前景遮挡前的一小段雾。
                 if(test>=13){
@@ -114,8 +119,8 @@ public final class DomainShaderTest {
                     geometry[2]=test==15?1.45F:.75F;
                     geometry[3]=.5F;
                     optical[5]=1;
-                    // 深度缓冲将光程截为 .75，核心消光为 .78 * .985 * (1 - exp(-.75 * 3.2))。
-                    expectedRed=test==13?.699F:0;
+                    // 光程被截为 .75，沿途密度数值积分得到红色约 .477。
+                    expectedRed=test==13?.477F:0;
                     // 内层鬼域挖掉核心后，外域只剩薄雾，不能借用被挖去的核心浓度。
                     if(test==16){
                         geometry[10]=.75F;

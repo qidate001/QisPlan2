@@ -1,15 +1,29 @@
-// 可见长度决定消光距离，视线实际到达的最深处决定浓度和遮蔽上限。
-// 从域外望向核心也会遇到浓雾，擦过边缘或被近景挡住时仍然通透。
-// 在指数内调节密度，让近物仍有轮廓，较远的物体逐渐融进同一种雾色。
-float qisDomainFog(float visible, float density, float variation, float radius, float distanceToSource, float fadeWidth) {
-    float depth=max(0.0,radius-distanceToSource);
-    float inward=clamp(depth/max(radius,0.0001),0.0,1.0);
-    float core=inward*inward*(3.0-2.0*inward);
-    // 边缘仍保留稀薄雾气，避免跨过边界时从浓雾突然变透明。
-    float rim=fadeWidth>0.0?smoothstep(0.0,min(fadeWidth,max(radius,0.0001)),depth):1.0;
-    // 外围长视线也要能透过雾看到地形。只减密度仍会在几十格后饱和成白墙。
-    float radial=core*core;
-    float scale=.022+.048*rim*core+.40*radial+2.73*radial*radial;
-    float opacityLimit=mix(.32,.985,smoothstep(.06,.64,inward));
-    return opacityLimit*(1.0-exp(-visible*density*variation*scale));
+// u 是归一化的径向深度平方差，边界为 0，源头为 1。
+// 外沿薄纱平滑消退，中层和核心分别用三次、八次曲线，避免硬切透明度上限。
+vec4 qisFogProfile(vec4 u,float fade) {
+    u=clamp(u,0.0,1.0);
+    vec4 square=u*u;
+    vec4 fourth=square*square;
+    return .01*smoothstep(0.0,fade,u)+.16*square*u+3.03*fourth*fourth;
+}
+
+// 在已裁剪且归属本域的区间内累积雾量。八点高斯积分对称成两组向量，
+// 只计算径向多项式，不重复采样纹理或噪声，也不随鬼域半径增加步数。
+float qisFogPath(vec4 geometry,float shape,vec3 middle,vec3 ray,float span,float fadeWidth) {
+    vec3 offset=middle-geometry.xyz;
+    if(shape<.5){offset.y=0.0;ray.y=0.0;}
+    float radius=max(geometry.w,.0001);
+    offset/=radius;
+    ray*=.5*span/radius;
+    vec4 nodes=vec4(.18343464,.52553241,.79666648,.96028986);
+    vec4 weights=vec4(.18134189,.15685332,.11119052,.05061427);
+    vec4 evenPart=1.0-dot(offset,offset)-dot(ray,ray)*nodes*nodes;
+    vec4 oddPart=2.0*dot(offset,ray)*nodes;
+    float fade=clamp(2.0*fadeWidth/radius,.0001,1.0);
+    return span*dot(weights,qisFogProfile(evenPart+oddPart,fade)+qisFogProfile(evenPart-oddPart,fade));
+}
+
+// 雾量先沿视线相加，最后才换算成遮蔽比例，避免分段边界产生突变。
+float qisDomainFog(float path,float density,float variation) {
+    return .985*(1.0-exp(-path*density*variation));
 }

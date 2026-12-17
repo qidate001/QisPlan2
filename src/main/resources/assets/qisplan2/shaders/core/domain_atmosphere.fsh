@@ -124,7 +124,7 @@ void main() {
     vec3 origin=worldPosition(xy,-1.0);
     vec3 direction=normalize(worldPosition(xy,1.0)-origin);
     float distance=max(0.0,dot(worldPosition(xy,depth*2.0-1.0)-origin,direction));
-    vec2 paths[BATCH_SIZE]; // 有效光程、可见区间到源头的最小距离平方
+    vec2 paths[BATCH_SIZE]; // 有效光程、径向积分雾量
     vec2 flames[BATCH_SIZE];
     vec2 intervals[BATCH_SIZE];
     float start=distance, end=0.0;
@@ -132,7 +132,7 @@ void main() {
         int index=BatchOffset+slot;
         vec4 color=texelFetch(AtmosphereData,ivec2(0,index),0);
         vec4 optical=texelFetch(AtmosphereData,ivec2(1,index),0);
-        paths[slot]=vec2(0.0,1e30);
+        paths[slot]=vec2(0.0);
         flames[slot]=vec2(0.0);
         intervals[slot]=vec2(distance,0.0);
         if(abs(color.a-region)>0.001 || (optical.x<=0.0 && optical.y<=0.0 && texelFetch(AtmosphereData,ivec2(2,index),0).x<=0.0))continue;
@@ -178,10 +178,11 @@ void main() {
                 weight=total>0.0?own.x/total:1.0/float(max(1,count));
             }
             paths[slot].x+=(next-cursor)*weight;
-            if(weight>0.0 && texelFetch(AtmosphereData,ivec2(1,index),0).y>0.0){
-                vec3 offset=origin-texelFetch(DomainConflictGeometry,ivec2(0,index),0).xyz;
+            vec4 optics=texelFetch(AtmosphereData,ivec2(1,index),0);
+            if(weight>0.0 && optics.y>0.0){
+                vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
                 float shape=texelFetch(DomainConflictGeometry,ivec2(1,index),0).z;
-                paths[slot].y=min(paths[slot].y,qisSegmentRadiusSq(offset,direction,shape,cursor,next));
+                paths[slot].y+=weight*qisFogPath(geometry,shape,point,direction,next-cursor,optics.w);
             }
             vec3 fire=texelFetch(AtmosphereData,ivec2(2,index),0).xyz;
             if(weight>0.0 && fire.x>0.0) {
@@ -216,7 +217,7 @@ void main() {
                 // 浓雾中透射率趋近零，仍要保留雾本身的明暗起伏。
                 fogLight=mix(1.0,.82+.23*bands,optical.z);
             }
-            fog=qisDomainFog(visibleLength,optical.y,variation,geometry.w,sqrt(paths[slot].y),optical.w);
+            fog=qisDomainFog(paths[slot].y,optical.y,variation);
         }
         // 同一融合空间只混色一次，染色和雾的透射率相乘。
         float opacity=1.0-(1.0-tint)*(1.0-fog);

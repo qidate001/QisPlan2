@@ -1,5 +1,6 @@
 #version 150
 #moj_import <qisplan2:domain_fog.glsl>
+#define QIS_DOMAIN_FOG
 #moj_import <qisplan2:domain_conflict.glsl>
 uniform sampler2D DiffuseSampler;
 uniform sampler2D MainDepthSampler;
@@ -41,19 +42,18 @@ void main() {
         vec2 span=qisDomainInterval(index,origin,direction);
         float start=max(0.0,span.x),end=min(reach,span.y);
         if(end<=start)continue;
-        float visible=end-start;
-        float nearestSq=1e30;
-        if(DomainConflictCount>1)
-            visible=qisConflictPath(index,origin,direction,start,end,optical.y>0.0,nearestSq);
-        if(visible<=0.0)continue;
         vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
+        float shape=texelFetch(DomainConflictGeometry,ivec2(1,index),0).z;
+        vec2 path=vec2(end-start,0.0);
+        if(DomainConflictCount>1)
+            path=qisConflictPath(index,origin,direction,start,end,geometry,shape,optical.y>0.0?optical.w:-1.0);
+        else if(optical.y>0.0)
+            path.y=qisFogPath(geometry,shape,origin+direction*((start+end)*.5),direction,end-start,optical.w);
+        float visible=path.x;
+        if(visible<=0.0)continue;
         float tint=optical.x*clamp(visible*.8/max(geometry.w,.0001),0.0,1.0);
         float fog=0.0, fogLight=1.0;
         if(optical.y>0.0){
-            if(DomainConflictCount<=1){
-                float shape=texelFetch(DomainConflictGeometry,ivec2(1,index),0).z;
-                nearestSq=qisSegmentRadiusSq(origin-geometry.xyz,direction,shape,start,end);
-            }
             // 轻量模式只算两条缓慢漂移的波形，避免三维噪声和额外纹理。
             float variation=1.0;
             if(optical.z>0.0){
@@ -63,7 +63,7 @@ void main() {
                 variation+=optical.z*(.24*band+.13*bend);
                 fogLight+=optical.z*(.060*band+.032*bend-.055);
             }
-            fog=qisDomainFog(visible,optical.y,variation,geometry.w,sqrt(nearestSq),optical.w);
+            fog=qisDomainFog(path.y,optical.y,variation);
         }
         float visibility=1.0-texelFetch(AtmosphereData,ivec2(2,index),0).w;
         scene.rgb=mix(scene.rgb,color.rgb*mix(1.0,fogLight,fog),visibility*(1.0-(1.0-tint)*(1.0-fog)));
