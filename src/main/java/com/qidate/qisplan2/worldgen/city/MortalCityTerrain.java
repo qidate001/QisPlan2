@@ -20,27 +20,41 @@ public final class MortalCityTerrain {
         double coast = continent(seed, wx / 2200.0, wz / 2200.0) * 1400
                 + noise(seed + 1, x / 700.0, z / 700.0) * 180
                 + noise(seed + 2, x / 190.0, z / 190.0) * 35 + 180;
-        // 城市场提供缓慢过渡的陆地基底，避免随机城市身份落在深海且一栋建筑也没有。
-        // 与原大陆取最大值，不挖断已有陆地；河流仍由下方独立河道场保留。
         var city=MortalCityAtlas.district(seed,x,z);
-        coast=Math.max(coast,(city.inward(x,z)+105)*1.25);
+        double inward=city.inward(x,z);
+        // 沿海城市的长边与海湾共用同一弯曲基线。两端和远海淡出到大陆噪声，
+        // 保证跨规划单元连续，同时给环路留出平地，沙滩不会被旧的陆地保底覆盖。
+        double seaside=0;
+        if(city.shape()==MortalCityAtlas.Shape.COAST){
+            double u=city.along(x,z),v=city.across(x,z);
+            double out=v-city.bend(u)-city.radius()*0.51;
+            seaside=smooth(clamp((city.radius()*0.92+160-Math.abs(u))/360))
+                    *smooth(clamp((out+200)/170))*smooth(clamp((1330-v)/320));
+            double seaLine=94+12*noise(seed+151,u/180,city.gridZ())+6*noise(seed+152,u/76,city.gridX());
+            double bay=(seaLine-out)*1.15;
+            coast=Math.max(coast,(inward+105)*1.25);
+            coast+=(bay-coast)*seaside;
+        } else coast=Math.max(coast,(inward+105)*1.25);
         double shift = noise(seed + 7, 0, z / 950.0) * 280
                 + noise(seed + 8, 0, z / 270.0) * 40;
-        double riverAxis = x - 1300 - shift;
-        double river = Math.abs(riverAxis - Math.floor(riverAxis / 2800 + 0.5) * 2800)
+        // 整条河道使用同一侧绕行，避免河心贴着城市中心摆动，切断公共设施用地。
+        // 两侧河流分别求距离，河道平移后在分水线上仍然连续。
+        double axis=1300+2800*Math.floor((x-1300)/2800.0);
+        double river = Math.min(Math.abs(x-riverCenter(axis,shift)),Math.abs(x-riverCenter(axis+2800,shift)))
                 - (28 + 12 * (noise(seed + 9, 0, z / 500.0) + 1));
         // 城外低洼处形成湖泊；用连续距离场接入岸坡，不在城区内部挖湖。
-        double lake=(0.57-noise(seed+71,x/330.0,z/330.0))*420+Math.max(0,city.inward(x,z)+220);
+        double lake=(0.57-noise(seed+71,x/330.0,z/330.0))*420+Math.max(0,inward+220);
         river=Math.min(river,lake);
         // 岸型以低频场连续变化：宽沙滩、窄草岸和陡岸分别占据成片岸线。
         double shore = smooth(Math.max(0,Math.min(1,(noise(seed+41,x/430.0,z/430.0)+0.25)/0.65)));
+        shore=Math.max(shore,seaside*0.97);
         double width = 5 + shore*85;
         double coastTop = coast < 0 ? SEA_LEVEL - Math.min(34, -coast * 0.075)
                 : SEA_LEVEL + 4 * Math.min(1, coast / width);
         double riverTop = river < 0 ? SEA_LEVEL - Math.min(9, -river * 0.24)
                 : SEA_LEVEL + 4 * Math.min(1, river / (8+shore*20));
         double top=Math.min(coastTop,riverTop);
-        double rural=smooth(clamp(-city.inward(x,z)/300));
+        double rural=smooth(clamp(-inward/300));
         double inland=smooth(clamp((coast-95)/170))*smooth(clamp((river-30)/95));
         double hills=8+14*(noise(seed+81,x/170.0,z/170.0)+1)+5*noise(seed+82,x/65.0,z/65.0);
         double mountain=smooth(clamp((noise(seed+83,x/600.0,z/600.0)+0.15)/0.65));
@@ -59,6 +73,33 @@ public final class MortalCityTerrain {
         if(!sand && half>=SEA_LEVEL*2) half=Math.min(416,(half+1)/2*2);
         return new Column(half, coast, river, sand);
 
+    }
+
+    /** 临近中心的河流沿城区侧面流过，仍保留原有曲流。 */
+    private static double riverCenter(double axis,double shift){
+        double center=Math.rint(axis/MortalCityAtlas.SPACING)*MortalCityAtlas.SPACING;
+        double offset=axis-center;
+        double sign=Math.copySign(1,offset);
+        double shifted=Math.abs(offset)+sign*shift;
+        return center+sign*(shifted<820?510+Math.max(0,shifted+320)*310/1140:shifted);
+    }
+
+    /** 滨海环路外侧设置连续木步道，分出通往沙滩的短栈道。 */
+    static boolean boardwalk(long seed,int x,int z) {
+        var city=MortalCityAtlas.district(seed,x,z);
+        if(city.shape()!=MortalCityAtlas.Shape.COAST)return false;
+        double u=city.along(x,z);
+        if(Math.abs(u)>city.radius()*0.92-250)return false;
+        double out=city.across(x,z)-city.bend(u)-city.radius()*0.51;
+        if(out< -1 || out>66)return false;
+        if(out<7)return true;
+        // 每段各有一个错位的下滩口。末端拓宽为休憩平台，留出临水的湿沙带。
+        int section=Math.floorDiv((int)u+72,144);
+        long h=hash(city.nameSeed(),section,71);
+        int shift=section==0?0:Math.floorMod(h,55)-27;
+        int distance=Math.abs((int)u-144*section-shift);
+        int end=43+Math.floorMod(h>>>12,20);
+        return out<=end && (distance<=2 || out>end-8 && distance<=5);
     }
 
     /** 建筑完整占地必须落在可建设带内；细网格加安全余量避免海湾从检查点之间穿入。 */

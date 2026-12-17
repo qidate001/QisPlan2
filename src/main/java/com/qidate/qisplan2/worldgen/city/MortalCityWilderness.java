@@ -14,7 +14,7 @@ public final class MortalCityWilderness {
     public static void render(WorldGenLevel level,BoundingBox box,MortalCityAtlas.Window roads){
         long seed=level.getSeed();
         for(int x=box.minX();x<=box.maxX();x++)for(int z=box.minZ();z<=box.maxZ();z++){
-            if(MortalCityAtlas.district(seed,x,z).inward(x,z)>-35||blockedByRoad(seed,x,z,roads))continue;
+            if(MortalCityTerrain.boardwalk(seed,x,z)||MortalCityAtlas.district(seed,x,z).inward(x,z)>-35||blockedByRoad(seed,x,z,roads))continue;
             var c=MortalCityTerrain.sample(seed,x,z);int y=(c.halfHeight()+1)/2;
             if(c.beach()||y<=60||y>120)continue;
             long h=MortalCityTerrain.hash(seed+101,x,z);

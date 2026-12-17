@@ -10,10 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtAccounter;
 import java.io.IOException;
 import com.google.gson.JsonObject;
 import net.minecraft.util.GsonHelper;
@@ -61,7 +57,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
     }
     private record Piece(Prepared template, MortalCityLayout.Rect bounds) {}
     private record Prepared(int groundY, int width, int depth, int front, List<MortalCityEntrances.Entrance> entrances,
-                            Map<Long,StructureTemplate> slices, Generation generation, List<Piece> pieces, MortalCityRoadAlignment.Alignment alignment) {}
+                            LazyTemplate source, Generation generation, List<Piece> pieces, MortalCityRoadAlignment.Alignment alignment) {}
     private record Widget(Prepared template, MortalCityWidgets.Spec spec) {}
     private final Map<ResourceLocation, JsonObject> definitions = new TreeMap<>(Comparator.comparing(ResourceLocation::toString));
     private final Map<Prepared, ResourceLocation> buildingIds = new IdentityHashMap<>();
@@ -78,7 +74,7 @@ public final class MortalCityGenerator extends FlatLevelSource {
     /** 仅缓存最近的大街区规划；探索无限城市不会无限增长规划缓存。 */
     private final Map<Long, MortalCityLayout.Plan> plans = new LinkedHashMap<>(128, 0.75f, true);
     private static final Rotation[] ROTATIONS = {Rotation.NONE, Rotation.CLOCKWISE_90, Rotation.CLOCKWISE_180, Rotation.COUNTERCLOCKWISE_90};
-    private final Map<ResourceLocation,Prepared> slices=new HashMap<>();
+    private final Map<ResourceLocation,Prepared> metadata=new HashMap<>();
 
     /** 保留旧生成器参数的读取能力；新配置允许省略列表，在首次生成时加载资源目录。 */
     public MortalCityGenerator(FlatLevelGeneratorSettings settings,List<Building> buildings){
@@ -138,9 +134,15 @@ public final class MortalCityGenerator extends FlatLevelSource {
         List<MortalCityLayout.Road> roads=new ArrayList<>(),backbone=new ArrayList<>();
         List<MortalCityLayout.Rect> blocks=new ArrayList<>();
         List<MortalCityLayout.Placement> buildings=new ArrayList<>(),decorations=new ArrayList<>();
+        // 野外和沙滩只需要地形、城际交通和海滩组件。按真实轮廓排除整个区块，
+        // 不在城外触发相邻城区的街区装箱、公园采样和建筑入口寻路。
+        var district=MortalCityAtlas.district(level.getSeed(),x0,z0);
+        boolean urbanChunk=false;
+        for(int x=x0;!urbanChunk && x<x0+16;x++)for(int z=z0;z<z0+16;z++)
+            if(district.contains(x+0.5,z+0.5)){urbanChunk=true;break;}
         int minRX=Math.floorDiv(x0-234,768);
         int maxRX=Math.floorDiv(x0+96,768);
-        for(int rx=minRX;rx<=maxRX;rx++)for(int rz=Math.floorDiv(z0-234,768);rz<=Math.floorDiv(z0+95,768);rz++) {
+        for(int rx=minRX;urbanChunk && rx<=maxRX;rx++)for(int rz=Math.floorDiv(z0-234,768);rz<=Math.floorDiv(z0+95,768);rz++) {
             var neighbor=plan(level.getSeed(),rx,rz,prepared);
             roads.addAll(neighbor.roads());backbone.addAll(neighbor.networkRoads());blocks.addAll(neighbor.blocks());buildings.addAll(neighbor.buildings());
             decorations.addAll(widgetPlan(level.getSeed(),rx*48,rz*48,neighbor,entrancePaths(level.getSeed(),neighbor,prepared)));
@@ -158,7 +160,15 @@ public final class MortalCityGenerator extends FlatLevelSource {
             if(highway!=null&&highway.distance()<MortalCityHighways.HALF_WIDTH && city==null){
                 MortalCityHighwayRenderer.column(level,x,z,highway,terrain);continue;
             }
-            if(city==null && transport==null)continue;
+            if(city==null && transport==null){
+                if(terrain.riverDistance()>32 && terrain.halfHeight()>120 && MortalCityTerrain.boardwalk(level.getSeed(),x,z)){
+                    int y=terrain.halfHeight()/2;
+                    level.setBlock(new BlockPos(x,y-1,z),Blocks.SPRUCE_PLANKS.defaultBlockState(),2);
+                    if((terrain.halfHeight()&1)!=0)
+                        level.setBlock(new BlockPos(x,y,z),Blocks.SPRUCE_SLAB.defaultBlockState(),2);
+                }
+                continue;
+            }
             boolean bridge = !terrain.urban() && (transport!=null || city!=null && onArterial(level.getSeed(),x,z));
             // 海岸不铺路；河道保留主干道桥面，桥下仍是真实河床与水体。
             if (!terrain.urban() && !bridge) continue;
@@ -227,19 +237,21 @@ public final class MortalCityGenerator extends FlatLevelSource {
         }
         var chunkRect = new MortalCityLayout.Rect(x0, z0, x0 + 16, z0 + 16);
         var box = new BoundingBox(x0, level.getMinBuildHeight(), z0, x0 + 15, level.getMaxBuildHeight() - 1, z0 + 15);
-        var park=parkPlan(level.getSeed(),Math.floorDiv(x0,MortalCityParks.SIZE),Math.floorDiv(z0,MortalCityParks.SIZE),prepared);
-        MortalCityParkRenderer.render(level,box,park);
-        for(var facility:park.facilities)if(facility.bounds().intersects(chunkRect))
-            place(level,parkWidgets.get(facility.template()).template(),facility,box);
-        for (var placement : plan.buildings()) {
-            if (placement.bounds().intersects(chunkRect)) place(level, prepared.get(placement.template()), placement, box);
+        if(urbanChunk){
+            var park=parkPlan(level.getSeed(),Math.floorDiv(x0,MortalCityParks.SIZE),Math.floorDiv(z0,MortalCityParks.SIZE),prepared);
+            MortalCityParkRenderer.render(level,box,park);
+            for(var facility:park.facilities)if(facility.bounds().intersects(chunkRect))
+                place(level,parkWidgets.get(facility.template()).template(),facility,box);
+            for (var placement : plan.buildings()) {
+                if (placement.bounds().intersects(chunkRect)) place(level, prepared.get(placement.template()), placement, box);
+            }
+            for (var placement : decorations) {
+                if (placement.bounds().intersects(chunkRect)) place(level, widgets.get(placement.template()).template(), placement, box);
+            }
+            var lampSpecs=streetlights.stream().map(Streetlight::spec).toList();
+            for(var lamp:MortalCityStreetlights.plan(level.getSeed(),plan,chunkRect,lampSpecs))
+                if(MortalCityAtlas.buildable(level.getSeed(),lamp.bounds()))place(level,streetlights.get(lamp.template()).template(),lamp,box);
         }
-        for (var placement : decorations) {
-            if (placement.bounds().intersects(chunkRect)) place(level, widgets.get(placement.template()).template(), placement, box);
-        }
-        var lampSpecs=streetlights.stream().map(Streetlight::spec).toList();
-        for(var lamp:MortalCityStreetlights.plan(level.getSeed(),plan,chunkRect,lampSpecs))
-            if(MortalCityAtlas.buildable(level.getSeed(),lamp.bounds()))place(level,streetlights.get(lamp.template()).template(),lamp,box);
         var beachSpecs=beachWidgets.stream().map(w -> new MortalCityBeachWidgets.Spec(
                 w.template().width(),w.template().depth(),w.spec().chance())).toList();
         for(var decoration:MortalCityBeachWidgets.plan(level.getSeed(),chunkRect,beachSpecs)) {
@@ -437,11 +449,10 @@ public final class MortalCityGenerator extends FlatLevelSource {
             entrances.add(new MortalCityEntrances.Entrance(e.side(), e.role(), offset, e.width()));
         }
         var g = main.generation();
-        return new Prepared(main.groundY(), geometry.width(), geometry.depth(), main.front(), List.copyOf(entrances), Map.of(),
+        return new Prepared(main.groundY(), geometry.width(), geometry.depth(), main.front(), List.copyOf(entrances), null,
                 new Generation(g.weight(), g.chance(), g.minDistance(), g.group(), 1,g.minimum()), pieces, main.alignment());
     }
 
-    /** 模板元数据与种子固定时，同一街区在任意生成顺序下都有相同规划。 */
     /** 查询最近城市的最终建筑规划，不加载或生成新区块；结果是模板中心的地面坐标。 */
     public BlockPos locateBuilding(ServerLevel level, String name, int x, int z) {
         var prepared=activeTemplates(level);
@@ -529,20 +540,19 @@ public final class MortalCityGenerator extends FlatLevelSource {
                 .setIgnoreEntities(true).setKnownShape(true);
         for (int sx = Math.floorDiv(Math.max(0, local.x()), 16); sx <= Math.floorDiv(Math.min(prepared.width() - 1, local.maxX() - 1), 16); sx++)
             for (int sz = Math.floorDiv(Math.max(0, local.z()), 16); sz <= Math.floorDiv(Math.min(prepared.depth() - 1, local.maxZ() - 1), 16); sz++) {
-                var slice = prepared.slices().get(key(sx, sz));
+                var slice = prepared.source().slice(level,sx,sz);
                 if (slice != null) slice.placeInWorld(level, origin, origin, settings, RandomSource.create(placement.seed()), 2);
             }
     }
 
-    /** 首次使用时按水平区块建立模板切片；以后每区块只遍历自己那部分建筑。 */
+    /** 规划与查找只读取尺寸和配置，不创建建筑方块。 */
     private synchronized Prepared templates(WorldGenLevel level,Building building){
-        var cached=slices.get(building.template());if(cached!=null)return cached;
-        // 两个模板解压后分别约 58/78 MiB，直接拆 NBT，避免同时保留完整模板和 save 副本。
-        CompoundTag data;
+        var cached=metadata.get(building.template());if(cached!=null)return cached;
+        MortalCityTemplateIndex.Size size;
         var resource=ResourceLocation.fromNamespaceAndPath(building.template().getNamespace(),
                 "structure/"+building.template().getPath()+".nbt");
         try(var input=level.getLevel().getServer().getResourceManager().getResourceOrThrow(resource).open()){
-            data=NbtIo.readCompressed(input,NbtAccounter.unlimitedHeap());
+            size=MortalCityTemplateIndex.readSize(input);
         }catch(IOException error){throw new IllegalStateException("Cannot read city template: "+building.template(),error);}
         // 布局配置从当前数据包读取，旧存档中序列化的生成器参数也能获得高度修正。
         int groundY=building.groundY();
@@ -565,35 +575,53 @@ public final class MortalCityGenerator extends FlatLevelSource {
             generation = new Generation(GsonHelper.getAsDouble(settings, "weight", 10), GsonHelper.getAsDouble(settings, "chance", 1),
                     GsonHelper.getAsInt(settings, "min_distance", 0), GsonHelper.getAsString(settings, "group", building.template().toString()), 0,GsonHelper.getAsInt(settings,"min_per_city",0));
         }
-        var size=data.getList("size",3);
-        if(64-groundY<level.getMinBuildHeight() || size.size()!=3 || size.getInt(0)<=0 || size.getInt(2)<=0 || size.getInt(1)<=0
-                || size.getInt(0)>512 || size.getInt(2)>512
-                || 64-groundY+size.getInt(1)>level.getMaxBuildHeight())
+        if(64L-groundY<level.getMinBuildHeight() || size.width()<=0 || size.depth()<=0 || size.height()<=0
+                || size.width()>512 || size.depth()>512 || 64L-groundY+size.height()>level.getMaxBuildHeight())
             throw new IllegalArgumentException("City template exceeds lot or height: "+building.template());
-        var blocks=data.getList("blocks",10);
-        Map<Long,ListTag> groups=new HashMap<>();
-        for(int i=0;i<blocks.size();i++){
-            var block=blocks.getCompound(i);var pos=block.getList("pos",3);
-            if(json!=null && (json.has("road_attachment") || json.has("placement")
-                    && GsonHelper.getAsString(json.getAsJsonObject("placement"),"habitat","city").equals("park"))) {
-                // 交通模板只放设施本身，附带路面、草和空气不能挖穿道路或覆盖隔离带。
-                if(pos.getInt(1)<groundY)continue;
-                var palette=data.contains("palette")?data.getList("palette",10):data.getList("palettes",9).getList(0);
-                String name=palette.getCompound(block.getInt("state")).getString("Name");
-                if(name.equals("minecraft:air")||name.equals("minecraft:structure_void")||name.equals("minecraft:short_grass"))continue;
-            }
-            groups.computeIfAbsent(key(Math.floorDiv(pos.getInt(0),16),Math.floorDiv(pos.getInt(2),16)),k->new ListTag()).add(block);
-        }
-        Map<Long,StructureTemplate> result=new HashMap<>();
-        for(var entry:groups.entrySet()){
-            var part=new CompoundTag();part.put("size",data.get("size").copy());
-            if(data.contains("palette"))part.put("palette",data.get("palette").copy());
-            if(data.contains("palettes"))part.put("palettes",data.get("palettes").copy());
-            part.put("blocks",entry.getValue());part.put("entities",new ListTag());
-            var template=new StructureTemplate();template.load(level.registryAccess().lookupOrThrow(Registries.BLOCK),part);result.put(entry.getKey(),template);
-        }
-        cached=new Prepared(groundY,size.getInt(0),size.getInt(2),front,entrances,Map.copyOf(result),generation,List.of(),MortalCityRoadAlignment.read(json));slices.put(building.template(),cached);return cached;
+        boolean decoration=json!=null && (json.has("road_attachment") || json.has("placement")
+                && GsonHelper.getAsString(json.getAsJsonObject("placement"),"habitat","city").equals("park"));
+        cached=new Prepared(groundY,size.width(),size.depth(),front,entrances,new LazyTemplate(resource,size,groundY,decoration),
+                generation,List.of(),MortalCityRoadAlignment.read(json));
+        metadata.put(building.template(),cached);
+        return cached;
     }
+
+    /** 每种模板独立加锁，不保留区块或世界引用。高楼保留更少的近期切片。 */
+    private static final class LazyTemplate {
+        private final ResourceLocation resource;
+        private final MortalCityTemplateIndex.Size size;
+        private final int groundY;
+        private final boolean decoration;
+        private final LinkedHashMap<Long,StructureTemplate> recent=new LinkedHashMap<>(16,0.75f,true);
+        private MortalCityTemplateIndex index;
+
+        LazyTemplate(ResourceLocation resource,MortalCityTemplateIndex.Size size,int groundY,boolean decoration){
+            this.resource=resource;
+            this.size=size;
+            this.groundY=groundY;
+            this.decoration=decoration;
+        }
+
+        synchronized StructureTemplate slice(WorldGenLevel level,int sx,int sz){
+            long id=key(sx,sz);
+            if(recent.containsKey(id))return recent.get(id);
+            if(index==null){
+                try(var input=level.getLevel().getServer().getResourceManager().getResourceOrThrow(resource).open()){
+                    index=MortalCityTemplateIndex.read(input,size);
+                }catch(IOException error){throw new IllegalStateException("Cannot index city template: "+resource,error);}
+            }
+            var part=index.slice(sx,sz,groundY,decoration);
+            StructureTemplate template=null;
+            if(part!=null){
+                template=new StructureTemplate();
+                template.load(level.registryAccess().lookupOrThrow(Registries.BLOCK),part);
+            }
+            recent.put(id,template);
+            if(recent.size()>Math.clamp(1536/size.height(),6,24))recent.pollFirstEntry();
+            return template;
+        }
+    }
+
     /** 有符号坐标无碰撞编码，负坐标区域与正坐标使用相同规则。 */
     private static long key(int x,int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 }

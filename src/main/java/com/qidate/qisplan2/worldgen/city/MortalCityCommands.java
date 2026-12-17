@@ -37,14 +37,16 @@ public final class MortalCityCommands {
         long seed=source.getLevel().getSeed();var city=nearest?MortalCityAtlas.nearest(seed,x,z):MortalCityAtlas.at(seed,x,z);
         if(city==null){source.sendSuccess(()->Component.translatable("command.qisplan2.city.wilderness"),false);return 1;}
         try{
-            var name=MortalCityNames.get(source.getServer().getResourceManager(),city);
+            var name = MortalCityNames.get(source.getServer().getResourceManager(),city);
             source.sendSuccess(()->Component.translatable("command.qisplan2.city.name",name.text("zh_cn"),name.text("en_us")),false);
             source.sendSuccess(()->Component.translatable("command.qisplan2.city.identity",city.id(),city.x(),city.z()),false);
             source.sendSuccess(()->Component.translatable("command.qisplan2.city.extent",city.radius()*2,city.radius()*2/16.0,
                     (int)Math.hypot(x-city.x(),z-city.z())),false);
+            source.sendSuccess(()->Component.translatable("command.qisplan2.city.shape",
+                    Component.translatable("command.qisplan2.city.shape."+city.shape().name().toLowerCase(java.util.Locale.ROOT))),false);
+            var links = MortalCityAtlas.neighbors(seed,city).stream().map(MortalCityAtlas.City::id).toList();
             source.sendSuccess(()->Component.translatable("command.qisplan2.city.connections",
-                    MortalCityAtlas.city(seed,city.gridX()-1,city.gridZ()).id(),MortalCityAtlas.city(seed,city.gridX()+1,city.gridZ()).id(),
-                    MortalCityAtlas.city(seed,city.gridX(),city.gridZ()-1).id(),MortalCityAtlas.city(seed,city.gridX(),city.gridZ()+1).id()),false);
+                    String.join(" / ",links)),false);
             return 1;
         }catch(IOException|RuntimeException error){source.sendFailure(Component.translatable("command.qisplan2.city.names_error",error.getMessage()==null?error.getClass().getSimpleName():error.getMessage()));return 0;}
     }

@@ -120,7 +120,7 @@ public final class CityNpc extends PathfinderMob implements GeoEntity {
         }
         data.putString("Street", pick("春秋松枫梅兰湖江云星") + pick("山林河海华泉安宁阳"));
         data.putInt("Number", 1 + random.nextInt(299));
-        data.putInt("Room", (1 + random.nextInt(18))*100 + 1 + random.nextInt(6));
+        data.putInt("Room", (1 + random.nextInt(18)) * 100 + 1 + random.nextInt(6));
         return data;
     }
 

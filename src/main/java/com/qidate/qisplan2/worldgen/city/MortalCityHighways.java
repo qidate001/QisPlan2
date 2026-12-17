@@ -10,7 +10,7 @@ import java.util.Map;
 public final class MortalCityHighways {
     public static final int HALF_WIDTH=30;
     private static final int LATERAL=64, RANGE=10, SLOPES=5;
-    private record Key(long seed,int x,int z,boolean vertical) {}
+    private record Key(long seed,int x,int z,int endX,int endZ) {}
     private static final Map<Key,Route> CACHE=new LinkedHashMap<>(128,0.75f,true);
     private MortalCityHighways() {}
     public record Point(double x,double z) {}
@@ -42,17 +42,34 @@ public final class MortalCityHighways {
             }return best<32*32?new Sample(Math.sqrt(best),along,cx,cz):null;
         }
     }
-    /** 每个城市只拥有向东、向南的路段，邻城引用同一缓存键，避免双向各规划一遍。 */
-    public static synchronized Route route(long seed,int x,int z,boolean vertical){
-        var key=new Key(seed,x,z,vertical);var found=CACHE.get(key);if(found!=null)return found;
-        var a=MortalCityAtlas.city(seed,x,z);var b=MortalCityAtlas.city(seed,x+(vertical?0:1),z+(vertical?1:0));
+    /** 统一从西向东或从北向南规划，同一条路只缓存一次，斜向连接也包含完整终点。 */
+    public static synchronized Route route(long seed,MortalCityAtlas.City a,MortalCityAtlas.City b){
+        if(a.gridX()>b.gridX() || a.gridX()==b.gridX() && a.gridZ()>b.gridZ())return route(seed,b,a);
+        var key=new Key(seed,a.gridX(),a.gridZ(),b.gridX(),b.gridZ());
+        var found=CACHE.get(key);if(found!=null)return found;
         found=plan(seed,a,b);CACHE.put(key,found);if(CACHE.size()>128)CACHE.remove(CACHE.keySet().iterator().next());return found;
     }
-    /** 端点固定在双方环城道路内侧；保留平直接入段，防止曲线末端贴边失联。 */
+    /** 面向海湾的出城口移到步道端部以外。斜向和正向出口错开，避免共用一个桥头。 */
+    static Point exit(MortalCityAtlas.City city,MortalCityAtlas.City target){
+        double dx=target.x()-city.x(),dz=target.z()-city.z();
+        double u=city.along(target.x(),target.z()),v=city.across(target.x(),target.z());
+        if(city.shape()==MortalCityAtlas.Shape.COAST && v>0.5*Math.abs(u)){
+            double inset=Math.abs(u)<0.2*v?185:75;
+            double along=Math.copySign(city.radius()*0.92-inset,u);
+            // 圆角半径 260，在内缩 22 格的环路中心线上解析求交。
+            double across=city.bend(along)+city.radius()*0.51-260+Math.sqrt(238*238-(260-inset)*(260-inset));
+            double ax=city.along(city.x()+1,city.z()),az=city.along(city.x(),city.z()+1);
+            return new Point(city.x()+ax*along-az*across,city.z()+az*along+ax*across);
+        }
+        double radius=city.edge(Math.atan2(dz,dx))-22;
+        double scale=radius/Math.hypot(dx,dz);
+        return new Point(city.x()+dx*scale,city.z()+dz*scale);
+    }
+
+    /** 端点固定在双方环城道路上，按实际接头方向计算绕行代价。 */
     public static Route plan(long seed,MortalCityAtlas.City a,MortalCityAtlas.City b){
-        double dx=b.x()-a.x(),dz=b.z()-a.z(),distance=Math.hypot(dx,dz),ux=dx/distance,uz=dz/distance;
-        double angle=Math.atan2(dz,dx),start=a.edge(angle)-35,end=b.edge(angle+Math.PI)-35;
-        Point p=new Point(a.x()+ux*start,a.z()+uz*start),q=new Point(b.x()-ux*end,b.z()-uz*end);
+        Point p=exit(a,b),q=exit(b,a);
+        double dx=q.x()-p.x(),dz=q.z()-p.z(),distance=Math.hypot(dx,dz),ux=dx/distance,uz=dz/distance;
         return solve(p,q,(x,z)->{
             // 检查车道全宽，不能只让中心线绕开湖泊而把一半道路铺在水里。
             double cost=0;

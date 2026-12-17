@@ -9,6 +9,8 @@ public final class MortalCityAssetTest {
 
     /** 跨多个区域采样，验证间距与调用顺序无关，并保证可选附属段只在放不下时降级。 */
     public static void run() {
+        checkSlices("buildings/restaurant/wc_donalds.nbt");
+        checkSlices("widgets/traffic/streetlight_2.nbt");
         var assembly = MortalCityAssembly.attach(125, 210, 125, 68, "north");
         check(assembly.width() == 125 && assembly.depth() == 278, "Museum combined footprint wrong");
         check(assembly.addition().maxZ() == assembly.main().z() && !assembly.addition().intersects(assembly.main()), "Museum seam overlaps or has a gap");
@@ -86,4 +88,31 @@ public final class MortalCityAssetTest {
         System.out.println("Mortal City assemblies, optional parts, weights, cross-region spacing and widget row checks passed");
     }
     private static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
+
+    /** 用同一份真实资源对照原版读取结果，确保分片不丢位置、方块实体或调色板。 */
+    private static void checkSlices(String path) {
+        String asset="/data/qisplan2/structure/the_mortal_city/"+path;
+        try(var header=MortalCityAssetTest.class.getResourceAsStream(asset);
+            var stream=MortalCityAssetTest.class.getResourceAsStream(asset);
+            var original=MortalCityAssetTest.class.getResourceAsStream(asset)) {
+            check(header!=null && stream!=null && original!=null,"Missing test asset "+path);
+            var size=MortalCityTemplateIndex.readSize(header);
+            var index=MortalCityTemplateIndex.read(stream,size);
+            var full=net.minecraft.nbt.NbtIo.readCompressed(original,net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            var expected=new java.util.HashSet<>(full.getList("blocks",10));
+            check(!expected.isEmpty(),"Empty test asset");
+            for(int sx=0;sx*16<size.width();sx++)for(int sz=0;sz*16<size.depth();sz++){
+                var part=index.slice(sx,sz,0,false);
+                if(part==null)continue;
+                check(full.get("size").equals(part.get("size")) && full.get("palette").equals(part.get("palette")),"Slice metadata changed");
+                var blocks=part.getList("blocks",10);
+                for(int i=0;i<blocks.size();i++){
+                    var block=blocks.getCompound(i);
+                    var pos=block.getList("pos",3);
+                    check(pos.getInt(0)/16==sx && pos.getInt(2)/16==sz && expected.remove(block),"Unexpected slice block "+block);
+                }
+            }
+            check(expected.isEmpty(),"Some blocks not restored: "+path);
+        } catch(java.io.IOException e){throw new AssertionError(e);}
+    }
 }

@@ -35,7 +35,7 @@ final class MortalCityBeachWidgets {
                 for (int px = x - 1; px <= x + w && valid; px++)
                     for (int pz = z - 1; pz <= z + d; pz++) {
                         var other = MortalCityTerrain.sample(seed,px,pz);
-                        if (!other.dryBeach() || other.riverDistance()<32 || other.halfHeight()!=c.halfHeight()) { valid=false; break; }
+                        if (MortalCityTerrain.boardwalk(seed,px,pz) || !other.dryBeach() || other.riverDistance()<32 || other.halfHeight()!=c.halfHeight()) { valid=false; break; }
                     }
                 if (valid) result.add(new Placement(new MortalCityLayout.Placement(index,turn,bounds,salt), c.halfHeight()/2));
             }

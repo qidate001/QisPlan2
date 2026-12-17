@@ -28,36 +28,52 @@ public final class MortalCityCivicSites {
             for(var site:plan(seed,city,specs))if(site.reserve().intersects(region))result.add(site);
         }return List.copyOf(result);
     }
-    /** 相同种子与配置共享不可变预留结果；无法满足的数据包配置明确报错，不能静默违反最低数量。 */
+    /** 相同种子与配置共享不可变预留结果；极端地形无法容纳设施时记录缺额，保留其余有效布局。 */
     public static synchronized List<Site> plan(long seed,MortalCityAtlas.City city,List<Spec> specs){
         var key=new Key(seed,city.gridX(),city.gridZ(),List.copyOf(specs));var old=CACHE.get(key);if(old!=null)return old;
         List<Site> sites=new ArrayList<>();
         // 组合建筑的不同变体共享组，只将一个完整变体计入最低数量。
         Map<String,Spec> required=new LinkedHashMap<>();
         for(var spec:specs)required.merge(spec.group(),spec,(a,b)->a.width()*a.depth()>=b.width()*b.depth()?a:b);
-        for(var spec:required.values())for(int ordinal=0;ordinal<spec.minimum();ordinal++){
+        // 优先安排短边最大的设施，并共享同一批街区几何，避免每栋楼重复求内接矩形。
+        record DistrictSite(int rx,int rz,MortalCityDistrictPlanner.District district) {}
+        var districts=new ArrayList<DistrictSite>();
+        for(int rx=Math.floorDiv(city.x()-MortalCityAtlas.MAX_RADIUS-154,768);rx<=Math.floorDiv(city.x()+MortalCityAtlas.MAX_RADIUS,768);rx++)
+            for(int rz=Math.floorDiv(city.z()-MortalCityAtlas.MAX_RADIUS-154,768);rz<=Math.floorDiv(city.z()+MortalCityAtlas.MAX_RADIUS,768);rz++)
+                for(var logical:MortalCityStreetPattern.plan(seed,rx,rz).districts()){
+                    if(logical.maxX()+154<city.x()-city.radius() || logical.x()>city.x()+city.radius()
+                            || logical.maxZ()+154<city.z()-city.radius() || logical.z()>city.z()+city.radius())continue;
+                    districts.add(new DistrictSite(rx,rz,MortalCityDistrictPlanner.district(seed,logical)));
+                }
+        var ordered=required.values().stream().sorted(Comparator.comparingInt((Spec s)->Math.min(s.width(),s.depth())).reversed()).toList();
+        for(var spec:ordered)for(int ordinal=0;ordinal<spec.minimum();ordinal++){
             List<Candidate> candidates=new ArrayList<>();
-            for(int rx=Math.floorDiv(city.x()-MortalCityAtlas.MAX_RADIUS-154,768);rx<=Math.floorDiv(city.x()+MortalCityAtlas.MAX_RADIUS,768);rx++)
-                for(int rz=Math.floorDiv(city.z()-MortalCityAtlas.MAX_RADIUS-154,768);rz<=Math.floorDiv(city.z()+MortalCityAtlas.MAX_RADIUS,768);rz++)
-                    for(var logical:MortalCityStreetPattern.plan(seed,rx,rz).districts()){
-                        var district=MortalCityDistrictPlanner.district(seed,logical);var area=district.interior();
-                        for(int turn=0;turn<4;turn++){
-                            int w=(turn%2==0?spec.width():spec.depth())+36,d=(turn%2==0?spec.depth():spec.width())+36;
-                            if(w>area.width()||d>area.depth())continue;
-                            for(int x:new int[]{area.x(),area.maxX()-w})for(int z:new int[]{area.z(),area.maxZ()-d}){
-                                var rect=new MortalCityLayout.Rect(x,z,x+w,z+d);
-                                double distance=Math.hypot(x+w/2.0-city.x(),z+d/2.0-city.z());
-                                candidates.add(new Candidate(rx,rz,turn,district,rect,distance+Math.floorMod(MortalCityTerrain.hash(seed+ordinal+spec.template(),x,z),97)));
-                            }
-                        }
+            for(var location:districts){
+                int rx=location.rx(),rz=location.rz();
+                var district=location.district();var area=district.interior();
+                for(int turn=0;turn<4;turn++){
+                    int w=(turn%2==0?spec.width():spec.depth())+36,d=(turn%2==0?spec.depth():spec.width())+36;
+                    if(w>area.width()||d>area.depth())continue;
+                    for(int x:new int[]{area.x(),area.maxX()-w,Math.clamp(city.x()-w/2,area.x(),area.maxX()-w)})for(int z:new int[]{area.z(),area.maxZ()-d,Math.clamp(city.z()-d/2,area.z(),area.maxZ()-d)}){
+                        var rect=new MortalCityLayout.Rect(x,z,x+w,z+d);
+                        double distance=Math.hypot(x+w/2.0-city.x(),z+d/2.0-city.z());
+                        if(city.inward(x+w/2.0,z+d/2.0)<54)continue;
+                        if(x!=area.x()&&x+w!=area.maxX()&&z!=area.z()&&z+d!=area.maxZ())continue;
+                        candidates.add(new Candidate(rx,rz,turn,district,rect,distance+Math.floorMod(MortalCityTerrain.hash(seed+ordinal+spec.template(),x,z),97)));
                     }
+                }
+            }
             candidates.sort(Comparator.comparingDouble(Candidate::score).thenComparingInt(c->c.reserve().x()).thenComparingInt(c->c.reserve().z()).thenComparingInt(Candidate::turn));
             Candidate selected=null;
             for(var c:candidates){
                 if(sites.stream().anyMatch(s->s.reserve().intersects(c.reserve())))continue;
                 if(MortalCityAtlas.buildable(seed,c.reserve())&&MortalCityTerrain.buildable(seed,c.reserve())){selected=c;break;}
             }
-            if(selected==null)throw new IllegalStateException("Cannot reserve min_per_city for "+spec.group()+" in "+city.id()+"; template or minimum exceeds buildable districts");
+            if(selected==null){
+                System.getLogger(MortalCityCivicSites.class.getName()).log(System.Logger.Level.WARNING,
+                        "Cannot reserve {0} in {1}: placed {2} of {3}",spec.group(),city.id(),ordinal,spec.minimum());
+                break;
+            }
             var c=selected;var a=c.reserve();
             var plot=new MortalCityLayout.Rect(a.x()+18,a.z()+18,a.maxX()-18,a.maxZ()-18);
             var building=new MortalCityLayout.Placement(spec.template(),c.turn(),plot,MortalCityTerrain.hash(seed^spec.group().hashCode(),a.x(),a.z()));

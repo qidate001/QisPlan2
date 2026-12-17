@@ -16,6 +16,8 @@ public final class MortalCityRoadNetwork {
     }
     /** 以六个区域为一个道路走廊单元，连续移动相邻干道节点，避免独立节点造成蛇形折返。 */
     private static double node(long seed,int x,int z,int axis) {
+        // 市中心交点保持在规划原位，斜向偏移在外围逐渐展开，四侧都能容纳公共设施。
+        if(Math.floorMod(x,4)==0 && Math.floorMod(z,4)==0)return 0;
         int mx=Math.floorDiv(x,6),mz=Math.floorDiv(z,6),lx=Math.floorMod(x,6),lz=Math.floorMod(z,6);
         long choice=MortalCityTerrain.hash(seed^0x4c414e45L,mx,mz);
         if((mx!=0||mz!=0)&&Math.floorMod(choice,3)==0)return 0;
