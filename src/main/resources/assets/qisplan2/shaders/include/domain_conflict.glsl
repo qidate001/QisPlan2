@@ -42,8 +42,25 @@ vec2 qisDomainInterval(int index,vec3 origin,vec3 direction) {
     if(discriminant<0.0)return vec2(1e30);
     float root=sqrt(max(0.0,discriminant));return vec2((-b-root)/a,(-b+root)/a);
 }
-float qisConflictLengthFor(int domainIndex,vec3 origin,vec3 direction,float start,float end) {
+// 将源头投影到已裁剪的视线段上。圆柱域只计算水平距离，竖直视线取起点。
+// 保留距离平方，多个归属片段合并后才需要开方。
+float qisSegmentRadiusSq(vec3 offset,vec3 ray,float shape,float start,float end) {
+    if(shape<0.5){offset.y=0.0;ray.y=0.0;}
+    float t=clamp(-dot(offset,ray)/max(dot(ray,ray),1e-12),start,end);
+    vec3 nearest=offset+ray*t;
+    return dot(nearest,nearest);
+}
+// 轻量渲染复用归属裁剪，避免为了计算雾浓度再次遍历鬼域。
+float qisConflictPath(int domainIndex,vec3 origin,vec3 direction,float start,float end,
+                      bool fog,out float nearestSq) {
+    nearestSq=1e30;
     if(DomainConflictCount<=0)return max(0.0,end-start);
+    vec3 offset=vec3(0.0);
+    float shape=0.0;
+    if(fog){
+        offset=origin-texelFetch(DomainConflictGeometry,ivec2(0,domainIndex),0).xyz;
+        shape=texelFetch(DomainConflictGeometry,ivec2(1,domainIndex),0).z;
+    }
     float cursor=start,total=0.0;
     // 每个域最多提供两个交点；区间内归属与强度比例恒定，因此积分是精确的。
     for(int step=0;step<DomainConflictCount*2+2 && cursor<end;step++) {
@@ -53,12 +70,19 @@ float qisConflictLengthFor(int domainIndex,vec3 origin,vec3 direction,float star
             if(interval.x>cursor+0.00001)next=min(next,interval.x);
             if(interval.y>cursor+0.00001)next=min(next,interval.y);
         }
-        total+=(next-cursor)*qisDomainWeightFor(domainIndex,origin+direction*((cursor+next)*0.5));
+        float weight=qisDomainWeightFor(domainIndex,origin+direction*((cursor+next)*0.5));
+        total+=(next-cursor)*weight;
+        if(fog && weight>0.0)
+            nearestSq=min(nearestSq,qisSegmentRadiusSq(offset,direction,shape,cursor,next));
         cursor=next;
     }
     return total;
 }
 
+float qisConflictLengthFor(int domainIndex,vec3 origin,vec3 direction,float start,float end) {
+    float unused;
+    return qisConflictPath(domainIndex,origin,direction,start,end,false,unused);
+}
 float qisConflictLength(vec3 origin,vec3 direction,float start,float end) {
     return qisConflictLengthFor(DomainConflictIndex,origin,direction,start,end);
 }

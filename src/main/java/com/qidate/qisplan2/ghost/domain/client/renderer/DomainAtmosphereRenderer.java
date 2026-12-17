@@ -128,7 +128,7 @@ public final class DomainAtmosphereRenderer implements GhostDomainRenderEffect {
             shader.safeGetUniform("InverseProjection").set(inverseProjection);
             shader.safeGetUniform("InverseView").set(inverseView);
             shader.safeGetUniform("CameraPos").set((float)camera.x,(float)camera.y,(float)camera.z);
-            if(DomainFlameQuality.volumetric())shader.safeGetUniform("Time").set((minecraft.level.getGameTime()%24000)/20F);
+            shader.safeGetUniform("Time").set((minecraft.level.getGameTime()%24000)/20F);
             shader.safeGetUniform("BatchOffset").set(offset);
             shader.safeGetUniform("BatchCount").set(Math.min(BATCH_SIZE, ids.size()-offset));
             GhostDomainRenderPipeline.drawFullscreenQuad();

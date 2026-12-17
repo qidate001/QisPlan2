@@ -1,4 +1,5 @@
 #version 150
+#moj_import <qisplan2:domain_fog.glsl>
 #moj_import <qisplan2:domain_conflict.glsl>
 uniform sampler2D DiffuseSampler;
 uniform sampler2D MainDepthSampler;
@@ -86,34 +87,19 @@ float noise(vec3 p) {
 }
 
 
-/*
- * =========================================================
- * FBM
- * =========================================================
- *
- * 多层噪声叠加。
- */
-float fbm(vec3 p) {
-
-    float value = 0.0;
-    float amplitude = 0.5;
-
-    value += noise(p) * amplitude;
-
-    p *= 2.0;
-    amplitude *= 0.5;
-
-    value += noise(p) * amplitude;
-
-    p *= 2.0;
-    amplitude *= 0.5;
-
-    value += noise(p) * amplitude;
-
-    return value;
+// 三次噪声分别分配给宽雾团、倾斜的中层雾带和较近的薄纱。
+// 以世界坐标为锚点，近层取样距离更短，移动视角时两层产生视差。
+float mistBands(vec3 origin,vec3 direction,vec2 span) {
+    float lengthInFog=span.y-span.x;
+    vec3 farPoint=origin+direction*(span.x+min(lengthInFog*.64,27.0));
+    vec3 nearPoint=origin+direction*(span.x+min(lengthInFog*.29,8.0));
+    float cloud=noise(farPoint*.065+Time*vec3(.018,-.007,.011));
+    float slope=dot(farPoint,vec3(.34,1.0,-.27));
+    float band=noise(vec3(farPoint.x*.043+Time*.026,slope*.29+cloud*.84-Time*.039,farPoint.z*.055));
+    float veil=noise(vec3(nearPoint.x*.13-Time*.041,
+            dot(nearPoint,vec3(-.16,.62,.22))+band*.66+Time*.054,nearPoint.z*.10));
+    return smoothstep(.19,.81,cloud*.28+band*.47+veil*.25);
 }
-
-
 
 // 稀疏、向上流动的火舌；两次低频噪声扭曲细长的火幕，不用整屏绿色雾代替火焰。
 vec2 flameField(vec3 point, vec4 geometry, vec3 settings) {
@@ -138,7 +124,7 @@ void main() {
     vec3 origin=worldPosition(xy,-1.0);
     vec3 direction=normalize(worldPosition(xy,1.0)-origin);
     float distance=max(0.0,dot(worldPosition(xy,depth*2.0-1.0)-origin,direction));
-    float lengths[BATCH_SIZE];
+    vec2 paths[BATCH_SIZE]; // 有效光程、可见区间到源头的最小距离平方
     vec2 flames[BATCH_SIZE];
     vec2 intervals[BATCH_SIZE];
     float start=distance, end=0.0;
@@ -146,7 +132,7 @@ void main() {
         int index=BatchOffset+slot;
         vec4 color=texelFetch(AtmosphereData,ivec2(0,index),0);
         vec4 optical=texelFetch(AtmosphereData,ivec2(1,index),0);
-        lengths[slot]=0.0;
+        paths[slot]=vec2(0.0,1e30);
         flames[slot]=vec2(0.0);
         intervals[slot]=vec2(distance,0.0);
         if(abs(color.a-region)>0.001 || (optical.x<=0.0 && optical.y<=0.0 && texelFetch(AtmosphereData,ivec2(2,index),0).x<=0.0))continue;
@@ -191,7 +177,12 @@ void main() {
                 }
                 weight=total>0.0?own.x/total:1.0/float(max(1,count));
             }
-            lengths[slot]+=(next-cursor)*weight;
+            paths[slot].x+=(next-cursor)*weight;
+            if(weight>0.0 && texelFetch(AtmosphereData,ivec2(1,index),0).y>0.0){
+                vec3 offset=origin-texelFetch(DomainConflictGeometry,ivec2(0,index),0).xyz;
+                float shape=texelFetch(DomainConflictGeometry,ivec2(1,index),0).z;
+                paths[slot].y=min(paths[slot].y,qisSegmentRadiusSq(offset,direction,shape,cursor,next));
+            }
             vec3 fire=texelFetch(AtmosphereData,ivec2(2,index),0).xyz;
             if(weight>0.0 && fire.x>0.0) {
                 vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
@@ -209,35 +200,30 @@ void main() {
     }
     vec3 result=scene.rgb;
     for(int slot=0;slot<BatchCount;slot++) {
-        float visibleLength=lengths[slot];
+        float visibleLength=paths[slot].x;
         if(visibleLength<=0.0)continue;
         int index=BatchOffset+slot;
         vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
         vec4 optical=texelFetch(AtmosphereData,ivec2(1,index),0);
         float tint=optical.x*clamp(visibleLength/max(geometry.w*2.0,0.0001)*1.6,0.0,1.0);
         float fog=0.0;
+        float fogLight=1.0;
         if(optical.y>0.0) {
-            float sampleT=(intervals[slot].x+intervals[slot].y)*0.5;
-            vec3 point=origin+direction*sampleT;
             float variation=1.0;
             if(optical.z>0.0) {
-                float value=smoothstep(0.25,0.80,fbm(point*0.045+Time*vec3(0.012,0.006,0.009)));
-                variation=mix(1.0,0.65+value*0.55,optical.z);
+                float bands=mistBands(origin,direction,intervals[slot]);
+                variation=mix(1.0,.48+bands*1.04,optical.z);
+                // 浓雾中透射率趋近零，仍要保留雾本身的明暗起伏。
+                fogLight=mix(1.0,.82+.23*bands,optical.z);
             }
-            float fade=1.0;
-            vec3 offset=CameraPos-geometry.xyz;
-            if(texelFetch(DomainConflictGeometry,ivec2(1,index),0).z<0.5)offset.y=0.0;
-            float cameraDistance=length(offset);
-            if(optical.w>0.0 && cameraDistance<geometry.w)
-                fade=clamp((geometry.w-cameraDistance)/optical.w,0.0,1.0);
-            fog=clamp((1.0-exp(-visibleLength*optical.y))*variation*fade,0.0,0.92);
+            fog=qisDomainFog(visibleLength,optical.y,variation,geometry.w,sqrt(paths[slot].y),optical.w);
         }
         // 同一融合空间只混色一次，染色和雾的透射率相乘。
         float opacity=1.0-(1.0-tint)*(1.0-fog);
         vec3 color=texelFetch(AtmosphereData,ivec2(0,index),0).rgb;
         // 单独混合当前来源，已经绘制的其他鬼域不参与淡化。
         vec3 previous=result;
-        result=mix(result,color,opacity);
+        result=mix(result,color*mix(1.0,fogLight,fog),opacity);
         // 发光亮核和宽软辉光直接合成，不额外复制帧缓冲或执行全屏模糊。
         float core=clamp(flames[slot].x*2.8,0.0,.9);
         vec3 hot=mix(color,vec3(1.0),.45)*core+color*min(flames[slot].y*2.5,.35);

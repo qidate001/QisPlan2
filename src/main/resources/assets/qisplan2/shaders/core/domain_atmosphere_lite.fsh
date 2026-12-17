@@ -1,4 +1,5 @@
 #version 150
+#moj_import <qisplan2:domain_fog.glsl>
 #moj_import <qisplan2:domain_conflict.glsl>
 uniform sampler2D DiffuseSampler;
 uniform sampler2D MainDepthSampler;
@@ -8,6 +9,7 @@ uniform mat4 InverseProjection;
 uniform mat4 InverseView;
 uniform vec3 CameraPos;
 
+uniform float Time;
 uniform int BatchOffset;
 uniform int BatchCount;
 in vec2 texCoord;
@@ -40,20 +42,31 @@ void main() {
         float start=max(0.0,span.x),end=min(reach,span.y);
         if(end<=start)continue;
         float visible=end-start;
-        if(DomainConflictCount>1)visible=qisConflictLengthFor(index,origin,direction,start,end);
+        float nearestSq=1e30;
+        if(DomainConflictCount>1)
+            visible=qisConflictPath(index,origin,direction,start,end,optical.y>0.0,nearestSq);
+        if(visible<=0.0)continue;
         vec4 geometry=texelFetch(DomainConflictGeometry,ivec2(0,index),0);
         float tint=optical.x*clamp(visible*.8/max(geometry.w,.0001),0.0,1.0);
-        float fog=0.0;
+        float fog=0.0, fogLight=1.0;
         if(optical.y>0.0){
-            vec3 delta=CameraPos-geometry.xyz;
-            if(texelFetch(DomainConflictGeometry,ivec2(1,index),0).z<.5)delta.y=0.0;
-            float d=length(delta);
-            float fade=1.0;
-            if(optical.w>0.0 && d<geometry.w)fade=clamp((geometry.w-d)/optical.w,0.0,1.0);
-            fog=min(.92,(1.0-exp(-visible*optical.y))*fade);
+            if(DomainConflictCount<=1){
+                float shape=texelFetch(DomainConflictGeometry,ivec2(1,index),0).z;
+                nearestSq=qisSegmentRadiusSq(origin-geometry.xyz,direction,shape,start,end);
+            }
+            // 轻量模式只算两条缓慢漂移的波形，避免三维噪声和额外纹理。
+            float variation=1.0;
+            if(optical.z>0.0){
+                vec3 p=origin+direction*(start+min((end-start)*.55,18.0));
+                float bend=sin(dot(p,vec3(.19,.14,.23))+Time*.13);
+                float band=sin(dot(p,vec3(.27,.83,-.21))+bend*1.35-Time*.19);
+                variation+=optical.z*(.24*band+.13*bend);
+                fogLight+=optical.z*(.060*band+.032*bend-.055);
+            }
+            fog=qisDomainFog(visible,optical.y,variation,geometry.w,sqrt(nearestSq),optical.w);
         }
         float visibility=1.0-texelFetch(AtmosphereData,ivec2(2,index),0).w;
-        scene.rgb=mix(scene.rgb,color.rgb,visibility*(1.0-(1.0-tint)*(1.0-fog)));
+        scene.rgb=mix(scene.rgb,color.rgb*mix(1.0,fogLight,fog),visibility*(1.0-(1.0-tint)*(1.0-fog)));
     }
     fragColor=scene;
 }

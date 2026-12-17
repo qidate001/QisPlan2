@@ -89,8 +89,8 @@ public final class DomainShaderTest {
             for(int i=0;i<textures.length;i++) {
                 textures[i]=GL11.glGenTextures(); GL20.glUniform1i(GL20.glGetUniformLocation(program,samplers[i]),i);
             }
-            for(int test=0;test<10;test++) {
-                int count=test>=8?2:test>=6?33:test>=3?2:1;
+            for(int test=0;test<17;test++) {
+                int count=test==16?2:test>=10?1:test>=8?2:test>=6?33:test>=3?2:1;
                 float[] geometry=new float[count*8], optical=new float[count*12], cuts=new float[count*count*4];
                 for(int i=0;i<count;i++) {
                     geometry[i*8+3]=4; geometry[i*8+4]=100; geometry[i*8+5]=1;
@@ -100,13 +100,36 @@ public final class DomainShaderTest {
                 }
                 // 可见长度 2，半径 4，染色系数 .5，故单域红色贡献 .2。
                 float expectedRed=.2F, expectedGreen=0;
-                if(test==1) { optical[0]=.78F;optical[4]=0;optical[5]=.1F;expectedRed=.78F*(1-(float)Math.exp(-.2)); }
+                // 视线穿过同样两格雾，分别验证源头、半径中点及边缘的消光。
+                if(test==1||test>=10){
+                    geometry[0]=test==1?0:test==10?2:3;
+                    optical[0]=.78F;optical[4]=0;optical[5]=.1F;optical[7]=2;
+                    expectedRed=test==1?.363F:test==10?.040F:.003F;
+                    // 即使光程与浓度乘积很大，边缘仍然允许看见远景。
+                    if(test==12){geometry[0]=3.8F;optical[5]=20;expectedRed=.146F;}
+                }
+                // 相机在域外。分别穿过核心、擦过外沿、只看到前景遮挡前的一小段雾。
+                if(test>=13){
+                    geometry[0]=test==14?.48F:0;
+                    geometry[2]=test==15?1.45F:.75F;
+                    geometry[3]=.5F;
+                    optical[5]=1;
+                    // 深度缓冲将光程截为 .75，核心消光为 .78 * .985 * (1 - exp(-.75 * 3.2))。
+                    expectedRed=test==13?.699F:0;
+                    // 内层鬼域挖掉核心后，外域只剩薄雾，不能借用被挖去的核心浓度。
+                    if(test==16){
+                        geometry[10]=.75F;
+                        geometry[11]=.45F;
+                        optical[16]=0;
+                        cuts[4]=1;
+                    }
+                }
                 if(test==2) { optical[3]=1/256F;expectedRed=0; }
                 if(test==3) { optical[12]=0;optical[13]=1;cuts[4]=1;expectedRed=0;expectedGreen=.2F; }
                 if(test==4) { optical[12]=0;optical[13]=1;expectedRed=.09F;expectedGreen=.1F; }
                 if(test==5) { geometry[15]=0;optical[12]=0;optical[13]=1;expectedRed=.16F;expectedGreen=.2F; }
                 // 红域淡化一半或完全隐藏时，重叠绿域的贡献始终保持原值。
-                if(test>=8){
+                if(test==8||test==9){
                     optical[11]=test==8?.5F:1F;optical[12]=0;optical[13]=1;
                     expectedRed=test==8?.045F:0;expectedGreen=.1F;
                 }
