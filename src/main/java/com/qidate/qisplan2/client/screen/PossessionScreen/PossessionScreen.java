@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.client.screen.PossessionScreen;
+import net.minecraft.resources.ResourceLocation;
 
 import com.qidate.qisplan2.client.key.ModKeyMappings;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,6 +21,12 @@ public class PossessionScreen extends Screen {
 
     /** H 默认打开状态页。 */
     public PossessionScreen() { this(0); }
+
+    /** 需要目录参数的公开能力从轮盘进入对应模块，仍由玩家完成确认。 */
+    public PossessionScreen(ResourceLocation module,ResourceLocation action){
+        this(DOMAINS_PAGE);
+        domainRenderer.openDirectory(module,action);
+    }
 
     /** 快捷键可直接指定技能配置页。 */
     public PossessionScreen(int page) {

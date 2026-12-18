@@ -53,6 +53,14 @@ public final class PossessionDomainRenderer {
         box.setMaxLength(GhostDomainSettings.MAX_TEXT);box.setHint(text(hint));fields.add(box);return box;
     }
 
+    /** 轮盘只预选操作，不在打开页面时执行影响世界的能力。 */
+    void openDirectory(ResourceLocation module,ResourceLocation action){
+        select(module);
+        var directory=GhostModuleRegistry.get(module).directory();
+        if(directory.confirm(action))pending=action;
+        else directoryName.setFocused(true);
+    }
+
     /** 选择鬼域时读取服务器同步的模块配置；切换时丢弃尚未点击保存的输入。 */
     private void select(ResourceLocation id){
         selected = id; selectedRule = -1; ruleScroll = 0; selectedFunction = 0; dropdown = -1; fields.clear();
@@ -160,8 +168,8 @@ public final class PossessionDomainRenderer {
         button(g,161,60,55,18,text("refresh"),false,()->send("directory","",pageIndex,"",""));
         for(int i=0;i<rowKeys.length;i++){
             String key=rowKeys[i],name=rowNames[i];
-            button(g,16,83+i*26,200,23,Component.literal(name+"  ·  "+key),key.equals(rowKey),()->{
-                rowKey=key;directoryName.setValue("");pending=null;
+            button(g,16,83+i*26,200,23,Component.literal(name),key.equals(rowKey),()->{
+                rowKey=key;directoryName.setValue("");pending=null;GhostDomainPanelNetwork.clearNotice();
             });
         }
         if(pageIndex>0)button(g,16,273,48,22,Component.literal("<"),false,()->send("directory","",pageIndex-1,"",""));
@@ -169,19 +177,29 @@ public final class PossessionDomainRenderer {
         if(pageIndex+1<pageCount)button(g,168,273,48,22,Component.literal(">"),false,()->send("directory","",pageIndex+1,"",""));
         if(rowKey.isEmpty())return;
         int row=List.of(rowKeys).indexOf(rowKey);
-        g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(rowNames[row],224),353,73,0xffe5eeee);
+        // 用较淡的小字单独显示稳定编号，不挤占列表和标题的名称宽度。
+        g.drawString(mc.font,mc.font.plainSubstrByWidth(rowKey,230),233,63,0xff80949f,false);
+        g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(rowNames[row],224),353,79,0xffe5eeee);
         directoryName.render(g,(int)mx,(int)my,partial);
         int i=0;
         for(var id:directory.actions(new GhostModuleContext(new PlayerGhostModuleHost(mc.player),selected).getData())){
             boolean confirm=id.equals(pending);
             Component label=confirm?text("confirm"):Component.translatable("ability."+id.getNamespace()+"."+id.getPath().replace('/','.'));
             button(g,236+(i%2)*119,130+(i/2)*34,114,27,label,confirm,()->{
+                GhostDomainPanelNetwork.clearNotice();
                 if(directory.confirm(id) && !id.equals(pending)){pending=id;return;}
                 pending=null;send("operate",id.toString(),pageIndex,rowKey,directoryName.getValue().strip());
             });
             i++;
         }
         if(pending!=null)g.drawCenteredString(mc.font,text("confirm_tip"),354,279,0xffffae77);
+        else if(GhostDomainPanelNetwork.notice(selected)!=null){
+            int y=267;
+            for(var line:mc.font.split(Component.translatable(GhostDomainPanelNetwork.notice(selected)),234)){
+                g.drawCenteredString(mc.font,line,354,y,0xffffae77);
+                y+=11;
+            }
+        }
     }
 
     private void renderControls(GuiGraphics g){

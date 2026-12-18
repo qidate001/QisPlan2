@@ -16,9 +16,10 @@ public final class GhostMistModuleDomain {
     /** 定义不可变，可被所有宿主实例共享；实例状态仍放在模块数据中。 */
     public static final GhostDomainDefinition DEFINITION = new GhostDomainDefinition(80, 1, true, SphereDomainShape::new,
                 true, false, 20, true, true,
-                List.of(new GhostDomainAtmosphere(.78F,.80F,.80F), new DomainMist(.045F,1,12,false)))
-                    .withGrowth(GhostDomainGrowth.STANDARD)
-                    .withSuppression(new GhostSuppressionAura(1,1));
+                List.of(new GhostDomainAtmosphere(.78F,.80F,.80F),
+                        new DomainMist(.045F,1,12,false)))
+                            .withGrowth(GhostDomainGrowth.STANDARD)
+                            .withSuppression(new GhostSuppressionAura(1,1));
 
     /** 体积雾独立定义密度、雾带波动和边缘渐隐。 */
     public record DomainMist(float density,float noise,float fade,boolean lite) implements GhostDomainVisualEffect {

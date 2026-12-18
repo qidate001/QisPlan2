@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.client.screen;
+import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
+import com.qidate.qisplan2.client.screen.PossessionScreen.PossessionScreen;
 
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityCatalog;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -18,6 +20,12 @@ public final class GhostAbilityInputScreen extends Screen {
     private EditBox input;
     /** 按声明决定立即发送还是打开输入，不在客户端执行能力。 */
     public static void invoke(GhostAbilityCatalog.Entry entry) {
+        var module=GhostModuleRegistry.get(entry.moduleId());
+        var directory=module==null?null:module.directory();
+        if(directory!=null && directory.needsInput(entry.ability().getId())){
+            Minecraft.getInstance().setScreen(new PossessionScreen(entry.moduleId(),entry.ability().getId()));
+            return;
+        }
         if (entry.ability().integerInput() == null)
             PacketDistributor.sendToServer(new GhostAbilityUsePayload(entry.moduleId(), entry.ability().getId()));
         else Minecraft.getInstance().setScreen(new GhostAbilityInputScreen(entry));

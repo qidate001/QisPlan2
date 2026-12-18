@@ -11,7 +11,7 @@ public final class GhostPaintingModuleDomain {
     private GhostPaintingModuleDomain(){}
     private static final ResourceLocation CORE=ResourceLocation.parse("qisplan2:painting_core");
     public static final GhostDomainDefinition DEFINITION=new GhostDomainDefinition(
-            12,1,false,SphereDomainShape::new,true,false,0,true,true,
+            120,1,false,SphereDomainShape::new,true,false,0,true,true,
             List.of(new GhostDomainAtmosphere(.83F,.82F,.78F),new PaperTone(),
                     new PaperAsh(CORE),new DimensionVisual(CORE,CORE)));
 

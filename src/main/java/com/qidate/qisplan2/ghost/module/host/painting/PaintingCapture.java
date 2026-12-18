@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
+import com.qidate.qisplan2.ghost.module.environment.PaintingAccess.Capture;
 
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.core.ModDimensions;
@@ -50,14 +51,18 @@ final class PaintingCapture {
         }
     }
     /** 有效领地由对抗系统判定，排除隔绝、嵌套扣除及被压制区域。 */
-    static boolean run(ServerLevel level,GhostDomain domain,String name){
-        if(domain==null || !level.dimension().equals(domain.getDimension())
-                || (!name.isBlank() && !PaintingWorlds.validName(name)))return false;
-        double radius=domain.getRadius();
-        if(!(radius>0) || radius>128)return false;
+    static Capture run(ServerLevel level,GhostDomain domain,String name){
+        if(domain==null || !level.dimension().equals(domain.getDimension()))return Capture.CLOSED;
+        if(!name.isBlank() && !PaintingWorlds.validName(name))return Capture.NAME;
+        // 半径、方块归属和实体归属共用同一次对抗结算，避免展开当帧读取尚未更新的半径。
+        var conflict=GhostDomainManager.get(level).conflict();
+        var domainId=domain.getId();
+        double radius=conflict.radius(domainId);
+        if(!(radius>0))return Capture.CLOSED;
+        if(radius>128)return Capture.LIMIT;
         var server=level.getServer();
         var target=server.getLevel(ModDimensions.PARTITION_DIMENSION);
-        if(target==null)return false;
+        if(target==null)return Capture.PARTITION;
         var center=BlockPos.containing(domain.getX(),domain.getY(),domain.getZ());
         var bounds=new AABB(domain.getX()-radius,domain.getY()-radius,domain.getZ()-radius,
                 domain.getX()+radius,domain.getY()+radius,domain.getZ()+radius);
@@ -68,43 +73,44 @@ final class PaintingCapture {
         var max=BlockPos.containing(bounds.maxX,high,bounds.maxZ);
         // 避免融合后的超大领地在一个 tick 内分配数百万份方块快照。
         long volume=(1L+max.getX()-min.getX())*(1L+max.getZ()-min.getZ())*(1L+high-low);
-        if(volume>524288 || !level.hasChunksAt(min,max) || low<target.getMinBuildHeight() || high>=target.getMaxBuildHeight())return false;
-        var manager=GhostDomainManager.get(level);
+        if(volume>524288)return Capture.LIMIT;
+        if(!level.hasChunksAt(min,max))return Capture.UNLOADED;
+        if(low<target.getMinBuildHeight() || high>=target.getMaxBuildHeight())return Capture.HEIGHT;
         var cells=new ArrayList<Cell>();
         for(var cursor:BlockPos.betweenClosed(min,max)){
             var state=level.getBlockState(cursor);
-            if(state.isAir() || !manager.owns(domain,cursor.getX()+.5,cursor.getY()+.5,cursor.getZ()+.5))continue;
+            if(state.isAir() || !conflict.owns(domainId,Vec3.atCenterOf(cursor)))continue;
             var be=level.getBlockEntity(cursor);
-            if(state.hasBlockEntity() && be==null)return false;
+            if(state.hasBlockEntity() && be==null)return Capture.INCOMPLETE;
             cells.add(new Cell(cursor.immutable(),state,be==null?null:be.saveWithFullMetadata(level.registryAccess())));
         }
         var area=new AABB(Vec3.atLowerCornerOf(min),Vec3.atLowerCornerOf(max.offset(1,1,1)));
-        var entities=new ArrayList<>(level.getEntities((Entity)null,area,e->e.isAlive() && manager.influence(domain,e)>0));
+        var entities=new ArrayList<>(level.getEntities((Entity)null,area,e->e.isAlive() && conflict.weight(domainId,e.position())>0));
         // 骑乘链跨越边界会导致原版跨维度逻辑隐式带走域外乘客，此时整次拒绝。
         var included=new HashSet<>(entities);
         for(var entity:entities){
-            if(entity.isPassenger() && !included.contains(entity.getVehicle()))return false;
-            if(!included.containsAll(entity.getPassengers()))return false;
+            if(entity.isPassenger() && !included.contains(entity.getVehicle()))return Capture.RIDERS;
+            if(!included.containsAll(entity.getPassengers()))return Capture.RIDERS;
         }
-        var book=PaintingWorlds.get(server);
-        var reserved=book.reserve(server,name);
-        var offset=reserved.spawn().atY(center.getY()).subtract(center);
-        var world=new PaintingWorlds.World(reserved.key(),reserved.name(),reserved.region(),center.offset(offset));
-        if(!target.getWorldBorder().isWithinBounds(max.offset(offset)) || !target.getWorldBorder().isWithinBounds(min.offset(offset)))return false;
-        for(var cell:cells)if(!target.isEmptyBlock(cell.pos.offset(offset)))return false;
-        var shift=Vec3.atLowerCornerOf(offset);
-        var entrance=PaintingService.frame(level,center.above(),Direction.SOUTH,world.key(),false);
         // 先在原地找一处能看见内画的空位，避免画面埋在墙里。
         BlockPos exitPos=null;
         for(var test:BlockPos.withinManhattan(center.offset(0,1,-3),5,4,5)){
             if(test.getY()<=low || test.getY()>=high || !level.isEmptyBlock(test))continue;
             var front=test.south(2);
             if(level.isEmptyBlock(test.south()) && level.isEmptyBlock(front) && level.isEmptyBlock(front.below())){
-                exitPos=test.offset(offset);break;
+                exitPos=test.immutable();break;
             }
         }
-        if(exitPos==null)return false;
-        var exit=PaintingService.frame(target,exitPos,Direction.SOUTH,world.key(),true);
+        if(exitPos==null)return Capture.EXIT;
+        var book=PaintingWorlds.get(server);
+        var reserved=book.reserve(server,name);
+        var offset=reserved.spawn().atY(center.getY()).subtract(center);
+        var world=new PaintingWorlds.World(reserved.key(),reserved.name(),reserved.region(),center.offset(offset));
+        if(!target.getWorldBorder().isWithinBounds(max.offset(offset)) || !target.getWorldBorder().isWithinBounds(min.offset(offset)))return Capture.PARTITION;
+        for(var cell:cells)if(!target.isEmptyBlock(cell.pos.offset(offset)))return Capture.OCCUPIED;
+        var shift=Vec3.atLowerCornerOf(offset);
+        var entrance=PaintingService.frame(level,center.above(),Direction.SOUTH,world.key(),false);
+        var exit=PaintingService.frame(target,exitPos.offset(offset),Direction.SOUTH,world.key(),true);
         var moved=new ArrayList<Trip>();
         var riders=new LinkedHashMap<UUID,UUID>();
         var byId=new HashMap<UUID,Entity>();
@@ -132,7 +138,7 @@ final class PaintingCapture {
             erase(level,cells,BlockPos.ZERO);
             book.publish(world);
             book.mark(world.key(),new PaintingWorlds.Exit(exit.getUUID(),exit.blockPosition(),exit.getFacing()));
-            return true;
+            return Capture.SUCCESS;
         }catch(RuntimeException failure){
             QisPlan2.LOGGER.error("Painting transfer failed, restoring {}",world.key(),failure);
             entrance.discard();exit.discard();
@@ -147,7 +153,7 @@ final class PaintingCapture {
                 }
             }
             erase(target,cells,offset);
-            return false;
+            return Capture.FAILED;
         }finally{
             riders.forEach((id,vehicle)->{
                 if(byId.containsKey(vehicle))byId.get(id).startRiding(byId.get(vehicle),true);

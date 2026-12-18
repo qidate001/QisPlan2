@@ -179,7 +179,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         if(!destination.addFreshEntity(exit))return false;
         registerExit(destination,exit);return book.exit(world.key())!=null;
     }
-    @Override public boolean capture(String name){
+    @Override public Capture capture(String name){
         return PaintingCapture.run(level,domain.get(),name);
     }
 }

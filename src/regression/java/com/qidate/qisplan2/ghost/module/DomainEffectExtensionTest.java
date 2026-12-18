@@ -51,6 +51,12 @@ public final class DomainEffectExtensionTest {
         check(existence.powerFor(copy)==1000 && Double.isInfinite(existence.powerFor(root)),"实例独立计算力量");
         check(painting.domainDefinition(copy).isEmpty() && painting.domainDefinition(root).isPresent()
                 && painting.getAbilities(copy).size()<painting.getAbilities(root).size(),"衍生鬼画无鬼域能力");
+        var capture=painting.getId().withSuffix("/capture");
+        check(painting.needsInput(capture) && painting.confirm(capture)
+                && painting.actions(root).contains(capture) && !painting.actions(copy).contains(capture),
+                "轮盘入画须跳转到源头目录确认");
+        check(painting.needsInput(painting.getId().withSuffix("/rename"))
+                && !painting.needsInput(painting.getId().withSuffix("/domain")),"只有需要填参的技能跳转目录");
         GhostPaintingModule.registerMigration();
         var old=new GhostModuleData.Entry(painting.getId().withSuffix("_copy"),12,23,true,true,new CompoundTag());
         check(old.id().equals(root.id()) && old.customData().getString("PaintingWorld").equals("city")

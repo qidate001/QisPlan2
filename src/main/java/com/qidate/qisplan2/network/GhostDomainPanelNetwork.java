@@ -26,7 +26,12 @@ public final class GhostDomainPanelNetwork {
     public static final int PAGE_SIZE=7;
     private static GhostDomainPanelPayload received;
     public static GhostDomainPanelPayload page(){return received;}
-    public static void resetPage(){received=null;}
+    private static GhostDomainPanelPayload notice;
+    public static void resetPage(){received=null;notice=null;}
+    public static void clearNotice(){notice=null;}
+    public static String notice(ResourceLocation module){
+        return notice!=null && notice.module().equals(module)?notice.key():null;
+    }
 
     private static void reply(ServerPlayer player,GhostDomainPanelPayload packet,GhostDirectory directory,GhostModuleContext context){
         var rows=directory.rows(context);
@@ -40,9 +45,18 @@ public final class GhostDomainPanelNetwork {
     /** 在主线程处理，拒绝其他玩家、无承载模块、伪造控件和超出目录的自动化功能。 */
     public static void register(RegisterPayloadHandlersEvent event){
         event.registrar("1").playBidirectional(GhostDomainPanelPayload.TYPE,GhostDomainPanelPayload.STREAM_CODEC,(packet,context)->context.enqueueWork(()->{
-            if(context.flow().isClientbound()){if(packet.action().equals("rows"))received=packet;return;}
+            if(context.flow().isClientbound()){
+                if(packet.action().equals("rows"))received=packet;
+                if(packet.action().equals("notice"))notice=packet;
+                return;
+            }
             if(!(context.player() instanceof ServerPlayer player)||!player.isAlive()||player.isSpectator())return;
-            long now=player.serverLevel().getGameTime();Long last=LAST.put(player,now);if(last!=null&&last==now&&!packet.action().equals("directory"))return;
+            // 读目录不占用操作的限流额度，避免同 tick 到达的确认包被吞掉。
+            if(!packet.action().equals("directory")){
+                long now=player.serverLevel().getGameTime();
+                Long last=LAST.put(player,now);
+                if(last!=null && last==now)return;
+            }
             boolean success=false;try{success=apply(player,packet);}catch(IllegalArgumentException ignored){}
             if(!success)player.displayClientMessage(Component.translatable("hud.qisplan2.ability_wheel.unavailable"),true);
         }));
@@ -58,10 +72,16 @@ public final class GhostDomainPanelNetwork {
             var id=ResourceLocation.tryParse(p.key());
             if(id==null || !directory.actions(context.getData()).contains(id) || p.extra().length()>32
                     || directory.rows(context).stream().noneMatch(row->row.key().equals(p.text())))return false;
+            var input=new GhostDirectory.Input(p.text(),p.extra());
             boolean ok=GhostAbilityExecutor.tryExecuteWithResult(new GhostAbilityContext(host,p.module(),id,
-                    GhostAbilityContext.Source.POSSESSION,null,()->{},new GhostDirectory.Input(p.text(),p.extra())));
-            if(ok && host.hasModule(p.module()))reply(player,p,directory,context);
-            return ok;
+                    GhostAbilityContext.Source.POSSESSION,null,()->{},input));
+            if(!ok){
+                var message=input.error()==null?"hud.qisplan2.ability_wheel.unavailable":input.error();
+                PacketDistributor.sendToPlayer(player,new GhostDomainPanelPayload(p.module(),"notice",message,0,"",""));
+                return true; // 已向目录反馈失败，不重复弹出通用提示。
+            }
+            if(host.hasModule(p.module()))reply(player,p,directory,context);
+            return true;
         }
         if(GhostModuleComposition.domain(host,p.module()).isEmpty())return false;
         var panel=GhostModuleComposition.panel(host,module);ResourceLocation ability=null;Integer number=null;

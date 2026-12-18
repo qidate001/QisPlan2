@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.painting;
+import com.qidate.qisplan2.ghost.module.environment.PaintingAccess;
 import net.minecraft.nbt.CompoundTag;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import net.minecraft.server.MinecraftServer;
@@ -66,6 +67,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
         String key=bound(context);
         return all.stream().filter(row->!row.key().equals("core") && row.key().equals(key)).toList();
     }
+    @Override public boolean needsInput(ResourceLocation id){return confirm(id)||id.equals(action("rename"));}
     @Override public boolean confirm(ResourceLocation id){return id.equals(action("capture"));}
     @Override public List<ResourceLocation> actions(GhostModuleData.Entry entry){
         return (source(entry)?List.of("enter","leave","rename","entrance","exit","collect","capture","domain")
@@ -106,7 +108,10 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
                 var ctx=c.getModuleContext();
                 if(id.equals(action("domain")))return source(ctx.getData()) && ctx.world().canToggleDomain();
                 if(ctx.world().paintings()==null)return false;
-                if(id.equals(action("capture")))return source(ctx.getData()) && c.parameters() instanceof Input && ctx.world().domain().exists();
+                if(id.equals(action("capture"))){
+                    if(!source(ctx.getData()) || !(c.parameters() instanceof Input input))return false;
+                    return ctx.world().domain().exists() || input.fail("screen.qisplan2.domain.capture.closed");
+                }
                 if(id.equals(action("collect")) || id.equals(action("pass")))return true;
                 String key=c.parameters() instanceof Input input?input.key():bound(ctx);
                 return rows(ctx).stream().anyMatch(row->row.key().equals(key));
@@ -120,7 +125,10 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
             if(id.equals(action("domain")))return source(ctx.getData()) && ctx.world().toggleDomain();
             if(service==null)return false;
             if(id.equals(action("collect")))return service.collect();
-            if(id.equals(action("capture")))return source(ctx.getData()) && service.capture(input.text());
+            if(id.equals(action("capture")) && source(ctx.getData()) && c.parameters() instanceof Input){
+                var result=service.capture(input.text());
+                return result==PaintingAccess.Capture.SUCCESS || input.fail("screen.qisplan2.domain.capture."+result.name().toLowerCase(Locale.ROOT));
+            }
             if(c.event() instanceof GhostUseEvent use && !isPublicSkill())return service.useFrame(use.user(),bound(ctx));
             if(!source(ctx.getData()) && (!key.equals(bound(ctx)) || key.equals("core")))return false;
             if(id.equals(action("rename")))return service.rename(key,input.text());
