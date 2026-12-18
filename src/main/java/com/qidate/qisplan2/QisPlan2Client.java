@@ -1,4 +1,6 @@
 package com.qidate.qisplan2;
+import com.qidate.qisplan2.ghost.module.domain.DimensionVisual;
+import com.qidate.qisplan2.ghost.domain.client.renderer.DimensionVisualAdapter;
 
 import com.qidate.qisplan2.client.renderer.CityNpcRenderer;
 import com.qidate.qisplan2.client.renderer.AnimatedModularGhostRenderer;
@@ -100,6 +102,7 @@ public class QisPlan2Client {
         // 注册客户端效果实现，不注册具体鬼域；模块通过效果列表选择这些实现。
         GhostDomainClientEffects.register(GhostDomainShaderEffect.class, new StandardDomainShaderAdapter());
         GhostDomainClientEffects.register(GhostDomainAtmosphere.class, (module,color)->{});
+        GhostDomainClientEffects.register(DimensionVisual.class,new DimensionVisualAdapter());
         GhostDomainClientEffects.register(GhostDomainVisualEffect.class,new DomainAtmosphereAdapter());
         GhostDomainClientEffects.register(GhostRainEffect.class, GhostRainClient::install);
 

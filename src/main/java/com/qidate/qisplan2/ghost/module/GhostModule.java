@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 
 import com.qidate.qisplan2.ghost.module.process.GhostProcessInterceptor;
 import com.qidate.qisplan2.ghost.curse.CurseType;
@@ -43,6 +44,10 @@ import net.minecraft.resources.ResourceLocation;
  * 不属于模块实例的当前状态。
  */
 public interface GhostModule {
+    /** 静态声明供注册和资源加载使用，运行时按实例裁剪实际拥有的能力与鬼域。 */
+    default List<GhostAbility> getAbilities(GhostModuleData.Entry entry){return getAbilities();}
+    default Optional<GhostDomainDefinition> domainDefinition(GhostModuleData.Entry entry){return domainDefinition();}
+    default GhostDirectory directory(){return null;}
     /** 过程介入与语义规则分开声明；框架仅按目标和阶段分发。 */
     default List<GhostProcessInterceptor> processInterceptors() { return List.of(); }
 

@@ -14,9 +14,9 @@ public final class GhostPower {
         var module=GhostModuleRegistry.get(entry.id());
         if(module==null)return 0;
         var existence=module.form().existence();
-        if(existence.source())return Double.POSITIVE_INFINITY;
+        if(existence.isSource(entry))return Double.POSITIVE_INFINITY;
         var data=entry.customData();
-        double value=data.contains(KEY)?data.getDouble(KEY):existence.initialPower();
+        double value=data.contains(KEY)?data.getDouble(KEY):existence.powerFor(entry);
         return Double.isFinite(value)?Math.max(0,value):0;
     }
     /** 查询预算不扣款，不产生持续压制查询的额外代价。 */
@@ -39,7 +39,9 @@ public final class GhostPower {
     /** 只有显式驾驭流程可补充同种非源头模块，普通安装保持拒绝重复。 */
     public static boolean canAssimilate(GhostModuleHost destination, ResourceLocation id) {
         var module=GhostModuleRegistry.get(id);
-        return module!=null && !module.form().existence().source() && destination.carriesModule(id);
+        if(module==null)return false;
+        var existence=module.form().existence();
+        return existence.derivatives()==null && !existence.defaultSource() && destination.carriesModule(id);
     }
     /** 合并只相加剩余力量，保留原实例强度、规则状态和驾驭关系。 */
     public static boolean assimilate(GhostModuleHost destination,GhostModuleData.Entry incoming) {

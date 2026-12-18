@@ -77,6 +77,26 @@ public final class GhostModuleComponents {
      * 队列有界且不调用 Entry CODEC，避免迁移过程中再次递归构造实例。
      */
     public static void migrate(ResourceLocation primary,CompoundTag data) {
+        // 平铺组成也可能保存旧编号。同步改写类型清单和业务记录，不能把衍生误读成源头。
+        if(data.contains(KEY)){
+            var list=data.getList(KEY,Tag.TAG_STRING);
+            var parts=data.getCompound(DATA);
+            for(int i=list.size()-1;i>=0;i--){
+                String old=list.getString(i);
+                if(!GhostModuleRegistry.isLegacy(old))continue;
+                var part=parts.getCompound(old);
+                var custom=part.getCompound("customData");
+                var id=GhostModuleRegistry.migrate(ResourceLocation.parse(old),custom);
+                parts.remove(old);
+                if(id.equals(primary)||parts.contains(id.toString()))list.remove(i);
+                else{
+                    list.set(i,StringTag.valueOf(id.toString()));
+                    part.put("customData",custom);
+                    parts.put(id.toString(),part);
+                }
+                data.put(DATA,parts);
+            }
+        }
         if(!data.contains(LEGACY))return;
         var ids=new LinkedHashSet<>(readIds(data,primary));
         var queue=new ArrayDeque<CompoundTag>();queue.add(data);

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host.player;
+import com.qidate.qisplan2.ghost.bearing.GhostBearing;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
@@ -41,7 +42,10 @@ public final class PlayerGhostModuleHost
 
     /** 玩家输入只是请求，宿主负责接受完整模块实例及其承载校验。 */
     public boolean possess(GhostModuleData.Entry entry) {
-        return player.isAlive() && GhostModuleRegistry.get(entry.id())!=null && (hasModule(entry.id()) ? GhostPower.assimilate(this,entry) : importModule(entry));
+        var module=GhostModuleRegistry.get(entry.id());
+        if(!player.isAlive() || module==null)return false;
+        if(module.form().existence().derivatives()!=null)return importModule(entry);
+        return (hasModule(entry.id()) ? GhostPower.assimilate(this,entry) : importModule(entry));
     }
 
     /** 从模块声明创建新实例，命令与调试入口也使用同一个安装路径。 */
@@ -117,8 +121,38 @@ public final class PlayerGhostModuleHost
 
     public Player player() { return player; }
 
-    /** 完整实例导入，保留强度、复苏、沉睡、死机和 customData；重复模块拒绝覆盖。 */
+    /** 选择目标与最终提交都校验实例，防止同 ID 的源头被重复检查拦截。 */
+    public boolean canPossess(GhostModuleData.Entry entry){
+        var module=GhostModuleRegistry.get(entry.id());
+        if(module==null)return false;
+        var existence=module.form().existence();
+        var variants=existence.derivatives();
+        if(variants!=null && !existence.isSource(entry) && player instanceof ServerPlayer server){
+            var key=entry.customData().getString(variants.dataKey());
+            if(!variants.valid(server.server,key))return false;
+        }
+        if(!hasModule(entry.id()))return canInstallModule(entry.id());
+        return GhostPower.canAssimilate(this,entry.id()) || getModules().stream()
+                .filter(e->e.id().equals(entry.id())).allMatch(e->existence.replaces(e,entry));
+    }
+
+    /** 先校验整份承载快照，再原位替换衍生，确保失败时旧数据仍然有效。 */
     public boolean importModule(GhostModuleData.Entry entry) {
+        var module=GhostModuleRegistry.get(entry.id());
+        if(module!=null && module.form().existence().derivatives()!=null){
+            if(!canPossess(entry))return false;
+            var next=new ArrayList<>(getModules());
+            var replaced=entry.id();
+            boolean replacing=next.removeIf(old->old.id().equals(replaced));
+            next.add(entry);
+            if(!GhostBearing.allocate(composition(),next).rejected().isEmpty())return false;
+            if(replacing){
+                ModuleGhostDomains.closeRuntime(this,replaced);
+                if(player instanceof ServerPlayer server)GhostSuppressionAllocationHandler.removeByGhost(server,replaced);
+            }
+            PlayerGhostData.setModules(player,next);
+            return true;
+        }
         if (hasModule(entry.id()) || !canInstallModule(entry.id())) return false;
         var entries = new ArrayList<>(getModules());
         entries.add(entry);

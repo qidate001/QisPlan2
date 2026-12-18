@@ -1,4 +1,8 @@
 package com.qidate.qisplan2.network;
+import com.qidate.qisplan2.ghost.module.GhostModuleContext;
+import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
+import net.neoforged.neoforge.network.PacketDistributor;
+import java.util.stream.Collectors;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -18,11 +22,27 @@ import java.util.WeakHashMap;
 public final class GhostDomainPanelNetwork {
     private static final Map<ServerPlayer,Long> LAST=new WeakHashMap<>();
     private GhostDomainPanelNetwork(){}
+    /** 客户端只缓存最后一页；服务器始终从实时目录取数，不信任客户端行号和名称。 */
+    public static final int PAGE_SIZE=7;
+    private static GhostDomainPanelPayload received;
+    public static GhostDomainPanelPayload page(){return received;}
+    public static void resetPage(){received=null;}
+
+    private static void reply(ServerPlayer player,GhostDomainPanelPayload packet,GhostDirectory directory,GhostModuleContext context){
+        var rows=directory.rows(context);
+        int pages=Math.max(1,Math.ceilDiv(rows.size(),PAGE_SIZE));
+        int page=Math.clamp(packet.value(),0,pages-1);
+        var slice=rows.stream().skip((long)page*PAGE_SIZE).limit(PAGE_SIZE).toList();
+        String keys=slice.stream().map(GhostDirectory.Row::key).collect(Collectors.joining("\n"));
+        String labels=slice.stream().map(GhostDirectory.Row::name).collect(Collectors.joining("\n"));
+        PacketDistributor.sendToPlayer(player,new GhostDomainPanelPayload(packet.module(),"rows",Integer.toString(pages),page,keys,labels));
+    }
     /** 在主线程处理，拒绝其他玩家、无承载模块、伪造控件和超出目录的自动化功能。 */
     public static void register(RegisterPayloadHandlersEvent event){
-        event.registrar("1").playToServer(GhostDomainPanelPayload.TYPE,GhostDomainPanelPayload.STREAM_CODEC,(packet,context)->context.enqueueWork(()->{
+        event.registrar("1").playBidirectional(GhostDomainPanelPayload.TYPE,GhostDomainPanelPayload.STREAM_CODEC,(packet,context)->context.enqueueWork(()->{
+            if(context.flow().isClientbound()){if(packet.action().equals("rows"))received=packet;return;}
             if(!(context.player() instanceof ServerPlayer player)||!player.isAlive()||player.isSpectator())return;
-            long now=player.serverLevel().getGameTime();Long last=LAST.put(player,now);if(last!=null&&last==now)return;
+            long now=player.serverLevel().getGameTime();Long last=LAST.put(player,now);if(last!=null&&last==now&&!packet.action().equals("directory"))return;
             boolean success=false;try{success=apply(player,packet);}catch(IllegalArgumentException ignored){}
             if(!success)player.displayClientMessage(Component.translatable("hud.qisplan2.ability_wheel.unavailable"),true);
         }));
@@ -30,7 +50,20 @@ public final class GhostDomainPanelNetwork {
     /** 应用单个白名单操作；规则索引在当前服务器列表中校验。 */
     private static boolean apply(ServerPlayer player,GhostDomainPanelPayload p){
         var host=new PlayerGhostModuleHost(player);var module=GhostModuleRegistry.get(p.module());
-        if(module==null||!host.carriesModule(p.module())||GhostModuleComposition.domain(host,p.module()).isEmpty())return false;
+        if(module==null||!host.carriesModule(p.module()))return false;
+        var directory=module.directory();
+        if(directory!=null && (p.action().equals("directory")||p.action().equals("operate"))){
+            var context=new GhostModuleContext(host,p.module());
+            if(p.action().equals("directory")){reply(player,p,directory,context);return true;}
+            var id=ResourceLocation.tryParse(p.key());
+            if(id==null || !directory.actions(context.getData()).contains(id) || p.extra().length()>32
+                    || directory.rows(context).stream().noneMatch(row->row.key().equals(p.text())))return false;
+            boolean ok=GhostAbilityExecutor.tryExecuteWithResult(new GhostAbilityContext(host,p.module(),id,
+                    GhostAbilityContext.Source.POSSESSION,null,()->{},new GhostDirectory.Input(p.text(),p.extra())));
+            if(ok && host.hasModule(p.module()))reply(player,p,directory,context);
+            return ok;
+        }
+        if(GhostModuleComposition.domain(host,p.module()).isEmpty())return false;
         var panel=GhostModuleComposition.panel(host,module);ResourceLocation ability=null;Integer number=null;
         if(p.action().equals("control")){
             if(p.value()<0||p.value()>=panel.controls().size())return false;

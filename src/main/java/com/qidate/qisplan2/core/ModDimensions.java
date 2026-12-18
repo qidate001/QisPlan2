@@ -23,6 +23,9 @@ public class ModDimensions {
          */
     }
 
+    public static final ResourceKey<Level> PAINTING_CORE=ResourceKey.create(
+            Registries.DIMENSION,ResourceLocation.parse("qisplan2:painting_core"));
+
     public static final ResourceKey<Level> MORTAL_CITY =
             ResourceKey.create(
                     Registries.DIMENSION,

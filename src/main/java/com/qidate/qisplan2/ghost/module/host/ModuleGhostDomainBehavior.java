@@ -56,7 +56,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         var live=new HashSet<ResourceLocation>();
         for(var child:GhostModuleComposition.components(host,module)){
             var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
-            if(type==null||type.domainDefinition().isEmpty())continue;
+            if(type==null||type.domainDefinition(entry).isEmpty())continue;
             live.add(child.componentId());components.computeIfAbsent(child.componentId(),p->new ModuleGhostDomainBehavior(child,entry.id(),type.domainDefinition().orElseThrow(),false));
         }
         components.entrySet().removeIf(e->{if(live.contains(e.getKey()))return false;e.getValue().clearSuppression(domain);return true;});
@@ -93,10 +93,10 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     @Override public List<GhostAreaEffectRef> areaEffects(){
         var result=new ArrayList<GhostAreaEffectRef>();
         var own=GhostModuleRegistry.get(module);
-        if(own!=null&&own.domainDefinition().isPresent())result.add(effectRef(module));
+        if(own!=null&&GhostModuleComposition.declaredDomain(GhostComponentDomains.root(host,module),module).isPresent())result.add(effectRef(module));
         if(composed)for(var child:GhostModuleComposition.components(host,module)){
             var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
-            if(type!=null&&type.domainDefinition().isPresent()&&child.carriesModule(entry.id())
+            if(type!=null&&type.domainDefinition(entry).isPresent()&&child.carriesModule(entry.id())
                     && child.suppression(entry.id()).canUseAbility(child.controlsIntrinsicModules()))result.add(effectRef(entry.id()));
         }
         return result.stream().distinct().toList();
@@ -168,8 +168,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     /** 创建同一空间内的独立组件运行上下文。 */
     private ModuleGhostDomainBehavior(GhostModuleHost host,ResourceLocation module,GhostDomainDefinition definition,boolean composed){
         this.host=host;this.module=module;this.geometry=definition;
-        var type=GhostModuleRegistry.get(module);
-        this.definition=type==null?definition:type.domainDefinition().orElse(definition);
+        this.definition=GhostModuleComposition.declaredDomain(GhostComponentDomains.root(host,module),module).orElse(definition);
         this.composed=composed;
     }
     /** 共享几何来源被拆出时重建空间；普通组件状态变化不重建鬼域。 */
@@ -199,7 +198,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
             if(!currentEffects.equals(sentEffects)){sentEffects=currentEffects;GhostDomainNetwork.sendUpdate(level,domain,false);}
         }
         var own=GhostModuleRegistry.get(module);
-        if(own!=null&&own.domainDefinition().isPresent())tickComponent(level,domain,entities);
+        if(own!=null&&GhostModuleComposition.declaredDomain(GhostComponentDomains.root(host,module),module).isPresent())tickComponent(level,domain,entities);
         else if(composed)automate(level,domain,entities);
         if(composed)for(var component:List.copyOf(components.values())){
             if(!sourcePresent(level,domain))break;
@@ -281,7 +280,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     public GhostSuppression suppressionAt(GhostDomain domain,double weight,int layer){
         refreshComponents(domain);
         var own=GhostModuleRegistry.get(module);
-        GhostSuppression strongest=own!=null&&own.domainDefinition().isPresent()&&Math.max(1,layer)<=layerLimit(domain)?definition.suppression().offer(GhostComponentDomains.grade(host,module),GhostComponentDomains.domainStrength(host,module)*weight):null;
+        GhostSuppression strongest=own!=null&&GhostModuleComposition.declaredDomain(GhostComponentDomains.root(host,module),module).isPresent()&&Math.max(1,layer)<=layerLimit(domain)?definition.suppression().offer(GhostComponentDomains.grade(host,module),GhostComponentDomains.domainStrength(host,module)*weight):null;
         if(composed)for(var component:components.values()){
             // 此查询可能来自另一个静态宿主的压制判定，不能再次递归查询来源环境压制。
             if(!component.host.hasModule(component.module)||!component.host.carriesModule(component.module))continue;

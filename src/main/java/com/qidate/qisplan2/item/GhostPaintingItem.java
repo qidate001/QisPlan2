@@ -1,4 +1,8 @@
 package com.qidate.qisplan2.item;
+import com.qidate.qisplan2.core.ModDataComponents;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 
 import com.qidate.qisplan2.core.ModEntities;
 import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
@@ -13,7 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.Item;
+import com.qidate.qisplan2.ghost.module.host.item.GhostModuleItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
@@ -24,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public class GhostPaintingItem extends Item {
+public class GhostPaintingItem extends GhostModuleItem {
 
     /*
      * ========================================
@@ -46,7 +50,8 @@ public class GhostPaintingItem extends Item {
     }
 
     public GhostPaintingItem(Properties properties) {
-        super(properties);
+        super(properties.stacksTo(1).component(ModDataComponents.GHOST_MODULES.get(),
+                List.of(GhostPaintingModule.ticket("city"))));
     }
 
     /*
@@ -153,9 +158,9 @@ public class GhostPaintingItem extends Item {
         painting.setPaintingId(variantId);
         painting.setFacing(face);
 
-        level.addFreshEntity(
-                painting
-        );
+        painting.setContents(context.getItemInHand().copyWithCount(1));
+        if(!level.addFreshEntity(painting))return InteractionResult.FAIL;
+        PaintingService.registerExit(level,painting);
 
         /*
          * 消耗物品。
@@ -518,11 +523,20 @@ public class GhostPaintingItem extends Item {
     @Override
     public void appendHoverText(
             ItemStack stack,
-            Item.TooltipContext context,
+            TooltipContext context,
             List<Component> tooltip,
             TooltipFlag flag
     ) {
         ResourceLocation variantId = getPaintingVariant(stack);
+        for(var entry:GhostItemData.getModules(stack)){
+            if(!entry.id().equals(GhostPaintingModule.ID))continue;
+            if(!entry.hasCustomKey(GhostPaintingModule.WORLD))
+                tooltip.add(Component.translatable("tooltip.qisplan2.painting_source"));
+            String key=entry.customData().getString(GhostPaintingModule.WORLD);
+            if(key.isEmpty())key="core";
+            boolean exit=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getBoolean(PaintingService.EXIT);
+            tooltip.add(Component.translatable("ability.qisplan2.ghost_painting."+(exit?"exit":"entrance")).append(" · "+key));
+        }
 
         tooltip.add(
                 Component.translatable(

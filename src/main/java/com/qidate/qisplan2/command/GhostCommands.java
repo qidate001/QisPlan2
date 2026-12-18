@@ -1,4 +1,8 @@
 package com.qidate.qisplan2.command;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
+import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
+import com.mojang.brigadier.arguments.StringArgumentType;
 
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
@@ -55,6 +59,39 @@ public final class GhostCommands {
     private GhostCommands() {
     }
 
+    /** 可选的源头或衍生编号只为声明了家族的模块提供补全。 */
+    private static RequiredArgumentBuilder<CommandSourceStack,String> variantArgument(String field){
+        return Commands.argument("variant",StringArgumentType.word()).suggests((context,builder)->{
+            var module=GhostModuleRegistry.get(ResourceLocationArgument.getId(context,field));
+            if(module!=null && module.form().existence().derivatives()!=null){
+                builder.suggest("source");
+                for(var row:module.form().existence().derivatives().choices().apply(context.getSource().getServer()))
+                    builder.suggest(row.key(),Component.literal(row.name()));
+            }
+            return builder.buildFuture();
+        });
+    }
+
+    private static GhostModuleData.Entry commandEntry(CommandContext<CommandSourceStack> context,GhostModule module){
+        String variant=null;
+        try{variant=StringArgumentType.getString(context,"variant");}catch(IllegalArgumentException absent){}
+        if(variant==null)return GhostModuleData.Entry.fromDefinition(module.getId(),module.getInitialData());
+        var family=module.form().existence().derivatives();
+        if(family!=null && variant.equals("source"))return GhostModuleData.Entry.fromDefinition(module.getId(),module.getInitialData());
+        var result=family!=null && family.valid(context.getSource().getServer(),variant)
+                ?family.create(module.getId(),variant):null;
+        if(result==null)context.getSource().sendFailure(moduleText("invalid_variant",variant));
+        return result;
+    }
+
+    /** 先校验写入能力，避免向不能保存衍生数据的宿主安装一个空实例。 */
+    private static boolean installEntry(GhostModuleDataModifier host,GhostModule module,GhostModuleData.Entry entry){
+        if(entry.customData().isEmpty())return host.addModule(module);
+        if(!(host instanceof GhostModuleCustomDataModifier data)||host.hasModule(entry.id())||!host.addModule(entry.id(),entry.intensity()))return false;
+        if(data.setModuleCustomData(entry.id(),entry.customData()))return true;
+        host.removeModule(entry.id());return false;
+    }
+
     public static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
 
         /*
@@ -87,6 +124,7 @@ public final class GhostCommands {
                                         .executes(
                                                 GhostCommands::possess
                                         )
+                                        .then(variantArgument("ghost").executes(GhostCommands::possess))
                         )
         );
 
@@ -378,6 +416,7 @@ public final class GhostCommands {
                                                                         }
                                                                 )
                                                                 .executes(GhostCommands::moduleAdd)
+                                                                .then(variantArgument("module").executes(GhostCommands::moduleAdd))
                                                 )
                                 )
                                 .then(
@@ -436,6 +475,7 @@ public final class GhostCommands {
                                                                                         .executes(
                                                                                                 GhostCommands::moduleEntityAdd
                                                                                         )
+                                                                                        .then(variantArgument("module").executes(GhostCommands::moduleEntityAdd))
                                                                         )
                                                         )
                                         )
@@ -511,6 +551,7 @@ public final class GhostCommands {
                                                                                         .executes(
                                                                                                 GhostCommands::moduleBlockAdd
                                                                                         )
+                                                                                        .then(variantArgument("module").executes(GhostCommands::moduleBlockAdd))
                                                                         )
                                                         )
                                         )
@@ -624,15 +665,16 @@ public final class GhostCommands {
         /*
          * 成功驾驭
          */
-        if (!new PlayerGhostModuleHost(player).possess(
-                ghost
-        )) {
+        var entry=commandEntry(context,GhostModuleRegistry.get(ghost));
+        if(entry==null)return 0;
+        String resolvedName=GhostModuleRegistry.get(entry.id()).displayName().getString();
+        if (!new PlayerGhostModuleHost(player).possess(entry)) {
 
             context.getSource()
                     .sendFailure(
                             Component.translatable(
                                     "command.qisplan2.already_possessed",
-                                    ghostName
+                                    resolvedName
                             )
                     );
 
@@ -643,7 +685,7 @@ public final class GhostCommands {
                 .sendSuccess(
                         () -> Component.translatable(
                                 "command.qisplan2.possess.success",
-                                ghostName
+                                resolvedName
                         ),
                         true
                 );
@@ -1489,8 +1531,11 @@ public final class GhostCommands {
     /** 物品安装前区分重复模块与承载冲突，避免把占位失败误报为已安装。 */
     private static int moduleAdd(CommandContext<CommandSourceStack> context) {
         var source = context.getSource();
-        var module = commandModule(context);
-        if (module == null) return 0;
+        var requested = commandModule(context);
+        if(requested==null)return 0;
+        var entry=commandEntry(context,requested);
+        if(entry==null)return 0;
+        var module=GhostModuleRegistry.get(entry.id());
         var host = moduleItemHost(source);
         if (host == null) return 0;
         if (host.hasModule(module.getId())) {
@@ -1499,7 +1544,7 @@ public final class GhostCommands {
         if (!host.canInstallModule(module.getId())) {
             source.sendFailure(moduleText("capacity", module.getId())); return 0;
         }
-        if (!host.addModule(module)) {
+        if (!installEntry(host,module,entry)) {
             source.sendFailure(moduleText("install_failed", module.getId())); return 0;
         }
         var initial = module.getInitialData();
@@ -1549,12 +1594,15 @@ public final class GhostCommands {
     /** 批量安装实体模块，分别统计不支持的实体与重复或容量不足的拒绝项。 */
     private static int moduleEntityAdd(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
-        var module = commandModule(context);
-        if (module == null) return 0;
+        var requested = commandModule(context);
+        if(requested==null)return 0;
+        var entry=commandEntry(context,requested);
+        if(entry==null)return 0;
+        var module=GhostModuleRegistry.get(entry.id());
         int installed = 0, unsupported = 0, rejected = 0;
         for (var target : EntityArgument.getEntities(context, "targets")) {
             if (!(target instanceof ModularGhostEntity host)) unsupported++;
-            else if (host.addModule(module)) installed++;
+            else if (installEntry(host,module,entry)) installed++;
             else rejected++;
         }
         var result = moduleText("entity_added", module.getId(), installed, unsupported, rejected);
@@ -1593,8 +1641,11 @@ public final class GhostCommands {
     /** 为可变方块宿主安装模块，承载校验失败不修改已有数据。 */
     private static int moduleBlockAdd(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
-        var module = commandModule(context);
-        if (module == null) return 0;
+        var requested = commandModule(context);
+        if(requested==null)return 0;
+        var entry=commandEntry(context,requested);
+        if(entry==null)return 0;
+        var module=GhostModuleRegistry.get(entry.id());
         var pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
         if (!(GhostBlockHosts.blockEntity(source.getLevel(),pos) instanceof GhostModuleDataModifier host)) {
             source.sendFailure(moduleText("block_not_mutable", pos.toShortString())); return 0;
@@ -1605,7 +1656,7 @@ public final class GhostCommands {
         if (!host.canInstallModule(module.getId())) {
             source.sendFailure(moduleText("capacity", module.getId())); return 0;
         }
-        if (!host.addModule(module)) {
+        if (!installEntry(host,module,entry)) {
             source.sendFailure(moduleText("install_failed", module.getId())); return 0;
         }
         var initial = module.getInitialData();
@@ -1671,8 +1722,8 @@ public final class GhostCommands {
             source.sendSuccess(() -> moduleText("values", entry.intensity(), entry.revival(), maximum), false);
             source.sendSuccess(() -> moduleText("bearing", form, required, actual, status), false);
             if (definition != null){
-                Component origin = moduleText(definition.form().existence().source()?"existence.source":"existence.finite");
-                Component power = definition.form().existence().source()
+                Component origin = moduleText(definition.form().existence().isSource(entry)?"existence.source":"existence.finite");
+                Component power = definition.form().existence().isSource(entry)
                         ? moduleText("existence.unlimited") : host instanceof GhostModuleCustomDataModifier
                         ? Component.literal(String.format(Locale.ROOT, "%.2f", GhostPower.remaining(entry))) : moduleText("existence.immutable");
                 source.sendSuccess(() -> moduleText("existence", origin, power),false);

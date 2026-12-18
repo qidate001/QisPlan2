@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModuleDomain.PaperAsh;
 
 import com.mojang.blaze3d.preprocessor.GlslPreprocessor;
 import net.neoforged.neoforge.client.ClientHooks;
@@ -31,7 +32,7 @@ public final class DomainShaderTest {
     private DomainShaderTest() {}
     /** 与实际绘制使用相同的参数布局、降级和组合逻辑。 */
     private static DomainShaderLayout layout(boolean lite){
-        var effects=List.<GhostDomainVisualEffect>of(new DomainTint(.5F,0,1,0),
+        var effects=List.<GhostDomainVisualEffect>of(new PaperAsh(),new DomainTint(.5F,0,1,0),
                 new DomainMist(.1F,0,2,false),new GhostDomainFlames(1,.22F,1));
         return new DomainShaderLayout(lite?effects.stream().map(GhostDomainVisualEffect::lightweight).toList():effects);
     }
@@ -75,7 +76,7 @@ public final class DomainShaderTest {
         GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR,3);
         GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR,2);
         GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE,GLFW.GLFW_OPENGL_CORE_PROFILE);
-        long window=GLFW.glfwCreateWindow(16,16,"Domain shader validation",0,0);
+        long window=GLFW.glfwCreateWindow(512,288,"Domain shader validation",0,0);
         if(window==0)throw new IllegalStateException("OpenGL context unavailable");
         try {
             GLFW.glfwMakeContextCurrent(window);GL.createCapabilities();
@@ -89,10 +90,10 @@ public final class DomainShaderTest {
             try { preprocess(core,"#version 150\n#moj_import \"qisplan2:isolation_visibility.glsl\"\n",true); }
             catch(ResourceLocationException expected) { duplicateRejected=true; }
             if(!duplicateRejected)throw new AssertionError("Legacy relative import must reproduce duplicate namespace failure");
-            for(String name:new String[]{"domain_atmosphere","domain_atmosphere_lite","ghost_isolation_region","ghost_isolation_stencil"}) {
+            for(String name:new String[]{"domain_atmosphere","domain_atmosphere_lite","painting_core","ghost_isolation_region","ghost_isolation_stencil"}) {
                 String vertexName=switch(name) {
                     case "ghost_isolation_region" -> "ghost_isolation_stencil";
-                    case "domain_atmosphere_lite" -> "domain_atmosphere";
+                    case "domain_atmosphere_lite","painting_core" -> "domain_atmosphere";
                     default -> name;
                 };
                 int vertex=compile(GL20.GL_VERTEX_SHADER,Files.readString(core.resolve(vertexName+".vsh")),name);
@@ -108,6 +109,7 @@ public final class DomainShaderTest {
                 GL20.glDeleteProgram(program);GL20.glDeleteShader(vertex);GL20.glDeleteShader(fragment);
                 System.out.println(name+" GLSL compile and link passed");
             }
+            verifyPaperProjection(core);
             verifyAtmosphere(core,"domain_atmosphere");
             verifyAtmosphere(core,"domain_atmosphere_lite");
             verifyIsolationVisibility(core);
@@ -116,6 +118,45 @@ public final class DomainShaderTest {
         } finally {GLFW.glfwDestroyWindow(window);GLFW.glfwTerminate();}
     }
     /** 在真实 GPU 上验证大气混合、隔绝、嵌套扣除、同级权重及超过一批的空间。 */
+    /** 旧投影沿法向折叠，左右像素会逐个相同。直接在旧折线方向测试有无独立碎片。 */
+    private static void verifyPaperProjection(Path core){
+        String vertex="#version 150\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}";
+        String source="""
+                #version 150
+                const float Time=3.5;
+                #moj_import <qisplan2:effects/paper.glsl>
+                out vec4 color;
+                void main(){
+                    vec2 p=(gl_FragCoord.xy-vec2(256.,144.))/210.;
+                    vec3 front=normalize(vec3(.83,0.,.55));
+                    vec3 side=normalize(cross(front,vec3(-.14,1.,.21)));
+                    vec3 ray=normalize(front+side*p.x+cross(front,side)*p.y);
+                    color=vec4(paperWorld(vec3(.5),vec3(0.,65.,0.),ray,0.,12.,false),1.);
+                }
+                """;
+        int vs=compile(GL20.GL_VERTEX_SHADER,vertex,"paper");
+        int fs=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,source),"paper");
+        int program=GL20.glCreateProgram(),vao=GL30.glGenVertexArrays();
+        try{
+            GL20.glAttachShader(program,vs);GL20.glAttachShader(program,fs);GL20.glLinkProgram(program);
+            if(GL20.glGetProgrami(program,GL20.GL_LINK_STATUS)==0)throw new AssertionError(GL20.glGetProgramInfoLog(program));
+            GL20.glUseProgram(program);GL30.glBindVertexArray(vao);GL11.glViewport(0,0,512,288);
+            GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
+            var pixels=BufferUtils.createByteBuffer(512*288*4);
+            GL11.glReadPixels(0,0,512,288,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,pixels);
+            int different=0;
+            for(int y=0;y<288;y++)for(int x=0;x<256;x++){
+                int a=Byte.toUnsignedInt(pixels.get(4*(512*y+x)));
+                int b=Byte.toUnsignedInt(pixels.get(4*(512*y+511-x)));
+                if(Math.abs(a-b)>12)different++;
+            }
+            if(different<1500)throw new AssertionError("Missing or mirrored paper ash: "+different);
+            System.out.println("Paper projection GPU pixels passed: "+different+" asymmetric pairs");
+        }finally{
+            GL20.glUseProgram(0);GL30.glBindVertexArray(0);GL30.glDeleteVertexArrays(vao);
+            GL20.glDeleteProgram(program);GL20.glDeleteShader(vs);GL20.glDeleteShader(fs);
+        }
+    }
     private static void verifyAtmosphere(Path core,String shader) throws Exception {
         String vertexSource="""
                 #version 150
@@ -140,7 +181,7 @@ public final class DomainShaderTest {
             for(int i=0;i<textures.length;i++) {
                 textures[i]=GL11.glGenTextures(); GL20.glUniform1i(GL20.glGetUniformLocation(program,samplers[i]),i);
             }
-            for(int test=0;test<19;test++) {
+            for(int test=0;test<20;test++) {
                 int count=test==16?2:test>=10?1:test>=8?2:test>=6?33:test>=3?2:1;
                 float[] geometry=new float[count*8], optical=new float[count*12], cuts=new float[count*count*4];
                 for(int i=0;i<count;i++) {
@@ -199,6 +240,7 @@ public final class DomainShaderTest {
                     expectedRed=.2F;
                 }
                 float[][] values={{0,0,0,1},{1,0,0,1},{0,0,0,1},pack(optical,shader.endsWith("_lite")),geometry,cuts};
+                if(test==19)layout(shader.endsWith("_lite")).merge(values[3],0,new PaperAsh(shader.endsWith("_lite")),1,1);
                 int[] widths={1,1,1,layout(shader.endsWith("_lite")).width(),2,count}, heights={1,1,1,count,count,count};
                 for(int i=0;i<textures.length;i++) {
                     GL13.glActiveTexture(GL13.GL_TEXTURE0+i);
@@ -214,10 +256,16 @@ public final class DomainShaderTest {
                 GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
                 var pixel=BufferUtils.createByteBuffer(4);GL11.glReadPixels(0,0,1,1,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,pixel);
                 float red=Byte.toUnsignedInt(pixel.get(0))/255F,green=Byte.toUnsignedInt(pixel.get(1))/255F;
+                if(test==19){
+                    float blue=Byte.toUnsignedInt(pixel.get(2))/255F;
+                    if(green<.025F || Math.abs(red-green)>.025F || Math.abs(red-blue)>.045F)
+                        throw new AssertionError("Painting pixel: "+red+","+green+","+blue);
+                    continue;
+                }
                 if(Math.abs(red-expectedRed)>.012 || Math.abs(green-expectedGreen)>.012)
                     throw new AssertionError("Atmosphere pixel case "+test+": "+red+","+green+" expected "+expectedRed+","+expectedGreen);
             }
-            System.out.println("Atmosphere GPU pixels passed: tint, fog, isolation, nesting, equal-grade overlap, same source and 33-domain batches");
+            System.out.println("Atmosphere GPU pixels passed: paper ash, tint, fog, isolation, nesting, equal-grade overlap, same source and 33-domain batches");
         } finally {
             GL20.glUseProgram(0);GL30.glBindVertexArray(0);GL30.glDeleteVertexArrays(vao);
             for(int texture:textures)GL11.glDeleteTextures(texture);

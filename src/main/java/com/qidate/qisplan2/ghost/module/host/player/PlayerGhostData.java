@@ -79,7 +79,7 @@ public final class PlayerGhostData {
                     Math.clamp(custom.getInt("domainLayer"), 1, 10)));
         } else {
             var module = GhostModuleRegistry.get(entry.id());
-            if (module != null) domain = module.domainDefinition().map(definition ->
+            if (module != null) domain = module.domainDefinition(entry).map(definition ->
                     new PossessedGhostDomainData(false, entry.intensity(),
                             definition.radius(), definition.initialLayer()));
         }

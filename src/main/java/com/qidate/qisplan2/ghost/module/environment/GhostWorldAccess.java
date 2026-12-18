@@ -33,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * 目标实体是世界中的作用对象，与模块自己的载体不是同一个概念。
  */
 public interface GhostWorldAccess {
+    default PaintingAccess paintings(){return null;}
     /** 统一行为调度的身份由宿主提供，模块不得解析它。 */
     /** 适配层提供最终压制许可，模块不识别来源的物理类型。 */
     default boolean actionSuppressed(){return false;}

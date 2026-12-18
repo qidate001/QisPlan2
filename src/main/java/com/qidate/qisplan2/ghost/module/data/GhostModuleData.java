@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.data;
+import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 
 import com.mojang.serialization.Codec;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
@@ -44,6 +45,7 @@ public final class GhostModuleData {
             customData = customData == null
                     ? new CompoundTag()
                     : customData.copy();
+            id=GhostModuleRegistry.migrate(id,customData);
             GhostModuleComponents.migrate(id,customData);
             // 旧玩家缓冲只是历史字段名；迁移到通用模块字段，跨宿主转移不丢失。
             var legacy = customData.getCompound("qisplan2:player");

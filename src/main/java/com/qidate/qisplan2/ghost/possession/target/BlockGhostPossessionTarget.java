@@ -1,7 +1,6 @@
 package com.qidate.qisplan2.ghost.possession.target;
 
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
-import com.qidate.qisplan2.ghost.module.form.GhostPower;
 
 import com.qidate.qisplan2.ghost.module.*;
 import net.minecraft.resources.ResourceLocation;
@@ -19,8 +18,8 @@ public final class BlockGhostPossessionTarget implements GhostPossessionTarget {
     /** 新宿主缺少部位、部位已满或已有同名模块时，拒绝开始驾驭。 */
     @Override public boolean canStart(ServerPlayer player) {
         var destination = new PlayerGhostModuleHost(player);
-        return moduleId != null && (GhostPower.canAssimilate(destination,moduleId) || (!destination.hasModule(moduleId)
-                && destination.canInstallModule(moduleId)));
+        return block instanceof GhostModuleDataModifier host && moduleId!=null && host.getModules().stream()
+                .anyMatch(entry->entry.id().equals(moduleId) && destination.canPossess(entry));
     }
 
     @Override public boolean onSuccess(ServerPlayer player) {

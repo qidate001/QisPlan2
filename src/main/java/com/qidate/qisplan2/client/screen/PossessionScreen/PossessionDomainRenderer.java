@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.client.screen.PossessionScreen;
+import com.qidate.qisplan2.network.GhostDomainPanelNetwork;
+import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityDefinitions;
 
@@ -24,6 +26,12 @@ public final class PossessionDomainRenderer {
     private final List<Hit> hits = new ArrayList<>();
     private final List<EditBox> fields = new ArrayList<>();
     private ResourceLocation selected;
+    private EditBox directoryName;
+    private String rowKey="";
+    private ResourceLocation pending;
+    private GhostDomainPanelPayload lastPage;
+    private int pageIndex,pageCount=1;
+    private String[] rowKeys={},rowNames={};
     private List<GhostModule> modules = List.of();
     private GhostDomainPanel panel = GhostDomainPanel.EMPTY;
     private GhostDomainSettings settings = GhostDomainSettings.DEFAULT;
@@ -51,6 +59,16 @@ public final class PossessionDomainRenderer {
         var host = new PlayerGhostModuleHost(mc.player);
         var module = GhostModuleRegistry.get(id);
         panel = GhostModuleComposition.panel(host,module);
+        directoryName=null;rowKey="";lastPage=null;pending=null;pageIndex=0;pageCount=1;
+        rowKeys=new String[0];rowNames=new String[0];
+        if(module.directory()!=null){
+            tab=0;
+            directoryName=new EditBox(mc.font,237,99,232,18,text("directory_name"));
+            directoryName.setMaxLength(32);
+            directoryName.setHint(text("directory_name"));
+            GhostDomainPanelNetwork.resetPage();
+            send("directory","",0,"","");
+        }
 
         settings = GhostDomainSettings.forModule(host,id,host.getModuleCustomData(id)); enterGroups=settings.enter().groups();leaveGroups=settings.leave().groups();
         enterWhite = field(124,119,133,"whitelist"); enterBlack=field(124,137,133,"blacklist");
@@ -66,7 +84,7 @@ public final class PossessionDomainRenderer {
         var host = new PlayerGhostModuleHost(mc.player);
 
         modules = host.getModules().stream().filter(e -> host.carriesModule(e.id())).map(e -> GhostModuleRegistry.get(e.id()))
-                .filter(m -> m != null && GhostModuleComposition.domain(host,m.getId()).isPresent()).toList();
+                .filter(m -> m != null && (m.directory()!=null || GhostModuleComposition.domain(host,m.getId()).isPresent())).toList();
         if (modules.isEmpty()) { selected = null; fields.clear(); return null; }
         if (selected == null || modules.stream().noneMatch(m -> m.getId().equals(selected))) select(modules.getFirst().getId());
         panel=GhostModuleComposition.panel(host,GhostModuleRegistry.get(selected));
@@ -114,9 +132,12 @@ public final class PossessionDomainRenderer {
         }
         scrollbar(g,590,57,240,moduleScroll,modules.size(),5);
         button(g,10,32,233,20,text("control"),tab==0,()->{tab=0;cancelFocus();});
-        button(g,247,32,235,20,text("configuration"),tab==1,()->{tab=1;cancelFocus();});
+        boolean configurable=module!=null && GhostModuleComposition.domain(new PlayerGhostModuleHost(mc.player),selected).isPresent();
+        if(!configurable)tab=0;
+        if(configurable)button(g,247,32,235,20,text("configuration"),tab==1,()->{tab=1;cancelFocus();});
         if(module==null){g.drawCenteredString(mc.font,text("empty"),245,150,0xffaaaaaa);return;}
-        if(tab==0)renderControls(g);else renderConfiguration(g,module);
+        if(tab==0 && directoryName!=null)renderDirectory(g,module.directory(),mx,my,partial);
+        else if(tab==0)renderControls(g);else renderConfiguration(g,module);
         if(tab==1)for(EditBox box:fields)box.render(g,(int)mx,(int)my,partial);
         renderDropdown(g,mx,my);
         if(dropdown<0)for(Hit hit:hits)if(hit.contains(mx,my))tooltip=hit.tip;
@@ -124,6 +145,45 @@ public final class PossessionDomainRenderer {
     }
 
     /** 通用眼形只是可选控件样式，位置和开闭逻辑完全来自模块声明。 */
+    /** 左侧动态分页，右侧按模块声明生成操作。名称变化不影响选中的稳定编号。 */
+    private void renderDirectory(GuiGraphics g,GhostDirectory directory,double mx,double my,float partial){
+        var packet=GhostDomainPanelNetwork.page();
+        if(packet!=null && packet!=lastPage && packet.module().equals(selected)){
+            lastPage=packet;pageIndex=packet.value();pageCount=Integer.parseInt(packet.key());
+            rowKeys=packet.text().isEmpty()?new String[0]:packet.text().split("\n");
+            rowNames=packet.extra().split("\n");
+            if(!List.of(rowKeys).contains(rowKey))rowKey=rowKeys.length==0?"":rowKeys[0];
+        }
+        g.fill(10,57,222,306,0xff18212a);
+        g.fill(226,57,482,306,0xff18212a);
+        g.drawCenteredString(mc.font,text("directory"),116,66,0xffa7d4d5);
+        button(g,161,60,55,18,text("refresh"),false,()->send("directory","",pageIndex,"",""));
+        for(int i=0;i<rowKeys.length;i++){
+            String key=rowKeys[i],name=rowNames[i];
+            button(g,16,83+i*26,200,23,Component.literal(name+"  ·  "+key),key.equals(rowKey),()->{
+                rowKey=key;directoryName.setValue("");pending=null;
+            });
+        }
+        if(pageIndex>0)button(g,16,273,48,22,Component.literal("<"),false,()->send("directory","",pageIndex-1,"",""));
+        g.drawCenteredString(mc.font,(pageIndex+1)+" / "+pageCount,116,280,0xffbbd6d8);
+        if(pageIndex+1<pageCount)button(g,168,273,48,22,Component.literal(">"),false,()->send("directory","",pageIndex+1,"",""));
+        if(rowKey.isEmpty())return;
+        int row=List.of(rowKeys).indexOf(rowKey);
+        g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(rowNames[row],224),353,73,0xffe5eeee);
+        directoryName.render(g,(int)mx,(int)my,partial);
+        int i=0;
+        for(var id:directory.actions(new GhostModuleContext(new PlayerGhostModuleHost(mc.player),selected).getData())){
+            boolean confirm=id.equals(pending);
+            Component label=confirm?text("confirm"):Component.translatable("ability."+id.getNamespace()+"."+id.getPath().replace('/','.'));
+            button(g,236+(i%2)*119,130+(i/2)*34,114,27,label,confirm,()->{
+                if(directory.confirm(id) && !id.equals(pending)){pending=id;return;}
+                pending=null;send("operate",id.toString(),pageIndex,rowKey,directoryName.getValue().strip());
+            });
+            i++;
+        }
+        if(pending!=null)g.drawCenteredString(mc.font,text("confirm_tip"),354,279,0xffffae77);
+    }
+
     private void renderControls(GuiGraphics g){
         var context=new GhostModuleContext(new PlayerGhostModuleHost(mc.player),selected);
         if(panel.controls().isEmpty()){g.drawCenteredString(mc.font,text("no_controls"),245,160,0xff91a3af);return;}
@@ -254,6 +314,10 @@ public final class PossessionDomainRenderer {
             }
             dropdown=-1;return true;
         }
+        if(tab==0 && directoryName!=null){
+            boolean hit=directoryName.mouseClicked(x,y,button);directoryName.setFocused(hit);
+            if(hit)return true;
+        }
         if(tab==1){boolean used=false;for(EditBox box:fields){boolean hit=box.mouseClicked(x,y,button);box.setFocused(hit);used|=hit;}if(used)return true;}
         for(Hit hit:hits)if(hit.contains(x,y)){hit.action.run();return true;}return false;
     }
@@ -293,6 +357,10 @@ public final class PossessionDomainRenderer {
 
     /** 聚焦文本时必须优先消费 H 等按键，不能在填写玩家名时关闭面板。 */
     public boolean keyPressed(int key, int scan, int modifiers){
+        if(tab==0 && directoryName!=null && directoryName.isFocused()){
+            if(key==256)directoryName.setFocused(false);else directoryName.keyPressed(key,scan,modifiers);
+            return true;
+        }
         if(tab!=1)return false;
         for(EditBox box:fields)if(box.isFocused()){
             if(key == 256) { box.setFocused(false); return true; }
@@ -310,6 +378,7 @@ public final class PossessionDomainRenderer {
 
     /** 字符事件仅交给当前聚焦字段，支持中文输入法提交和剪贴板粘贴。 */
     public boolean charTyped(char c, int modifiers) {
+        if(tab==0 && directoryName!=null && directoryName.isFocused())return directoryName.charTyped(c,modifiers);
         if (tab == 1)
             for (EditBox box : fields)
                 if(box.isFocused())
@@ -319,6 +388,8 @@ public final class PossessionDomainRenderer {
 
     /** 切页、关闭时清除所有输入焦点和弹出目录。 */
     public void cancelFocus() {
+        if(directoryName!=null)directoryName.setFocused(false);
+        pending=null;
         scrollDrag = -1;
         for (EditBox box : fields) box.setFocused(false);
         dropdown=-1;

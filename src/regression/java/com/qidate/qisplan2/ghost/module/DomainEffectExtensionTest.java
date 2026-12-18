@@ -1,4 +1,13 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.ListTag;
+import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 
 import com.qidate.qisplan2.command.WorldCommands;
 import com.qidate.qisplan2.ghost.domain.shape.SphereDomainShape;
@@ -18,7 +27,50 @@ public final class DomainEffectExtensionTest {
     /** 失败时使构建终止。 */
     private static void check(boolean value,String message) { if(!value) throw new AssertionError(message); }
     /** 使用无渲染适配器验证组合、参数分发和模块身份，同时检查删除后的命令树。 */
+    private static void paintingWorlds(){
+        var book=new PaintingWorlds();
+        var pos=new BlockPos(1600,65,1600);
+        book.publish(new PaintingWorlds.World("w_0","旧画",0,pos));
+        var exit=new PaintingWorlds.Exit(UUID.randomUUID(),pos,Direction.WEST);
+        book.mark("w_0",exit);
+        check(book.rename("w_0","新画") && !book.rename("city","\n"),"只接受有效名称");
+        var loaded=PaintingWorlds.load(book.save(new CompoundTag(),null),null);
+        check(loaded.rows().size()==3 && loaded.find("w_0").name().equals("新画")
+                && loaded.exit("w_0").equals(exit),"重命名和存档不得破坏画中出口");
+        loaded.forget(exit.id());
+        check(loaded.exit("w_0")==null && loaded.find("w_0")!=null,"收走画框保留画中世界");
+        var painting=new GhostPaintingModule(server->List.of());
+        var existence=painting.form().existence();
+        var root=new GhostModuleData.Entry(painting.getId(),50);
+        var copy=GhostPaintingModule.ticket("city");
+        check(root.id().equals(copy.id()) && existence.replaces(copy,root)
+                && !existence.replaces(root,copy) && !existence.replaces(copy,copy),"同一厉鬼按存在区分源头与衍生");
+        check(existence.powerFor(copy)==1000 && Double.isInfinite(existence.powerFor(root)),"实例独立计算力量");
+        check(painting.domainDefinition(copy).isEmpty() && painting.domainDefinition(root).isPresent()
+                && painting.getAbilities(copy).size()<painting.getAbilities(root).size(),"衍生鬼画无鬼域能力");
+        GhostPaintingModule.registerMigration();
+        var old=new GhostModuleData.Entry(painting.getId().withSuffix("_copy"),12,23,true,true,new CompoundTag());
+        check(old.id().equals(root.id()) && old.customData().getString("PaintingWorld").equals("city")
+                && old.revival()==23 && old.sleeping() && old.deadlocked(),"旧画迁移不得提升权限或重置状态");
+        // 旧版融合画把世界编号保存在组成业务段，迁移后也只能看到衍生技能。
+        var data=new CompoundTag();
+        var ids=new ListTag();
+        String previous=painting.getId().withSuffix("_copy").toString();
+        ids.add(StringTag.valueOf(previous));
+        data.put(GhostModuleComponents.KEY,ids);
+        var parts=new CompoundTag();
+        var record=new CompoundTag();
+        record.put("customData",GhostPaintingModule.ticket("w_7").customData());
+        parts.put(previous,record);
+        data.put(GhostModuleComponents.DATA,parts);
+        var fused=new GhostModuleData.Entry(ResourceLocation.parse("qisplan2_test:fused"),60,0,data);
+        var view=GhostModuleComponents.project(fused,painting.getId());
+        check(view!=null && view.customData().getString(GhostPaintingModule.WORLD).equals("w_7")
+                && painting.domainDefinition(view).isEmpty(),"旧版融合鬼画保留绑定编号与权限");
+    }
+
     public static void run() {
+        paintingWorlds();
         var red=new GhostDomainAtmosphere(1,0,0);
         var cyan=new GhostDomainAtmosphere(.25F,1,.65F);
         var white=new GhostDomainAtmosphere(1,1,1);
@@ -51,6 +103,7 @@ public final class DomainEffectExtensionTest {
         // 内置声明也必须有绑定；此测试不创建任何窗口或真实 Shader。
         GhostDomainClientEffects.register(GhostDomainShaderEffect.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostDomainAtmosphere.class,(module,effect)->{});
+        GhostDomainClientEffects.register(DimensionVisual.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostDomainVisualEffect.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostRainEffect.class,(module,effect)->{});
         GhostDomainClientEffects.register(Pulse.class,(module,effect)->calls.add(module+":pulse:"+effect.speed()));

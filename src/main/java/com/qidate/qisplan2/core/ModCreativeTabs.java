@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.core;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.QisPlan2;
@@ -99,6 +100,12 @@ public class ModCreativeTabs {
                         );
 
                         output.accept(orokin);
+
+                        // 源头另列，普通画框的外观不决定其权限。
+                        var original=orokin.copy();
+                        original.set(ModDataComponents.GHOST_MODULES.get(),
+                                List.of(new GhostModuleData.Entry(GhostPaintingModule.ID,50)));
+                        output.accept(original);
                     })
                     .build()
             );

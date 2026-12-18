@@ -539,5 +539,21 @@
   "npc.qisplan2.careful": "Cautious",
   "npc.qisplan2.warm": "Warm",
   "npc.qisplan2.curious": "Curious",
-  "npc.qisplan2.calm": "Calm"
+  "npc.qisplan2.calm": "Calm",
+  "tooltip.qisplan2.painting_source": "§6Source Painting",
+  "command.qisplan2.module.invalid_variant": "Invalid variant %s",
+  "ability.qisplan2.ghost_painting.enter": "Enter",
+  "ability.qisplan2.ghost_painting.leave": "Leave",
+  "ability.qisplan2.ghost_painting.rename": "Rename",
+  "ability.qisplan2.ghost_painting.entrance": "Make entrance",
+  "ability.qisplan2.ghost_painting.exit": "Make exit",
+  "ability.qisplan2.ghost_painting.collect": "Collect painting",
+  "ability.qisplan2.ghost_painting.capture": "Capture reality",
+  "ability.qisplan2.ghost_painting.domain": "Toggle domain",
+  "ability.qisplan2.ghost_painting.pass": "Cross painting",
+  "screen.qisplan2.domain.directory": "Worlds",
+  "screen.qisplan2.domain.directory_name": "New name or capture title",
+  "screen.qisplan2.domain.confirm": "Confirm move",
+  "screen.qisplan2.domain.confirm_tip": "Moves the scene. Click again.",
+  "screen.qisplan2.domain.refresh": "Refresh"
 }

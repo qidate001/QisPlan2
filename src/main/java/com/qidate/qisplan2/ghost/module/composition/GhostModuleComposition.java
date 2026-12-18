@@ -23,22 +23,29 @@ public final class GhostModuleComposition {
         if(!(host instanceof GhostCompositionView))for(var entry:host.getModules())result.addAll(components(host,entry.id()));
         return List.copyOf(result);
     }
+    /** 主实例直接读取原始快照，只有声明允许衍生的组成才需要查询其业务数据。 */
+    public static Optional<GhostDomainDefinition> declaredDomain(GhostModuleData.Entry root,ResourceLocation id){
+        var module=GhostModuleRegistry.get(id);
+        if(module==null)return Optional.empty();
+        if(root==null || module.form().existence().derivatives()==null)return module.domainDefinition();
+        return module.domainDefinition(root.id().equals(id)?root:GhostModuleComponents.project(root,id));
+    }
     /** 选择最高可达等级的鬼域；同级优先分层，仍相同时按定义 ID 固定排序，融合顺序不影响结果。 */
     public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host,ResourceLocation id){
         if(host instanceof GhostCompositionView child)return dominantDomain(child.parent(),child.rootId());
         var root=GhostModuleComponents.root(host,id);
         // 单一声明没有主次竞争，无需读取强度、等级或创建候选列表。
         if(root==null||!root.hasCustomKey(GhostModuleComponents.KEY)){
-            var type=GhostModuleRegistry.get(id);
-            return type!=null&&type.domainDefinition().isPresent()?Optional.of(id):Optional.empty();
+            return declaredDomain(root,id).isPresent()?Optional.of(id):Optional.empty();
         }
         var ids=new ArrayList<ResourceLocation>();ids.add(id);
         if(root!=null)ids.addAll(GhostModuleComponents.read(root));
         ResourceLocation best=null;int bestGrade=-1;boolean bestLayered=false;
         // 单次线性比较，不在高频世界接口中构造视图后反复排序、解析声明。
         for(var key:ids){
-            var type=GhostModuleRegistry.get(key);if(type==null || type.domainDefinition().isEmpty())continue;
-            var definition=type.domainDefinition().orElseThrow();int grade=GhostComponentDomains.priority(root,key);
+            var definition=declaredDomain(root,key).orElse(null);
+            if(definition==null)continue;
+            int grade=GhostComponentDomains.priority(root,key);
             if(best==null || grade>bestGrade || grade==bestGrade &&
                     (definition.layered()&&!bestLayered || definition.layered()==bestLayered && key.toString().compareTo(best.toString())<0)){
                 best=key;bestGrade=grade;bestLayered=definition.layered();
@@ -70,7 +77,7 @@ public final class GhostModuleComposition {
         for(var id:ids){
             var type=GhostModuleRegistry.get(id);if(type==null)continue;
             var view=views.get(id);var panel=type.domainPanel();var aliases=new HashMap<ResourceLocation,ResourceLocation>();
-            for(var ability:type.getAbilities())aliases.put(ability.getId(),view==null?ability.getId():new InheritedGhostAbility(view,ability).getId());
+            for(var ability:type.getAbilities(view==null?GhostModuleComponents.root(host,id):view.entry()))aliases.put(ability.getId(),view==null?ability.getId():new InheritedGhostAbility(view,ability).getId());
             if(controls.isEmpty())for(var control:panel.controls())if(aliases.containsKey(control.ability()))controls.add(
                     new GhostDomainPanel.Control(control.label(),control.x(),control.y(),control.style(),aliases.get(control.ability()),
                             control.integer(),context->control.active().test(view==null?context:new GhostModuleContext(view,id))));
@@ -82,11 +89,12 @@ public final class GhostModuleComposition {
     }
     /** 父模块目录保留自身能力，并追加每种组成的原始能力；私有标志不被提升。 */
     public static List<GhostAbility> abilities(GhostModuleHost host,GhostModule module){
-        var result=new ArrayList<>(module.getAbilities());
+        var result=new ArrayList<>(module.form().existence().derivatives()==null
+                ?module.getAbilities():module.getAbilities(GhostModuleComponents.root(host,module.getId())));
         // 子上下文只能看到自身原始能力，不能重复展开整个主声明合集。
         if(!(host instanceof GhostCompositionView))for(var child:components(host,module.getId())){
             var entry=child.entry();var definition=entry==null?null:GhostModuleRegistry.get(entry.id());
-            if(definition!=null)for(var ability:definition.getAbilities())result.add(new InheritedGhostAbility(child,ability));
+            if(definition!=null)for(var ability:definition.getAbilities(entry))result.add(new InheritedGhostAbility(child,ability));
         }return List.copyOf(result);
     }
 }

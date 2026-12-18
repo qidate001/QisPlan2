@@ -17,7 +17,7 @@ public final class GhostComponentDomains {
     /** 没有自身鬼域的主模块，其通用界面代理当前主导鬼域。 */
     public static ResourceLocation definitionId(GhostModuleHost host,ResourceLocation id){
         var type=GhostModuleRegistry.get(id);
-        return type!=null&&type.domainDefinition().isPresent()?id:GhostModuleComposition.dominantDomain(host,id).orElse(id);
+        return type!=null&&GhostModuleComposition.declaredDomain(root(host,id),id).isPresent()?id:GhostModuleComposition.dominantDomain(host,id).orElse(id);
     }
     private static GhostDomainDefinition definition(ResourceLocation id){
         var type=GhostModuleRegistry.get(id);return type==null?null:type.domainDefinition().orElse(null);

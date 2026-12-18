@@ -1,7 +1,6 @@
 package com.qidate.qisplan2.ghost.possession.target;
 
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
-import com.qidate.qisplan2.ghost.module.form.GhostPower;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -35,8 +34,14 @@ public final class ItemGhostPossessionTarget
     /** 新宿主缺少部位、部位已满或已有同名模块时，拒绝开始驾驭。 */
     @Override public boolean canStart(ServerPlayer player) {
         var destination = new PlayerGhostModuleHost(player);
-        return abilityId != null && (GhostPower.canAssimilate(destination,abilityId) || (!destination.hasModule(abilityId)
-                && destination.canInstallModule(abilityId)));
+        if(abilityId==null)return false;
+        var entries=GhostItemData.getModules(stack);
+        if(entries.isEmpty()){
+            var module=GhostModuleRegistry.get(abilityId);
+            return module!=null && module.form().existence().derivatives()==null &&
+                    destination.canPossess(GhostModuleData.Entry.fromDefinition(abilityId,module.getInitialData()));
+        }
+        return entries.stream().anyMatch(entry->entry.id().equals(abilityId) && destination.canPossess(entry));
     }
 
     @Override
@@ -51,7 +56,7 @@ public final class ItemGhostPossessionTarget
         if (entry == null) {
             // 尚未写入组件的旧版专用物品，以同一模块定义建立初始实例。
             var module = GhostModuleRegistry.get(abilityId);
-            if (module == null || !entries.isEmpty()) return false;
+            if (module == null || module.form().existence().derivatives()!=null || !entries.isEmpty()) return false;
             var initial = module.getInitialData();
             entry = new GhostModuleData.Entry(abilityId, initial.intensity(), initial.revival(), false, false, new CompoundTag());
         }

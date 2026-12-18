@@ -1,10 +1,19 @@
 package com.qidate.qisplan2.entity.painting;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds;
+import net.minecraft.server.level.ServerLevel;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.server.level.ServerPlayer;
-import com.qidate.qisplan2.worldgen.city.MortalCityTravel;
+import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
+import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachedItemSnapshot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -24,10 +33,30 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public class GhostPaintingEntity extends HangingEntity {
-    /** 所有画种统一作为人间都市入口，服务端执行真正的跨维度传送。 */
+    /** 画框完整持有物品，取画时保留所有组件。 */
+    private ItemStack contents=ItemStack.EMPTY;
+
+    /** 实体只作为画面和物品数据的锚点，旧存档按人间都市入口迁移。 */
+    public ItemStack contents(){
+        if(contents.isEmpty()){
+            contents=PaintingService.item("city",false);
+            CustomData.update(DataComponents.CUSTOM_DATA,contents,tag->tag.putString("PaintingVariant",getPaintingId().toString()));
+        }
+        return contents;
+    }
+    public void setContents(ItemStack stack){contents=stack;}
+    /** 卸载区块时保留出口记录，真正被拿取或销毁时才注销。 */
+    @Override public void remove(RemovalReason reason){
+        if(reason.shouldDestroy() && level() instanceof ServerLevel server && isExit())
+            PaintingWorlds.get(server.getServer()).forget(getUUID());
+        super.remove(reason);
+    }
+    public boolean isExit(){
+        return contents().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getBoolean(PaintingService.EXIT);
+    }
     @Override public InteractionResult interact(Player player,InteractionHand hand){
         if(player instanceof ServerPlayer serverPlayer)
-            MortalCityTravel.enter(serverPlayer);
+            GhostModuleRuntime.dispatch(new GhostItemModuleHost(contents(),this),new GhostUseEvent(serverPlayer));
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
@@ -324,6 +353,7 @@ public class GhostPaintingEntity extends HangingEntity {
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
+        tag.put("PaintingStack",GhostAttachedItemSnapshot.save(contents(),registryAccess()));
         super.addAdditionalSaveData(tag);
 
         // 朝向
@@ -348,6 +378,7 @@ public class GhostPaintingEntity extends HangingEntity {
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
+        if(tag.contains("PaintingStack"))contents=GhostAttachedItemSnapshot.restore(tag.getCompound("PaintingStack"),registryAccess());
         super.readAdditionalSaveData(tag);
 
         if (tag.contains(NBT_FACING)) {

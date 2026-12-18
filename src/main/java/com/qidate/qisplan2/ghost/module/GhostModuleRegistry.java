@@ -1,4 +1,8 @@
 package com.qidate.qisplan2.ghost.module;
+import net.minecraft.nbt.CompoundTag;
+import java.util.function.Consumer;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 
 import com.qidate.qisplan2.ghost.module.implementation.porcelain.GhostPorcelainModule;
 import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModule;
@@ -32,6 +36,23 @@ public final class GhostModuleRegistry {
 
     private static final Map<ResourceLocation, GhostModule> MODULES =
             new LinkedHashMap<>();
+
+    private record Migration(ResourceLocation id,Consumer<CompoundTag> convert){}
+    private static final Map<ResourceLocation,Migration> LEGACY=new HashMap<>();
+    private static final Set<String> LEGACY_KEYS=new HashSet<>();
+
+    /** 旧编号仅在读取实例时转换，不参与模块列表、订阅、技能和命令补全。 */
+    public static void migrateFrom(ResourceLocation oldId,ResourceLocation id,Consumer<CompoundTag> convert){
+        LEGACY.put(oldId,new Migration(id,convert));
+        LEGACY_KEYS.add(oldId.toString());
+    }
+    public static boolean isLegacy(String id){return LEGACY_KEYS.contains(id);}
+    public static ResourceLocation migrate(ResourceLocation oldId,CompoundTag data){
+        var migration=LEGACY.get(oldId);
+        if(migration==null)return oldId;
+        migration.convert().accept(data);
+        return migration.id();
+    }
 
     public static Set<ResourceLocation> ids() {
         return Collections.unmodifiableSet(MODULES.keySet());
@@ -102,6 +123,8 @@ public final class GhostModuleRegistry {
         register(new NightWandererModule());
         register(new CallingGhostModule());
         register(new GhostMistModule());
+        register(new GhostPaintingModule(PaintingWorlds::derivatives));
+        GhostPaintingModule.registerMigration();
         register(new GhostFireModule());
         register(new GhostEyeModule());
         register(new GhostUmbrellaModule());

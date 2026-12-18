@@ -48,3 +48,17 @@ GhostProcess 是正在执行的过程上下文，不是语义事件。模块通�
 GhostTextSurface 提供文字、空间锚点和 Layout。GhostTextBlockRenderer 统一绘制；墓碑在注册时传入原有特殊排版，瓷像使用默认居中排版。模块只声明 TEXT，不导入墓碑方块、客户端字体或渲染器。
 
 创建有空间来源的文字诅咒时，由 CurseType.createAt 构造来源快照；通用 GhostInscriptionSystem 不知道具体诅咒来源类。CurseSource.matchesAnchor 用于替换旧铭文时清理该来源的旧诅咒。
+
+## 同一厉鬼的源头与衍生实例
+
+固定有限厉鬼仍用 `finite(1000)`。同时拥有源头和衍生形态的厉鬼只注册一个 ID，在形态的存在声明上调用
+`withDerivatives(new GhostExistence.Derivatives(WORLD, 10, 1000, choices))`。
+这里的参数依次为实例绑定字段、衍生初始强度、初始力量和可驾驭编号的查询函数。
+
+以 `GhostPaintingModule` 为例，源头和衍生都使用 `qisplan2:ghost_painting`。
+源头没有 `PaintingWorld` 字段。衍生把稳定的世界编号写入这个字段，改名不影响绑定。
+即便编号是 `core`，持有的仍是通行凭证。通行凭证不进入可驾驭的编号目录。
+
+- 通过 `form().existence().isSource(entry)` 判断实例，通过 `GhostPower.remaining(entry)` 读取剩余力量。
+- `getAbilities(entry)`、`domainDefinition(entry)` 和 `GhostDirectory.actions(entry)` 按实例提供可用内容。无参声明用于加载完整定义与视觉资源。
+- 驾驭时，源头可覆盖同 ID 的衍生，衍生之间不会叠加力量。旧编号通过 `GhostModuleRegistry.migrateFrom` 在读档时转换，避免重复注册。

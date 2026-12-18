@@ -1,0 +1,108 @@
+package com.qidate.qisplan2.ghost.module.host.painting;
+import net.minecraft.core.Direction;
+
+import com.qidate.qisplan2.core.ModDimensions;
+import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
+import com.qidate.qisplan2.ghost.partition.PartitionSpaceManager;
+import com.qidate.qisplan2.ghost.partition.PartitionSpaceSavedData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import java.util.*;
+
+/** 全服唯一画册。编号只增不改，重命名不会改变分区、画框指向或已有来路。 */
+public final class PaintingWorlds extends SavedData {
+    public record World(String key,String name,long region,BlockPos spawn){
+        public ServerLevel level(MinecraftServer server){
+            return server.getLevel(switch(key){
+                case "core"->ModDimensions.PAINTING_CORE;
+                case "city"->ModDimensions.MORTAL_CITY;
+                default->ModDimensions.PARTITION_DIMENSION;
+            });
+        }
+        /** 特殊世界独占维度，普通世界以申请的分区边界为准。 */
+        public boolean contains(ServerLevel level,BlockPos pos){
+            if(level!=level(level.getServer()))return false;
+            if(region<0)return true;
+            int size=PartitionSpaceManager.REGION_BLOCKS;
+            return Math.floorDiv(pos.getX(),size)==PartitionSpaceManager.getRegionX(region)
+                    && Math.floorDiv(pos.getZ(),size)==PartitionSpaceManager.getRegionZ(region);
+        }
+    }
+
+    private final Map<String,World> entries=new LinkedHashMap<>();
+    private final Map<String,Exit> exits=new HashMap<>();
+    public record Exit(UUID id,BlockPos pos,Direction facing){}
+
+    /** 只向驾驭与命令开放普通画，核心通行凭证不能作为可驾驭的衍生画。 */
+    public static List<GhostDirectory.Row> derivatives(MinecraftServer server){
+        return get(server).rows().stream().filter(row->!row.key().equals("core")).toList();
+    }
+
+    public PaintingWorlds(){
+        entries.put("core",new World("core","鬼画核心",-1,new BlockPos(0,65,0)));
+        entries.put("city",new World("city","人间都市",-1,new BlockPos(4,64,4)));
+    }
+    public static PaintingWorlds get(MinecraftServer server){
+        return server.overworld().getDataStorage().computeIfAbsent(
+                new Factory<>(PaintingWorlds::new,PaintingWorlds::load,null),"qisplan2_painting_worlds");
+    }
+    public World find(String key){return entries.get(key);}
+    public List<GhostDirectory.Row> rows(){
+        return entries.values().stream().map(w->new GhostDirectory.Row(w.key(),w.name())).toList();
+    }
+    public static boolean validName(String name){
+        return !name.isBlank() && name.length()<=32 && name.chars().noneMatch(c->Character.isISOControl(c)||c==167);
+    }
+    public boolean rename(String key,String name){
+        World old=find(key);
+        if(old==null || !validName(name))return false;
+        entries.put(key,new World(key,name.strip(),old.region(),old.spawn()));
+        setDirty();return true;
+    }
+    /** 申请与其他分隔空间共用的唯一编号。搬运成功以后才公开目录项。 */
+    public World reserve(MinecraftServer server,String name){
+        long region=PartitionSpaceSavedData.get(server).allocateRegion();
+        var pos=BlockPos.containing(PartitionSpaceManager.getRegionCenterX(region),65,PartitionSpaceManager.getRegionCenterZ(region));
+        return new World("w_"+region,name.isBlank()?"鬼画 "+region:name.strip(),region,pos);
+    }
+    public void publish(World world){entries.put(world.key(),world);setDirty();}
+    public Exit exit(String key){return exits.get(key);}
+    /** 新挂出的内画成为首选落点，其他内画仍能用来离开。 */
+    public void mark(String key,Exit exit){exits.put(key,exit);setDirty();}
+    public void forget(UUID id){
+        if(exits.values().removeIf(exit->exit.id().equals(id)))setDirty();
+    }
+
+    @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider provider){
+        ListTag list=new ListTag();
+        for(var world:entries.values()){
+            var entry=new CompoundTag();
+            entry.putString("key",world.key());entry.putString("name",world.name());
+            entry.putLong("region",world.region());entry.putLong("spawn",world.spawn().asLong());
+            var exit=exit(world.key());
+            if(exit!=null){
+                entry.putUUID("exit",exit.id());
+                entry.putLong("pos",exit.pos().asLong());
+                entry.putInt("face",exit.facing().get2DDataValue());
+            }
+            list.add(entry);
+        }
+        tag.put("worlds",list);
+        return tag;
+    }
+    public static PaintingWorlds load(CompoundTag tag,HolderLookup.Provider provider){
+        var data=new PaintingWorlds();
+        for(var raw:tag.getList("worlds",Tag.TAG_COMPOUND)){
+            var entry=(CompoundTag)raw;
+            String key=entry.getString("key");
+            data.entries.put(key,new World(key,entry.getString("name"),entry.getLong("region"),BlockPos.of(entry.getLong("spawn"))));
+            if(entry.hasUUID("exit"))data.mark(key,new Exit(entry.getUUID("exit"),
+                    BlockPos.of(entry.getLong("pos")),Direction.from2DDataValue(entry.getInt("face"))));
+        }
+        return data;
+    }
+}

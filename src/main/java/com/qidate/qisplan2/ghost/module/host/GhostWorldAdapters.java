@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host;
+import com.qidate.qisplan2.ghost.module.environment.PaintingAccess;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
@@ -90,6 +92,12 @@ public final class GhostWorldAdapters {
      */
     public static GhostWorldAccess bind(GhostModuleHost host, ResourceLocation id) {
         return new GhostWorldAccess() {
+            public PaintingAccess paintings(){
+                var physical=GhostCompositionView.physical(host);
+                var anchor=physical instanceof GhostItemModuleHost item?item.anchor():source();
+                return level() instanceof ServerLevel server
+                        ?new PaintingService(server,anchor,position(),()->ModuleGhostDomains.current(host,id)):null;
+            }
             public boolean actionSuppressed(){return !host.suppression(id).canUseAbility(host.controlsIntrinsicModules());}
             public Object actionOwner(){return GhostAbilityHostAccess.owner(host);}
             public Object actionScope(){return GhostAbilityHostAccess.scope(host);}
