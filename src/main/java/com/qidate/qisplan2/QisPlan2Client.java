@@ -1,4 +1,6 @@
 package com.qidate.qisplan2;
+import com.qidate.qisplan2.client.renderer.PaperAshRenderer;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModuleDomain.PaperAsh;
 import com.qidate.qisplan2.ghost.module.domain.DimensionVisual;
 import com.qidate.qisplan2.ghost.domain.client.renderer.DimensionVisualAdapter;
 
@@ -105,6 +107,7 @@ public class QisPlan2Client {
         GhostDomainClientEffects.register(DimensionVisual.class,new DimensionVisualAdapter());
         GhostDomainClientEffects.register(GhostDomainVisualEffect.class,new DomainAtmosphereAdapter());
         GhostDomainClientEffects.register(GhostRainEffect.class, GhostRainClient::install);
+        GhostDomainClientEffects.register(PaperAsh.class, PaperAshRenderer::install);
 
         // 注册按键
         modEventBus.addListener(ClientKeyHandler::registerKeyMappings);

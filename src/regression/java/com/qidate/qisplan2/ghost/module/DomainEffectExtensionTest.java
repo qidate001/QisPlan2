@@ -1,4 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModuleDomain.PaperAsh;
+import com.qidate.qisplan2.client.renderer.PaperAshField;
+import net.minecraft.world.phys.Vec3;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.ListTag;
@@ -69,7 +72,32 @@ public final class DomainEffectExtensionTest {
                 && painting.domainDefinition(view).isEmpty(),"旧版融合鬼画保留绑定编号与权限");
     }
 
+    /** 固定时刻跨过正负格界和纵向层界，同一张纸的世界坐标必须完全不动。 */
+    private static void paperMotion(boolean lite){
+        int radius=lite?10:15;
+        var original=new HashMap<Long,Vec3>();
+        var shifted=new HashMap<Long,Vec3>();
+        var later=new HashMap<Long,Vec3>();
+        double time=1199.99;
+        PaperAshField.sample(-.1,64.9,.1,time,radius,lite,(id,x,y,z,t)->original.put(id,new Vec3(x,y,z)));
+        PaperAshField.sample(1.1,66.2,-.8,time,radius,lite,(id,x,y,z,t)->shifted.put(id,new Vec3(x,y,z)));
+        PaperAshField.sample(-.1,64.9,.1,time+.02,radius,lite,(id,x,y,z,t)->later.put(id,new Vec3(x,y,z)));
+        int checked=0;
+        for(var point:original.entrySet()){
+            var pos=point.getValue();
+            if(pos.distanceToSqr(-.1,64.9,.1)>(radius-3)*(radius-3))continue;
+            check(pos.equals(shifted.get(point.getKey())),"移动相机改变了纸灰位置");
+            var next=later.get(point.getKey());
+            check(next!=null && next.y<pos.y && next.distanceTo(pos)<.02,"跨时刻纸灰跳变");
+            checked++;
+        }
+        check(checked>300,"纸灰密度过低");
+        System.out.println("Paper motion passed: lite="+lite+" stable flakes="+checked);
+    }
+
     public static void run() {
+        paperMotion(false);
+        paperMotion(true);
         paintingWorlds();
         var red=new GhostDomainAtmosphere(1,0,0);
         var cyan=new GhostDomainAtmosphere(.25F,1,.65F);
@@ -105,6 +133,7 @@ public final class DomainEffectExtensionTest {
         GhostDomainClientEffects.register(GhostDomainAtmosphere.class,(module,effect)->{});
         GhostDomainClientEffects.register(DimensionVisual.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostDomainVisualEffect.class,(module,effect)->{});
+        GhostDomainClientEffects.register(PaperAsh.class,(module,effect)->{});
         GhostDomainClientEffects.register(GhostRainEffect.class,(module,effect)->{});
         GhostDomainClientEffects.register(Pulse.class,(module,effect)->calls.add(module+":pulse:"+effect.speed()));
         GhostDomainClientEffects.register(Sparks.class,(module,effect)->calls.add(module+":sparks:"+effect.count()));

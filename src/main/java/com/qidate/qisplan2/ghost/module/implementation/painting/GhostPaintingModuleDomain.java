@@ -9,19 +9,20 @@ import net.minecraft.resources.ResourceLocation;
 /** 源头鬼画的灰白领地。世界搬运必须由显式能力触发，单纯展开不会破坏存档。 */
 public final class GhostPaintingModuleDomain {
     private GhostPaintingModuleDomain(){}
+    private static final ResourceLocation CORE=ResourceLocation.parse("qisplan2:painting_core");
     public static final GhostDomainDefinition DEFINITION=new GhostDomainDefinition(
             12,1,false,SphereDomainShape::new,true,false,0,true,true,
-            List.of(new GhostDomainAtmosphere(.83F,.82F,.78F),new PaperAsh(),
-                    new DimensionVisual(ResourceLocation.parse("qisplan2:painting_core"),
-                            ResourceLocation.parse("qisplan2:painting_core"))));
+            List.of(new GhostDomainAtmosphere(.83F,.82F,.78F),new PaperTone(),
+                    new PaperAsh(CORE),new DimensionVisual(CORE,CORE)));
 
-    /** 同一纸灰片段也用于核心维度，融合时仍受本层空间归属与可见度限制。 */
-    public record PaperAsh(boolean lite) implements GhostDomainVisualEffect {
-        public PaperAsh(){this(false);}
-        @Override public GhostDomainVisualEffect lightweight(){return new PaperAsh(true);}
+    /** 纸灰以世界坐标下落，核心维度全境常驻，其他维度只在有效鬼域中出现。 */
+    public record PaperAsh(ResourceLocation permanentDimension) implements GhostDomainEffect {}
+
+    /** 灰白基调继续参加鬼域合批，着色器不再根据视线生成纸片。 */
+    public record PaperTone() implements GhostDomainVisualEffect {
         private static final Fragment PART=new Fragment(ResourceLocation.parse("qisplan2:effects/painting.glsl"),
                 "qisPainting",Set.of(Stage.EMISSION));
         @Override public Fragment fragment(){return PART;}
-        @Override public void merge(float[] row,int i,int grade,double strength){row[i]=1;row[i+1]=lite?1:0;}
+        @Override public void merge(float[] row,int i,int grade,double strength){row[i]=1;}
     }
 }

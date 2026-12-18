@@ -58,24 +58,6 @@
         0.0,
         1.0
       ]
-    },
-    {
-      "name": "CameraPos",
-      "type": "float",
-      "count": 3,
-      "values": [
-        0.0,
-        0.0,
-        0.0
-      ]
-    },
-    {
-      "name": "Time",
-      "type": "float",
-      "count": 1,
-      "values": [
-        0.0
-      ]
     }
   ]
 }
