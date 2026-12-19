@@ -1,6 +1,8 @@
 package com.qidate.qisplan2.network;
 
 import com.qidate.qisplan2.network.payload.OpenGhostScreenPayload;
+import com.qidate.qisplan2.network.payload.PaintingTravelPayload;
+import com.qidate.qisplan2.client.renderer.PaintingTransition;
 import com.qidate.qisplan2.client.screen.GhostScreenInputs;
 import com.qidate.qisplan2.ghost.module.implementation.GhostBookModule;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +18,8 @@ public final class GhostScreenNetwork {
     public static boolean supports(ResourceLocation screen) { return GhostBookModule.ID.equals(screen); }
     /** 仅注册服务端到客户端的授权通知。 */
     public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToClient(PaintingTravelPayload.TYPE,PaintingTravelPayload.CODEC,
+                (packet,context)->context.enqueueWork(()->PaintingTransition.receive(packet)));
         event.registrar("1").playToClient(OpenGhostScreenPayload.TYPE,OpenGhostScreenPayload.STREAM_CODEC,
                 (packet,context)->context.enqueueWork(()->GhostScreenInputs.open(packet.screen())));
     }

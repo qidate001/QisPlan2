@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.client.screen;
 
+import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityCatalog;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.network.payload.GhostAbilityUsePayload;
@@ -16,6 +17,8 @@ public final class AbilityWheelScreen extends Screen {
     private List<GhostAbilityCatalog.Entry> entries = List.of();
     private long opened;
     private boolean finished;
+    private boolean hasDirectoryActions;
+    public boolean hasDirectoryActions(){return hasDirectoryActions;}
     private int selected = -1;
     private float outer;
     private float inner;
@@ -26,6 +29,9 @@ public final class AbilityWheelScreen extends Screen {
     /** 将光标放到取消区，避免打开瞬间误选上一次鼠标位置。 */
     @Override protected void init() {
         entries = minecraft.player == null ? List.of() : AbilityWheelPreferences.current().resolve(GhostAbilityCatalog.all(new PlayerGhostModuleHost(minecraft.player)));
+        hasDirectoryActions=entries.stream().filter(Objects::nonNull)
+                .map(entry->GhostModuleRegistry.get(entry.moduleId()))
+                .anyMatch(module->module!=null && module.directory()!=null);
         outer = Math.min(132, Math.min(width, height) * 0.36f);
         inner = outer * 0.44f;
         opened = System.nanoTime();

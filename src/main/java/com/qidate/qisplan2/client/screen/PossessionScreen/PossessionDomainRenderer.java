@@ -53,6 +53,8 @@ public final class PossessionDomainRenderer {
         box.setMaxLength(GhostDomainSettings.MAX_TEXT);box.setHint(text(hint));fields.add(box);return box;
     }
 
+    boolean showingDirectory(){return tab==0 && selected!=null && directoryName!=null;}
+
     /** 轮盘只预选操作，不在打开页面时执行影响世界的能力。 */
     void openDirectory(ResourceLocation module,ResourceLocation action){
         select(module);

@@ -16,6 +16,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.*;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import com.qidate.qisplan2.network.payload.PaintingTravelPayload;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -100,6 +103,11 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         if(world==null || !visitor.isAlive() || visitor.isPassenger() || visitor.isVehicle())return false;
         boolean inside=world.contains(level,visitor.blockPosition());
         if(inside!=leave)return false;
+        return transition(visitor,()->crossWorld(visitor,key,leave,frame,book,world))!=null;
+    }
+
+    /** 在查询落脚点之前开始转场，覆盖目标区块生成时间。 */
+    private Entity crossWorld(LivingEntity visitor,String key,boolean leave,GhostPaintingEntity frame,PaintingWorlds book,World world){
         var routes=visitor.getPersistentData().getCompound(ROUTES).copy();
         ServerLevel destination;
         BlockPos arrival;
@@ -113,7 +121,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
                 point.putLong("pos",home.getSharedSpawnPos().asLong());
             }
             destination=level.getServer().getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(point.getString("level"))));
-            if(destination==null)return false;
+            if(destination==null)return null;
             arrival=BlockPos.of(point.getLong("pos"));yaw=point.getFloat("yaw");
             destination.getChunkAt(arrival);
             if(point.hasUUID("frame") && destination.getEntity(point.getUUID("frame")) instanceof GhostPaintingEntity original){
@@ -123,7 +131,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
             routes.remove(key);
         }else{
             destination=world.level(level.getServer());
-            if(destination==null || !ensureExit(book,world,destination))return false;
+            if(destination==null || !ensureExit(book,world,destination))return null;
             var exit=book.exit(key);
             arrival=exit.pos().relative(exit.facing(),2).below();
             yaw=exit.facing().getOpposite().toYRot();
@@ -131,10 +139,10 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
 
         }
         BlockPos safe=safeArrival(destination,arrival);
-        if(safe==null)return false;
-        var moved=move(visitor,destination,Vec3.atBottomCenterOf(safe),yaw);
-        if(moved==null)return false;
-        moved.getPersistentData().put(ROUTES,routes);return true;
+        if(safe==null)return null;
+        var moved=moveNow(visitor,destination,Vec3.atBottomCenterOf(safe),yaw);
+        if(moved==null)return null;
+        moved.getPersistentData().put(ROUTES,routes);return moved;
     }
     static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,GhostPaintingEntity frame){
         remember(routes,key,origin,visitor,frame==null?visitor.blockPosition():frame.blockPosition(),frame==null?null:frame.getUUID());
@@ -155,10 +163,30 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         remember(routes,key,origin,visitor,pos,frame);
         visitor.getPersistentData().put(ROUTES,routes);
     }
+    /** 现实入画搬运玩家也走相同协议，怪物、物品和旁观者不会收到转场包。 */
     static Entity move(Entity entity,ServerLevel destination,Vec3 point,float yaw){
+        if(!(entity instanceof ServerPlayer))return moveNow(entity,destination,point,yaw);
+        return transition(entity,()->moveNow(entity,destination,point,yaw));
+    }
+
+    private static Entity transition(Entity entity,Supplier<Entity> travel){
+        if(!(entity instanceof ServerPlayer player))return travel.get();
+        PacketDistributor.sendToPlayer(player,PaintingTravelPayload.START);
+        Entity moved=null;
+        try{
+            moved=travel.get();
+            return moved;
+        }finally{
+            PacketDistributor.sendToPlayer(player,moved==null?PaintingTravelPayload.CANCEL:PaintingTravelPayload.ARRIVED);
+        }
+    }
+
+    private static Entity moveNow(Entity entity,ServerLevel destination,Vec3 point,float yaw){
         destination.getChunkAt(BlockPos.containing(point));
         if(entity.level()==destination){
-            entity.teleportTo(point.x,point.y,point.z);entity.setYRot(yaw);return entity;
+            entity.teleportTo(point.x,point.y,point.z);
+            if(entity instanceof ServerPlayer && entity.position().distanceToSqr(point)>1.0E-6)return null;
+            entity.setYRot(yaw);return entity;
         }
         return entity.changeDimension(new DimensionTransition(destination,point,Vec3.ZERO,yaw,entity.getXRot(),DimensionTransition.DO_NOTHING));
     }

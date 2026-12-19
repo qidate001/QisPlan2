@@ -14,23 +14,28 @@ import org.lwjgl.opengl.GL30;
  * 采样本副本、写入主目标，避免同一颜色附件同时被读写造成反馈闪烁。
  */
 public final class GhostDomainColorTarget {
-    private static TextureTarget target;
+    private static final GhostDomainColorTarget DOMAIN=new GhostDomainColorTarget();
+    private TextureTarget target;
 
-    /** 工具类不创建实例。 */
-    private GhostDomainColorTarget() {}
+    /** 常规鬼域复用一份临时缓冲。跨维度动画使用独立实例，避免被新世界覆盖。 */
+    public static int capture(RenderTarget mainTarget){return DOMAIN.copyFrom(mainTarget,GL11.GL_NEAREST);}
+    public static int captureSmooth(RenderTarget mainTarget){return DOMAIN.copyFrom(mainTarget,GL11.GL_LINEAR);}
+    public static void destroy(){DOMAIN.release();}
 
     /**
      * 复制主目标的完整颜色，返回与主目标附件不同的采样纹理。
      * 只复制颜色，不覆盖主目标的深度、Stencil 或独立 Region Identity 纹理。
      * 创建缓冲和 blit 都会改变 FBO，因此无论正常完成还是抛出异常都恢复主目标及 viewport。
      */
-    public static int capture(RenderTarget mainTarget) {
+    public int copyFrom(RenderTarget mainTarget,int filter) {
         RenderSystem.assertOnRenderThreadOrInit();
         try {
             if(target==null || target.width!=mainTarget.width || target.height!=mainTarget.height) {
-                if(target!=null) target.destroyBuffers();
+                if(target!=null){target.destroyBuffers();target=null;}
                 target=new TextureTarget(mainTarget.width,mainTarget.height,false,Minecraft.ON_OSX);
             }
+
+            target.setFilterMode(filter);
 
             // Scissor 会裁剪 framebuffer blit。局部关闭后原样恢复，不能遗留未更新的角落。
             // 此区间只调用原生 GL；结束时恢复原状态，不改变 RenderSystem 的状态缓存。
@@ -51,7 +56,7 @@ public final class GhostDomainColorTarget {
     }
 
     /** 退出世界时释放显存；重新进入会按当前主目标尺寸懒创建。 */
-    public static void destroy() {
+    public void release() {
         RenderSystem.assertOnRenderThreadOrInit();
         if(target==null) return;
         try {

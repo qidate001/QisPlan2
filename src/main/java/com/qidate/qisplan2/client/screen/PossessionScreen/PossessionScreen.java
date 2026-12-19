@@ -19,6 +19,8 @@ public class PossessionScreen extends Screen {
     private final PossessionAbilityRenderer abilityRenderer = new PossessionAbilityRenderer();
     private static final String[] PAGES = {"status", "supernatural", "ability_page", "domain_page"};
 
+    public boolean showingDirectory(){return currentPage==DOMAINS_PAGE && domainRenderer.showingDirectory();}
+
     /** H 默认打开状态页。 */
     public PossessionScreen() { this(0); }
 
