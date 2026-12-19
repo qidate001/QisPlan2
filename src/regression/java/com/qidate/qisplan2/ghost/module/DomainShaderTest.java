@@ -90,7 +90,7 @@ public final class DomainShaderTest {
             try { preprocess(core,"#version 150\n#moj_import \"qisplan2:isolation_visibility.glsl\"\n",true); }
             catch(ResourceLocationException expected) { duplicateRejected=true; }
             if(!duplicateRejected)throw new AssertionError("Legacy relative import must reproduce duplicate namespace failure");
-            for(String name:new String[]{"domain_atmosphere","domain_atmosphere_lite","painting_core","painting_transition","ghost_isolation_region","ghost_isolation_stencil"}) {
+            for(String name:new String[]{"domain_atmosphere","domain_atmosphere_lite","painting_core","painting_transition","painting_title","ghost_isolation_region","ghost_isolation_stencil"}) {
                 String vertexName=switch(name) {
                     case "ghost_isolation_region" -> "ghost_isolation_stencil";
                     case "domain_atmosphere_lite","painting_core","painting_transition" -> "domain_atmosphere";
@@ -234,7 +234,7 @@ public final class DomainShaderTest {
             GL20.glDeleteProgram(program);GL20.glDeleteShader(vertex);GL20.glDeleteShader(fragment);
         }
     }
-    /** 实际绘制过场，确认加载时保留原场景、不漏出新画面，普通画复色、核心保留灰度。 */
+    /** 实际绘制过场，确认加载时完全遮住两端画面，普通画复色、核心保留灰度。 */
     private static void verifyPaintingTransition(Path core) throws Exception {
         int width=960,height=540;
         String vertexSource="#version 150\nout vec2 texCoord;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);texCoord=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
@@ -266,14 +266,15 @@ public final class DomainShaderTest {
             GL20.glUniform1i(GL20.glGetUniformLocation(program,"DiffuseSampler"),0);
             var pixels=BufferUtils.createByteBuffer(width*height*4);
             byte[] loading=new byte[width*height];
-            // 同一张出发快照下切换底图，随后检查普通目的地、核心和显色前的过渡帧。
-            float[] ink={1,1,0,0,.48f,.76f};
+            // 最深墨色在切换采样源的前后必须逐像素相同。最后检查入画中段仍保留景物。
+            float[] ink={1,1,0,0,.48f,.76f,.52f};
             for(int step=0;step<ink.length;step++){
                 var color=BufferUtils.createFloatBuffer(4);
                 color.put(new float[]{step==1?0:.8f,.3f,.1f,1}).flip();
                 GhostTextureUpload.rgba32f(1,1,color,true);
                 GL20.glUniform4f(GL20.glGetUniformLocation(program,"Travel"),ink[step],2f,(float)width/height,1);
-                GL20.glUniform3f(GL20.glGetUniformLocation(program,"Style"),step==0?0:1,step==3?1:0,step>=3?1:0);
+                boolean departing=step==0 || step==6;
+                GL20.glUniform3f(GL20.glGetUniformLocation(program,"Style"),departing?0:1,step==3?1:0,step>=3?1:0);
                 GL11.glDrawArrays(GL11.GL_TRIANGLES,0,3);
                 GL11.glReadPixels(0,0,width,height,GL11.GL_RGBA,GL11.GL_UNSIGNED_BYTE,pixels);
                 int min=255,max=0;
@@ -284,10 +285,9 @@ public final class DomainShaderTest {
                     if(step==2){
                         if(Math.abs(r-204)>1 || Math.abs(g-77)>1 || Math.abs(b-26)>1)throw new AssertionError("Colour did not return");
                     }else if(r!=g || g!=b)throw new AssertionError("Expected ink wash at "+step);
-                    if(step==0){
-                        if((x<width/3 && r>100) || (x>2*width/3 && r<170))throw new AssertionError("Departure view lost");
-                        loading[p/4]=(byte)r;
-                    }
+                    if(step==0)loading[p/4]=(byte)r;
+                    if(step==6 && ((x<width/4 && r>110) || (x>3*width/4 && r<165)))
+                        throw new AssertionError("Departure view lost before ink wash");
                     if(step==1 && (loading[p/4]&255)!=r)throw new AssertionError("Loading frame leaked");
                 }
                 if(step==0 && max-min<120)throw new AssertionError("Missing ink contrast");

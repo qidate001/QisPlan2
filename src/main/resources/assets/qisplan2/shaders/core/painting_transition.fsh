@@ -52,29 +52,47 @@ vec3 paint(sampler2D scene,vec2 uv,float a,float mono,float water,float grain){
 
 void main(){
     float a=Travel.x, t=Travel.y;
+    bool arriving=Style.x>.5;
     vec2 aspect=vec2(Travel.z,1.);
     vec2 p=(texCoord-.5)*aspect;
-    float grain=hash(floor(p*900.))-.5;
-    float water=.56*wash(p*vec2(4.,7.)+vec2(-.11*t,.033*t))
-               +.3*wash(p*vec2(12.,20.)+vec2(.06*t,4.))
-               +.14*wash(p*vec2(64.,38.));
     float edge=length(texCoord-.5);
-    vec2 drift=vec2(water-.5,wash(p*6.-.08*t)-.5);
-    vec2 shift=drift*.041+p*(.024*sin(12.*edge-t*1.4)+.041);
-    vec2 margin=min(texCoord,1.-texCoord);
-    vec2 uv=texCoord+shift*smoothstep(0.,.92,a)*Travel.w*smoothstep(vec2(0.),vec2(.11),margin)/aspect;
-    float mono=smoothstep(.0,.54,a);
+    float grain=hash(floor(p*900.))-.5;
 
-    // Hold only the departure view while loading. Once ready, diffuse the new
-    // scene through the ink before colour spreads outwards from the centre.
-    float reveal=0.;
-    if(Style.x>.5){
-        float front=.12+.21*edge+.26*(water-.5);
-        reveal=smoothstep(max(.0,front-.115),min(.49,front+.17),1.-a);
-        mono=max(Style.y,smoothstep(.0,.34,a*(.68+.65*edge+.48*water)));
+    // Nested flowing washes dissolve the silhouettes, including at the centre.
+    // The same field runs continuously across the swap and while chunks load.
+    vec2 flow=vec2(wash(p*3.7+vec2(-.17,.09)*t),
+                   wash(p*4.1+vec2(.12,.07)*t+8.))-.5;
+    vec2 q=p+.24*flow;
+    vec2 ripple=vec2(wash(q*7.+.11*t),wash(q*8.-.14*t+21.))-.5;
+    q+=.075*ripple;
+    float water=.62*wash(q*vec2(3.,4.)+vec2(-.12*t,.05*t))
+               +.26*wash(q*vec2(11.,16.)+vec2(.07*t,4.))
+               +.12*wash(q*vec2(51.,32.));
+    float veil=smoothstep(.53,.985,a+.18*(water-.5)*sin(3.141593*a));
+    float pigment=.16+.70*smoothstep(.18,.78,water)+.055*grain;
+    if(veil>=1.){
+        fragColor=vec4(vec3(pigment),1.);
+        return;
     }
-    vec3 color=vec3(0.);
-    if(reveal<1.)color=paint(OriginSampler,uv,a,mono,water,grain);
-    if(reveal>0.)color=mix(color,paint(DiffuseSampler,uv,a,mono,water,grain),reveal);
-    fragColor=vec4(color,1.);
+
+    // Push into the point under the crosshair. Do not run the zoom backwards
+    // on arrival. Only the ink swirls unwind over the live destination.
+    float push=arriving?0.:smoothstep(0.,1.,a);
+    float twist=smoothstep(.24,.965,a);
+    float angle=Travel.w*twist*(.78*exp(-3.2*dot(p,p))+.53*flow.y);
+    float cs=cos(angle),sn=sin(angle);
+    vec2 bent=mat2(cs,sn,-sn,cs)*p;
+    bent+=Travel.w*((.035*a+.47*twist*twist)*flow+.16*twist*ripple);
+    float zoom=1.+Travel.w*(1.75*push*push+.36*twist);
+    vec2 uv=.5+bent/(aspect*zoom);
+    // Keep the edges continuous where the rotating sample leaves the view.
+    uv=1.-abs(1.-uv);
+    uv=abs(uv);
+
+    float mono=arriving?max(Style.y,smoothstep(.0,.36,a*(.66+.66*edge+.5*water)))
+                       :smoothstep(.0,.51,a);
+    vec3 color;
+    if(arriving)color=paint(DiffuseSampler,uv,a,mono,water,grain);
+    else color=paint(OriginSampler,uv,a,mono,water,grain);
+    fragColor=vec4(mix(color,vec3(pigment),veil),1.);
 }

@@ -111,6 +111,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         var routes=visitor.getPersistentData().getCompound(ROUTES).copy();
         ServerLevel destination;
         BlockPos arrival;
+        Direction outward=null;
         float yaw=visitor.getYRot();
         if(leave){
             var point=routes.getCompound(key);
@@ -125,27 +126,35 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
             arrival=BlockPos.of(point.getLong("pos"));yaw=point.getFloat("yaw");
             destination.getChunkAt(arrival);
             if(point.hasUUID("frame") && destination.getEntity(point.getUUID("frame")) instanceof GhostPaintingEntity original){
-                arrival=original.blockPosition().relative(original.getFacing(),2).below();
-                yaw=original.getFacing().toYRot();
+                arrival=original.blockPosition();
+                outward=original.getFacing();
+            }else if(point.contains("facing")){
+                // 区块刚加载时画框实体可能还没有加入世界。
+                outward=Direction.from2DDataValue(point.getInt("facing"));
             }
             routes.remove(key);
         }else{
             destination=world.level(level.getServer());
             if(destination==null || !ensureExit(book,world,destination))return null;
             var exit=book.exit(key);
-            arrival=exit.pos().relative(exit.facing(),2).below();
-            yaw=exit.facing().getOpposite().toYRot();
+            arrival=exit.pos();
+            outward=exit.facing();
             remember(routes,key,level,visitor,frame);
-
         }
-        BlockPos safe=safeArrival(destination,arrival);
+        BlockPos safe=safeArrival(destination,arrival,outward);
         if(safe==null)return null;
+        if(outward!=null){
+            // 画前有障碍时，按实际落点朝外，避免侧移后仍然面向画框。
+            int dx=safe.getX()-arrival.getX(),dz=safe.getZ()-arrival.getZ();
+            yaw=dx==0 && dz==0?outward.toYRot():(float)Math.toDegrees(Math.atan2(-dx,dz));
+        }
         var moved=moveNow(visitor,destination,Vec3.atBottomCenterOf(safe),yaw);
         if(moved==null)return null;
         moved.getPersistentData().put(ROUTES,routes);return moved;
     }
     static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,GhostPaintingEntity frame){
         remember(routes,key,origin,visitor,frame==null?visitor.blockPosition():frame.blockPosition(),frame==null?null:frame.getUUID());
+        if(frame!=null)routes.getCompound(key).putInt("facing",frame.getFacing().get2DDataValue());
     }
 
     private static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,BlockPos pos,UUID frame){
@@ -177,27 +186,46 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
             moved=travel.get();
             return moved;
         }finally{
-            PacketDistributor.sendToPlayer(player,moved==null?PaintingTravelPayload.CANCEL:PaintingTravelPayload.ARRIVED);
+            if(moved==null)PacketDistributor.sendToPlayer(player,PaintingTravelPayload.CANCEL);
+            else{
+                var level=player.serverLevel();
+                String name=PaintingWorlds.get(level.getServer()).nameAt(level,player.blockPosition());
+                PacketDistributor.sendToPlayer(player,new PaintingTravelPayload(PaintingTravelPayload.Stage.ARRIVED,name));
+            }
         }
     }
 
     private static Entity moveNow(Entity entity,ServerLevel destination,Vec3 point,float yaw){
         destination.getChunkAt(BlockPos.containing(point));
         if(entity.level()==destination){
-            entity.teleportTo(point.x,point.y,point.z);
-            if(entity instanceof ServerPlayer && entity.position().distanceToSqr(point)>1.0E-6)return null;
-            entity.setYRot(yaw);return entity;
+            if(entity instanceof ServerPlayer player){
+                // 仅用三坐标重载会在传送包中保留客户端旧视角。
+                player.teleportTo(destination,point.x,point.y,point.z,yaw,player.getXRot());
+                if(player.position().distanceToSqr(point)>1.0E-6)return null;
+            }else{
+                entity.teleportTo(point.x,point.y,point.z);
+                entity.setYRot(yaw);
+            }
+            entity.setYHeadRot(yaw);
+            return entity;
         }
         return entity.changeDimension(new DimensionTransition(destination,point,Vec3.ZERO,yaw,entity.getXRot(),DimensionTransition.DO_NOTHING));
     }
 
     /** 优先选择有落脚点的位置。原区域被搬走时在入口下方补一个支撑方块。 */
-    static BlockPos safeArrival(ServerLevel level,BlockPos pos){
+    private static BlockPos safeArrival(ServerLevel level,BlockPos anchor,Direction outward){
+        BlockPos pos=outward==null?anchor:anchor.relative(outward,2).below();
+        BlockPos fallback=null;
         for(var test:BlockPos.withinManhattan(pos,4,5,4)){
             if(level.isOutsideBuildHeight(test) || !level.getWorldBorder().isWithinBounds(test))continue;
-            if(level.isEmptyBlock(test) && level.isEmptyBlock(test.above()) && level.getBlockState(test.below()).isFaceSturdy(level,test.below(),Direction.UP))
-                return test.immutable();
+            if(!level.isEmptyBlock(test) || !level.isEmptyBlock(test.above())
+                    || !level.getBlockState(test.below()).isFaceSturdy(level,test.below(),Direction.UP))continue;
+            // 期望点在画前两格。优先在画的正面落脚，整面被堵时仍保留安全退路。
+            if(outward==null || (test.getX()-anchor.getX())*outward.getStepX()
+                    +(test.getZ()-anchor.getZ())*outward.getStepZ()>0)return test.immutable();
+            if(fallback==null)fallback=test.immutable();
         }
+        if(fallback!=null)return fallback;
         if(level.getWorldBorder().isWithinBounds(pos) && level.isEmptyBlock(pos) && level.isEmptyBlock(pos.above()) && level.isEmptyBlock(pos.below())
                 && level.setBlockAndUpdate(pos.below(),Blocks.SMOOTH_STONE.defaultBlockState()))return pos;
         return null;

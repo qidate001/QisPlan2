@@ -29,7 +29,7 @@ import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
 
-/** 出发场景的快照在加载期间持续晕染。目的地就绪后，两幅真实场景在墨色中交融。 */
+/** 推近出发地快照，待墨色完全盖住场景再切换到实时目的地。 */
 @EventBusSubscriber(modid=QisPlan2.MODID,value=Dist.CLIENT)
 public final class PaintingTransition {
     private static final GhostDomainColorTarget snapshot=new GhostDomainColorTarget();
@@ -41,6 +41,7 @@ public final class PaintingTransition {
 
     public static void registerShader(RegisterShadersEvent event){
         reset();
+        PaintingTitle.registerShader(event);
         shader=null;
         if(!DomainRenderQuality.atmosphere())return;
         try{
@@ -58,8 +59,9 @@ public final class PaintingTransition {
 
     public static void receive(PaintingTravelPayload packet){
         var mc=Minecraft.getInstance();
-        switch(packet){
+        switch(packet.stage()){
             case START -> {
+                PaintingTitle.clear();
                 if(shader==null || mc.level==null || mc.player==null)return;
                 if(texture<0 && capture(mc,false)<0)return;
                 journey=new Journey();
@@ -68,8 +70,9 @@ public final class PaintingTransition {
                 // 同维度切画时原版不会切换屏幕。
                 if(panel(mc.screen))mc.setScreen(null);
                 if(journey!=null)journey.arrived=Util.getMillis();
+                PaintingTitle.queue(packet.name());
             }
-            case CANCEL -> reset();
+            case CANCEL -> {reset();PaintingTitle.clear();}
         }
     }
 
@@ -130,7 +133,7 @@ public final class PaintingTransition {
             return false;
         }
         graphics.flush();
-        int live=journey.revealing?capture(mc,true):texture;
+        int live=journey.revealing && ink<1f?capture(mc,true):texture;
         if(live<0)return false;
         var previous=RenderSystem.getShader();
         boolean blend=GL11.glIsEnabled(GL11.GL_BLEND);
@@ -155,8 +158,9 @@ public final class PaintingTransition {
         }
     }
 
-    /** 以真实帧间隔推进。慢加载停留在原场景的水墨画面，单帧长阻塞不吞掉整段显色。 */
+    /** 以真实帧间隔推进。慢加载停留在流动的墨色中，单帧长阻塞不吞掉整段显色。 */
     private static final class Journey {
+        private static final long PUSH_MS=1150, HOLD_MS=100, REVEAL_MS=1850;
         final long started=Util.getMillis();
         long last=started,arrived,elapsed,revealStart;
         boolean revealing;
@@ -164,17 +168,23 @@ public final class PaintingTransition {
         float advance(long now,boolean ready){
             elapsed+=Math.clamp(now-last,0L,100L);
             last=now;
-            if(!revealing && ready && elapsed>=1150){
+            if(!revealing && ready && elapsed>=PUSH_MS+HOLD_MS){
                 revealing=true;
                 revealStart=elapsed;
             }
-            if(!revealing)return Math.min(1f,elapsed/950f);
-            return 1f-(elapsed-revealStart)/1250f;
+            if(!revealing)return Math.min(1f,elapsed/(float)PUSH_MS);
+            return 1f-(elapsed-revealStart)/(float)REVEAL_MS;
         }
     }
 
+    /** 转场接管 HUD 时不会收到 Post。正常 HUD 恢复后再开始计时。 */
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void afterHud(RenderGuiEvent.Post event){
+        if(journey==null)PaintingTitle.render(event.getGuiGraphics());
+    }
+
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event){reset();}
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event){reset();PaintingTitle.clear();}
 
     private static void reset(){
         journey=null;

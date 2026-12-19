@@ -58,6 +58,16 @@ public final class PaintingWorlds extends SavedData {
                 new Factory<>(PaintingWorlds::new,PaintingWorlds::load,null),"qisplan2_painting_worlds");
     }
     public World find(String key){return entries.get(key);}
+    /** 仅在玩家穿画成功后查询一次。回程也可能落在另一幅画的分区内。 */
+    String nameAt(ServerLevel level,BlockPos pos){
+        if(level.dimension()==ModDimensions.PAINTING_CORE)return entries.get("core").name();
+        if(level.dimension()==ModDimensions.MORTAL_CITY)return entries.get("city").name();
+        if(level.dimension()==ModDimensions.PARTITION_DIMENSION){
+            for(var world:entries.values())if(world.contains(level,pos))return world.name();
+        }
+        return "";
+    }
+
     public List<GhostDirectory.Row> rows(){
         return entries.values().stream().map(w->new GhostDirectory.Row(w.key(),w.name())).toList();
     }

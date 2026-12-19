@@ -1,0 +1,10 @@
+{
+  "vertex": "qisplan2:painting_title",
+  "fragment": "qisplan2:painting_title",
+  "attributes": ["Position"],
+  "samplers": [{"name": "Glyphs"}],
+  "uniforms": [
+    {"name":"Panel","type":"float","count":2,"values":[1,1]},
+    {"name":"Title","type":"float","count":4,"values":[0,1,1,1]}
+  ]
+}
