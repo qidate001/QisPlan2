@@ -14,14 +14,11 @@ import com.qidate.qisplan2.ghost.module.event.*;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainPresets;
 import java.util.Optional;
 
 /** 鬼雨伞的完整定义：撑开鬼域，鬼雨袭击与反噬均属于模块能力。 */
 public final class GhostUmbrellaModule implements GhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_umbrella");
-    public static final ResourceLocation TOGGLE = ResourceLocation.parse("qisplan2:ghost_umbrella/domain");
     private static final ResourceLocation RAIN = ResourceLocation.parse("qisplan2:ghost_umbrella/rain");
     private static final ResourceLocation STILL = ResourceLocation.parse("qisplan2:ghost_umbrella/still");
 
@@ -61,7 +58,7 @@ public final class GhostUmbrellaModule implements GhostModule {
             /** 规则只在当前环境具备鬼域出口时触发。 */
             public boolean canTrigger(GhostRuleContext c,GhostEvent e){return c.getModuleContext().world().canToggleDomain();}
             /** 通过统一执行器请求开关能力。 */
-            public void onTrigger(GhostRuleContext c,GhostEvent e){c.getModuleContext().reactAbility(TOGGLE,e);}
+            public void onTrigger(GhostRuleContext c,GhostEvent e){c.getModuleContext().reactDomainToggle(e);}
         });
     }
 
@@ -79,37 +76,11 @@ public final class GhostUmbrellaModule implements GhostModule {
         if (event instanceof GhostDomainExposureEvent e && c.world().containsInDomain(e.domainId(),e.target())) c.continueAbility(RAIN,e);
     }
 
-    /** 开关公开，雨幕和停步是内部持续能力。 */
+    @Override public int minimumDomainOpenTicks() { return 200; }
+
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(
         new GhostAbility(){
-
-            /** 本能力无持续前摇，显式声明瞬时行为。 */
-            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
-
-            /** 当前能力的作用范围由此阶段声明。 */
-            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
-
-            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
-
-            /** 返回当前媒介、规则或能力的稳定标识。 */
-            public ResourceLocation getId(){return TOGGLE;}
-            /** 公开技能使用现有鬼伞纹理。 */
-            public ResourceLocation iconTexture(){return ResourceLocation.parse("qisplan2:textures/item/ghost_umbrella_open.png");}
-            /** 检查该能力的环境条件与持续时间限制。 */
-            public boolean canExecute(GhostAbilityContext c){
-                var m=c.getModuleContext();
-                return m.world().canToggleDomain() && (!m.world().domain().exists() || m.world().gameTime()-m.getCustomData().getLong("domainOpenedAt")>=200);
-            }
-            /** 返回实际开关结果，并记录展开时间。 */
-            public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
-                var m=c.getModuleContext();
-                if(!m.world().toggleDomain())return false;
-                if(m.world().domain().exists()){var data=m.getCustomData();data.putLong("domainOpenedAt",m.world().gameTime());m.setCustomData(data);}
-                return true;
-            }
-        }, new GhostAbility(){
             /** 本能力无持续前摇，显式声明瞬时行为。 */
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 
@@ -168,6 +139,4 @@ public final class GhostUmbrellaModule implements GhostModule {
         });
     }
 
-    /** 鬼域页面从本模块声明生成，不要求界面认识具体厉鬼。 */
-    @Override public GhostDomainPanel domainPanel() { return GhostDomainPresets.toggle(TOGGLE); }
 }

@@ -4,6 +4,8 @@
   "package": "com.qidate.qisplan2.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "PaintingCameraMixin",
+    "PaintingTabAccessor",
     "ClientLevelDomainFlamesMixin",
     "HumanoidModelMixin",
     "LevelRendererMixin",

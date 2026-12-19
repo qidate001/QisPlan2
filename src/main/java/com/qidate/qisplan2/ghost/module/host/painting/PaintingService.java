@@ -6,6 +6,7 @@ import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 import com.qidate.qisplan2.core.*;
 import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
 import com.qidate.qisplan2.ghost.domain.GhostDomain;
+import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 import com.qidate.qisplan2.ghost.module.environment.PaintingAccess;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
@@ -35,23 +36,33 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
     public static final String EXIT="PaintingExit";
     private PaintingWorlds catalog(){return PaintingWorlds.get(level.getServer());}
     @Override public List<GhostDirectory.Row> worlds(){return catalog().rows();}
-    @Override public boolean rename(String key,String name){return catalog().rename(key,name);}
+    @Override public boolean rename(String key,String name){
+        if(!catalog().rename(key,name))return false;
+        PaintingGallery.refresh(level.getServer());
+        return true;
+    }
 
     /** 生成的门户是衍生载体。核心门票也不会复制出一个可驾驭的源头。 */
     public static ItemStack item(String key,boolean exit){
+        return item(key,exit,true,false);
+    }
+
+    public static ItemStack item(String key,boolean exit,boolean vertical,boolean source){
+        if(source && !"core".equals(key))throw new IllegalArgumentException("Only the original leads to the core");
+
         var stack=new ItemStack(ModItems.GHOST_PAINTING.get());
-        var entry=GhostPaintingModule.ticket(key);
+        var entry=source?new GhostModuleData.Entry(GhostPaintingModule.ID,50):GhostPaintingModule.ticket(key);
         stack.set(ModDataComponents.GHOST_MODULES.get(),List.of(entry));
         CustomData.update(DataComponents.CUSTOM_DATA,stack,tag->{
             tag.putBoolean(EXIT,exit);
-            tag.putString("PaintingVariant",GhostPaintingVariants.OROKIN.toString());
+            tag.putString(GhostPaintingVariants.TAG,GhostPaintingVariants.id(key,vertical).toString());
         });
         return stack;
     }
 
     public static GhostPaintingEntity frame(ServerLevel level,BlockPos pos,Direction facing,String key,boolean exit){
         var frame=new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(),level,pos);
-        frame.setPaintingId(GhostPaintingVariants.OROKIN);frame.setContents(item(key,exit));frame.setFacing(facing);
+        frame.setPaintingId(GhostPaintingVariants.id(key,true));frame.setContents(item(key,exit));frame.setFacing(facing);
         return frame;
     }
     /** 手动放置与自动生成走同一登记路径，只接受真正位于目标世界内的出口。 */

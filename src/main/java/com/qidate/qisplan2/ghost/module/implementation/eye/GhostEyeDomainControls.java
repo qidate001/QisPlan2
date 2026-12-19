@@ -34,7 +34,7 @@ public final class GhostEyeDomainControls {
         }
 
         return new GhostDomainPanel(controls,List.of(ResourceLocation.parse("qisplan2:ghost_eye/reboot")),
-                GhostDomainPresets.layers(GhostEyeModule.ID,10),Map.of("toggle",GhostEyeModule.TOGGLE_DOMAIN));
+                GhostDomainPresets.layers(GhostEyeModule.ID,10),Map.of());
     }
 
     /** 普通层数能力也能修改鬼域；保存的眼睛数量不一致时按实际层数重建表现。 */

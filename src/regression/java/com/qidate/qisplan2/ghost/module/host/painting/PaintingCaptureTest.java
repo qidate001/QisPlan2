@@ -2,6 +2,8 @@ package com.qidate.qisplan2.ghost.module.host.painting;
 
 import com.qidate.qisplan2.ghost.domain.GhostDomainConflict;
 import com.qidate.qisplan2.network.payload.PaintingTravelPayload;
+import com.qidate.qisplan2.network.payload.PaintingPhotos;
+import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import com.qidate.qisplan2.ghost.partition.PartitionSpaceSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -28,7 +30,36 @@ public final class PaintingCaptureTest {
         }finally{buf.release();}
     }
 
+    private static void photos(){
+        var request=new PaintingGallery.Session();
+        var bytes=new byte[PaintingPhotos.TOTAL];
+        bytes[0]=(byte)255;
+        bytes[PaintingPhotos.size(false)+2]=(byte)255;
+        var first=Arrays.copyOf(bytes,PaintingPhotos.CHUNK);
+        check(!request.accept(new PaintingPhotos.Pixels(UUID.randomUUID(),0,first)),"错误会话不可上传");
+        check(!request.accept(new PaintingPhotos.Pixels(request.token,1,first)),"乱序不能推进接收位置");
+        for(int i=0;i<bytes.length;i+=PaintingPhotos.CHUNK){
+            var part=Arrays.copyOfRange(bytes,i,Math.min(bytes.length,i+PaintingPhotos.CHUNK));
+            check(request.accept(new PaintingPhotos.Pixels(request.token,i,part))==(i+part.length==bytes.length),"两张画必须完整接收");
+        }
+        for(boolean tall:new boolean[]{false,true}){
+            var id=GhostPaintingVariants.id("w_7",tall);
+            var variant=GhostPaintingVariants.get(id);
+            check((variant.height()>variant.width())==tall && variant.texture().getPath().endsWith(tall?"w_7_vertical.png":"w_7_horizontal.png"),"画框与画幅应一致");
+            try{
+                var file=java.nio.file.Files.createTempFile("qis-gallery-", ".png");
+                try{
+                    PaintingGallery.save(file,bytes,tall);
+                    var image=javax.imageio.ImageIO.read(file.toFile());
+                    check(image.getWidth()==PaintingPhotos.width(tall) && image.getHeight()==PaintingPhotos.height(tall)
+                            && (image.getRGB(0,0)&0xffffff)==(tall?255:0xff0000),"两个方向的像素顺序和画幅");
+                }finally{java.nio.file.Files.deleteIfExists(file);}
+            }catch(java.io.IOException e){throw new AssertionError(e);}
+        }
+    }
+
     public static void run(){
+        photos();
         travelPackets();
         var center=new Vec3(-16.2,64,-3.5);
         var id=UUID.randomUUID();
@@ -38,6 +69,8 @@ public final class PaintingCaptureTest {
         var result=GhostDomainConflict.solve(List.of(outside,inside));
         var area=PaintingFootprint.freeze(result,id);
         var sphere=new PaintingFootprint(new GhostDomainConflict.Node(id,new Vec3(-8,-8,-8),40,1,1,1),List.of());
+        check(sphere.coversLayer(new ChunkPos(-1,-1),-8) && !sphere.coversLayer(new ChunkPos(-1,-1),31)
+                && !area.coversLayer(new ChunkPos(-1,-1),64),"完整层快速通道必须避开边界和隔绝裁剪");
         var edge=new ChunkPos(2,-1);
         check(sphere.band(edge,-64,319).equals(new PaintingFootprint.Band(-8,-8)),"相切的边缘实体不能被跳过");
         check(sphere.band(new ChunkPos(2,0),-64,319)==null,"无交集时不应加载");

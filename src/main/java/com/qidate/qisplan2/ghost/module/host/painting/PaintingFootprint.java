@@ -30,6 +30,16 @@ record PaintingFootprint(Node main,List<Node> cuts) {
         return new PaintingFootprint(java.util.Objects.requireNonNull(main),List.copyOf(cuts));
     }
 
+    /** 只有没有裁剪、没有隔绝区的凸形鬼域才能整层通过。边缘仍用原始几何。 */
+    boolean coversLayer(ChunkPos chunk,int y){
+        if(!cuts.isEmpty() || main.region()!=null || (main.isolation()!=null && !main.isolation().isEmpty()))return false;
+        var c=main.center();
+        double dx=Math.abs(chunk.getMinBlockX()+8.0-c.x)+7.5;
+        double dz=Math.abs(chunk.getMinBlockZ()+8.0-c.z)+7.5;
+        double dy=main.shape()==1 ? y+.5-c.y : 0;
+        return dx*dx+dy*dy+dz*dz<=main.radius()*main.radius();
+    }
+
     boolean owns(Vec3 pos){
         if(!main.contains(pos,main.radius()))return false;
         for(int i=0;i<cuts.size();i++){

@@ -50,7 +50,7 @@ public final class PaperAshRenderer {
 
     /** 只收集附近有纸灰的有效层。空间对抗只查询一次，不对每张纸片重建冲突图。 */
     private static void render(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER)return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || PaintingCamera.shooting())return;
         var level=Minecraft.getInstance().level;
         if(level==null)return;
         var dimension=level.dimension().location();

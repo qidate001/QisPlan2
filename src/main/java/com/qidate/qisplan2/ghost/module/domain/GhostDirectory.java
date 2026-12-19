@@ -23,5 +23,6 @@ public interface GhostDirectory {
     List<ResourceLocation> actions(GhostModuleData.Entry entry);
     /** 轮盘和快捷键需要先进入目录补全参数或确认的操作。 */
     default boolean needsInput(ResourceLocation action){return confirm(action);}
+    default boolean photographs(ResourceLocation action){return false;}
     default boolean confirm(ResourceLocation action){return false;}
 }

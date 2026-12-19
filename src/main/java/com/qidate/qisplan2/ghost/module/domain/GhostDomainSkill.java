@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.domain;
 
 import com.qidate.qisplan2.ghost.module.GhostMedium;
+import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import net.minecraft.resources.ResourceLocation;
@@ -10,15 +11,21 @@ import java.util.List;
 import java.util.Locale;
 
 /** 共享鬼域只提供一套通用操作。能力 ID 跟随声明，名称、图标和执行逻辑共用。 */
-public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domainShortcut) implements GhostAbility {
-    public static List<GhostAbility> appendTo(List<GhostAbility> intrinsic, ResourceLocation module,
+public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domainShortcut, int minimumOpenTicks) implements GhostAbility {
+    public static List<GhostAbility> appendTo(List<GhostAbility> intrinsic, GhostModule module,
                                                GhostDomainDefinition domain) {
-        if (domain == null || (!domain.teleport() && !domain.layered())) return List.copyOf(intrinsic);
+        if (domain == null) return List.copyOf(intrinsic);
         var result = new ArrayList<>(intrinsic);
         for (var shortcut : GhostDomainShortcut.values()) {
-            if (shortcut == GhostDomainShortcut.TELEPORT ? domain.teleport() : domain.layered()) {
-                result.add(new GhostDomainSkill(module.withSuffix("/" + key(shortcut)), shortcut));
-            }
+            boolean enabled = switch (shortcut) {
+                case TOGGLE -> true;
+                case TELEPORT -> domain.teleport();
+                default -> domain.layered();
+            };
+            if (!enabled) continue;
+            var id = shortcut == GhostDomainShortcut.TOGGLE ? module.domainToggleId()
+                    : module.getId().withSuffix("/" + key(shortcut));
+            result.add(new GhostDomainSkill(id, shortcut, module.minimumDomainOpenTicks()));
         }
         return List.copyOf(result);
     }
@@ -39,6 +46,7 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
 
     @Override public ResourceLocation iconTexture() {
         String icon = switch (domainShortcut) {
+            case TOGGLE -> "ender_eye";
             case TELEPORT -> "ender_pearl";
             case RAISE_TARGET, SELF_UP -> "feather";
             case LOWER_TARGET, SELF_DOWN -> "flint";
@@ -53,7 +61,11 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
     }
 
     @Override public boolean canExecute(GhostAbilityContext context) {
-        return context.getModuleContext().world().domain().exists();
+        var module = context.getModuleContext();
+        var world = module.world();
+        if (domainShortcut != GhostDomainShortcut.TOGGLE) return world.domain().exists();
+        return minimumOpenTicks <= 0 || !world.domain().exists()
+                || world.gameTime() - module.getCustomData().getLong("domainOpenedAt") >= minimumOpenTicks;
     }
 
     @Override public GhostAbilityBehavior<GhostAbilityContext> behavior() { return GhostAbilityBehavior.instant(); }
@@ -69,6 +81,16 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
     @Override public boolean result(GhostAbilityContext context, GhostEffectTarget target, double intensity) {
         var domain = context.getModuleContext().world().domain();
         return switch (domainShortcut) {
+            case TOGGLE -> {
+                var module = context.getModuleContext();
+                if (!module.world().toggleDomain()) yield false;
+                if (minimumOpenTicks > 0 && domain.exists()) {
+                    var data = module.getCustomData();
+                    data.putLong("domainOpenedAt", module.world().gameTime());
+                    module.setCustomData(data);
+                }
+                yield true;
+            }
             case TELEPORT -> domain.teleportToAim();
             case RAISE_TARGET -> target.changeDomainLayer(1);
             case LOWER_TARGET -> target.changeDomainLayer(-1);

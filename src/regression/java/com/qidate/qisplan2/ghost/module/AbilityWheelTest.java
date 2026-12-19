@@ -142,8 +142,8 @@ public final class AbilityWheelTest {
                 check(ability.isPublicSkill(), "通用技能应可加入轮盘");
             }
             var expected = module == eye ? java.util.EnumSet.allOf(GhostDomainShortcut.class)
-                    : module instanceof GhostUmbrellaModule ? java.util.EnumSet.noneOf(GhostDomainShortcut.class)
-                    : java.util.EnumSet.of(GhostDomainShortcut.TELEPORT);
+                    : module instanceof GhostUmbrellaModule ? java.util.EnumSet.of(GhostDomainShortcut.TOGGLE)
+                    : java.util.EnumSet.of(GhostDomainShortcut.TOGGLE, GhostDomainShortcut.TELEPORT);
             check(shortcuts.equals(expected), module.getId() + " 实际通用操作 " + shortcuts);
         }
         check(painting.getAbilities(GhostPaintingModule.ticket("city")).stream().noneMatch(a -> a.domainShortcut() != null),
@@ -162,6 +162,7 @@ public final class AbilityWheelTest {
                 return (GhostWorldAccess) Proxy.newProxyInstance(GhostWorldAccess.class.getClassLoader(),
                         new Class<?>[]{GhostWorldAccess.class}, (proxy, method, args) -> switch (method.getName()) {
                             case "canToggleDomain" -> true;
+                            case "toggleDomain" -> { domain.open = !domain.open; yield true; }
                             case "domain" -> domain;
                             default -> throw new AssertionError(method.getName());
                         });
@@ -173,8 +174,11 @@ public final class AbilityWheelTest {
                 "鬼画配置提供化虹与开关，没有升降层按钮");
         var call = new GhostAbilityContext(host, painting.getId(), teleport, GhostAbilityContext.Source.POSSESSION, null);
         check(!GhostAbilityExecutor.tryExecuteWithResult(call) && domain.teleports == 0, "鬼域未开不能化虹");
-        domain.open = true;
+        var toggle = new GhostAbilityContext(host, painting.getId(), panel.common().get("toggle"),
+                GhostAbilityContext.Source.POSSESSION, null);
+        check(GhostAbilityExecutor.tryExecuteWithResult(toggle) && domain.open, "通用技能应能开启关闭中的鬼画");
         check(GhostAbilityExecutor.tryExecuteWithResult(call) && domain.teleports == 1, "鬼画通过通用技能化虹一次");
+        check(GhostAbilityExecutor.tryExecuteWithResult(toggle) && !domain.open, "通用技能应能关闭展开中的鬼画");
     }
 
     /** 检查正式模块能力 ID 唯一、主动声明有效，中英文语言资源完整。 */

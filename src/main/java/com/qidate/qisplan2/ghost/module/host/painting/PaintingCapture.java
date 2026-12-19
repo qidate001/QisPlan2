@@ -28,6 +28,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.border.WorldBorder;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,8 +42,8 @@ import java.util.*;
 public final class PaintingCapture {
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS|Block.UPDATE_MOVE_BY_PISTON;
     private static final TicketType<Long> TICKET=TicketType.create("qisplan2_painting",Long::compare);
-    // 至多预取四个区块，限制空旷区域每 tick 新增的加载票数量。
-    private static final int WINDOW=4;
+    // 至多预取八个区块，限制空旷区域每 tick 新增的加载票数量。
+    private static final int WINDOW=8;
     private record Cell(BlockPos pos,BlockState state,CompoundTag data){}
 
     private final ResourceKey<Level> dimension;
@@ -50,6 +52,7 @@ public final class PaintingCapture {
     final BlockPos offset;
     private final BlockPos exitPos;
     private final int low,high;
+    PaintingGallery.Session photo;
     UUID entrance;
     long index,blocks;
     int y,skippedBlocks;
@@ -147,6 +150,8 @@ public final class PaintingCapture {
                 && Math.abs(world.spawn().getZ()-center.getZ())<=2*r)return Capture.PARTITION;
         var job=new PaintingCapture(level.dimension(),area,world,exitPos,low,high);
         book.capture(job);
+        var owner=server.getPlayerList().getPlayer(area.main().source());
+        if(owner!=null && owner.level()==level)job.photo=PaintingGallery.request(owner,radius);
         job.notify(server,false,"start",world.name(),r);
         return Capture.SUCCESS;
     }
@@ -171,6 +176,7 @@ public final class PaintingCapture {
         }
         entrance=outer.getUUID();
         book.publish(world);
+        PaintingGallery.refresh(level.getServer());
         book.mark(world.key(),new PaintingWorlds.Exit(inner.getUUID(),inner.blockPosition(),inner.getFacing()));
     }
 
@@ -184,6 +190,11 @@ public final class PaintingCapture {
         var target=server.getLevel(ModDimensions.PARTITION_DIMENSION);
         if(level==null || target==null)return;
         try{
+            if(job.photo!=null){
+                if(job.photo.waiting() && server.getPlayerList().getPlayer(job.area.main().source())!=null)return;
+                if(!job.photo.saved())job.notify(server,false,"photo_fallback");
+                job.photo=null;
+            }
             job.advance(level,target,book);
             if(job.index==job.area.count()){
                 book.capture(null);
@@ -256,7 +267,18 @@ public final class PaintingCapture {
                 }
                 open(level,target,book);
             }
-            if(!transferChunk(level,target,source,part,deadline))return;
+            int top=y;
+            long before=blocks;
+            try{
+                if(!transferChunk(level,target,source,part,deadline))return;
+            }finally{
+                if(blocks!=before){
+                    var changed=new AABB(chunk.getMinBlockX(),Math.max(y,part.band.bottom()),chunk.getMinBlockZ(),
+                            chunk.getMinBlockX()+16,top+1,chunk.getMinBlockZ()+16);
+                    refreshPaths(level,changed);
+                    refreshPaths(target,changed.move(offset));
+                }
+            }
             part.release(level,target);
             pending.removeFirst();
             index++;
@@ -275,6 +297,8 @@ public final class PaintingCapture {
     private boolean transferChunk(ServerLevel level,ServerLevel target,LevelChunk source,Pending part,long deadline){
         int bottom=part.band.bottom();
         LevelChunk dest=null;
+        // 同一 tick 处理连续实心地层时，一次空查询可覆盖整个区段。跨 tick 后重新检查。
+        int emptyDownTo=Integer.MAX_VALUE;
         while(y>=bottom){
             int from=y;
             if(!layerPlaced){
@@ -289,12 +313,21 @@ public final class PaintingCapture {
                     from=Math.max(bottom,from+1);
                 }
             }
-            var entities=PaintingPassengers.query(this,level,part.source,from==bottom?from:from+1,
-                    y==part.band.top()?y+1:y+2);
-            if(!entities.isEmpty()){
-                if(dest==null)dest=part.loadTarget(target);
-                if(dest==null)return false;
-                if(!PaintingPassengers.move(this,level,target,entities,deadline))return false;
+            int min=from==bottom?from:from+1;
+            int max=y==part.band.top()?y+1:y+2;
+            if(min<emptyDownTo){
+                int scanMin=from==y?Math.max(bottom,min & ~15):min;
+                var entities=PaintingPassengers.query(this,level,part.source,scanMin,max);
+                if(entities.isEmpty())emptyDownTo=scanMin;
+                else {
+                    // 未铺好脚下地形的实体留到对应层再处理。
+                    if(scanMin<min)entities.removeIf(entity->entity.getY()<min);
+                    if(!entities.isEmpty()){
+                        if(dest==null)dest=part.loadTarget(target);
+                        if(dest==null)return false;
+                        if(!PaintingPassengers.move(this,level,target,entities,deadline))return false;
+                    }
+                }
             }
             part.waitingSince=0;
             layerPlaced=false;
@@ -308,7 +341,8 @@ public final class PaintingCapture {
     private void transferLayer(ServerLevel level,ServerLevel target,LevelChunk source,LevelChunk dest,ChunkPos chunk){
         var section=source.getSection(level.getSectionIndex(y));
         var destination=dest.getSection(target.getSectionIndex(y));
-        var cells=new ArrayList<Cell>();
+        boolean whole=area.coversLayer(chunk,y);
+        var cells=new ArrayList<Cell>(whole?256:32);
         var cursor=new BlockPos.MutableBlockPos();
         // 分区平移始终按整区块对齐，两端的段内坐标相同。
         for(int z=0;z<16;z++){
@@ -316,7 +350,7 @@ public final class PaintingCapture {
                 var state=section.getBlockState(x,y & 15,z);
                 if(state.isAir())continue;
                 cursor.set(chunk.getMinBlockX()+x,y,chunk.getMinBlockZ()+z);
-                if(!area.owns(Vec3.atCenterOf(cursor)))continue;
+                if(!whole && !area.owns(Vec3.atCenterOf(cursor)))continue;
                 var be=state.hasBlockEntity()?level.getBlockEntity(cursor):null;
                 if((state.hasBlockEntity() && be==null) || !destination.getBlockState(x,y & 15,z).isAir()){
                     skippedBlocks++;continue;
@@ -327,39 +361,71 @@ public final class PaintingCapture {
         if(cells.isEmpty())return;
         boolean clearing=false;
         try{
-            place(target,cells,offset);
+            place(target,dest,cells,offset);
             clearing=true;
-            erase(level,cells,BlockPos.ZERO);
+            erase(level,source,cells,BlockPos.ZERO);
             blocks+=cells.size();
         }catch(RuntimeException ex){
-            if(clearing)place(level,cells,BlockPos.ZERO);
-            erase(target,cells,offset);
+            if(clearing)place(level,source,cells,BlockPos.ZERO);
+            erase(target,dest,cells,offset);
             throw ex;
         }
     }
+    /** 直接写已持票的区块，保留高度图、光照、POI、隔绝和区块增量同步。
+     * 普通方块跳过 sendBlockUpdated 的逐格全维度寻路扫描，特殊方块仍由世界处理。 */
+    private static void write(ServerLevel level,LevelChunk chunk,BlockPos pos,BlockState state,boolean special){
+        if(special || level.captureBlockSnapshots || level.isDebug()){
+            level.setBlock(pos,state,FLAGS);
+            return;
+        }
+        var old=chunk.setBlockState(pos,state,true);
+        if(old==null)return;
+        level.markAndNotifyBlock(pos,chunk,old,state,FLAGS & ~Block.UPDATE_CLIENTS,0);
+        level.getChunkSource().blockChanged(pos);
+        level.getPathTypeCache().invalidate(pos);
+    }
+
+    /** 一批改动只检查附近正在移动的生物，路径节点接触改变区域才重新规划。 */
+    private static void refreshPaths(ServerLevel level,AABB changed){
+        var bounds=changed.inflate(1);
+        for(var mob:level.getEntitiesOfClass(Mob.class,changed.inflate(16),m->!m.getNavigation().isDone())){
+            var nav=mob.getNavigation();
+            var path=nav.getPath();
+            if(path==null)continue;
+            for(int i=path.getNextNodeIndex();i<path.getNodeCount();i++){
+                var node=path.getNode(i);
+                if(bounds.contains(node.x+.5,node.y+.5,node.z+.5)){
+                    nav.recomputePath();
+                    break;
+                }
+            }
+        }
+    }
+
     /** 同一批先重建所有方块，再恢复带组件的完整 NBT。 */
-    private static void place(ServerLevel level,List<Cell> cells,BlockPos offset){
+    private static void place(ServerLevel level,LevelChunk chunk,List<Cell> cells,BlockPos offset){
         for(var cell:cells){
             var pos=cell.pos.offset(offset);
-            level.setBlock(pos,cell.state,FLAGS);
-            if(level.getBlockState(pos)!=cell.state)throw new IllegalStateException("Cannot restore "+pos);
+            write(level,chunk,pos,cell.state,cell.data!=null);
+            if(chunk.getBlockState(pos)!=cell.state)throw new IllegalStateException("Cannot restore "+pos);
         }
         for(var cell:cells)if(cell.data!=null){
             var pos=cell.pos.offset(offset);
             var be=Objects.requireNonNull(level.getBlockEntity(pos));
-            var tag=cell.data.copy();
+            // saveWithFullMetadata 已创建独立快照，回滚时同样先重写坐标。
+            var tag=cell.data;
             tag.putInt("x",pos.getX());tag.putInt("y",pos.getY());tag.putInt("z",pos.getZ());
             be.loadWithComponents(tag,level.registryAccess());
             be.setChanged();
             level.sendBlockUpdated(pos,cell.state,cell.state,Block.UPDATE_CLIENTS);
         }
     }
-    private static void erase(ServerLevel level,List<Cell> cells,BlockPos offset){
+    private static void erase(ServerLevel level,LevelChunk chunk,List<Cell> cells,BlockPos offset){
         for(var cell:cells){
             var pos=cell.pos.offset(offset);
             if(cell.data!=null)level.removeBlockEntity(pos);
-            level.setBlock(pos,Blocks.AIR.defaultBlockState(),FLAGS);
-            if(!level.isEmptyBlock(pos))throw new IllegalStateException("Cannot clear "+pos);
+            write(level,chunk,pos,Blocks.AIR.defaultBlockState(),cell.data!=null);
+            if(!chunk.getBlockState(pos).isAir())throw new IllegalStateException("Cannot clear "+pos);
         }
     }
 

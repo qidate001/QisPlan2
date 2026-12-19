@@ -18,8 +18,6 @@ import java.util.Set;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 import java.util.Optional;
 import java.util.List;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainPresets;
 
 import net.minecraft.resources.ResourceLocation;
 import static com.qidate.qisplan2.QisPlan2.MODID;
@@ -29,7 +27,6 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
 public final class GhostMistModule implements GhostModule {
     public static final ResourceLocation ID = id("ghost_mist");
     public static final double INITIAL_INTENSITY = 5;
-    public static final ResourceLocation DOMAIN = id("ghost_mist/domain");
     public static final ResourceLocation ATTACK = id("ghost_mist/attack");
 
     /** 鬼域属于本模块的身体；覆盖产生接触，额外感知由声明决定。 */
@@ -54,18 +51,6 @@ public final class GhostMistModule implements GhostModule {
      */
     @Override public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(INITIAL_INTENSITY, 0); }
 
-    /** 生命周期不依赖 MOVE 控制，也不依赖被死机过滤的规则 Tick。 */
-
-    /** 鬼域控制能力可复用此定义，但由每个能力显式选择。 */
-    private static List<GhostMedium> abilityMedia() {
-        return List.of(GhostMedium.of(DOMAIN,c -> c.getModuleContext().world().present() && c.getModuleContext().world().canToggleDomain()));
-    }
-
-
-    /**
-     * 声明本厉鬼响应的语义事件及对应规则。
-     * 规则负责决定何时发起能力或提交影响，不绕过执行器直接完成袭击。
-     */
     /** 已经主动展开的鬼域持续执行雾气能力；未受控的复苏状态由规则入口驱动。 */
     @Override public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(GhostDomainExposureEvent.class); }
 
@@ -129,40 +114,6 @@ public final class GhostMistModule implements GhostModule {
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 
             /** 当前能力的作用范围由此阶段声明。 */
-            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
-
-            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
-
-            /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"); }
-
-            /**
-             * 获取当前定义的唯一标识。
-             * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
-             */
-            @Override public ResourceLocation getId() { return DOMAIN; }
-
-            /**
-             * 检查本次能力调用的事件、参数或环境是否可用于执行。
-             * 模块可用性与媒介由统一执行器共同校验。
-             */
-            @Override public boolean canExecute(GhostAbilityContext c) { return c.getModuleContext().world().canToggleDomain(); }
-
-            /**
-             * 执行当前能力的效果。
-             * 调用方应使用统一执行器，以确保模块状态和媒介已经检查。
-             */
-
-            /** 返回开关实际结果，避免接口失败却被报告为成功。 */
-            @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
-                return c.getModuleContext().world().toggleDomain();
-            }
-        }, new GhostAbility() {
-            /** 本能力无持续前摇，显式声明瞬时行为。 */
-            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
-
-            /** 当前能力的作用范围由此阶段声明。 */
             @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
                 return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.event()
                         instanceof GhostDomainExposureEvent event
@@ -207,6 +158,4 @@ public final class GhostMistModule implements GhostModule {
         return 0.50D;
     }
 
-    /** 鬼域页面从本模块声明生成，不要求界面认识具体厉鬼。 */
-    @Override public GhostDomainPanel domainPanel() { return GhostDomainPresets.toggle(DOMAIN); }
 }

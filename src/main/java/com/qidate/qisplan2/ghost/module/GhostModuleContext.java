@@ -8,6 +8,8 @@ import com.qidate.qisplan2.ghost.curse.CurseManager;
 import net.minecraft.nbt.Tag;
 
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityParameters;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityDefinitions;
+import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityExecutor;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
@@ -63,6 +65,17 @@ public record GhostModuleContext(
     public boolean reactAbility(ResourceLocation abilityId, GhostEvent event) {
         return GhostAbilityExecutor.tryExecuteWithResult(new GhostAbilityContext(host, moduleId,
                 abilityId, GhostAbilityContext.Source.RULE, event));
+    }
+
+    /** 组成的使用规则也请求同一套共享鬼域技能。 */
+    public boolean reactDomainToggle(GhostEvent event) {
+        var root = host instanceof GhostCompositionView child ? child.parent() : host;
+        var id = host instanceof GhostCompositionView child ? child.rootId() : moduleId;
+        var module = GhostModuleRegistry.get(id);
+        if (module == null) return false;
+        var toggle = GhostAbilityDefinitions.abilities(root,module).stream()
+                .filter(a -> a.domainShortcut() == GhostDomainShortcut.TOGGLE).findFirst().orElse(null);
+        return toggle != null && new GhostModuleContext(root,id).reactAbility(toggle.getId(),event);
     }
 
     /** 延续模块已经启动的能力，允许内部私有能力，但不能成为网络释放入口。 */

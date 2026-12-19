@@ -50,9 +50,6 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     @Override public Optional<GhostDomainDefinition> domainDefinition(GhostModuleData.Entry entry){
         return source(entry)?domainDefinition():Optional.empty();
     }
-    @Override public GhostDomainPanel domainPanel(){
-        return GhostDomainPresets.toggle(action("domain"));
-    }
     /** 老画与没有指定数据的衍生实例默认归属人间都市。 */
     private String bound(GhostModuleContext context){
         if(source(context.getData()))return "core";
@@ -68,9 +65,10 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
         return all.stream().filter(row->!row.key().equals("core") && row.key().equals(key)).toList();
     }
     @Override public boolean needsInput(ResourceLocation id){return confirm(id)||id.equals(action("rename"));}
+    @Override public boolean photographs(ResourceLocation id){return id.equals(action("capture"));}
     @Override public boolean confirm(ResourceLocation id){return id.equals(action("capture"));}
     @Override public List<ResourceLocation> actions(GhostModuleData.Entry entry){
-        return (source(entry)?List.of("enter","leave","rename","entrance","exit","collect","capture","domain")
+        return (source(entry)?List.of("enter","leave","rename","entrance","exit","collect","capture")
                 :List.of("enter","leave","rename","entrance","exit","collect")).stream().map(GhostPaintingModule::action).toList();
     }
 
@@ -105,7 +103,6 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
         public List<GhostMedium> media(GhostAbilityContext ignored){
             return List.of(GhostMedium.of(id,c->{
                 var ctx=c.getModuleContext();
-                if(id.equals(action("domain")))return source(ctx.getData()) && ctx.world().canToggleDomain();
                 if(ctx.world().paintings()==null)return false;
                 if(id.equals(action("capture"))){
                     if(!source(ctx.getData()) || !(c.parameters() instanceof Input input))return false;
@@ -121,7 +118,6 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
             var service=ctx.world().paintings();
             var input=c.parameters() instanceof Input data?data:new Input(bound(ctx),"");
             String key=input.key();
-            if(id.equals(action("domain")))return source(ctx.getData()) && ctx.world().toggleDomain();
             if(service==null)return false;
             if(id.equals(action("collect")))return service.collect();
             if(id.equals(action("capture")) && source(ctx.getData()) && c.parameters() instanceof Input){

@@ -90,7 +90,7 @@ public class GhostPaintingRenderer
         VertexConsumer consumer =
                 buffer.getBuffer(
                         RenderType.entityCutoutNoCull(
-                                variant.texture()
+                                getTextureLocation(entity)
                         )
                 );
 
@@ -252,6 +252,6 @@ public class GhostPaintingRenderer
     public ResourceLocation getTextureLocation(
             GhostPaintingEntity entity
     ) {
-        return entity.getVariant().texture();
+        return com.qidate.qisplan2.client.renderer.PaintingCamera.texture(entity.getPaintingId(),entity.getVariant().texture());
     }
 }

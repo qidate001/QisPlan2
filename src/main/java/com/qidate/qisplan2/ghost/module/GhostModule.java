@@ -48,11 +48,14 @@ public interface GhostModule {
     /** 静态声明供注册和资源加载使用，运行时按实例裁剪实际拥有的能力与鬼域。 */
     default List<GhostAbility> getAbilities(GhostModuleData.Entry entry) {
         if (entry == null) return getAbilities();
-        return GhostDomainSkill.appendTo(getIntrinsicAbilities(entry), getId(), domainDefinition(entry).orElse(null));
+        return GhostDomainSkill.appendTo(getIntrinsicAbilities(entry), this, domainDefinition(entry).orElse(null));
     }
     /** 模块只声明自身技能，源头与衍生实例可以拥有不同的技能。 */
     default List<GhostAbility> getIntrinsicAbilities(GhostModuleData.Entry entry) { return getIntrinsicAbilities(); }
     default Optional<GhostDomainDefinition> domainDefinition(GhostModuleData.Entry entry){return domainDefinition();}
+    /** 允许保留已有轮盘绑定。没有鬼域的实例不会生成这个技能。 */
+    default ResourceLocation domainToggleId() { return getId().withSuffix("/domain"); }
+    default int minimumDomainOpenTicks() { return 0; }
     default GhostDirectory directory(){return null;}
     /** 过程介入与语义规则分开声明；框架仅按目标和阶段分发。 */
     default List<GhostProcessInterceptor> processInterceptors() { return List.of(); }
@@ -132,7 +135,7 @@ public interface GhostModule {
 
     /** 包括由鬼域声明提供的通用技能。 */
     default List<GhostAbility> getAbilities() {
-        return GhostDomainSkill.appendTo(getIntrinsicAbilities(), getId(), domainDefinition().orElse(null));
+        return GhostDomainSkill.appendTo(getIntrinsicAbilities(), this, domainDefinition().orElse(null));
     }
 
     /** 声明本厉鬼拥有的全部独立技能；规则、行为与轮盘直接调用同一个定义。 */

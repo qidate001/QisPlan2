@@ -119,6 +119,8 @@ public final class GhostEyeModule implements GhostModule {
         return 100.0D;
     }
 
+    @Override public ResourceLocation domainToggleId() { return TOGGLE_DOMAIN; }
+
     /** 无自动规则；主动调用也必须满足鬼域出口媒介。 */
     private static List<GhostMedium> abilityMedia() {
         return List.of(new GhostMedium() {
@@ -143,38 +145,7 @@ public final class GhostEyeModule implements GhostModule {
      * 世界效果由这些能力执行，输入桥和行为适配器只负责发起调用。
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
-        List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility() {
-            /** 本能力无持续前摇，显式声明瞬时行为。 */
-            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
-
-            /** 当前能力的作用范围由此阶段声明。 */
-            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
-
-            /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-            @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
-
-            /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_eye.png"); }
-
-            /**
-             * 获取当前定义的唯一标识。
-             * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
-             */
-            public ResourceLocation getId() { return TOGGLE_DOMAIN; }
-
-            /**
-             * 鬼眼切换能力不要求额外事件参数；可用的鬼域出口由媒介检查。
-             */
-            public boolean canExecute(GhostAbilityContext context) { return true; }
-
-            /**
-             * 执行能力并返回实际效果是否成功。
-             * 返回值供主动交互及成功后结算使用，不能等同于仅接受了调用。
-             */
-            public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
-                return context.getModuleContext().world().toggleDomain();
-            }
-        },
+        List<GhostAbility> abilities = new ArrayList<>(List.of(
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/reboot"),
                 ResourceLocation.parse("minecraft:textures/item/clock_00.png"),
                 c -> c.getModuleContext().world().domain().layer() >= 6,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().domain().toggleReboot(), context -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia())));

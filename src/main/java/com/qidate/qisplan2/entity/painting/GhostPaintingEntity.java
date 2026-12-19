@@ -34,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
 
 public class GhostPaintingEntity extends HangingEntity {
     /** 画框完整持有物品，取画时保留所有组件。 */
+    private ResourceLocation cachedId;
+    private GhostPaintingVariant cachedVariant;
     private ItemStack contents=ItemStack.EMPTY;
 
     /** 实体只作为画面和物品数据的锚点，旧存档按人间都市入口迁移。 */
@@ -97,16 +99,14 @@ public class GhostPaintingEntity extends HangingEntity {
 
     public GhostPaintingVariant getVariant() {
 
-        return GhostPaintingVariants.get(
-                getPaintingId()
-        );
+        if(cachedVariant==null)cachedVariant=GhostPaintingVariants.get(getPaintingId());
+        return cachedVariant;
     }
 
     public ResourceLocation getPaintingId() {
 
-        return ResourceLocation.parse(
-                entityData.get(PAINTING)
-        );
+        if(cachedId==null)cachedId=ResourceLocation.parse(entityData.get(PAINTING));
+        return cachedId;
     }
 
     public void setPaintingId(
@@ -393,19 +393,8 @@ public class GhostPaintingEntity extends HangingEntity {
             }
         }
 
-        if (tag.contains(NBT_PAINTING)) {
-            try {
-                setPaintingId(
-                        ResourceLocation.parse(
-                                tag.getString(NBT_PAINTING)
-                        )
-                );
-            } catch (Exception ignored) {
-                setPaintingId(
-                        GhostPaintingVariants.LANDSCAPE
-                );
-            }
-        }
+        var previous=ResourceLocation.tryParse(tag.getString(NBT_PAINTING));
+        setPaintingId(GhostPaintingVariants.of(contents,previous==null?GhostPaintingVariants.LANDSCAPE:previous));
     }
 
 
@@ -433,6 +422,8 @@ public class GhostPaintingEntity extends HangingEntity {
         super.onSyncedDataUpdated(key);
 
         if (key.equals(PAINTING)) {
+            cachedId=null;
+            cachedVariant=null;
             recalculateBoundingBox();
         }
     }

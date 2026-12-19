@@ -1,5 +1,5 @@
 package com.qidate.qisplan2.core;
-import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.QisPlan2;
@@ -79,36 +79,22 @@ public class ModCreativeTabs {
                         output.accept(RED_GHOST_CANDLE);
                         output.accept(GHOST_TOMBSTONE_ITEM);
                         output.accept(GHOST_PORCELAIN_ITEM);
-
-                        // 鬼画
-                        output.accept(GHOST_PAINTING);
-
-                        ItemStack orokin =
-                                new ItemStack(GHOST_PAINTING.get());
-
-                        CompoundTag tag =
-                                new CompoundTag();
-
-                        tag.putString(
-                                "PaintingVariant",
-                                GhostPaintingVariants.OROKIN.toString()
-                        );
-
-                        orokin.set(
-                                DataComponents.CUSTOM_DATA,
-                                CustomData.of(tag)
-                        );
-
-                        output.accept(orokin);
-
-                        // 源头另列，普通画框的外观不决定其权限。
-                        var original=orokin.copy();
-                        original.set(ModDataComponents.GHOST_MODULES.get(),
-                                List.of(new GhostModuleData.Entry(GhostPaintingModule.ID,50)));
-                        output.accept(original);
                     })
                     .build()
             );
+
+    /** 物品注册表在启动后冻结，动态画册使用带世界编号和画幅的物品栈。 */
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> PAINTINGS =
+            CREATIVE_MODE_TABS.register("paintings", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.qisplan2.paintings"))
+                    .icon(() -> GHOST_PAINTING.get().getDefaultInstance())
+                    .displayItems((parameters,output) -> {
+                        for(var row:GhostPaintingVariants.gallery()) {
+                            boolean source=row.key().equals("core");
+                            output.accept(PaintingService.item(row.key(),false,false,source));
+                            output.accept(PaintingService.item(row.key(),false,true,source));
+                        }
+                    }).build());
 
     // 创造物品栏（齐计划2：灵异材料）
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> QIS_PLAN_GHOST_ITEM_TAB =

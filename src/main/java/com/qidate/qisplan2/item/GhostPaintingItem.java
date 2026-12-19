@@ -11,7 +11,10 @@ import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -60,6 +63,19 @@ public class GhostPaintingItem extends GhostModuleItem {
      * ========================================
      */
 
+    /** 制作、收回的画也能换幅，只调整画框方向，保留绑定、进出口和模块数据。 */
+    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
+        if(!player.isShiftKeyDown())return super.use(level,player,hand);
+        var stack=player.getItemInHand(hand);
+        if(!level.isClientSide()){
+            var current=GhostPaintingVariants.of(stack);
+            var next=GhostPaintingVariants.id(GhostPaintingVariants.world(current),!GhostPaintingVariants.vertical(current));
+            CustomData.update(DataComponents.CUSTOM_DATA,stack,tag->tag.putString(GhostPaintingVariants.TAG,next.toString()));
+            player.displayClientMessage(getName(stack),true);
+        }
+        return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
 
@@ -70,26 +86,7 @@ public class GhostPaintingItem extends GhostModuleItem {
         Direction face =
                 context.getClickedFace();
 
-        /*
-         * ========================================
-         * 获取本次鬼画的 Variant
-         * ========================================
-         *
-         * 普通鬼画：
-         *     → landscape
-         *
-         * 带有：
-         *     PaintingVariant:"qisplan2:orokin"
-         *
-         * 的鬼画：
-         *     → orokin
-         */
-
-        ResourceLocation variantId =
-                getPaintingVariant(
-                        context.getItemInHand()
-                );
-
+        ResourceLocation variantId = GhostPaintingVariants.of(context.getItemInHand());
         GhostPaintingVariant variant =
                 GhostPaintingVariants.get(
                         variantId
@@ -176,85 +173,7 @@ public class GhostPaintingItem extends GhostModuleItem {
 
     /*
      * ========================================
-     * 获取物品中的 Variant
-     * ========================================
-     */
-
-    private ResourceLocation getPaintingVariant(ItemStack stack) {
-
-        CustomData customData =
-                stack.get(DataComponents.CUSTOM_DATA);
-
-        if (customData != null) {
-
-            CompoundTag tag =
-                    customData.copyTag();
-
-            String value =
-                    tag.getString("PaintingVariant");
-
-            if (!value.isEmpty()) {
-
-                try {
-
-                    ResourceLocation id =
-                            ResourceLocation.parse(value);
-
-                    if (GhostPaintingVariants.contains(id)) {
-                        return id;
-                    }
-
-                } catch (Exception ignored) {
-
-                }
-            }
-        }
-
-        return GhostPaintingVariants.LANDSCAPE;
-    }
-
-    /*
-     * ========================================
-     * 判断 Variant 是否注册
-     * ========================================
-     */
-
-    private boolean isRegisteredVariant(
-            ResourceLocation id
-    ) {
-
-        /*
-         * GhostPaintingVariants.get()
-         * 在找不到的时候会返回 LANDSCAPE，
-         * 所以这里不能直接拿 get() 判断。
-         *
-         * 目前你的 Variants 类没有暴露 contains，
-         * 因此通过返回值判断 ID 是否一致。
-         */
-
-        GhostPaintingVariant variant =
-                GhostPaintingVariants.get(id);
-
-        GhostPaintingVariant fallback =
-                GhostPaintingVariants.get(
-                        GhostPaintingVariants.LANDSCAPE
-                );
-
-        /*
-         * 如果 ID 本身就是 LANDSCAPE，
-         * 或者 get() 返回的 Variant 不是 fallback，
-         * 就认为存在。
-         *
-         * 这个判断方式要求不同 Variant 的对象实例不同。
-         */
-        return id.equals(
-                GhostPaintingVariants.LANDSCAPE
-        ) || variant != fallback;
-    }
-
-    /*
-     * ========================================
-     * 检查能否放置
+     * 检查画框覆盖范围
      * ========================================
      */
 
@@ -520,6 +439,13 @@ public class GhostPaintingItem extends GhostModuleItem {
                 );
     }
 
+    @Override public Component getName(ItemStack stack) {
+        var variant = GhostPaintingVariants.of(stack);
+        String name = GhostPaintingVariants.name(GhostPaintingVariants.world(variant));
+        return Component.translatable("item.qisplan2.ghost_painting.named",name,
+                Component.translatable("tooltip.qisplan2.ghost_painting."+(GhostPaintingVariants.vertical(variant)?"vertical":"horizontal")));
+    }
+
     @Override
     public void appendHoverText(
             ItemStack stack,
@@ -527,7 +453,6 @@ public class GhostPaintingItem extends GhostModuleItem {
             List<Component> tooltip,
             TooltipFlag flag
     ) {
-        ResourceLocation variantId = getPaintingVariant(stack);
         for(var entry:GhostItemData.getModules(stack)){
             if(!entry.id().equals(GhostPaintingModule.ID))continue;
             if(!entry.hasCustomKey(GhostPaintingModule.WORLD))
@@ -538,10 +463,6 @@ public class GhostPaintingItem extends GhostModuleItem {
             tooltip.add(Component.translatable("ability.qisplan2.ghost_painting."+(exit?"exit":"entrance")).append(" · "+key));
         }
 
-        tooltip.add(
-                Component.translatable(
-                        "tooltip.qisplan2.ghost_painting." + variantId.getPath()
-                )
-        );
+        tooltip.add(Component.translatable("tooltip.qisplan2.ghost_painting.switch"));
     }
 }

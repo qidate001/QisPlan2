@@ -58,7 +58,7 @@ public abstract class LevelRendererMixin {
             Matrix4f projectionMatrix,
             CallbackInfo ci
     ) {
-        GhostDomainRenderManager.render();
+        if(!com.qidate.qisplan2.client.renderer.PaintingCamera.shooting())GhostDomainRenderManager.render();
     }
 
 

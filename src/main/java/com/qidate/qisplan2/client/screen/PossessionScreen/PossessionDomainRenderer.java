@@ -191,10 +191,13 @@ public final class PossessionDomainRenderer {
             button(g,236+(i%2)*119,130+(i/2)*34,114,27,label,confirm,()->{
                 GhostDomainPanelNetwork.clearNotice();
                 if(directory.confirm(id) && !id.equals(pending)){pending=id;return;}
+                if(directory.photographs(id))com.qidate.qisplan2.client.renderer.PaintingCamera.arm();
                 pending=null;send("operate",id.toString(),pageIndex,rowKey,directoryName.getValue().strip());
             });
             i++;
         }
+        if(i<8 && panel.common().containsKey("toggle"))
+            button(g,236+(i%2)*119,130+(i/2)*34,114,27,text("toggle"),false,()->send("common","toggle",0,"",""));
         if(pending!=null)g.drawCenteredString(mc.font,text("confirm_tip"),354,279,0xffffae77);
         else if(GhostDomainPanelNetwork.notice(selected)!=null){
             int y=267;

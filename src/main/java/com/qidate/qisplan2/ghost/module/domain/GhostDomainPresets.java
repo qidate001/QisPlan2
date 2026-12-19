@@ -6,7 +6,6 @@ import com.qidate.qisplan2.ghost.module.ability.*;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import java.util.ArrayList;
-import java.util.Map;
 
 /** 模块可选的自动化预设；框架不会隐式把这些能力塞入每一个模块。 */
 public final class GhostDomainPresets {
@@ -50,9 +49,5 @@ return resolvedTarget.setDomainLayer(value);
             });
         }
         return List.copyOf(result);
-    }
-    /** 只声明模块自身的开关，公共按钮由实际可用的鬼域技能生成。 */
-    public static GhostDomainPanel toggle(ResourceLocation toggle) {
-        return new GhostDomainPanel(List.of(), List.of(), List.of(), Map.of("toggle", toggle));
     }
 }
