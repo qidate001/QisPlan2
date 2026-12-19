@@ -52,7 +52,6 @@ public final class PaintingCapture {
     final BlockPos offset;
     private final BlockPos exitPos;
     private final int low,high;
-    PaintingGallery.Session photo;
     UUID entrance;
     long index,blocks;
     int y,skippedBlocks;
@@ -150,8 +149,6 @@ public final class PaintingCapture {
                 && Math.abs(world.spawn().getZ()-center.getZ())<=2*r)return Capture.PARTITION;
         var job=new PaintingCapture(level.dimension(),area,world,exitPos,low,high);
         book.capture(job);
-        var owner=server.getPlayerList().getPlayer(area.main().source());
-        if(owner!=null && owner.level()==level)job.photo=PaintingGallery.request(owner,radius);
         job.notify(server,false,"start",world.name(),r);
         return Capture.SUCCESS;
     }
@@ -190,14 +187,9 @@ public final class PaintingCapture {
         var target=server.getLevel(ModDimensions.PARTITION_DIMENSION);
         if(level==null || target==null)return;
         try{
-            if(job.photo!=null){
-                if(job.photo.waiting() && server.getPlayerList().getPlayer(job.area.main().source())!=null)return;
-                if(!job.photo.saved())job.notify(server,false,"photo_fallback");
-                job.photo=null;
-            }
             job.advance(level,target,book);
             if(job.index==job.area.count()){
-                book.capture(null);
+                book.finish(job);
                 job.notify(server,false,"done",job.world.name(),job.blocks,job.skippedBlocks,job.rejected.size());
             }else if(server.getTickCount()%100==0){
                 job.notify(server,true,"progress",job.world.name(),job.index*100/job.area.count(),job.blocks);

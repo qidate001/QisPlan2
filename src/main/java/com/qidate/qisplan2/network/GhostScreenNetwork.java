@@ -3,7 +3,7 @@ package com.qidate.qisplan2.network;
 import com.qidate.qisplan2.network.payload.OpenGhostScreenPayload;
 import com.qidate.qisplan2.network.payload.PaintingTravelPayload;
 import com.qidate.qisplan2.network.payload.PaintingPhotos.*;
-import com.qidate.qisplan2.client.renderer.PaintingCamera;
+import com.qidate.qisplan2.client.renderer.PaintingTextures;
 import com.qidate.qisplan2.ghost.module.host.painting.PaintingGallery;
 import com.qidate.qisplan2.client.renderer.PaintingTransition;
 import com.qidate.qisplan2.client.screen.GhostScreenInputs;
@@ -22,10 +22,9 @@ public final class GhostScreenNetwork {
     /** 仅注册服务端到客户端的授权通知。 */
     public static void register(RegisterPayloadHandlersEvent event) {
         var photos=event.registrar("1");
-        photos.playToClient(Shoot.TYPE,Shoot.CODEC,(p,c)->c.enqueueWork(()->PaintingCamera.begin(p)));
-        photos.playToClient(Photo.TYPE,Photo.CODEC,(p,c)->c.enqueueWork(()->PaintingCamera.receive(p)));
-        photos.playToClient(Gallery.TYPE,Gallery.CODEC,(p,c)->c.enqueueWork(()->PaintingCamera.gallery(p.rows())));
-        photos.playToServer(Pixels.TYPE,Pixels.CODEC,(p,c)->c.enqueueWork(()->PaintingGallery.receive((ServerPlayer)c.player(),p)));
+        photos.playToClient(Photo.TYPE,Photo.CODEC,(p,c)->c.enqueueWork(()->PaintingTextures.receive(p)));
+        photos.playToClient(Gallery.TYPE,Gallery.CODEC,(p,c)->c.enqueueWork(()->PaintingTextures.gallery(p.rows())));
+        photos.playToServer(Request.TYPE,Request.CODEC,(p,c)->c.enqueueWork(()->PaintingGallery.receive((ServerPlayer)c.player(),p)));
         event.registrar("1").playToClient(PaintingTravelPayload.TYPE,PaintingTravelPayload.CODEC,
                 (packet,context)->context.enqueueWork(()->PaintingTransition.receive(packet)));
         event.registrar("1").playToClient(OpenGhostScreenPayload.TYPE,OpenGhostScreenPayload.STREAM_CODEC,

@@ -65,7 +65,6 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
         return all.stream().filter(row->!row.key().equals("core") && row.key().equals(key)).toList();
     }
     @Override public boolean needsInput(ResourceLocation id){return confirm(id)||id.equals(action("rename"));}
-    @Override public boolean photographs(ResourceLocation id){return id.equals(action("capture"));}
     @Override public boolean confirm(ResourceLocation id){return id.equals(action("capture"));}
     @Override public List<ResourceLocation> actions(GhostModuleData.Entry entry){
         return (source(entry)?List.of("enter","leave","rename","entrance","exit","collect","capture")

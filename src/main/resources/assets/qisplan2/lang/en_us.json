@@ -539,7 +539,6 @@
   "screen.qisplan2.domain.capture.closed": "Open the painting domain first. It must not be fully suppressed.",
   "screen.qisplan2.domain.capture.name": "Use up to 32 characters without formatting codes.",
   "screen.qisplan2.domain.capture.busy": "Another painting is in progress. Wait for it to finish.",
-  "screen.qisplan2.domain.capture.photo_fallback": "Photo unavailable. The transfer will continue with fallback artwork.",
   "screen.qisplan2.domain.capture.start": "Capturing a %2$s-block radius into %1$s in batches. Progress saves with the world.",
   "screen.qisplan2.domain.capture.progress": "Capturing %1$s · %2$s%% · %3$s blocks moved",
   "screen.qisplan2.domain.capture.done": "Finished %1$s. Moved %2$s blocks, skipped %3$s blocks and %4$s entities.",

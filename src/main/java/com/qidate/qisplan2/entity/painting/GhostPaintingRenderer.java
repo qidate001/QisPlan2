@@ -252,6 +252,6 @@ public class GhostPaintingRenderer
     public ResourceLocation getTextureLocation(
             GhostPaintingEntity entity
     ) {
-        return com.qidate.qisplan2.client.renderer.PaintingCamera.texture(entity.getPaintingId(),entity.getVariant().texture());
+        return com.qidate.qisplan2.client.renderer.PaintingTextures.texture(entity);
     }
 }

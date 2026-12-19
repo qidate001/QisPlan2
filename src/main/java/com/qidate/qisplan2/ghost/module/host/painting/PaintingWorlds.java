@@ -16,6 +16,18 @@ import java.util.*;
 /** 全服唯一画册。编号只增不改，重命名不会改变分区、画框指向或已有来路。 */
 public final class PaintingWorlds extends SavedData {
     private PaintingCapture capture;
+    final PaintingGallery gallery=new PaintingGallery();
+    private final Set<String> unfinished=new HashSet<>();
+
+    boolean developing(String key){
+        return unfinished.contains(key) || (capture!=null && capture.world.key().equals(key));
+    }
+
+    void finish(PaintingCapture job){
+        capture(null);
+        unfinished.remove(job.world.key());
+        gallery.enqueue(job.world);
+    }
 
     PaintingCapture capture(){return capture;}
     void capture(PaintingCapture job){capture=job;setDirty();}
@@ -88,7 +100,11 @@ public final class PaintingWorlds extends SavedData {
                 center.getY(),PartitionSpaceManager.getRegionZ(region)*PartitionSpaceManager.REGION_BLOCKS+half+(center.getZ()&15));
         return new World("w_"+region,name.isBlank()?"鬼画 "+region:name.strip(),region,pos,span);
     }
-    public void publish(World world){entries.put(world.key(),world);setDirty();}
+    public void publish(World world){
+        entries.put(world.key(),world);
+        if(capture!=null && capture.world.key().equals(world.key()))unfinished.add(world.key());
+        setDirty();
+    }
     public Exit exit(String key){return exits.get(key);}
     /** 新挂出的内画成为首选落点，其他内画仍能用来离开。 */
     public void mark(String key,Exit exit){exits.put(key,exit);setDirty();}
@@ -103,6 +119,7 @@ public final class PaintingWorlds extends SavedData {
             entry.putString("key",world.key());entry.putString("name",world.name());
             entry.putInt("span",world.span());
             entry.putLong("region",world.region());entry.putLong("spawn",world.spawn().asLong());
+            if(developing(world.key()))entry.putBoolean("developing",true);
             var exit=exit(world.key());
             if(exit!=null){
                 entry.putUUID("exit",exit.id());
@@ -120,6 +137,7 @@ public final class PaintingWorlds extends SavedData {
         for(var raw:tag.getList("worlds",Tag.TAG_COMPOUND)){
             var entry=(CompoundTag)raw;
             String key=entry.getString("key");
+            if(entry.getBoolean("developing"))data.unfinished.add(key);
             data.entries.put(key,new World(key,entry.getString("name"),entry.getLong("region"),BlockPos.of(entry.getLong("spawn")),Math.max(1,entry.getInt("span"))));
             if(entry.hasUUID("exit"))data.mark(key,new Exit(entry.getUUID("exit"),
                     BlockPos.of(entry.getLong("pos")),Direction.from2DDataValue(entry.getInt("face"))));

@@ -537,7 +537,6 @@
   "screen.qisplan2.domain.capture.closed": "请先展开鬼画鬼域，确认鬼域未被完全压制。",
   "screen.qisplan2.domain.capture.name": "画名最多 32 个字符，不能含格式控制符。",
   "screen.qisplan2.domain.capture.busy": "已有一幅画正在搬运，请等待完成。",
-  "screen.qisplan2.domain.capture.photo_fallback": "取景未完成，暂用默认画面。画中世界仍会照常搬运。",
   "screen.qisplan2.domain.capture.start": "正在将半径 %2$s 格的领地分批搬入「%1$s」。进度会随存档保存。",
   "screen.qisplan2.domain.capture.progress": "「%1$s」入画 %2$s%% · 已搬运 %3$s 个方块",
   "screen.qisplan2.domain.capture.done": "「%1$s」入画完成。已搬运 %2$s 个方块，跳过 %3$s 个方块和 %4$s 个实体。",

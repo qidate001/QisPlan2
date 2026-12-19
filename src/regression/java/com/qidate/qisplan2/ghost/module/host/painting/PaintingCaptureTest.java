@@ -3,6 +3,8 @@ package com.qidate.qisplan2.ghost.module.host.painting;
 import com.qidate.qisplan2.ghost.domain.GhostDomainConflict;
 import com.qidate.qisplan2.network.payload.PaintingTravelPayload;
 import com.qidate.qisplan2.network.payload.PaintingPhotos;
+import com.qidate.qisplan2.client.renderer.PaintingInk;
+import com.qidate.qisplan2.client.renderer.PaintingTextures;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import com.qidate.qisplan2.ghost.partition.PartitionSpaceSavedData;
 import net.minecraft.core.BlockPos;
@@ -31,31 +33,63 @@ public final class PaintingCaptureTest {
     }
 
     private static void photos(){
-        var request=new PaintingGallery.Session();
-        var bytes=new byte[PaintingPhotos.TOTAL];
-        bytes[0]=(byte)255;
-        bytes[PaintingPhotos.size(false)+2]=(byte)255;
-        var first=Arrays.copyOf(bytes,PaintingPhotos.CHUNK);
-        check(!request.accept(new PaintingPhotos.Pixels(UUID.randomUUID(),0,first)),"错误会话不可上传");
-        check(!request.accept(new PaintingPhotos.Pixels(request.token,1,first)),"乱序不能推进接收位置");
-        for(int i=0;i<bytes.length;i+=PaintingPhotos.CHUNK){
-            var part=Arrays.copyOfRange(bytes,i,Math.min(bytes.length,i+PaintingPhotos.CHUNK));
-            check(request.accept(new PaintingPhotos.Pixels(request.token,i,part))==(i+part.length==bytes.length),"两张画必须完整接收");
+        var scene=new PaintingRaster(96);
+        for(int z=0;z<112;z++)for(int x=0;x<112;x++){
+            int h=10+(int)(2*Math.sin(x*.08)+1.5*Math.cos(z*.17));
+            for(int y=0;y<=h;y++)scene.set(x,y,z,y==h?0x79984e:0x835139);
+            if(h<9)scene.set(x,9,z,0x527f99);
         }
+        for(int k=0;k<5;k++){
+            int cx=56+(k%3-1)*24,cz=54+(k/3)*23;
+            for(int x=-7;x<=7;x++)for(int z=-5;z<=5;z++){
+                int roof=23-Math.abs(z)+(k==1?6:0);
+                for(int y=10;y<roof;y++)scene.set(cx+x,y,cz+z,(x%4==0 && y==15)?0x4b555d:0xf6e2bb);
+                scene.set(cx+x,roof,cz+z,0xb43a25);
+            }
+        }
+        var random=new Random(457);
+        for(int i=0;i<70;i++){
+            int cx=random.nextInt(102)+5,cz=random.nextInt(102)+5;
+            if(Math.abs(cz-55)<16 && Math.abs(cx-56)<20)continue;
+            for(int y=10;y<20;y++)scene.set(cx,y,cz,0x543624);
+            for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
+                for(int y=17;y<=21-Math.abs(x*z);y++)scene.set(cx+x,y,cz+z,0x35683a);
+        }
+        var images=scene.render("w_7");
         for(boolean tall:new boolean[]{false,true}){
             var id=GhostPaintingVariants.id("w_7",tall);
             var variant=GhostPaintingVariants.get(id);
             check((variant.height()>variant.width())==tall && variant.texture().getPath().endsWith(tall?"w_7_vertical.png":"w_7_horizontal.png"),"画框与画幅应一致");
+            byte[] bytes=images.get(id.getPath());
+            check(PaintingRaster.valid(bytes,tall) && !PaintingRaster.valid(bytes,!tall),"画幅校验");
             try{
-                var file=java.nio.file.Files.createTempFile("qis-gallery-", ".png");
-                try{
-                    PaintingGallery.save(file,bytes,tall);
-                    var image=javax.imageio.ImageIO.read(file.toFile());
-                    check(image.getWidth()==PaintingPhotos.width(tall) && image.getHeight()==PaintingPhotos.height(tall)
-                            && (image.getRGB(0,0)&0xffffff)==(tall?255:0xff0000),"两个方向的像素顺序和画幅");
-                }finally{java.nio.file.Files.deleteIfExists(file);}
+                check(bytes.length>65536,"解码回归样本必须超过 LWJGL 默认临时栈");
+                try(var decoded=PaintingTextures.decode(bytes)){
+                    check(decoded.getWidth()==PaintingPhotos.width(tall) && decoded.getHeight()==PaintingPhotos.height(tall),
+                            "客户端必须能解码完整横竖画幅");
+                    check((decoded.getPixelRGBA(15,15)>>>24)==255,"释放输入缓冲后画面应仍可读");
+                }
+                var image=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+                check(image.getWidth()==PaintingPhotos.width(tall) && image.getHeight()==PaintingPhotos.height(tall),"服务端画幅尺寸");
+                int roof=0,grass=0;
+                for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){
+                    int pixel=image.getRGB(x,y),r=pixel>>16&255,g=pixel>>8&255;
+                    if(r>g+55)roof++;
+                    if(g>r+16)grass++;
+                }
+                check(roof>500 && grass>500,"画面必须同时包含建筑和地形");
+                java.nio.file.Files.write(java.nio.file.Path.of(id.getPath()+".png"),bytes);
             }catch(java.io.IOException e){throw new AssertionError(e);}
+            bytes[bytes.length/2]^=1;
+            check(!PaintingRaster.valid(bytes,tall),"损坏的画应自动重绘");
         }
+        var ink=new java.awt.image.BufferedImage(PaintingInk.WIDTH,PaintingInk.HEIGHT,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        PaintingInk.paint(1000,ink::setRGB);
+        int first=ink.getRGB(45,48);
+        PaintingInk.paint(2100,ink::setRGB);
+        check(first!=ink.getRGB(45,48),"未完成的画框应持续扭曲");
+        try{javax.imageio.ImageIO.write(ink,"png",new java.io.File("developing.png"));}
+        catch(java.io.IOException e){throw new AssertionError(e);}
     }
 
     public static void run(){
@@ -106,6 +140,9 @@ public final class PaintingCaptureTest {
         check(!resumed.area.owns(inside.center()) && !resumed.area.owns(new Vec3(-11,64,-3))
                 && resumed.area.owns(center),"入画没有保留隔绝或嵌套裁剪");
         check(resumed.area.chunk(resumed.index).equals(area.chunk(job.index)),"断点发生偏移");
+        check(PaintingWorlds.load(book.save(new CompoundTag(),null),null).developing(world.key()),"读档不能提前展示半幅地形");
+        book.finish(job);
+        check(!PaintingWorlds.load(book.save(new CompoundTag(),null),null).developing(world.key()),"完成后允许新画和旧画补绘");
         System.out.println("Painting spiral, nested cuts, isolation, multi-region allocation and checkpoint passed");
     }
 }

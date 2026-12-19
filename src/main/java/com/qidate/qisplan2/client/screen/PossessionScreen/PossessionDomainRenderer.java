@@ -191,7 +191,6 @@ public final class PossessionDomainRenderer {
             button(g,236+(i%2)*119,130+(i/2)*34,114,27,label,confirm,()->{
                 GhostDomainPanelNetwork.clearNotice();
                 if(directory.confirm(id) && !id.equals(pending)){pending=id;return;}
-                if(directory.photographs(id))com.qidate.qisplan2.client.renderer.PaintingCamera.arm();
                 pending=null;send("operate",id.toString(),pageIndex,rowKey,directoryName.getValue().strip());
             });
             i++;
