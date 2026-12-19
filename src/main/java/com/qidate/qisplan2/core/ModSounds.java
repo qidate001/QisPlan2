@@ -48,6 +48,11 @@ public class ModSounds {
                     )
             );
 
+    // 鬼画题名
+    public static final DeferredHolder<SoundEvent, SoundEvent> GHOST_PAINTING_TITLE =
+            SOUND_EVENTS.register("ghost_painting.title", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(MODID, "ghost_painting.title")));
+
     // 鬼墓碑刻字
     public static final DeferredHolder<SoundEvent, SoundEvent> GHOST_TOMBSTONE_INSCRIBE =
             SOUND_EVENTS.register(

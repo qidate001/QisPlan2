@@ -4,12 +4,14 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.core.ModSounds;
 import com.qidate.qisplan2.ghost.domain.client.DomainRenderQuality;
 import com.qidate.qisplan2.ghost.domain.client.renderer.GhostDomainRenderPipeline;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -29,6 +31,7 @@ final class PaintingTitle {
     private final ResourceLocation dimension;
     private TextureTarget mask;
     private long last,elapsed;
+    private boolean soundPlayed;
     private float labelScale,nameScale;
 
     private PaintingTitle(String name,ResourceLocation dimension){
@@ -79,6 +82,11 @@ final class PaintingTitle {
         if(mc.screen!=null || mc.options.hideGui || mc.isPaused()){
             last=0;
             return;
+        }
+        // 只在题名首次显示时播放。暂停或隐藏 HUD 会重置 last，不能用它判断首次显示。
+        if(!soundPlayed){
+            soundPlayed=true;
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.GHOST_PAINTING_TITLE.get(),1f,.8f));
         }
         if(last!=0)elapsed+=Math.clamp(now-last,0L,100L);
         last=now;

@@ -1,4 +1,12 @@
 {
+  "ghost_painting.title": {
+    "sounds": [
+      {
+        "name": "qisplan2:ghost_painting/title",
+        "preload": true
+      }
+    ]
+  },
   "ghost_piano_music": {
     "sounds": [
       {

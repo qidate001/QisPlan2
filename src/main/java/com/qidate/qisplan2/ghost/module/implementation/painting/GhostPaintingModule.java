@@ -30,7 +30,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     /** 旧物品模板没有保存世界编号，沿用其原本指向的人间都市。 */
     public static void registerMigration(){
         GhostModuleRegistry.migrateFrom(ID.withSuffix("_copy"),ID,data->{
-            if(data.getString(WORLD).isBlank())data.putString(WORLD,"city");
+            if(data.getString(WORLD).isBlank())data.putString(WORLD, "city");
         });
     }
     public static GhostModuleData.Entry ticket(String key){
@@ -57,7 +57,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     private String bound(GhostModuleContext context){
         if(source(context.getData()))return "core";
         var key=context.getData().customDataKeys(WORLD).getString(WORLD);
-        return key.isEmpty()?"city":key;
+        return key.isEmpty() ? "city" : key;
     }
     @Override public List<Row> rows(GhostModuleContext context){
         var access=context.world().paintings();
