@@ -151,14 +151,14 @@ final class PaintingTitle {
         float lift=(float)Mth.smoothstep(Mth.clamp((t-.76f)/.65f,0,1));
         var pose=g.pose();
         pose.pushPose();
-        pose.translate(g.guiWidth()*.5,g.guiHeight()*.33,0);
+        pose.translate(g.guiWidth()*.5,g.guiHeight()*.5,0);
         pose.scale(unit,unit,1);
         int color=(int)(255*fade*Math.min(1,t/.4f))<<24|0xfaf4e8;
         if((color>>>24)>3){
             int reach=(int)(215*Mth.clamp((t-.35f)/.65f,0,1));
             if(reach>0)g.fill(-reach,25,reach,26,color);
             pose.pushPose();
-            pose.translate(0,-14-48*lift,0);
+            pose.translate(0,-4*2.4f-57*lift,0);
             pose.scale(2.4f,2.4f,1);
             g.drawCenteredString(mc.font,LABEL,0,0,color);
             pose.popPose();

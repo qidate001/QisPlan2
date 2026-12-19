@@ -41,7 +41,7 @@ float ornament(vec2 p,float t){
     float stamp=stroke(tip,.69);
     float bow=abs(length(max(vec2(33.-x,22.-y),vec2(0.)))-22.);
     float hook=segment(p,vec2(11.,22.),vec2(0.,35.));
-    float rail=stroke(min(bow,hook),mix(1.32,.54,smoothstep(0.,105.,x)));
+    float rail=stroke(y>22.?hook:min(bow,hook),mix(1.32,.54,smoothstep(0.,105.,x)));
     rail*=1.-smoothstep(175.,236.,x);
     float echo=segment(p,vec2(23.,12.),vec2(18.,24.));
     echo=min(echo,segment(p,vec2(18.,24.),vec2(5.,42.)));
@@ -58,7 +58,7 @@ float ornament(vec2 p,float t){
 
 vec2 layers(vec2 p,float t){
     float lift=smoothstep(.76,1.45,t);
-    float label=glyph(p-vec2(0.,-3.-54.*lift),.75,Title.z)*smoothstep(.0,.4,t);
+    float label=glyph(p+vec2(0.,57.*lift),.75,Title.z)*smoothstep(.0,.4,t);
     float rule=23.+7.*lift;
     float motif=ornament(p-vec2(0.,rule),t);
     float show=smoothstep(.98,1.66,t);

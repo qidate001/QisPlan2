@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
 
 import com.qidate.qisplan2.ghost.domain.GhostDomainConflict;
+import com.qidate.qisplan2.network.payload.PaintingTravelPayload;
 import com.qidate.qisplan2.ghost.partition.PartitionSpaceSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -15,7 +16,20 @@ public final class PaintingCaptureTest {
     private PaintingCaptureTest(){}
     private static void check(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
 
+    private static void travelPackets(){
+        var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
+        try{
+            var packets=List.of(PaintingTravelPayload.START,PaintingTravelPayload.CANCEL,
+                    new PaintingTravelPayload(PaintingTravelPayload.Stage.ARRIVED,"人间都市".repeat(8)),
+                    new PaintingTravelPayload(PaintingTravelPayload.Stage.ARRIVED,""));
+            for(var packet:packets)PaintingTravelPayload.CODEC.encode(buf,packet);
+            for(var packet:packets)check(packet.equals(PaintingTravelPayload.CODEC.decode(buf)),"穿画阶段或题名丢失");
+            check(!buf.isReadable(),"穿画数据包有多余字段");
+        }finally{buf.release();}
+    }
+
     public static void run(){
+        travelPackets();
         var center=new Vec3(-16.2,64,-3.5);
         var id=UUID.randomUUID();
         var outside=new GhostDomainConflict.Node(id,center,2048,120,1,1)
