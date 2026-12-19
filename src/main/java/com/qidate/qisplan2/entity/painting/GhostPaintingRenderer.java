@@ -3,255 +3,63 @@ package com.qidate.qisplan2.entity.painting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.qidate.qisplan2.client.renderer.PaintingTextures;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 
-public class GhostPaintingRenderer
-        extends EntityRenderer<GhostPaintingEntity> {
-
-    public GhostPaintingRenderer(
-            EntityRendererProvider.Context context
-    ) {
-
+public class GhostPaintingRenderer extends EntityRenderer<GhostPaintingEntity> {
+    public GhostPaintingRenderer(EntityRendererProvider.Context context) {
         super(context);
-
-        shadowRadius = 0.0F;
+        shadowRadius = 0;
     }
 
     @Override
-    public void render(
-            GhostPaintingEntity entity,
-            float entityYaw,
-            float partialTick,
-            PoseStack poseStack,
-            MultiBufferSource buffer,
-            int packedLight
-    ) {
+    public void render(GhostPaintingEntity entity, float entityYaw, float partialTick, PoseStack poses,
+                       MultiBufferSource buffers, int light) {
+        draw(poses, buffers, light, entity.getDirection(), entity.getVariant(),
+                GhostPaintingFrame.forVariant(entity.getPaintingId()), getTextureLocation(entity));
+        super.render(entity, entityYaw, partialTick, poses, buffers, light);
+    }
 
-        poseStack.pushPose();
-
-        /*
-         * ========================================
-         * 当前鬼画 Variant
-         * ========================================
-         */
-
-        GhostPaintingVariant variant =
-                entity.getVariant();
-
-        float halfWidth =
-                variant.width() / 2.0F;
-
-        float halfHeight =
-                variant.height() / 2.0F;
-
-        /*
-         * ========================================
-         * 根据墙面方向旋转
-         * ========================================
-         */
-
-        poseStack.mulPose(
-                Axis.YP.rotationDegrees(
-                        entity.getYRot()
-                )
-        );
-
-        /*
-         * ========================================
-         * 稍微往墙外移动
-         *
-         * 防止 Z-Fighting
-         * ========================================
-         */
-
-        float z;
-
-        if (entity.getDirection().getAxis()
-                == Direction.Axis.Z) {
-
-            z = 0.01F;
-
-        } else {
-
-            z = -0.01F;
+    static void draw(PoseStack poses, MultiBufferSource buffers, int light, Direction facing,
+                     GhostPaintingVariant variant, GhostPaintingFrame frame, ResourceLocation texture) {
+        poses.pushPose();
+        // 统一以局部 +Z 朝墙外，画布和木框一起转向，东西墙也保持正面可读。
+        poses.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        boolean framed = frame.render(poses, buffers, light, variant);
+        float w = variant.width() * .5f;
+        float h = variant.height() * .5f;
+        float z = .01f;
+        float insetV = 0;
+        if (framed) {
+            w *= frame.openingWidth / frame.width;
+            h *= frame.openingHeight / frame.height;
+            z = frame.canvasZ();
+            // 横框适配 13×7 的挂墙范围，居中裁去少量上下边缘以保持画面比例。
+            insetV = .5f * (1 - h * frame.openingWidth / (w * frame.openingHeight));
         }
+        var canvas = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+        var pose = poses.last();
+        corner(canvas, pose, -w, -h, z, 0, 1 - insetV, light);
+        corner(canvas, pose,  w, -h, z, 1, 1 - insetV, light);
+        corner(canvas, pose,  w,  h, z, 1, insetV, light);
+        corner(canvas, pose, -w,  h, z, 0, insetV, light);
+        poses.popPose();
+    }
 
-        /*
-         * ========================================
-         * 使用当前 Variant 的纹理
-         * ========================================
-         */
-
-        VertexConsumer consumer =
-                buffer.getBuffer(
-                        RenderType.entityCutoutNoCull(
-                                getTextureLocation(entity)
-                        )
-                );
-
-        /*
-         * ========================================
-         * 东西方向需要翻转 U
-         * ========================================
-         */
-
-        boolean flipU =
-                entity.getDirection().getAxis()
-                        == Direction.Axis.X;
-
-        float uLeft =
-                flipU ? 1.0F : 0.0F;
-
-        float uRight =
-                flipU ? 0.0F : 1.0F;
-
-        /*
-         * ========================================
-         * 正面
-         * ========================================
-         */
-
-        consumer.addVertex(
-                        poseStack.last().pose(),
-                        -halfWidth,
-                        -halfHeight,
-                        z
-                )
-                .setColor(
-                        255,
-                        255,
-                        255,
-                        255
-                )
-                .setUv(
-                        uLeft,
-                        1.0F
-                )
-                .setUv1(
-                        0,
-                        10
-                )
-                .setLight(
-                        packedLight
-                )
-                .setNormal(
-                        poseStack.last(),
-                        0.0F,
-                        0.0F,
-                        1.0F
-                );
-
-        consumer.addVertex(
-                        poseStack.last().pose(),
-                        halfWidth,
-                        -halfHeight,
-                        z
-                )
-                .setColor(
-                        255,
-                        255,
-                        255,
-                        255
-                )
-                .setUv(
-                        uRight,
-                        1.0F
-                )
-                .setUv1(
-                        0,
-                        10
-                )
-                .setLight(
-                        packedLight
-                )
-                .setNormal(
-                        poseStack.last(),
-                        0.0F,
-                        0.0F,
-                        1.0F
-                );
-
-        consumer.addVertex(
-                        poseStack.last().pose(),
-                        halfWidth,
-                        halfHeight,
-                        z
-                )
-                .setColor(
-                        255,
-                        255,
-                        255,
-                        255
-                )
-                .setUv(
-                        uRight,
-                        0.0F
-                )
-                .setUv1(
-                        0,
-                        10
-                )
-                .setLight(
-                        packedLight
-                )
-                .setNormal(
-                        poseStack.last(),
-                        0.0F,
-                        0.0F,
-                        1.0F
-                );
-
-        consumer.addVertex(
-                        poseStack.last().pose(),
-                        -halfWidth,
-                        halfHeight,
-                        z
-                )
-                .setColor(
-                        255,
-                        255,
-                        255,
-                        255
-                )
-                .setUv(
-                        uLeft,
-                        0.0F
-                )
-                .setUv1(
-                        0,
-                        10
-                )
-                .setLight(
-                        packedLight
-                )
-                .setNormal(
-                        poseStack.last(),
-                        0.0F,
-                        0.0F,
-                        1.0F
-                );
-
-        poseStack.popPose();
-
-        super.render(
-                entity,
-                entityYaw,
-                partialTick,
-                poseStack,
-                buffer,
-                packedLight
-        );
+    private static void corner(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z,
+                               float u, float v, int light) {
+        out.addVertex(pose, x, y, z).setColor(-1).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, 1);
     }
 
     @Override
-    public ResourceLocation getTextureLocation(
-            GhostPaintingEntity entity
-    ) {
-        return com.qidate.qisplan2.client.renderer.PaintingTextures.texture(entity);
+    public ResourceLocation getTextureLocation(GhostPaintingEntity entity) {
+        return PaintingTextures.texture(entity);
     }
 }
