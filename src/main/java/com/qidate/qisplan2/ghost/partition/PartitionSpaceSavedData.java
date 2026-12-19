@@ -145,6 +145,19 @@ public class PartitionSpaceSavedData
         return id;
     }
 
+    /** 大幅画连续占用多行分区。单格沿用原分配器，跨行时保留整个编号区间，避免后续分配重叠。 */
+    public long allocateSquare(int side) {
+        int width=PartitionSpaceManager.REGIONS_PER_ROW;
+        if(side<1 || side>width)throw new IllegalArgumentException("Invalid partition span");
+        if(side==1)return allocateRegion();
+        if(nextRegionId%width+side>width)nextRegionId+=width-nextRegionId%width;
+        long first=nextRegionId;
+        nextRegionId=first+(long)width*(side-1)+side;
+        initializedRegions.add(first);
+        setDirty();
+        return first;
+    }
+
     public boolean isRegionInitialized(
             long regionId
     ) {

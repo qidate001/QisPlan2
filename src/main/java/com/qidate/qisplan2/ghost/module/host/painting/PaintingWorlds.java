@@ -15,7 +15,13 @@ import java.util.*;
 
 /** 全服唯一画册。编号只增不改，重命名不会改变分区、画框指向或已有来路。 */
 public final class PaintingWorlds extends SavedData {
-    public record World(String key,String name,long region,BlockPos spawn){
+    private PaintingCapture capture;
+
+    PaintingCapture capture(){return capture;}
+    void capture(PaintingCapture job){capture=job;setDirty();}
+
+    public record World(String key,String name,long region,BlockPos spawn,int span){
+        public World(String key,String name,long region,BlockPos spawn){this(key,name,region,spawn,1);}
         public ServerLevel level(MinecraftServer server){
             return server.getLevel(switch(key){
                 case "core"->ModDimensions.PAINTING_CORE;
@@ -28,8 +34,9 @@ public final class PaintingWorlds extends SavedData {
             if(level!=level(level.getServer()))return false;
             if(region<0)return true;
             int size=PartitionSpaceManager.REGION_BLOCKS;
-            return Math.floorDiv(pos.getX(),size)==PartitionSpaceManager.getRegionX(region)
-                    && Math.floorDiv(pos.getZ(),size)==PartitionSpaceManager.getRegionZ(region);
+            int dx=Math.floorDiv(pos.getX(),size)-PartitionSpaceManager.getRegionX(region);
+            int dz=Math.floorDiv(pos.getZ(),size)-PartitionSpaceManager.getRegionZ(region);
+            return dx>=0 && dz>=0 && dx<span && dz<span;
         }
     }
 
@@ -60,14 +67,16 @@ public final class PaintingWorlds extends SavedData {
     public boolean rename(String key,String name){
         World old=find(key);
         if(old==null || !validName(name))return false;
-        entries.put(key,new World(key,name.strip(),old.region(),old.spawn()));
+        entries.put(key,new World(key,name.strip(),old.region(),old.spawn(),old.span()));
         setDirty();return true;
     }
-    /** 申请与其他分隔空间共用的唯一编号。搬运成功以后才公开目录项。 */
-    public World reserve(MinecraftServer server,String name){
-        long region=PartitionSpaceSavedData.get(server).allocateRegion();
-        var pos=BlockPos.containing(PartitionSpaceManager.getRegionCenterX(region),65,PartitionSpaceManager.getRegionCenterZ(region));
-        return new World("w_"+region,name.isBlank()?"鬼画 "+region:name.strip(),region,pos);
+    /** 源、目标区块一一对齐，整幅画从中心向外展开。 */
+    World reserve(MinecraftServer server,String name,int span,BlockPos center){
+        long region=PartitionSpaceSavedData.get(server).allocateSquare(span);
+        int half=span*PartitionSpaceManager.REGION_BLOCKS/2;
+        var pos=new BlockPos(PartitionSpaceManager.getRegionX(region)*PartitionSpaceManager.REGION_BLOCKS+half+(center.getX()&15),
+                center.getY(),PartitionSpaceManager.getRegionZ(region)*PartitionSpaceManager.REGION_BLOCKS+half+(center.getZ()&15));
+        return new World("w_"+region,name.isBlank()?"鬼画 "+region:name.strip(),region,pos,span);
     }
     public void publish(World world){entries.put(world.key(),world);setDirty();}
     public Exit exit(String key){return exits.get(key);}
@@ -82,6 +91,7 @@ public final class PaintingWorlds extends SavedData {
         for(var world:entries.values()){
             var entry=new CompoundTag();
             entry.putString("key",world.key());entry.putString("name",world.name());
+            entry.putInt("span",world.span());
             entry.putLong("region",world.region());entry.putLong("spawn",world.spawn().asLong());
             var exit=exit(world.key());
             if(exit!=null){
@@ -92,6 +102,7 @@ public final class PaintingWorlds extends SavedData {
             list.add(entry);
         }
         tag.put("worlds",list);
+        if(capture!=null)tag.put("capture",capture.save());
         return tag;
     }
     public static PaintingWorlds load(CompoundTag tag,HolderLookup.Provider provider){
@@ -99,10 +110,11 @@ public final class PaintingWorlds extends SavedData {
         for(var raw:tag.getList("worlds",Tag.TAG_COMPOUND)){
             var entry=(CompoundTag)raw;
             String key=entry.getString("key");
-            data.entries.put(key,new World(key,entry.getString("name"),entry.getLong("region"),BlockPos.of(entry.getLong("spawn"))));
+            data.entries.put(key,new World(key,entry.getString("name"),entry.getLong("region"),BlockPos.of(entry.getLong("spawn")),Math.max(1,entry.getInt("span"))));
             if(entry.hasUUID("exit"))data.mark(key,new Exit(entry.getUUID("exit"),
                     BlockPos.of(entry.getLong("pos")),Direction.from2DDataValue(entry.getInt("face"))));
         }
+        if(tag.contains("capture",Tag.TAG_COMPOUND))data.capture=PaintingCapture.load(tag.getCompound("capture"));
         return data;
     }
 }

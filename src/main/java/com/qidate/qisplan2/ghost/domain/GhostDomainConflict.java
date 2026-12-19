@@ -40,7 +40,8 @@ public final class GhostDomainConflict {
         public boolean contains(Vec3 point, double extent) {
             if (extent<=0) return false;
             if (isolation != null) {
-                boolean inside=isolation.stream().anyMatch(box->box.contains(point));
+                boolean inside=false;
+                for(int i=0;i<isolation.size();i++)if(isolation.get(i).contains(point)){inside=true;break;}
                 if (inside != (region != null)) return false;
             }
             double dx = point.x - center.x, dz = point.z - center.z, dy = shape == 1 ? point.y - center.y : 0;

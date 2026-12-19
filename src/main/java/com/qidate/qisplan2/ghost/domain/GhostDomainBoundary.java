@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.domain;
 
+import java.util.UUID;
+import java.util.function.Supplier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -9,6 +13,27 @@ import net.minecraft.world.level.portal.DimensionTransition;
 /** 世界运动边界，不依赖任何模块名称。出生放置不算入侵；跨界权限由域的适配行为解释。 */
 public final class GhostDomainBoundary {
     private GhostDomainBoundary() {}
+    /** 鬼域主动转移自身领地内的实体时，只豁免发起域的一次指定出境。 */
+    private record Transfer(UUID domain,Entity entity,ResourceKey<Level> destination,Vec3 point) {}
+    private static final ThreadLocal<Transfer> TRANSFER=new ThreadLocal<>();
+
+    public static Entity transfer(UUID domain,Entity entity,ServerLevel destination,Vec3 point,Supplier<Entity> move) {
+        var previous=TRANSFER.get();
+        TRANSFER.set(new Transfer(domain,entity,destination.dimension(),point));
+        try {
+            return move.get();
+        } finally {
+            if(previous==null)TRANSFER.remove();
+            else TRANSFER.set(previous);
+        }
+    }
+
+    static boolean transferring(UUID domain,Entity entity,ResourceKey<Level> destination) {
+        var transfer=TRANSFER.get();
+        return transfer!=null && transfer.entity()==entity && transfer.domain().equals(domain)
+                && transfer.destination().equals(destination);
+    }
+
     /** 返回是否阻止本次位置变化；相同位置、客户端及没有鬼域时零扫描。 */
     public static boolean blocked(Entity entity,Vec3 to) {
         if(!(entity.level() instanceof ServerLevel level) || entity.tickCount==0 || !entity.isAddedToLevel()
@@ -17,6 +42,7 @@ public final class GhostDomainBoundary {
         Vec3 from=entity.position();
         for(var domain:GhostDomainEntityTracker.get(level).movementCandidates(from,to)) {
             if(entity.getUUID().equals(domain.getSourceUUID()) || !domain.getBehavior().sourcePresent(level,domain))continue;
+            if(transferring(domain.getId(),entity,level.dimension()) && TRANSFER.get().point().equals(to))continue;
             var result=GhostDomainManager.get(level).conflict();
             // 自己成功展开的内域可以携带源头移动，不能重新被外域的离开限制锁住。
             boolean ownTerritory=GhostDomainManager.get(level).getDomains().stream().anyMatch(own ->

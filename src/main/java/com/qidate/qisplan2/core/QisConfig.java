@@ -8,9 +8,14 @@ public class QisConfig {
 
     public static final ModConfigSpec SERVER_SPEC;
     public static final ModConfigSpec.BooleanValue UNLIMITED_STRUCTURE_SIZE;
+    public static final ModConfigSpec.IntValue PAINTING_CAPTURE_BUDGET_MS;
     static {
         ModConfigSpec.Builder server = new ModConfigSpec.Builder();
         UNLIMITED_STRUCTURE_SIZE = server.translation("qisplan2.configuration.unlimitedStructureSize").define("unlimitedStructureSize", false);
+        PAINTING_CAPTURE_BUDGET_MS = server
+                .comment("现实入画每 tick 的搬运时间预算（毫秒）。数值越大搬运越快，服务器负载也会提高。")
+                .translation("qisplan2.configuration.paintingCaptureBudgetMs")
+                .defineInRange("paintingCaptureBudgetMs", 8, 1, 30);
         SERVER_SPEC = server.build();
     }
     public static final ModConfigSpec CLIENT_SPEC;

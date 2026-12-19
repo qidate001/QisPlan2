@@ -2,12 +2,11 @@ package com.qidate.qisplan2.network.ghosttombstone;
 
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
-import com.qidate.qisplan2.client.screen.GhostTombstoneScreen;
+import com.qidate.qisplan2.client.screen.GhostScreenInputs;
 import com.qidate.qisplan2.ghost.module.process.GhostInscriptionSystem;
 import com.qidate.qisplan2.network.payload.OpenGhostTombstoneScreenPayload;
 
 import com.qidate.qisplan2.network.payload.StartGhostTombstoneInscriptionPayload;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -35,17 +34,7 @@ public final class GhostTombstoneNetwork {
         registrar.playToClient(
                 OpenGhostTombstoneScreenPayload.TYPE,
                 OpenGhostTombstoneScreenPayload.STREAM_CODEC,
-                (payload, context) -> {
-
-                    context.enqueueWork(() -> {
-
-                        Minecraft.getInstance().setScreen(
-                                new GhostTombstoneScreen(
-                                        payload.pos()
-                                )
-                        );
-                    });
-                }
+                (payload, context) -> context.enqueueWork(() -> GhostScreenInputs.openTombstone(payload.pos()))
         );
 
         /*

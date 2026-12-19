@@ -24,6 +24,7 @@ public final class PartitionSpaceManager {
      * 200 × 200 chunk。
      */
     public static final int REGION_CHUNKS = 200;
+    public static final int REGIONS_PER_ROW = 1000;
 
     public static final int REGION_BLOCKS =
             REGION_CHUNKS * 16;
@@ -63,7 +64,7 @@ public final class PartitionSpaceManager {
 
         return Math.floorMod(
                 Math.toIntExact(regionId),
-                1000
+                REGIONS_PER_ROW
         );
     }
 
@@ -73,7 +74,7 @@ public final class PartitionSpaceManager {
 
         return Math.floorDiv(
                 Math.toIntExact(regionId),
-                1000
+                REGIONS_PER_ROW
         );
     }
 
@@ -639,7 +640,7 @@ public final class PartitionSpaceManager {
                         REGION_BLOCKS
                 );
 
-        return (long) regionZ * 1000L
+        return (long) regionZ * REGIONS_PER_ROW
                 + regionX;
     }
 

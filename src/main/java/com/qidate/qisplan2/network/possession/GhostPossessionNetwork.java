@@ -2,13 +2,12 @@ package com.qidate.qisplan2.network.possession;
 
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.client.GhostPossessionClientState;
-import com.qidate.qisplan2.client.screen.GhostPossessionScreen;
+import com.qidate.qisplan2.client.screen.GhostScreenInputs;
 import com.qidate.qisplan2.ghost.possession.manager.GhostPossessionManager;
 import com.qidate.qisplan2.ghost.possession.manager.GhostPossessionSession;
 import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
 import com.qidate.qisplan2.network.payload.*;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -159,9 +158,7 @@ public final class GhostPossessionNetwork {
                     payload.totalTicks()
             );
 
-            Minecraft.getInstance().setScreen(
-                    new GhostPossessionScreen()
-            );
+            GhostScreenInputs.openPossession();
 
             QisPlan2.LOGGER.info(
                     "[QisPlan2] 开始驾驭小游戏：总时间={} tick",
@@ -207,14 +204,7 @@ public final class GhostPossessionNetwork {
 
             GhostPossessionClientState.end();
 
-            Minecraft minecraft =
-                    Minecraft.getInstance();
-
-            if (minecraft.screen
-                    instanceof GhostPossessionScreen) {
-
-                minecraft.setScreen(null);
-            }
+            GhostScreenInputs.closePossession();
 
             QisPlan2.LOGGER.info(
                     "[QisPlan2] 驾驭结束：{}，最终成功率={}%",

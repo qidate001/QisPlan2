@@ -105,6 +105,7 @@ public final class DomainEffectExtensionTest {
         paperMotion(false);
         paperMotion(true);
         paintingWorlds();
+        com.qidate.qisplan2.ghost.module.host.painting.PaintingCaptureTest.run();
         var red=new GhostDomainAtmosphere(1,0,0);
         var cyan=new GhostDomainAtmosphere(.25F,1,.65F);
         var white=new GhostDomainAtmosphere(1,1,1);

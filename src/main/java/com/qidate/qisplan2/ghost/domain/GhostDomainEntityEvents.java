@@ -18,7 +18,8 @@ public final class GhostDomainEntityEvents {
         if(!(entity.level() instanceof ServerLevel level)||entity.isSpectator()||!GhostDomainEntityPolicy.shouldTrack(entity)
                 || event.getDimension().equals(level.dimension()))return;
         for(var domain:GhostDomainEntityTracker.get(level).movementCandidates(entity.position(),entity.position())) {
-            if(entity.getUUID().equals(domain.getSourceUUID())||!domain.contains(entity.getX(),entity.getY(),entity.getZ())
+            if(GhostDomainBoundary.transferring(domain.getId(),entity,event.getDimension())
+                    ||entity.getUUID().equals(domain.getSourceUUID())||!domain.contains(entity.getX(),entity.getY(),entity.getZ())
                     ||!domain.getBehavior().sourcePresent(level,domain))continue;
             if(!domain.getBehavior().permitsCrossing(level,domain,entity,false)){event.setCanceled(true);return;}
         }

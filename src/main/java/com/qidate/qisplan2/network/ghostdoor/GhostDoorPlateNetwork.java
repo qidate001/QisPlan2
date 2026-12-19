@@ -5,11 +5,10 @@ import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityExecutor;
 import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
 import com.qidate.qisplan2.ghost.module.implementation.door.GhostDoorPlateModule;
-import com.qidate.qisplan2.client.screen.GhostDoorPlateScreen;
+import com.qidate.qisplan2.client.screen.GhostScreenInputs;
 import com.qidate.qisplan2.network.payload.OpenGhostDoorPlateScreenPayload;
 import com.qidate.qisplan2.network.payload.SetGhostDoorPlateNumberPayload;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -37,17 +36,7 @@ public final class GhostDoorPlateNetwork {
         registrar.playToClient(
                 OpenGhostDoorPlateScreenPayload.TYPE,
                 OpenGhostDoorPlateScreenPayload.STREAM_CODEC,
-                (payload, context) -> {
-
-                    context.enqueueWork(() -> {
-
-                        Minecraft.getInstance().setScreen(
-                                new GhostDoorPlateScreen(
-                                        payload.pos()
-                                )
-                        );
-                    });
-                }
+                (payload, context) -> context.enqueueWork(() -> GhostScreenInputs.openDoorPlate(payload.pos()))
         );
 
         /*

@@ -13,6 +13,6 @@ public interface PaintingAccess {
     boolean produce(String world,boolean exit);
     boolean collect();
     /** 明确区分未满足媒介、预检失败和实际搬运异常。 */
-    enum Capture { SUCCESS, CLOSED, NAME, LIMIT, UNLOADED, PARTITION, HEIGHT, INCOMPLETE, RIDERS, OCCUPIED, EXIT, FAILED }
+    enum Capture { SUCCESS, CLOSED, NAME, BUSY, PARTITION, HEIGHT, EXIT }
     Capture capture(String name);
 }

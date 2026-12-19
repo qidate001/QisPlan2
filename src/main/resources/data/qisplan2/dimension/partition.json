@@ -3,7 +3,7 @@
   "generator": {
     "type": "minecraft:flat",
     "settings": {
-      "biome": "minecraft:void",
+      "biome": "minecraft:the_void",
       "features": false,
       "lakes": false,
       "layers": [],

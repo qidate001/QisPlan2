@@ -137,16 +137,22 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         moved.getPersistentData().put(ROUTES,routes);return true;
     }
     static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,GhostPaintingEntity frame){
-        CompoundTag point=new CompoundTag();
+        remember(routes,key,origin,visitor,frame==null?visitor.blockPosition():frame.blockPosition(),frame==null?null:frame.getUUID());
+    }
+
+    private static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,BlockPos pos,UUID frame){
+        var point=new CompoundTag();
         point.putString("level",origin.dimension().location().toString());
-        point.putLong("pos",(frame==null?visitor.blockPosition():frame.blockPosition()).asLong());
+        point.putLong("pos",pos.asLong());
         point.putFloat("yaw",visitor.getYRot());
-        if(frame!=null)point.putUUID("frame",frame.getUUID());
+        if(frame!=null)point.putUUID("frame",frame);
         routes.put(key,point);
     }
-    static void rememberCapture(Entity visitor,String key,ServerLevel origin,GhostPaintingEntity frame){
+
+    /** 入画可能持续到入口区块卸载之后，只保存来路坐标和画框编号。 */
+    static void rememberCapture(Entity visitor,String key,ServerLevel origin,BlockPos pos,UUID frame){
         var routes=visitor.getPersistentData().getCompound(ROUTES);
-        remember(routes,key,origin,visitor,frame);
+        remember(routes,key,origin,visitor,pos,frame);
         visitor.getPersistentData().put(ROUTES,routes);
     }
     static Entity move(Entity entity,ServerLevel destination,Vec3 point,float yaw){

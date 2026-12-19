@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
@@ -18,7 +19,7 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
  * 这里只处理客户端显示，不参与诅咒实际逻辑。
  * </p>
  */
-@EventBusSubscriber(modid = QisPlan2.MODID)
+@EventBusSubscriber(modid = QisPlan2.MODID, value = Dist.CLIENT)
 public final class CurseHudOverlay {
 
     private CurseHudOverlay() {
