@@ -1,11 +1,9 @@
 package com.qidate.qisplan2.ghost.module.implementation.mist;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
-import com.qidate.qisplan2.ghost.module.ability.DefinedGhostAbility;
 import com.qidate.qisplan2.ghost.module.component.GhostSuppressionAura;
 import com.qidate.qisplan2.ghost.module.environment.GhostWanderTask;
 
-import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
@@ -20,7 +18,6 @@ import java.util.Set;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 import java.util.Optional;
 import java.util.List;
-import java.util.ArrayList;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPresets;
 
@@ -127,7 +124,7 @@ public final class GhostMistModule implements GhostModule {
      * 世界效果由这些能力执行，输入桥和行为适配器只负责发起调用。
      */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
-        List<GhostAbility> abilities = new ArrayList<>(List.of(new GhostAbility() {
+        return List.of(new GhostAbility() {
             /** 本能力无持续前摇，显式声明瞬时行为。 */
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 
@@ -201,19 +198,7 @@ public final class GhostMistModule implements GhostModule {
             @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 return resolvedTarget.hurt(ModDamageTypes.GHOST_MIST, (float)(0.1D * resolvedIntensity / Math.max(1.0E-8,c.getModuleContext().effectiveIntensity())));
             }
-        },
-        new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/teleport"),
-                ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"),
-                c -> c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().domain().teleportToAim(), context -> context.getModuleContext().effectiveIntensity()), GhostDomainShortcut.TELEPORT).withMedia(abilityMedia()),
-        new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/raise_target"),
-                ResourceLocation.parse("minecraft:textures/item/feather.png"),
-                c -> c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> GhostAbilityTargets.one(c.getModuleContext().world().effectTarget(c.getModuleContext().world().aimedTarget(64))), (c, resolvedTarget, resolvedIntensity) -> resolvedTarget.changeDomainLayer(1), context -> context.getModuleContext().effectiveIntensity()), GhostDomainShortcut.RAISE_TARGET).withMedia(abilityMedia()),
-        new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/lower_target"),
-                ResourceLocation.parse("minecraft:textures/item/flint.png"),
-                c -> c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> GhostAbilityTargets.one(c.getModuleContext().world().effectTarget(c.getModuleContext().world().aimedTarget(64))), (c, resolvedTarget, resolvedIntensity) -> resolvedTarget.changeDomainLayer(-1), context -> context.getModuleContext().effectiveIntensity()), GhostDomainShortcut.LOWER_TARGET).withMedia(abilityMedia())));
-
-        abilities.addAll(GhostDomainPresets.commonAbilities(ID));
-        return List.copyOf(abilities);
+        });
     }
 
     /** 基础强度。*/
@@ -223,5 +208,5 @@ public final class GhostMistModule implements GhostModule {
     }
 
     /** 鬼域页面从本模块声明生成，不要求界面认识具体厉鬼。 */
-    @Override public GhostDomainPanel domainPanel() { return new GhostDomainPanel(List.of(),List.of(ResourceLocation.parse("qisplan2:ghost_mist/teleport")),List.of(),GhostDomainPresets.common(ID,DOMAIN)); }
+    @Override public GhostDomainPanel domainPanel() { return GhostDomainPresets.toggle(DOMAIN); }
 }

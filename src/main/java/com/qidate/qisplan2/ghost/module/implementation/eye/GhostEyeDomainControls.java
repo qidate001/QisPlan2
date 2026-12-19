@@ -33,12 +33,8 @@ public final class GhostEyeDomainControls {
             );
         }
 
-        return new GhostDomainPanel(controls,List.of(ResourceLocation.parse("qisplan2:ghost_eye/teleport"),ResourceLocation.parse("qisplan2:ghost_eye/reboot")),
-                GhostDomainPresets.layers(GhostEyeModule.ID,10),Map.of("toggle",GhostEyeModule.TOGGLE_DOMAIN,
-                        "domain_up",ResourceLocation.parse("qisplan2:ghost_eye/domain_up"),
-                        "domain_down",ResourceLocation.parse("qisplan2:ghost_eye/domain_down"),
-                        "self_up",ResourceLocation.parse("qisplan2:ghost_eye/self_up"),
-                        "self_down",ResourceLocation.parse("qisplan2:ghost_eye/self_down")));
+        return new GhostDomainPanel(controls,List.of(ResourceLocation.parse("qisplan2:ghost_eye/reboot")),
+                GhostDomainPresets.layers(GhostEyeModule.ID,10),Map.of("toggle",GhostEyeModule.TOGGLE_DOMAIN));
     }
 
     /** 普通层数能力也能修改鬼域；保存的眼睛数量不一致时按实际层数重建表现。 */

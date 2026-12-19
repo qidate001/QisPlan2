@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.composition;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainSkill;
 
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
@@ -71,13 +72,23 @@ public final class GhostModuleComposition {
         var automations=new ArrayList<GhostDomainPanel.Automation>();var common=new LinkedHashMap<String,ResourceLocation>();
         var views=new LinkedHashMap<ResourceLocation,GhostCompositionView>();
         for(var child:components(host,module.getId()))views.put(child.componentId(),child);
-        var ids=new ArrayList<ResourceLocation>();dominantDomain(host,module.getId()).ifPresent(ids::add);
+        var dominant=dominantDomain(host,module.getId()).orElse(null);
+        var ids=new ArrayList<ResourceLocation>();
+        if(dominant!=null)ids.add(dominant);
         if(!ids.contains(module.getId()))ids.add(module.getId());
         for(var id:views.keySet())if(!ids.contains(id))ids.add(id);
         for(var id:ids){
             var type=GhostModuleRegistry.get(id);if(type==null)continue;
             var view=views.get(id);var panel=type.domainPanel();var aliases=new HashMap<ResourceLocation,ResourceLocation>();
-            for(var ability:type.getAbilities(view==null?GhostModuleComponents.root(host,id):view.entry()))aliases.put(ability.getId(),view==null?ability.getId():new InheritedGhostAbility(view,ability).getId());
+            var entry=view==null?GhostModuleComponents.root(host,id):view.entry();
+            for(var ability:declaredAbilities(type,entry,dominant)){
+                var alias=view==null?ability.getId():new InheritedGhostAbility(view,ability).getId();
+                aliases.put(ability.getId(),alias);
+                if(ability instanceof GhostDomainSkill skill){
+                    if(skill.domainShortcut()==GhostDomainShortcut.TELEPORT)buttons.add(alias);
+                    else if(skill.panelKey()!=null)common.put(skill.panelKey(),alias);
+                }
+            }
             if(controls.isEmpty())for(var control:panel.controls())if(aliases.containsKey(control.ability()))controls.add(
                     new GhostDomainPanel.Control(control.label(),control.x(),control.y(),control.style(),aliases.get(control.ability()),
                             control.integer(),context->control.active().test(view==null?context:new GhostModuleContext(view,id))));
@@ -87,14 +98,28 @@ public final class GhostModuleComposition {
         }
         return new GhostDomainPanel(controls,buttons,automations,common);
     }
-    /** 父模块目录保留自身能力，并追加每种组成的原始能力；私有标志不被提升。 */
-    public static List<GhostAbility> abilities(GhostModuleHost host,GhostModule module){
-        var result=new ArrayList<>(module.form().existence().derivatives()==null
-                ?module.getAbilities():module.getAbilities(GhostModuleComponents.root(host,module.getId())));
-        // 子上下文只能看到自身原始能力，不能重复展开整个主声明合集。
-        if(!(host instanceof GhostCompositionView))for(var child:components(host,module.getId())){
-            var entry=child.entry();var definition=entry==null?null:GhostModuleRegistry.get(entry.id());
-            if(definition!=null)for(var ability:definition.getAbilities(entry))result.add(new InheritedGhostAbility(child,ability));
-        }return List.copyOf(result);
+    /** 仅主导声明提供通用操作，保留其能力 ID 和执行上下文，其他组成只贡献自身能力。 */
+    private static List<GhostAbility> declaredAbilities(GhostModule module, GhostModuleData.Entry entry,
+                                                         ResourceLocation dominant) {
+        return module.getId().equals(dominant) ? module.getAbilities(entry) : module.getIntrinsicAbilities(entry);
+    }
+
+    public static List<GhostAbility> abilities(GhostModuleHost host, GhostModule module) {
+        var id = module.getId();
+        var entry = module.form().existence().derivatives() == null ? null : GhostModuleComponents.root(host,id);
+        var children = components(host,id);
+        if (children.isEmpty() && !(host instanceof GhostCompositionView)) return module.getAbilities(entry);
+
+        var dominant = dominantDomain(host,id).orElse(null);
+        var result = new ArrayList<>(declaredAbilities(module,entry,dominant));
+        for (var child : children) {
+            var component = child.entry();
+            var definition = component == null ? null : GhostModuleRegistry.get(component.id());
+            if (definition == null) continue;
+            for (var ability : declaredAbilities(definition,component,dominant)) {
+                result.add(new InheritedGhostAbility(child,ability));
+            }
+        }
+        return List.copyOf(result);
     }
 }

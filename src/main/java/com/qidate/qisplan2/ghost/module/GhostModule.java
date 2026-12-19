@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainSkill;
 
 import com.qidate.qisplan2.ghost.module.process.GhostProcessInterceptor;
 import com.qidate.qisplan2.ghost.curse.CurseType;
@@ -45,7 +46,12 @@ import net.minecraft.resources.ResourceLocation;
  */
 public interface GhostModule {
     /** 静态声明供注册和资源加载使用，运行时按实例裁剪实际拥有的能力与鬼域。 */
-    default List<GhostAbility> getAbilities(GhostModuleData.Entry entry){return getAbilities();}
+    default List<GhostAbility> getAbilities(GhostModuleData.Entry entry) {
+        if (entry == null) return getAbilities();
+        return GhostDomainSkill.appendTo(getIntrinsicAbilities(entry), getId(), domainDefinition(entry).orElse(null));
+    }
+    /** 模块只声明自身技能，源头与衍生实例可以拥有不同的技能。 */
+    default List<GhostAbility> getIntrinsicAbilities(GhostModuleData.Entry entry) { return getIntrinsicAbilities(); }
     default Optional<GhostDomainDefinition> domainDefinition(GhostModuleData.Entry entry){return domainDefinition();}
     default GhostDirectory directory(){return null;}
     /** 过程介入与语义规则分开声明；框架仅按目标和阶段分发。 */
@@ -124,12 +130,10 @@ public interface GhostModule {
         return List.of();
     }
 
-    /**
-     * 获取此模块定义的能力列表。
-     *
-     * 默认没有能力，保证现有模块兼容。
-     */
-    default List<GhostAbility> getAbilities() { return List.copyOf(getIntrinsicAbilities()); }
+    /** 包括由鬼域声明提供的通用技能。 */
+    default List<GhostAbility> getAbilities() {
+        return GhostDomainSkill.appendTo(getIntrinsicAbilities(), getId(), domainDefinition().orElse(null));
+    }
 
     /** 声明本厉鬼拥有的全部独立技能；规则、行为与轮盘直接调用同一个定义。 */
     default List<GhostAbility> getIntrinsicAbilities() {

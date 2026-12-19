@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
+import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModule;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
+import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaModule;
 
 import com.qidate.qisplan2.ghost.module.implementation.calling.CallingGhostModule;
 import com.qidate.qisplan2.ghost.module.implementation.candle.WhiteGhostCandleModule;
@@ -18,6 +21,8 @@ import com.qidate.qisplan2.client.screen.AbilityWheelSlots;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.environment.GhostWorldAccess;
+import com.qidate.qisplan2.ghost.module.environment.GhostDomainAccess;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -126,18 +131,50 @@ public final class AbilityWheelTest {
 
     /** 快捷键只复用模块元数据，不能改变能力目录或产生另一份技能实现。 */
     private static void verifyDomainShortcuts() {
-        var eye = new GhostEyeModule().getIntrinsicAbilities();
-        var mist = new GhostMistModule().getIntrinsicAbilities();
-        check(eye.stream().filter(a -> a.domainShortcut() != null).count() == 7, "鬼眼提供七项通用操作");
-        check(mist.stream().filter(a -> a.domainShortcut() != null).count() == 3, "鬼雾提供化虹和目标升降层");
-        for (var abilities : List.of(eye, mist)) {
+        var painting = new GhostPaintingModule(server -> List.of());
+        var eye = new GhostEyeModule();
+        for (var module : List.of(eye, new GhostMistModule(), new GhostFireModule(), painting, new GhostUmbrellaModule())) {
             var shortcuts = new HashSet<GhostDomainShortcut>();
-            for (var ability : abilities) if (ability.domainShortcut() != null) {
-                check(shortcuts.add(ability.domainShortcut()), "同一模块不可重复声明同一快捷操作");
-                check(ability instanceof DefinedGhostAbility, "通用操作必须保留模块能力实现");
+            for (var ability : module.getAbilities()) {
+                check(!ability.getId().getPath().contains("/config/"), "不应保留旧的升降层技能");
+                if (ability.domainShortcut() == null) continue;
+                check(shortcuts.add(ability.domainShortcut()), "同一鬼域不可重复提供同一快捷操作");
+                check(ability.isPublicSkill(), "通用技能应可加入轮盘");
             }
-            check(shortcuts.contains(GhostDomainShortcut.TELEPORT), "不同鬼域均能声明同一化虹输入");
+            var expected = module == eye ? java.util.EnumSet.allOf(GhostDomainShortcut.class)
+                    : module instanceof GhostUmbrellaModule ? java.util.EnumSet.noneOf(GhostDomainShortcut.class)
+                    : java.util.EnumSet.of(GhostDomainShortcut.TELEPORT);
+            check(shortcuts.equals(expected), module.getId() + " 实际通用操作 " + shortcuts);
         }
+        check(painting.getAbilities(GhostPaintingModule.ticket("city")).stream().noneMatch(a -> a.domainShortcut() != null),
+                "非源头鬼画没有鬼域通用技能");
+
+        if (GhostModuleRegistry.get(painting.getId()) == null) GhostModuleRegistry.register(painting);
+        var domain = new GhostDomainAccess() {
+            boolean open;
+            int teleports;
+            public boolean exists() { return open; }
+            public boolean teleportToAim() { teleports++; return true; }
+        };
+        var host = new Host() {
+            public List<GhostModuleData.Entry> getModules() { return List.of(new GhostModuleData.Entry(painting.getId(), 50)); }
+            public GhostWorldAccess moduleWorld(ResourceLocation id) {
+                return (GhostWorldAccess) Proxy.newProxyInstance(GhostWorldAccess.class.getClassLoader(),
+                        new Class<?>[]{GhostWorldAccess.class}, (proxy, method, args) -> switch (method.getName()) {
+                            case "canToggleDomain" -> true;
+                            case "domain" -> domain;
+                            default -> throw new AssertionError(method.getName());
+                        });
+            }
+        };
+        var panel = GhostModuleComposition.panel(host, painting);
+        var teleport = painting.getId().withSuffix("/teleport");
+        check(panel.buttons().contains(teleport) && panel.common().keySet().equals(java.util.Set.of("toggle")),
+                "鬼画配置提供化虹与开关，没有升降层按钮");
+        var call = new GhostAbilityContext(host, painting.getId(), teleport, GhostAbilityContext.Source.POSSESSION, null);
+        check(!GhostAbilityExecutor.tryExecuteWithResult(call) && domain.teleports == 0, "鬼域未开不能化虹");
+        domain.open = true;
+        check(GhostAbilityExecutor.tryExecuteWithResult(call) && domain.teleports == 1, "鬼画通过通用技能化虹一次");
     }
 
     /** 检查正式模块能力 ID 唯一、主动声明有效，中英文语言资源完整。 */

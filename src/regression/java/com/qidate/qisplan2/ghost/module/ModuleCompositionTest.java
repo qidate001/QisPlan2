@@ -137,7 +137,14 @@ public final class ModuleCompositionTest {
             domain.setLayer(5);
             check(GhostComponentDomains.setGrade(root.equals(GhostEyeModule.ID)?host:new GhostCompositionView(host,root,GhostEyeModule.ID),GhostEyeModule.ID,5),"upgrade eye locally");
             check(behavior.suppressionAt(domain,1,4)!=null,"fifth grade eye suppression still uses same aura implementation");
-            check(GhostModuleComposition.panel(host,GhostModuleRegistry.get(root)).controls().size()==10,"dominant eye controls survive reversed fusion");
+            var panel=GhostModuleComposition.panel(host,GhostModuleRegistry.get(root));
+            check(panel.controls().size()==10,"dominant eye controls survive reversed fusion");
+            var shortcuts=GhostModuleComposition.abilities(host,GhostModuleRegistry.get(root)).stream()
+                    .filter(a->a.domainShortcut()!=null).collect(java.util.stream.Collectors.toMap(GhostAbility::domainShortcut,GhostAbility::getId));
+            check(shortcuts.size()==GhostDomainShortcut.values().length,"one set of shortcuts in either fusion order");
+            check(panel.buttons().contains(shortcuts.get(GhostDomainShortcut.TELEPORT))
+                    && shortcuts.get(GhostDomainShortcut.DOMAIN_UP).equals(panel.common().get("domain_up")),
+                    "panel and wheel use the same dominant skill IDs");
             var fireHost=root.equals(GhostFireModule.ID)?host:new GhostCompositionView(host,root,GhostFireModule.ID);
             check(GhostComponentDomains.setGrade(fireHost,GhostFireModule.ID,4),"upgrade fire independently");
             check(behavior.areaEffects().stream().filter(ref->ref.module().equals(GhostFireModule.ID)).findFirst().orElseThrow().maxLayer()==4,"fire dynamically reaches fourth layer");

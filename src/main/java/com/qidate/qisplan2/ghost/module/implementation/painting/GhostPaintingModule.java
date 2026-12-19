@@ -51,7 +51,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
         return source(entry)?domainDefinition():Optional.empty();
     }
     @Override public GhostDomainPanel domainPanel(){
-        return new GhostDomainPanel(List.of(),List.of(),List.of(),GhostDomainPresets.common(ID,action("domain")));
+        return GhostDomainPresets.toggle(action("domain"));
     }
     /** 老画与没有指定数据的衍生实例默认归属人间都市。 */
     private String bound(GhostModuleContext context){
@@ -83,12 +83,11 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
             public void onTrigger(GhostRuleContext c,GhostEvent event){c.tryExecuteAbility(action("pass"),event);}
         });
     }
-    @Override public List<GhostAbility> getIntrinsicAbilities(){return getAbilities(null);}
-    @Override public List<GhostAbility> getAbilities(GhostModuleData.Entry entry){
+    @Override public List<GhostAbility> getIntrinsicAbilities(){return getIntrinsicAbilities(null);}
+    @Override public List<GhostAbility> getIntrinsicAbilities(GhostModuleData.Entry entry){
         List<GhostAbility> result=new ArrayList<>();
         for(var id:actions(entry))result.add(new Operation(id));
         result.add(new Operation(action("pass")));
-        if(source(entry))result.addAll(GhostDomainPresets.commonAbilities(ID));
         return List.copyOf(result);
     }
 

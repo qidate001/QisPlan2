@@ -51,24 +51,8 @@ return resolvedTarget.setDomainLayer(value);
         }
         return List.copyOf(result);
     }
-    /** 模块选择通用控制能力后取得其显式映射；不根据厉鬼类型分支。 */
-    public static Map<String,ResourceLocation> common(ResourceLocation module,ResourceLocation toggle) {
-        return Map.of("toggle",toggle,"domain_up",module.withPath(module.getPath()+"/config/domain_up"),
-                "domain_down",module.withPath(module.getPath()+"/config/domain_down"),
-                "self_up",module.withPath(module.getPath()+"/config/self_up"),"self_down",module.withPath(module.getPath()+"/config/self_down"));
-    }
-    /** 通用操作也是模块主动选入的真实能力，遵守模块媒介与执行器约束。 */
-    public static List<GhostAbility> commonAbilities(ResourceLocation module) {
-        List<GhostAbility> result=new ArrayList<>();
-        for(String operation:List.of("domain_up","domain_down","self_up","self_down")) {
-            result.add(new DefinedGhostAbility(module.withPath(module.getPath()+"/config/"+operation),
-                    ResourceLocation.parse("minecraft:textures/item/ender_eye.png"),
-                    c->c.getModuleContext().world().domain().exists(),new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) -> {
-                        var domain=c.getModuleContext().world().domain();int delta=operation.endsWith("up")?1:-1;
-                        return operation.startsWith("self") ? domain.setOccupiedLayer(domain.occupiedLayer()+delta)
-                                : domain.setLayer(domain.layer()+delta);
-                    }, context -> context.getModuleContext().effectiveIntensity())));
-        }
-        return result;
+    /** 只声明模块自身的开关，公共按钮由实际可用的鬼域技能生成。 */
+    public static GhostDomainPanel toggle(ResourceLocation toggle) {
+        return new GhostDomainPanel(List.of(), List.of(), List.of(), Map.of("toggle", toggle));
     }
 }

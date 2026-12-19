@@ -2,6 +2,7 @@ package com.qidate.qisplan2.client.screen.PossessionScreen;
 import com.qidate.qisplan2.network.GhostDomainPanelNetwork;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityDefinitions;
 
 import com.qidate.qisplan2.ghost.module.GhostModule;
@@ -229,12 +230,13 @@ public final class PossessionDomainRenderer {
         String[] common={"toggle","domain_up","domain_down","self_up","self_down"};
         for(int i=0;i<common.length;i++){
             String key=common[i];if(!panel.common().containsKey(key))continue;
-            if(key.startsWith("self_") && !GhostModuleComposition.domain(new PlayerGhostModuleHost(mc.player),module.getId()).orElseThrow().layered())continue;
             int x=i==0?15:15+((i-1)%2)*48,y=i==0?77:101+((i-1)/2)*23,w=i==0?94:45;
             button(g,x,y,w,20,text(key),false,()->send("common",key,0,"",""));
         }
-        int by=153;for(var id:panel.buttons().stream().limit(5).toList()){
-            var ability=GhostAbilityDefinitions.abilities(new PlayerGhostModuleHost(mc.player),module).stream().filter(a->a.getId().equals(id)&&a.isPublicSkill()).findFirst().orElse(null);
+        int by=panel.common().containsKey("domain_up")?153:101;
+        var abilities=panel.buttons().isEmpty()?List.<GhostAbility>of():GhostAbilityDefinitions.abilities(new PlayerGhostModuleHost(mc.player),module);
+        for(var id:panel.buttons().stream().limit(5).toList()){
+            var ability=abilities.stream().filter(a->a.getId().equals(id)&&a.isPublicSkill()).findFirst().orElse(null);
             if(ability==null)continue;
             button(g,15,by,94,25,Component.translatable(ability.translationKey()),false,()->send("ability",id.toString(),0,"",""));by+=29;
         }

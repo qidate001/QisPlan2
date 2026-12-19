@@ -14,7 +14,6 @@ import com.qidate.qisplan2.ghost.module.event.*;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
-import java.util.ArrayList;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPresets;
 import java.util.Optional;
@@ -81,7 +80,8 @@ public final class GhostUmbrellaModule implements GhostModule {
     }
 
     /** 开关公开，雨幕和停步是内部持续能力。 */
-    @Override public List<GhostAbility> getIntrinsicAbilities() {List<GhostAbility> abilities = new ArrayList<>(List.of(
+    @Override public List<GhostAbility> getIntrinsicAbilities() {
+        return List.of(
         new GhostAbility(){
 
             /** 本能力无持续前摇，显式声明瞬时行为。 */
@@ -165,11 +165,9 @@ public final class GhostUmbrellaModule implements GhostModule {
             @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {c.getModuleContext().world().immobilizeSource();
                 return true;
             }
-        }));
-        abilities.addAll(GhostDomainPresets.commonAbilities(ID));
-        return List.copyOf(abilities);
+        });
     }
 
     /** 鬼域页面从本模块声明生成，不要求界面认识具体厉鬼。 */
-    @Override public GhostDomainPanel domainPanel() { return new GhostDomainPanel(List.of(),List.of(),List.of(),GhostDomainPresets.common(ID,TOGGLE)); }
+    @Override public GhostDomainPanel domainPanel() { return GhostDomainPresets.toggle(TOGGLE); }
 }
