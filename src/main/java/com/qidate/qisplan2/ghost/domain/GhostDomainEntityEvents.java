@@ -21,6 +21,7 @@ public final class GhostDomainEntityEvents {
             if(GhostDomainBoundary.transferring(domain.getId(),entity,event.getDimension())
                     ||entity.getUUID().equals(domain.getSourceUUID())||!domain.contains(entity.getX(),entity.getY(),entity.getZ())
                     ||!domain.getBehavior().sourcePresent(level,domain))continue;
+            if (GhostDomainManager.get(level).conflict().permitsSource(domain.getId(), entity.getUUID(), entity.position())) continue;
             if(!domain.getBehavior().permitsCrossing(level,domain,entity,false)){event.setCanceled(true);return;}
         }
     }

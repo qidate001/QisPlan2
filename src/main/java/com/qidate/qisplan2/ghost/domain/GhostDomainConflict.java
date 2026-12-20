@@ -10,6 +10,12 @@ import java.util.*;
  */
 public final class GhostDomainConflict {
     private GhostDomainConflict() {}
+    private static final double SHRINK_RATIO = 3;
+    private static final double BREAK_RATIO = 9;
+
+    public static boolean crushes(double strong, double weak) {
+        return strong > weak && strong >= BREAK_RATIO * weak;
+    }
     /** 球体为 1，圆柱为 0；与鬼域网络形状协议一致。 */
     public record Node(UUID id, Vec3 center, double radius, double strength, int shape, UUID source,
                        UUID region, List<AABB> isolation) {
@@ -58,7 +64,29 @@ public final class GhostDomainConflict {
             Map<UUID,Set<UUID>> copy=new HashMap<>();cuts.forEach((id,set)->copy.put(id,Set.copyOf(set)));this.cuts=Map.copyOf(copy);
         }
         public List<Node> nodes(){return nodes;}
-        /** 对抗范围为零表示完全压制，但仍保留原始声明以便压制解除后恢复。 */
+        /** 开域前只查当前有效范围，已被压爆的域、同源及隔绝另一侧均不参与。 */
+        public double coveringStrength(UUID source, UUID region, Vec3 point) {
+            double power = 0;
+            for (var node : nodes) {
+                if (!node.source().equals(source) && Objects.equals(node.region(), region)
+                        && node.contains(point, radius(node.id()))) power = Math.max(power, node.strength());
+            }
+            return power;
+        }
+
+        /** 携带自身鬼域的来源可穿越相近或更弱的边界，普通过路者仍按进出设置判定。 */
+        public boolean permitsSource(UUID boundary, UUID source, Vec3 from) {
+            Node other = null;
+            for (var node : nodes) if (node.id().equals(boundary)) { other = node; break; }
+            if (other == null) return false;
+            for (var own : nodes) {
+                if (own.source().equals(source) && own.sameSpace(other)
+                        && (own.strength() >= other.strength() || own.strength() * SHRINK_RATIO > other.strength())
+                        && own.contains(from, radius(own.id()))) return true;
+            }
+            return false;
+        }
+
         public double radius(UUID id){return radii.getOrDefault(id,0D);}
         /** 需要从本域中扣除的真实空间；不因相机或目标位于哪一侧改变。 */
         public boolean cuts(UUID owner,UUID other){return cuts.getOrDefault(owner,Set.of()).contains(other);}
@@ -119,39 +147,43 @@ public final class GhostDomainConflict {
         List<Node> nodes=input.stream().sorted(Comparator.comparing(Node::id)).toList();
         Map<UUID,Double> radii=new HashMap<>();Map<UUID,Set<UUID>> cuts=new HashMap<>();
         nodes.forEach(n -> { radii.put(n.id(), n.radius()); cuts.put(n.id(), new HashSet<>()); });
-        // 从强到弱剔除源头已被完全压制的鬼域，避免被压制者继续影响第三方。
+        // 强者先结算。中间域只在自身剩余范围内影响下一个域，不用原始半径隔空压爆源头。
         var ranked = nodes.stream().sorted(Comparator.comparingDouble(Node::strength).reversed()).toList();
-        for (var weak : ranked) {
-            for (var strong : ranked) {
-                if (strong.strength() <= weak.strength() || strong.strength() < 27 * weak.strength()) break;
-                if (strong.sameSpace(weak) && !strong.sameSource(weak) && radii.get(strong.id()) > 0
-                        && strong.contains(weak.center(), strong.radius())) {
+        for (int j = 1; j < ranked.size(); j++) {
+            var weak = ranked.get(j);
+            for (int i = 0; i < j; i++) {
+                var strong = ranked.get(i);
+                double extent = radii.get(strong.id());
+                if (extent <= 0 || !strong.sameSpace(weak) || strong.sameSource(weak)
+                        || !overlaps(strong, extent, weak, weak.radius())) continue;
+                if (crushes(strong.strength(), weak.strength()) && strong.contains(weak.center(), extent)) {
                     radii.put(weak.id(), 0D);
                     break;
                 }
+                if (strong.strength() > weak.strength() && strong.strength() >= SHRINK_RATIO * weak.strength())
+                    limit(radii, weak, weak.radius() * (weak.strength() / strong.strength()));
             }
         }
+        // 领地扣除只使用最终范围，既不重复缩小，也不让已破碎的域留下空洞。
         for (int i = 0; i < ranked.size(); i++) {
             var strong = ranked.get(i);
-            if (radii.get(strong.id()) <= 0) continue;
+            double outer = radii.get(strong.id());
+            if (outer <= 0) continue;
             for (int j = i + 1; j < ranked.size(); j++) {
                 var weak = ranked.get(j);
-                if (!strong.sameSpace(weak) || strong.sameSource(weak)
-                        || radii.get(weak.id()) <= 0 || !overlaps(strong, weak)) continue;
+                double inner = radii.get(weak.id());
+                if (inner <= 0 || !strong.sameSpace(weak) || strong.sameSource(weak)
+                        || !overlaps(strong, outer, weak, inner)) continue;
                 if (strong.strength() == weak.strength()) {
-                    // 同强度交界共享，完全包裹时仍保留内域的独立归属。
-                    var inner = strong.radius() < weak.radius() ? strong : weak;
-                    var outer = inner == weak ? strong : weak;
-                    if (outer.radius() > inner.radius() && (outer.shape() == 0 || inner.shape() == 1)
-                            && outer.contains(inner.center(), outer.radius() - inner.radius()))
-                        cuts.get(outer.id()).add(inner.id());
+                    if (encloses(strong, outer, weak, inner)) cuts.get(strong.id()).add(weak.id());
+                    if (encloses(weak, inner, strong, outer)) cuts.get(weak.id()).add(strong.id());
                     continue;
                 }
-                double reduced = weak.radius() * (weak.strength() / strong.strength());
-                limit(radii, weak, reduced);
-                // 弱域可能原本更大，缩小后变成内域。按缩小后的范围判断，避免未达 27 倍就被挖空。
-                boolean nested = strong.contains(weak.center(), strong.radius())
-                        && (!weak.contains(strong.center(), reduced) || reduced <= strong.radius());
+                // 相近强度由强方侵入交界，完整嵌套仍给内域留下领地。受压的小域保留源头周围。
+                boolean nested = encloses(strong, outer, weak, inner)
+                        || (strong.strength() >= SHRINK_RATIO * weak.strength()
+                            && strong.contains(weak.center(), outer)
+                            && (!weak.contains(strong.center(), inner) || inner <= outer));
                 if (nested) cuts.get(strong.id()).add(weak.id());
                 else cuts.get(weak.id()).add(strong.id());
             }
@@ -174,12 +206,15 @@ public final class GhostDomainConflict {
         addCrossing(points,lo);addCrossing(points,hi);
     }
     private static void limit(Map<UUID,Double> radii,Node node,double value){radii.compute(node.id(),(id,old)->Math.min(old,value));}
+    private static boolean encloses(Node a, double outer, Node b, double inner) {
+        return outer > inner && (a.shape() == 0 || b.shape() == 1) && a.contains(b.center(), outer - inner);
+    }
     /** 只需判定正体积交集。圆柱沿竖直方向无限延伸，两个球体才需比较高度。 */
-    private static boolean overlaps(Node a, Node b) {
+    private static boolean overlaps(Node a, double ra, Node b, double rb) {
         double dx = a.center().x - b.center().x;
         double dy = a.shape() == 1 && b.shape() == 1 ? a.center().y - b.center().y : 0;
         double dz = a.center().z - b.center().z;
-        double reach = a.radius() + b.radius();
+        double reach = ra + rb;
         return dx * dx + dy * dy + dz * dz < reach * reach;
     }
 }

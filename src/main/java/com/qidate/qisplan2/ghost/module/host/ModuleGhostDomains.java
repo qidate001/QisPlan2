@@ -5,6 +5,10 @@ import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainSettings;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
+import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
+import com.qidate.qisplan2.ghost.isolation.GhostIsolationSystem;
+import net.minecraft.core.BlockPos;
 import com.qidate.qisplan2.ghost.domain.*;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
@@ -79,15 +83,58 @@ public final class ModuleGhostDomains {
                 && domain.getBehavior() instanceof ModuleGhostDomainBehavior behavior && behavior.belongsTo(host) ? domain : null;
     }
 
+    /** 已展开的共享鬼域也使用主导组成的开域声明。压制不因此放开普通技能。 */
+    static boolean permitsDomain(GhostModuleHost host, ResourceLocation id) {
+        var state = host.suppression(id);
+        boolean controlled = host.controlsIntrinsicModules();
+        if (state.canUseAbility(controlled)) return true;
+        var key = GhostModuleComposition.dominantDomain(host, id).orElse(null);
+        if (key == null) return false;
+        var estimate = GhostModuleRegistry.get(key).domainEstimate(GhostDomainShortcut.TOGGLE);
+        return estimate != null && state.canUseAbility(controlled, estimate.forComponent(host, id, key));
+    }
+
+    /** 一次查询覆盖源头的最强有效鬼域。仅开域时可上探层数，撤层不允许落入必破档。 */
+    static int viableLayer(GhostModuleHost host, ResourceLocation id, int requested, boolean opening) {
+        if (requested < 1 || requested > GhostDomainGrowth.MAX_STACKS) return 0;
+        var world = level(host);
+        if (world == null) return 0;
+        var conflict = GhostDomainManager.get(world).conflict();
+        if (conflict.nodes().isEmpty()) return requested;
+        var point = host.moduleWorld(id).position();
+        var region = GhostIsolationSystem.getRegionId(world, BlockPos.containing(point));
+        double opposing = conflict.coveringStrength(sourceId(host), region, point);
+        if (opposing == 0) return requested;
+        var key = GhostModuleComposition.dominantDomain(host, id).orElseThrow();
+        var owner = GhostModuleRegistry.get(key);
+        var base = GhostComponentDomains.strength(GhostComponentDomains.root(host, id), key);
+        var estimate = owner.domainEstimate(GhostDomainShortcut.TOGGLE);
+        double ceiling = opening && estimate != null && GhostModuleComposition.domain(host,id).orElseThrow().layered()
+                ? estimate.forComponent(host, id, key) : 0;
+        return GhostDomainGrowth.firstViableLayer(base, requested, opposing, ceiling);
+    }
+
+    /** 破域时撤销手动开关和叠加。自动鬼域没有手动开关，待压制解除再按自身规则展开。 */
+    static void resetCrushed(GhostModuleHost host, ResourceLocation id) {
+        if (!(host instanceof GhostModuleCustomDataModifier modifier) || !host.hasModule(id)) return;
+        var root = GhostComponentDomains.root(host,id);
+        if (root == null) return;
+        var current = root.customDataKeys("domainOpen", "domainLayer");
+        if (!current.getBoolean("domainOpen") && current.getInt("domainLayer") <= 1) return;
+        var data = modifier.getModuleCustomData(id);
+        if (data.contains("domainOpen")) data.putBoolean("domainOpen", false);
+        data.putInt("domainLayer", 1);
+        modifier.setModuleCustomData(id, data);
+    }
+
     /** 有效展开必须满足承载、压制、沉睡和物理暴露条件。死机只关闭规则，不关闭已启动能力。 */
     public static boolean enabled(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostCompositionView child)return enabled(child.parent(),child.rootId());
-        var module = GhostModuleRegistry.get(id);
         var definition=GhostModuleComposition.domain(host,id);
         if (definition.isEmpty() || !host.carriesModule(id)) return false;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
         if (entry == null || (entry.sleeping() && !host.controlsIntrinsicModules())
-                || !host.suppression(id).canUseAbility(host.controlsIntrinsicModules())
+                || !permitsDomain(host, id)
                 || !host.moduleEnvironment(id).exposed()) return false;
         var data = entry.customDataKeys("domainOpen");
         return data.contains("domainOpen") ? data.getBoolean("domainOpen")
@@ -115,13 +162,16 @@ public final class ModuleGhostDomains {
     /** 在模块 tick 维护所有已声明鬼域；不维护按厉鬼名字分支的生命周期表。 */
     public static void sync(GhostModuleHost host) {
         for (var entry : host.getModules()) {
-            var module = GhostModuleRegistry.get(entry.id());
             if (GhostModuleComposition.domain(host,entry.id()).isPresent()) sync(host, entry.id());
         }
     }
 
     /** 创建或收回模块身体；已存在时不重复创建，也不覆盖其运行时层数。 */
     public static void sync(GhostModuleHost host, ResourceLocation id) {
+        sync(host, id, false);
+    }
+
+    private static void sync(GhostModuleHost host, ResourceLocation id, boolean preflighted) {
         var level = level(host);
         if (level == null || !(host instanceof GhostModuleCustomDataModifier modifier)) return;
         var existing = current(host,id);
@@ -142,8 +192,19 @@ public final class ModuleGhostDomains {
             else if (changed) manager.syncUpdate(existing);
             return;
         }
+        // 自动展开、恢复存档也走预判，避免在强域内每 tick 创建再移除。
+        int viable = preflighted ? stacks : viableLayer(host, id, stacks, true);
+        if (viable == 0) {
+            resetCrushed(host, id);
+            return;
+        }
+        if (viable != stacks) {
+            stacks = viable;
+            strength = GhostDomainGrowth.stackedStrength(GhostComponentDomains.strength(entry, key), stacks);
+        }
         var definition = resolved;
         var data = state(host,id,definition);
+        data.putInt("domainLayer", stacks);
         modifier.setModuleCustomData(id,data);
         var position = host.moduleWorld(id).position();
         var radius = finite(data.getDouble("domainRadius"),definition.radius());
@@ -162,15 +223,16 @@ public final class ModuleGhostDomains {
     public static boolean toggle(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostCompositionView child)return toggle(child.parent(),child.rootId());
         if (!(host instanceof GhostModuleCustomDataModifier modifier) || level(host) == null) return false;
-        var module = GhostModuleRegistry.get(id);
         if (GhostModuleComposition.domain(host,id).isEmpty() || !host.hasModule(id)) return false;
         var data = state(host,id,GhostModuleComposition.domain(host,id).orElseThrow());
         boolean open=data.contains("domainOpen")?data.getBoolean("domainOpen"):enabled(host,id);
-        if (open) data.putInt("domainLayer", 1);
+        int stacks = open ? 1 : viableLayer(host, id, data.getInt("domainLayer"), true);
+        if (stacks == 0) return false;
+        data.putInt("domainLayer", stacks);
         data.putBoolean("domainOpen", !open);
-        modifier.setModuleCustomData(id,data);
-        sync(host,id);
-        return true;
+        if (!modifier.setModuleCustomData(id,data)) return false;
+        sync(host,id,true);
+        return open || current(host,id) != null;
     }
 
     /** 清理运行时资源，不删除保存的开关、层数和范围。 */

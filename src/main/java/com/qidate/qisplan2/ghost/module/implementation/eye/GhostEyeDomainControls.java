@@ -55,7 +55,7 @@ public final class GhostEyeDomainControls {
             /** 当前能力的作用范围由此阶段声明。 */
             @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
 
-            /** 返回本模块声明的点眼能力身份。 */
+            @Override public GhostStrengthEstimate strengthEstimate() { return GhostEyeModule.STACKED; }
             public ResourceLocation getId() {return TOGGLE_EYE;}
             /** 输入是十只眼睛的零基索引，不是要设置的总层数。 */
             public GhostIntegerInput integerInput() {return new GhostIntegerInput(0,9,0);}
@@ -65,8 +65,13 @@ public final class GhostEyeDomainControls {
             public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
                 var context=c.getModuleContext(); int bits=mask(context)^(1<<((GhostInvocationParameters)c.parameters()).number());
                 int count=Integer.bitCount(bits); var domain=context.world().domain();
-                if (count > 0 && !domain.setLayer(count)) return false;
+                if (count > 0 && domain.layer() != count && !domain.setLayer(count)) return false;
                 if (!domain.setOpen(count > 0)) return false;
+                // 自动补足最低可开层数时保留用户点选的那只眼。
+                if (count > 0) {
+                    int opened = domain.layer();
+                    for (int eye = 0; eye < 10 && Integer.bitCount(bits) < opened; eye++) bits |= 1 << eye;
+                }
                 var data=context.getCustomData();
                 data.putInt("eyeMask",bits);context.setCustomData(data);
                 return true;

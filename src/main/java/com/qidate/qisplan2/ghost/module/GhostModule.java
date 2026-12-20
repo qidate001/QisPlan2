@@ -21,6 +21,8 @@ import com.qidate.qisplan2.ghost.module.environment.GhostEnvironmentalEffect;
 import com.qidate.qisplan2.ghost.module.environment.GhostBodyEffects;
 import com.qidate.qisplan2.ghost.corrosion.GhostCorrosion;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
+import com.qidate.qisplan2.ghost.module.ability.GhostStrengthEstimate;
+import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.sound.GhostSoundDefinition;
@@ -55,6 +57,8 @@ public interface GhostModule {
     default Optional<GhostDomainDefinition> domainDefinition(GhostModuleData.Entry entry){return domainDefinition();}
     /** 允许保留已有轮盘绑定。没有鬼域的实例不会生成这个技能。 */
     default ResourceLocation domainToggleId() { return getId().withSuffix("/domain"); }
+    /** 通用鬼域技能也由所属模块逐项选择是否声明预计强度。 */
+    default GhostStrengthEstimate domainEstimate(GhostDomainShortcut shortcut) { return null; }
     default int minimumDomainOpenTicks() { return 0; }
     default GhostDirectory directory(){return null;}
     /** 过程介入与语义规则分开声明；框架仅按目标和阶段分发。 */

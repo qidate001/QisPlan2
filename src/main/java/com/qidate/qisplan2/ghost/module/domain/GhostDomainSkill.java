@@ -11,7 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 /** 共享鬼域只提供一套通用操作。能力 ID 跟随声明，名称、图标和执行逻辑共用。 */
-public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domainShortcut, int minimumOpenTicks) implements GhostAbility {
+public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domainShortcut, int minimumOpenTicks,
+                               GhostStrengthEstimate strengthEstimate) implements GhostAbility {
     public static List<GhostAbility> appendTo(List<GhostAbility> intrinsic, GhostModule module,
                                                GhostDomainDefinition domain) {
         if (domain == null) return List.copyOf(intrinsic);
@@ -25,7 +26,7 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
             if (!enabled) continue;
             var id = shortcut == GhostDomainShortcut.TOGGLE ? module.domainToggleId()
                     : module.getId().withSuffix("/" + key(shortcut));
-            result.add(new GhostDomainSkill(id, shortcut, module.minimumDomainOpenTicks()));
+            result.add(new GhostDomainSkill(id, shortcut, module.minimumDomainOpenTicks(), module.domainEstimate(shortcut)));
         }
         return List.copyOf(result);
     }

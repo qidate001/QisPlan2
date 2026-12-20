@@ -17,12 +17,15 @@ import java.util.Optional;
 import java.util.List;
 import java.util.ArrayList;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPresets;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
 import com.qidate.qisplan2.ghost.domain.shape.SphereDomainShape;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
+import com.qidate.qisplan2.ghost.module.ability.GhostStrengthEstimate;
+import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import net.minecraft.resources.ResourceLocation;
 
@@ -117,6 +120,16 @@ public final class GhostEyeModule implements GhostModule {
     @Override
     public double suppressionUnitStrength() {
         return 100.0D;
+    }
+
+    static final GhostStrengthEstimate STACKED = new GhostStrengthEstimate(values ->
+            GhostDomainGrowth.stackedStrength(values.componentEssence(), GhostDomainGrowth.MAX_STACKS));
+
+    @Override public GhostStrengthEstimate domainEstimate(GhostDomainShortcut shortcut) {
+        return switch (shortcut) {
+            case TOGGLE, STACK, UNSTACK -> STACKED;
+            default -> null;
+        };
     }
 
     @Override public ResourceLocation domainToggleId() { return TOGGLE_DOMAIN; }

@@ -17,6 +17,9 @@ import net.minecraft.resources.ResourceLocation;
  * 不依赖某个特定的 GhostEvent 才能执行。
  */
 public interface GhostAbility {
+    /** 可选的抗压上限，只影响该技能的发动与维持，不提高结果强度。 */
+    default GhostStrengthEstimate strengthEstimate() { return null; }
+
     /** 所有能力必须显式声明行为，包括瞬时或空行为。 */
     GhostAbilityBehavior<GhostAbilityContext> behavior();
     /** 行为完成后获取目标。无外部目标的管理操作显式返回 LOCAL。 */

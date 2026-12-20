@@ -6,6 +6,7 @@ import com.qidate.qisplan2.ghost.isolation.GhostIsolationSystem;
 import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
+import com.qidate.qisplan2.ghost.module.ability.GhostStrengthEstimate;
 import com.qidate.qisplan2.ghost.module.composition.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
@@ -162,6 +163,13 @@ public final class GhostRuntimeReport {
         if (entry.sleeping() || combat.getDouble("pressureProgress") > 0)
             add(false, ALERT, "sleep", number(combat.getDouble("pressureProgress")), GhostModuleCombatState.sleepTicks(entry));
         var sample = monitor.get(id);
+        if (type != null) for (var ability : GhostModuleComposition.abilities(host, type)) {
+            if (ability.strengthEstimate() == null) continue;
+            double estimate = GhostStrengthEstimate.forAbility(host, id, ability);
+            boolean permitted = sample != null && sample.result().canUseAbility(true, estimate);
+            add(false, sample == null || permitted ? DETAIL : ALERT, "estimate",
+                    Component.translatable(ability.translationKey()), number(estimate), sample == null ? "?" : mark(permitted));
+        }
         if (sample == null) add(false, DETAIL, "sampling");
         else {
             var result = sample.result();

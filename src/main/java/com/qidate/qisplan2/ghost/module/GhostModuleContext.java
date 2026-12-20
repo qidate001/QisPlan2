@@ -122,16 +122,13 @@ public record GhostModuleContext(
     }
 
     /**
-     * 获取当前模块的灵异强度。
+     * 获取当前模块的本质强度。
      */
     public double intensity() {
         return getData().intensity();
     }
 
-    /**
-     * 获取当前模块的复苏值。
-     */
-    /** 已结算驾驭压制等因素的可用强度；本质强度仍由 intensity 提供。 */
+    /** 按当前驾驭关系和复苏进度折算的实际强度。 */
     public double effectiveIntensity() { return GhostModuleHosts.strength(host, moduleId); }
 
     /**

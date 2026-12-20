@@ -97,7 +97,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         if(composed)for(var child:GhostModuleComposition.components(host,module)){
             var entry=child.entry();var type=entry==null?null:GhostModuleRegistry.get(entry.id());
             if(type!=null&&type.domainDefinition(entry).isPresent()&&child.carriesModule(entry.id())
-                    && child.suppression(entry.id()).canUseAbility(child.controlsIntrinsicModules()))result.add(effectRef(entry.id()));
+                    && ModuleGhostDomains.permitsDomain(child,entry.id()))result.add(effectRef(entry.id()));
         }
         return result.stream().distinct().toList();
     }
@@ -325,7 +325,12 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     /** 鬼域关闭时立即解除来源关系，不等待目标下一次 tick。 */
     private void clearSuppression(GhostDomain domain){for(var target:suppressed)GhostPersistentSuppression.remove(target,relationId(domain));suppressed.clear();for(var component:components.values())component.clearSuppression(domain);}
     /** 世界管理器移除鬼域时同步撤销快速索引。 */
-    @Override public void onRemove(ServerLevel level,GhostDomain domain) { clearSuppression(domain); ModuleGhostDomains.forget(host,module,domain); }
+    @Override public void onRemove(ServerLevel level,GhostDomain domain) {
+        clearSuppression(domain);
+        if (domain.getBaseRadius() > 0 && domain.getRadius() == 0 && ModuleGhostDomains.current(host,module) == domain)
+            ModuleGhostDomains.resetCrushed(host, module);
+        ModuleGhostDomains.forget(host,module,domain);
+    }
     /** 视觉与传送开关来自声明，层数运算保留框架默认实现。 */
     @Override public boolean hasEntityVision(ServerLevel level,GhostDomain domain) { return GhostModuleComposition.domain(host,module).map(GhostDomainDefinition::entityVision).orElse(false); }
     /** 是否允许框架化虹，不在这里实现某个厉鬼的技能。 */

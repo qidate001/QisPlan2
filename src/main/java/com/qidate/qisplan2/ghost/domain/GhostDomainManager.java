@@ -711,6 +711,7 @@ public final class GhostDomainManager {
         refreshConflict();
         for (GhostDomain domain : new ArrayList<>(domains.values())) {
             if (domain.getRadius() > 0) tickBehavior(domain);
+            else if (domain.getBaseRadius() > 0) remove(domain.getId());
         }
 
         /*

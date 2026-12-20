@@ -10,7 +10,14 @@ import net.minecraft.resources.ResourceLocation;
 /** 声明式能力必须提供完整三段；没有只接收旧效果回调的构造器。 */
 public record DefinedGhostAbility(ResourceLocation getId,ResourceLocation iconTexture,
         Predicate<GhostAbilityContext> requirement,GhostAbilityFlow<GhostAbilityContext> flow,
-        GhostDomainShortcut domainShortcut,List<GhostMedium> media) implements GhostAbility {
+        GhostDomainShortcut domainShortcut,List<GhostMedium> media,GhostStrengthEstimate strengthEstimate) implements GhostAbility {
+    public DefinedGhostAbility(ResourceLocation id,ResourceLocation icon,Predicate<GhostAbilityContext> requirement,
+            GhostAbilityFlow<GhostAbilityContext> flow,GhostDomainShortcut shortcut,List<GhostMedium> media){
+        this(id,icon,requirement,flow,shortcut,media,null);
+    }
+    public DefinedGhostAbility withStrengthEstimate(GhostStrengthEstimate estimate) {
+        return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,estimate);
+    }
     public DefinedGhostAbility { media=List.copyOf(media);Objects.requireNonNull(flow); }
     /** 没有快捷键分类的完整三段能力。 */
     public DefinedGhostAbility(ResourceLocation id,ResourceLocation icon,Predicate<GhostAbilityContext> requirement,
@@ -19,7 +26,7 @@ public record DefinedGhostAbility(ResourceLocation getId,ResourceLocation iconTe
     public DefinedGhostAbility(ResourceLocation id,ResourceLocation icon,Predicate<GhostAbilityContext> requirement,
             GhostAbilityFlow<GhostAbilityContext> flow,GhostDomainShortcut shortcut){this(id,icon,requirement,flow,shortcut,List.of());}
     /** 媒介归本能力独有。 */
-    public DefinedGhostAbility withMedia(List<GhostMedium> media){return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media);}
+    public DefinedGhostAbility withMedia(List<GhostMedium> media){return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,strengthEstimate);}
     @Override public List<GhostMedium> media(GhostAbilityContext context){return media;}
     @Override public boolean canExecute(GhostAbilityContext context){return requirement.test(context);}
     @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return flow.behavior();}

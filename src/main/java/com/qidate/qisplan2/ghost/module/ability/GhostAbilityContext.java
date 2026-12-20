@@ -10,6 +10,7 @@ import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
 import net.minecraft.resources.ResourceLocation;
 
+import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
 import java.util.Objects;
 
 /**
@@ -137,11 +138,22 @@ public record GhostAbilityContext(
      * 因此不能仅凭上下文创建成功就认定模块一直有效。
      * 自动规则和行为还要求模块未死机；玩家主动调用不受规则死机限制。
      */
-    /** 完全压制与无解压制暂停正在进行的能力；沿用驾驭渠道的体内压制豁免。 */
+    /** 运行中的行为与新调用共用技能压制线。 */
     public boolean isActionSuppressed() {
         boolean controlled=host.controlsIntrinsicModules()
                 && (source==Source.POSSESSION || source==Source.CONTINUATION);
-        return !host.suppression(moduleId).canUseAbility(controlled);
+        return !permitted(host.suppression(moduleId), controlled);
+    }
+
+    private boolean permitted(GhostSuppressionState state, boolean controlled) {
+        if (state.canUseAbility(controlled)) return true;
+        var module = GhostModuleRegistry.get(moduleId);
+        if (module == null || !host.hasModule(moduleId)) return false;
+        for (var ability : GhostAbilityDefinitions.abilities(host, module)) {
+            if (ability.getId().equals(abilityId))
+                return state.canUseAbility(controlled, GhostStrengthEstimate.forAbility(host, moduleId, ability));
+        }
+        return false;
     }
 
     public boolean isModuleAvailable() {
@@ -149,7 +161,7 @@ public record GhostAbilityContext(
         boolean controlled = host.controlsIntrinsicModules()
                 && (source == Source.POSSESSION || source == Source.CONTINUATION);
         var suppression = host.suppression(moduleId);
-        if (!suppression.canUseAbility(controlled)
+        if (!permitted(suppression, controlled)
                 || (source == Source.RULE && !suppression.canRunRules())
                 || (source == Source.BEHAVIOR && !suppression.canAct())) return false;
         return host.carriesModule(moduleId) && host.getModules().stream().anyMatch(entry -> entry.id().equals(moduleId)

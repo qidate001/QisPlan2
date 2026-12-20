@@ -204,6 +204,16 @@ boolean success = GhostAbilityExecutor.tryExecuteWithResult(invocation);
 
 鬼域、诅咒的程序能力同样传入三段定义，组件身份和生命周期由 `GhostComponentContext` 提供。纯计时、状态维护使用显式本地目标；实际影响外部存在的能力必须声明外部目标。不要另建一套延时任务来规避身体占用和清理。
 
+### 本质强度、实际强度和技能预计强度
+
+- `GhostModuleContext.intensity()` 读取本质强度。融合后主实例记录合计值，鬼域叠加、鬼域等级和常态压制各用所属组成的本质强度。
+- `effectiveIntensity()` 读取实际强度。受控模块按最低发挥比例和复苏进度折算，自主模块完整发挥。普通能力默认用实际强度结算结果。
+- `GhostAbility.strengthEstimate()` 默认无声明。需要抵抗普通完全压制的技能可以返回共享的 `GhostStrengthEstimate`，也可以使用 `DefinedGhostAbility.withStrengthEstimate(...)`。框架按本质强度、实际强度和组成自身本质强度缓存上一次公式结果。公式仅依赖这些输入，不引用宿主或世界。
+
+通用鬼域技能通过模块的 `domainEstimate(shortcut)` 逐项指定。鬼眼只为开关、叠加、解除叠加和点眼声明 `GhostDomainGrowth.stackedStrength(values.componentEssence(), GhostDomainGrowth.MAX_STACKS)`。初始预计强度为 1,968,300。该值只用于判定技能能否抵抗压力，普通技能、规则、行动、入睡与伤害结算仍按原本条件执行。F4 会同时显示模块数值和各技能的预计强度及压制许可。
+
 ### 压制与正在运行的行为
+
+已声明预计强度的技能在已知普通压制强度不超过预计值时仍可发动和维持。超过预计值或遇到无解压制时，仍按下述规则处理。
 
 完全压制及无解压制会暂停已经开始的能力行为，保留进度和身体占用；期间不查询目标、不提交结果、不重复支付启动代价。解除压制后重检状态和媒介再继续。压制与其他干扰分别记录，解除一种不会清除另一种。新能力仍须通过原有压制许可检查；驭鬼者主动渠道的体内压制豁免保持不变。模块移除、死亡、卸载等生命周期失效仍会取消行为，不能因压制而永久保留失效会话。鬼域、诅咒及刻字会话也接入同一暂停机制。

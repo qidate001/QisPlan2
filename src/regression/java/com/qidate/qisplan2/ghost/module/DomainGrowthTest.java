@@ -19,9 +19,19 @@ public final class DomainGrowthTest {
         }
         check(GhostDomainGrowth.gradeFor(GhostDomainGrowth.stackedStrength(10,3)) == 1, "three layers can be grade one");
         check(GhostDomainGrowth.gradeFor(GhostDomainGrowth.stackedStrength(301,1)) == 3, "one layer can be grade three");
+        double ceilingPower = GhostDomainGrowth.stackedStrength(100,10);
+        for (int n = 1; n <= 6; n++) {
+            double opponent = GhostDomainGrowth.stackedStrength(100,n);
+            check(GhostDomainGrowth.firstViableLayer(100,1,opponent,ceilingPower)==Math.max(1,n-1),
+                    "smallest viable layer against grade " + n + " ceiling");
+        }
+        check(GhostDomainGrowth.firstViableLayer(100,1,899,ceilingPower)==1,"strength only below break ratio");
+        check(GhostDomainGrowth.firstViableLayer(100,1,900,0)==0,"no automatic stacking without projection");
+        check(GhostDomainGrowth.firstViableLayer(100,1,ceilingPower*9,ceilingPower)==0,"even ten layers would break");
+        check(GhostDomainGrowth.firstViableLayer(100,1,Math.nextDown(ceilingPower*9),ceilingPower)==10,"last viable layer");
         check(new GhostEyeModule().getInitialData().intensity()==100, "eye strength");
-        check(new GhostMistModule().getInitialData().intensity()==1000 && new GhostFireModule().getInitialData().intensity()==1000
-                && GhostDomainGrowth.gradeFor(1000)==4, "mist and fire");
+        check(new GhostMistModule().getInitialData().intensity()==800 && new GhostFireModule().getInitialData().intensity()==800
+                && GhostDomainGrowth.gradeFor(800)==3, "mist and fire");
         check(GhostPaintingModule.INITIAL_INTENSITY==30000 && new GhostUmbrellaModule().getInitialData().intensity()==30000
                 && GhostDomainGrowth.gradeFor(30000)==7, "painting and umbrella");
     }

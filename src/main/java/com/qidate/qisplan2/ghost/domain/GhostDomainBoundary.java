@@ -44,12 +44,8 @@ public final class GhostDomainBoundary {
             if(entity.getUUID().equals(domain.getSourceUUID()) || !domain.getBehavior().sourcePresent(level,domain))continue;
             if(transferring(domain.getId(),entity,level.dimension()) && TRANSFER.get().point().equals(to))continue;
             var result=GhostDomainManager.get(level).conflict();
-            // 自己成功展开的内域可以携带源头移动，不能重新被外域的离开限制锁住。
-            boolean ownTerritory=GhostDomainManager.get(level).getDomains().stream().anyMatch(own ->
-                    own.getSourceUUID().equals(entity.getUUID()) && result.radius(own.getId())>0
-                            && result.cuts(domain.getId(),own.getId()) && result.owns(own.getId(),from));
-            if(ownTerritory)continue;
             int crossings=result.crossings(domain.getId(),from,to);
+            if (crossings == 0 || result.permitsSource(domain.getId(), entity.getUUID(), from)) continue;
             if((crossings&1)!=0&&!domain.getBehavior().permitsCrossing(level,domain,entity,true)
                     ||(crossings&2)!=0&&!domain.getBehavior().permitsCrossing(level,domain,entity,false))return true;
         }

@@ -135,6 +135,20 @@ public final class SuppressionPermissionTest {
     /** 仅运行通用压制阈值和调用权限边界，不依赖具体厉鬼实现。 */
     public static void run() {
         thresholds(); permissions(); runningActions();
+        int[] calls = {0};
+        var formula = new GhostStrengthEstimate(input -> { calls[0]++; return input.componentEssence() * 3; });
+        var input = new GhostStrengthEstimate.Inputs(900,450,100);
+        check(formula.calculate(input)==300 && formula.calculate(input)==300 && calls[0]==1,"预计值按数值输入缓存");
+        check(formula.calculate(new GhostStrengthEstimate.Inputs(910,455,110))==330 && calls[0]==2,"组成变化更新预计值");
+        var state = new GhostSuppressionState(GhostSuppression.Level.COMPLETE, GhostSuppression.Level.NONE, 300);
+        check(!state.canUseAbility(true) && state.canUseAbility(true,300) && !state.canUseAbility(true,299),
+                "普通技能被封锁，预计强度相等时可放，超过时封锁");
+        var mixed = state.merge(new GhostSuppressionState(GhostSuppression.Level.NONE,GhostSuppression.Level.COMPLETE,600));
+        check(mixed.pressure()==600 && mixed.canUseAbility(true,300) && !mixed.canUseAbility(false,300),
+                "体内高压不抬高驭鬼者主动技能的外来压力");
+        var absolute = new GhostSuppressionState(GhostSuppression.Level.NONE,GhostSuppression.Level.COMPLETE,Double.POSITIVE_INFINITY);
+        check(!absolute.canUseAbility(true) && !state.merge(absolute).canUseAbility(true,300),"体内无解压制仍生效");
+        check(!GhostSuppressionState.EXTERNAL_COMPLETE.canUseAbility(true,Double.MAX_VALUE),"无解压制封锁预计技能");
         System.out.println("Suppression thresholds and permission checks passed");
     }
 }

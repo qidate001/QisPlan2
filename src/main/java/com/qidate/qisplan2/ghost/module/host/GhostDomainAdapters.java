@@ -41,7 +41,7 @@ public final class GhostDomainAdapters {
                 var data=modifier.getModuleCustomData(moduleId);
                 boolean requested=data.contains("domainOpen")?data.getBoolean("domainOpen"):ModuleGhostDomains.enabled(host,moduleId);
                 if(open && GhostModuleComposition.domain(host,moduleId).isEmpty())return false;
-                if(requested==open){ModuleGhostDomains.sync(host,moduleId);return true;}
+                if(requested==open){ModuleGhostDomains.sync(host,moduleId);return exists()==open;}
                 return ModuleGhostDomains.toggle(host,moduleId);
             }
             /** 自动化与其他调用共用绝对分层出口，不允许作用于其他鬼域的目标。 */
@@ -70,7 +70,9 @@ public final class GhostDomainAdapters {
             }
             /** 写入鬼域层数；接口不规定某个技能的增减步长。 */
             public boolean setLayer(int value) {
-                if(!GhostComponentDomains.setLayers(host,moduleId,value))return false;
+                if (GhostModuleComposition.domain(host,moduleId).isEmpty()
+                        || ModuleGhostDomains.viableLayer(host,moduleId,value,!exists()) == 0
+                        || !GhostComponentDomains.setLayers(host,moduleId,value)) return false;
                 ModuleGhostDomains.sync(host,moduleId);
                 var domain=current();
                 if(source!=null&&domain!=null&&domain.getBehavior().supportsLayering())

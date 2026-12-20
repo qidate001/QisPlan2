@@ -144,6 +144,10 @@ public final class ModuleCompositionTest {
             check(panel.controls().size()==10,"dominant eye controls survive reversed fusion");
             var shortcuts=GhostModuleComposition.abilities(host,GhostModuleRegistry.get(root)).stream()
                     .filter(a->a.domainShortcut()!=null).collect(java.util.stream.Collectors.toMap(GhostAbility::domainShortcut,GhostAbility::getId));
+            var toggle = new GhostAbilityContext(host, root, shortcuts.get(GhostDomainShortcut.TOGGLE),
+                    GhostAbilityContext.Source.POSSESSION, null);
+            check(GhostStrengthEstimate.forAbility(host,root,toggle.getAbility()) == 1968300,
+                    "ten-layer estimate uses eye essence in either fusion order");
             check(shortcuts.size()==GhostDomainShortcut.values().length,"one set of shortcuts in either fusion order");
             check(panel.buttons().contains(shortcuts.get(GhostDomainShortcut.TELEPORT))
                     && shortcuts.get(GhostDomainShortcut.STACK).equals(panel.common().get("stack")),

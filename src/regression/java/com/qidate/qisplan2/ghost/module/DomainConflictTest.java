@@ -24,27 +24,36 @@ public final class DomainConflictTest {
         }
         for(var module:GhostModuleRegistry.getAll())module.domainDefinition().ifPresent(definition ->
             check(definition.layered()==module.getId().equals(GhostEyeModule.ID),"只有鬼眼显式分层"));
-        var outer=node(1,0,200,1000);var inner=node(2,80,64,100);
+        var outer=node(1,0,200,500);var inner=node(2,80,64,100);
         var nested=GhostDomainConflict.solve(List.of(outer,inner));
-        check(nested.radius(inner.id())==6.4,"内域直接按强度比缩小");
+        check(nested.radius(inner.id())==12.8,"内域直接按强度比缩小");
         check(nested.owns(inner.id(),inner.center())&&!nested.owns(outer.id(),inner.center()),"内域领地排除外域");
         check(nested.crossings(outer.id(),inner.center(),new Vec3(84,0,0))==0,"内域边缘不触发外域禁出");
         check(nested.crossings(outer.id(),new Vec3(-250,0,0),new Vec3(250,0,0))==3,"高速穿过完整外边界检测双向");
-        var suppressed=GhostDomainConflict.solve(List.of(node(1,0,200,2700),inner));
-        check(suppressed.radius(inner.id())==0,"强度达27倍且源头进入时完全压制");
-        check(GhostDomainConflict.solve(List.of(inner)).radius(inner.id())==64,"压制解除恢复原始范围");
+        var suppressed=GhostDomainConflict.solve(List.of(node(1,0,200,900),inner));
+        check(suppressed.radius(inner.id())==0,"强度达9倍且源头进入时完全压制");
+        check(GhostDomainConflict.solve(List.of(inner)).radius(inner.id())==64,"独立求解不污染原始范围");
         var high=node(2,80,64,1001);
         check(GhostDomainConflict.solve(List.of(outer,high)).radius(high.id())==64,"强势内域不收缩");
         var a=node(1,0,10,100);var b=node(2,15,10,100);
         var shared=GhostDomainConflict.solve(List.of(a,b));Vec3 intersection=new Vec3(7.5,0,0);
         check(shared.weight(a.id(),intersection)==.5&&shared.weight(b.id(),intersection)==.5,"等强交界双方按强度分摊");
         check(shared.weight(a.id(),Vec3.ZERO)==1,"非交界强度保持完整");
-        var below=GhostDomainConflict.solve(List.of(node(1,0,200,2699),inner));
-        check(below.radius(inner.id())>0,"不足27倍时仍有内域");
+        var below=GhostDomainConflict.solve(List.of(node(1,0,200,899),inner));
+        check(below.radius(inner.id())>0,"不足9倍时仍有内域");
         var wide = node(4, 0, 120, 100);
         var narrow = node(5, 0, 80, 300);
         var reduced = GhostDomainConflict.solve(List.of(wide, narrow));
         check(reduced.radius(wide.id()) == 40 && reduced.owns(wide.id(), Vec3.ZERO), "较大弱域缩至强域内部仍保留领地");
+        var peer=node(2,15,10,299);
+        var near=GhostDomainConflict.solve(List.of(a,peer));
+        check(near.radius(a.id())==10 && near.owns(peer.id(),intersection) && !near.owns(a.id(),intersection),"接近三倍不缩小，较强方侵入交界");
+        check(near.permitsSource(peer.id(),a.source(),a.center()) && near.permitsSource(a.id(),peer.source(),peer.center())
+                && !near.permitsSource(peer.id(),UUID.randomUUID(),a.center()),"相近强度双方通行，过路者不豁免");
+        check(!reduced.permitsSource(narrow.id(),wide.source(),wide.center()),"三倍时弱方不再自由通行");
+        check(nested.coveringStrength(inner.source(),null,inner.center())==500,"开域预判排除同源");
+        var shrunken=GhostDomainConflict.solve(List.of(node(1,0,80,2700),node(2,60,90,900),node(3,100,10,100)));
+        check(shrunken.radius(new UUID(0,3))>0,"中间域有效范围外不能压爆源头");
         var higher=node(2,15,10,300);var edge=GhostDomainConflict.solve(List.of(a,higher));
         check(Math.abs(edge.radius(a.id())-10.0/3)<1e-9,"外部弱势范围缩小");
         var reversed=GhostDomainConflict.solve(List.of(higher,a));
@@ -60,7 +69,7 @@ public final class DomainConflictTest {
         var ownOuter=new GhostDomainConflict.Node(new UUID(0,11),Vec3.ZERO,200,1000,1,source);
         var ownInner=new GhostDomainConflict.Node(new UUID(0,12),new Vec3(80,0,0),64,100,1,source);
         var ownNested=GhostDomainConflict.solve(List.of(ownOuter,ownInner));
-        check(ownNested.radius(ownInner.id())==64&&ownNested.radius(ownOuter.id())==200,"同源嵌套即使相强度达27倍以上也不压制");
+        check(ownNested.radius(ownInner.id())==64&&ownNested.radius(ownOuter.id())==200,"同源嵌套即使相强度达9倍以上也不压制");
         check(!ownNested.cuts(ownOuter.id(),ownInner.id())&&!ownNested.cuts(ownInner.id(),ownOuter.id()),"同源不互相挖空领地");
         check(ownNested.owns(ownOuter.id(),ownInner.center())&&ownNested.owns(ownInner.id(),ownInner.center()),"同源覆盖双方同时生效");
         var ownA=new GhostDomainConflict.Node(a.id(),a.center(),10,100,1,source);
