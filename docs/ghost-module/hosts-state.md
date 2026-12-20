@@ -8,16 +8,16 @@
 
 ### 玩家与调试命令
 
-在具有相应权限的开发环境中：
+以下命令用于管理执行者自身的厉鬼模块。
 
 ```text
 /qisplan2 module list
-/qisplan2 possess qisplan2:contact_echo
+/qisplan2 module player add qisplan2:contact_echo
 /qisplan2 module player info
-/qisplan2 release qisplan2:contact_echo
+/qisplan2 module player remove qisplan2:contact_echo
 ```
 
-`/qisplan2 module player` 当前提供查询入口，不要写成不存在的 `module player add` 命令。正常玩法的驾驭由统一驾驭流程完成，不为新模块另建 possession ability。
+添加支持衍生形态的模块时，可在模块 ID 后指定源头或衍生编号。例如用 `/qisplan2 module player add qisplan2:ghost_painting city` 驾驭人间都市，将 `city` 换成 `source` 即可驾驭源头鬼画。移除时只需模块 ID。正常玩法沿用统一驾驭流程。
 
 ### 通用实体宿主
 

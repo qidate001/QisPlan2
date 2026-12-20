@@ -213,19 +213,13 @@
   "command.qisplan2.isay.api_key_missing": "§c错误：请先在模组配置中设置 API Key！",
   "command.qisplan2.isay.thinking": "§e正在思考，请稍候...",
   "command.qisplan2.isay.error": "§c处理请求时发生错误：%s",
-  "command.qisplan2.ghost_not_found": "不存在可驾驭的鬼：%s",
-  "command.qisplan2.already_possessed": "你已经驾驭了：%s",
-  "command.qisplan2.possess.success": "成功驾驭：%s",
+  "command.qisplan2.module.player_add": "成功驾驭：%s",
 
   "command.qisplan2.not_possessed": "你没有驾驭：%s",
-  "command.qisplan2.release.success": "已解除驾驭：%s",
+  "command.qisplan2.module.player_remove": "已解除驾驭：%s",
 
-  "command.qisplan2.possessed.empty": "当前没有驾驭任何鬼。",
-  "command.qisplan2.possessed.header": "当前驾驭：",
-  "command.qisplan2.possessed.entry": " - 复苏值：%s",
 
   "command.qisplan2.sleep.success": "%s 已进入沉睡 %s 秒。",
-  "command.qisplan2.permanent_stun.success": "%s 已进入永久死机。",
 
   "command.qisplan2.corrosion.title": "§6========== 侵蚀系统 ==========",
   "command.qisplan2.corrosion.part": "\n\n§e【%s】§r\n§f总侵蚀：§r%s",
@@ -235,12 +229,6 @@
   "command.qisplan2.corrosion.contribution_growth": "§f%s:%s(%.0f%%)=%s",
   "command.qisplan2.corrosion.footer": "\n\n§6========== 侵蚀系统结束 ==========",
 
-  "command.qisplan2.defense.title": "§6========== 肉身强化 ==========",
-  "command.qisplan2.defense.body_corrosion": "\n§f肉身侵蚀：§e%s",
-  "command.qisplan2.defense.damage_reduction": "\n§f减伤：§b%s",
-  "command.qisplan2.defense.health_bonus": "\n§f生命加成：§c%s",
-  "command.qisplan2.defense.max_health": "\n§f当前最大生命：§a%s",
-  "command.qisplan2.defense.footer": "\n§6===========================",
 
   "command.qisplan2.module.registered": "§6已注册的厉鬼模块（§f%s§6 个）：§r",
   "command.qisplan2.module.name": "§7- §b%s§7 [§8%s§7]§r",

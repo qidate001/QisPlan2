@@ -214,19 +214,13 @@
   "command.qisplan2.isay.api_key_missing": "§cError: Please set the API Key in the mod configuration first!",
   "command.qisplan2.isay.thinking": "§eThinking, please wait...",
   "command.qisplan2.isay.error": "§cAn error occurred while processing the request: %s",
-  "command.qisplan2.ghost_not_found": "No possessable ghost exists: %s",
-  "command.qisplan2.already_possessed": "You have already possessed: %s",
-  "command.qisplan2.possess.success": "Successfully possessed: %s",
+  "command.qisplan2.module.player_add": "Successfully possessed: %s",
 
   "command.qisplan2.not_possessed": "You are not possessing: %s",
-  "command.qisplan2.release.success": "Released possession: %s",
+  "command.qisplan2.module.player_remove": "Released possession: %s",
 
-  "command.qisplan2.possessed.empty": "You are not possessing any ghosts.",
-  "command.qisplan2.possessed.header": "Currently possessed:",
-  "command.qisplan2.possessed.entry": " - Revival: %s",
 
   "command.qisplan2.sleep.success": "%s has entered sleep for %s seconds.",
-  "command.qisplan2.permanent_stun.success": "%s has entered permanent shutdown.",
 
   "command.qisplan2.corrosion.title": "§6========== Corrosion System ==========",
   "command.qisplan2.corrosion.part": "\n\n§e【%s】§r\n§fTotal Corrosion: §r%s",
@@ -236,12 +230,6 @@
   "command.qisplan2.corrosion.contribution_growth": "§f%s:%s(%.0f%%)=%s",
   "command.qisplan2.corrosion.footer": "\n\n§6========== End of Corrosion System ==========",
 
-  "command.qisplan2.defense.title": "§6========== Physical Enhancement ==========",
-  "command.qisplan2.defense.body_corrosion": "\n§fBody Corrosion: §e%s",
-  "command.qisplan2.defense.damage_reduction": "\n§fDamage Reduction: §b%s",
-  "command.qisplan2.defense.health_bonus": "\n§fHealth Bonus: §c%s",
-  "command.qisplan2.defense.max_health": "\n§fCurrent Max Health: §a%s",
-  "command.qisplan2.defense.footer": "\n§6===========================",
 
   "command.qisplan2.module.registered": "§6Registered ghost modules (§f%s§6):§r",
   "command.qisplan2.module.name": "§7- §b%s§7 [§8%s§7]§r",

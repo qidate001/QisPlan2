@@ -6,7 +6,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
-import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 import com.qidate.qisplan2.ghost.module.GhostModuleOperations;
 import com.qidate.qisplan2.ghost.module.GhostHostProperties;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -33,16 +32,13 @@ import net.minecraft.network.chat.HoverEvent;
 import com.qidate.qisplan2.ghost.module.GhostModuleDataModifier;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
-import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostData;
-import com.qidate.qisplan2.ghost.possession.data.PossessedGhostData;
-import com.qidate.qisplan2.ghost.possession.data.PossessedGhostState;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.UuidArgument;
@@ -51,18 +47,21 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import com.qidate.qisplan2.worldgen.city.MortalCityReset;
-import com.qidate.qisplan2.worldgen.city.MortalCityCommands;
 
 public final class GhostCommands {
 
     private GhostCommands() {
     }
 
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> moduleArgument() {
+        return Commands.argument("module", ResourceLocationArgument.id())
+                .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(GhostModuleRegistry.ids(), builder));
+    }
+
     /** 可选的源头或衍生编号只为声明了家族的模块提供补全。 */
-    private static RequiredArgumentBuilder<CommandSourceStack,String> variantArgument(String field){
+    private static RequiredArgumentBuilder<CommandSourceStack,String> variantArgument(){
         return Commands.argument("variant",StringArgumentType.word()).suggests((context,builder)->{
-            var module=GhostModuleRegistry.get(ResourceLocationArgument.getId(context,field));
+            var module=GhostModuleRegistry.get(ResourceLocationArgument.getId(context,"module"));
             if(module!=null && module.form().existence().derivatives()!=null){
                 builder.suggest("source");
                 for(var row:module.form().existence().derivatives().choices().apply(context.getSource().getServer()))
@@ -96,88 +95,6 @@ public final class GhostCommands {
 
         /*
          * ========================================================
-         * /qisplan2 possess <ghost>
-         * ========================================================
-         */
-
-        root.then(
-                Commands.literal("possess")
-                        .then(
-                                Commands.argument(
-                                                "ghost",
-                                                ResourceLocationArgument.id()
-                                        )
-                                        .suggests(
-                                                (context, builder) -> {
-
-                                                    for (ResourceLocation id :
-                                                            GhostModuleRegistry.ids()) {
-
-                                                        builder.suggest(
-                                                                id.toString()
-                                                        );
-                                                    }
-
-                                                    return builder.buildFuture();
-                                                }
-                                        )
-                                        .executes(
-                                                GhostCommands::possess
-                                        )
-                                        .then(variantArgument("ghost").executes(GhostCommands::possess))
-                        )
-        );
-
-
-        /*
-         * ========================================================
-         * /qisplan2 release <ghost>
-         * ========================================================
-         */
-
-        root.then(
-                Commands.literal("release")
-                        .then(
-                                Commands.argument(
-                                                "ghost",
-                                                ResourceLocationArgument.id()
-                                        )
-                                        .suggests(
-                                                (context, builder) -> {
-
-                                                    for (ResourceLocation id :
-                                                            GhostModuleRegistry.ids()) {
-
-                                                        builder.suggest(
-                                                                id.toString()
-                                                        );
-                                                    }
-
-                                                    return builder.buildFuture();
-                                                }
-                                        )
-                                        .executes(
-                                                GhostCommands::release
-                                        )
-                        )
-        );
-
-
-        /*
-         * ========================================================
-         * /qisplan2 possessed
-         * ========================================================
-         */
-
-        root.then(
-                Commands.literal("possessed")
-                        .executes(
-                                GhostCommands::possessed
-                        )
-        );
-
-        /*
-         * ========================================================
          * /qisplan2 corrosion
          * /qisplan2 corrosion <baseGrowth>
          * ========================================================
@@ -200,20 +117,6 @@ public final class GhostCommands {
                                         )
                         )
         );
-
-        /*
-         * ========================================================
-         * /qisplan2 defense
-         * ========================================================
-         */
-
-        root.then(
-                Commands.literal("defense")
-                        .executes(
-                                GhostCommands::defense
-                        )
-        );
-
 
         /*
          * ========================================================
@@ -257,39 +160,6 @@ public final class GhostCommands {
                         )
         );
 
-
-        /*
-         * ========================================================
-         * /qisplan2 permanent_stun <ghost>
-         * ========================================================
-         */
-
-        root.then(
-                Commands.literal("permanent_stun")
-                        .then(
-                                Commands.argument(
-                                                "ghost",
-                                                ResourceLocationArgument.id()
-                                        )
-                                        .suggests(
-                                                (context, builder) -> {
-
-                                                    for (ResourceLocation id :
-                                                            GhostModuleRegistry.ids()) {
-
-                                                        builder.suggest(
-                                                                id.toString()
-                                                        );
-                                                    }
-
-                                                    return builder.buildFuture();
-                                                }
-                                        )
-                                        .executes(
-                                                GhostCommands::permanentStun
-                                        )
-                        )
-        );
 
         /*
          * ========================================================
@@ -370,6 +240,8 @@ public final class GhostCommands {
          * /qisplan2 module item remove <module>
          * /qisplan2 module item info
          *
+         * /qisplan2 module player add <module> [variant]
+         * /qisplan2 module player remove <module>
          * /qisplan2 module player info [targets]
          *
          * /qisplan2 module entity add <targets> <module>
@@ -390,6 +262,12 @@ public final class GhostCommands {
                         )
                         .then(Commands.literal("player")
                                 .executes(GhostCommands::modulePlayerInfoSelf)
+                                .then(Commands.literal("add")
+                                        .then(moduleArgument()
+                                                .executes(GhostCommands::modulePlayerAdd)
+                                                .then(variantArgument().executes(GhostCommands::modulePlayerAdd))))
+                                .then(Commands.literal("remove")
+                                        .then(moduleArgument().executes(GhostCommands::modulePlayerRemove)))
                                 .then(Commands.literal("info")
                                         .executes(GhostCommands::modulePlayerInfoSelf)
                                         .then(Commands.argument("targets", EntityArgument.players())
@@ -416,7 +294,7 @@ public final class GhostCommands {
                                                                         }
                                                                 )
                                                                 .executes(GhostCommands::moduleAdd)
-                                                                .then(variantArgument("module").executes(GhostCommands::moduleAdd))
+                                                                .then(variantArgument().executes(GhostCommands::moduleAdd))
                                                 )
                                 )
                                 .then(
@@ -475,7 +353,7 @@ public final class GhostCommands {
                                                                                         .executes(
                                                                                                 GhostCommands::moduleEntityAdd
                                                                                         )
-                                                                                        .then(variantArgument("module").executes(GhostCommands::moduleEntityAdd))
+                                                                                        .then(variantArgument().executes(GhostCommands::moduleEntityAdd))
                                                                         )
                                                         )
                                         )
@@ -551,7 +429,7 @@ public final class GhostCommands {
                                                                                         .executes(
                                                                                                 GhostCommands::moduleBlockAdd
                                                                                         )
-                                                                                        .then(variantArgument("module").executes(GhostCommands::moduleBlockAdd))
+                                                                                        .then(variantArgument().executes(GhostCommands::moduleBlockAdd))
                                                                         )
                                                         )
                                         )
@@ -602,257 +480,32 @@ public final class GhostCommands {
     }
 
 
-    /*
-     * ============================================================
-     * 驾驭
-     * ============================================================
-     */
-
-    private static int possess(
-            CommandContext<CommandSourceStack> context
-    ) {
-
-        ServerPlayer player =
-                context.getSource().getPlayer();
-
-
-        if (player == null) {
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.player_only"
-                            )
-                    );
-
-            return 0;
-        }
-
-        ResourceLocation ghost =
-                ResourceLocationArgument.getId(
-                        context,
-                        "ghost"
-                );
-
-        /*
-         * 厉鬼名称
-         */
-        String ghostName =
-                Component.translatable(
-                        "module."
-                                + ghost.getNamespace()
-                                + "."
-                                + ghost.getPath()
-                ).getString();
-
-        /*
-         * 未知厉鬼
-         */
-        if (!GhostModuleRegistry.contains(
-                ghost
-        )) {
-
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.ghost_not_found",
-                                    ghostName
-                            )
-                    );
-
-            return 0;
-        }
-
-        /*
-         * 成功驾驭
-         */
-        var entry=commandEntry(context,GhostModuleRegistry.get(ghost));
-        if(entry==null)return 0;
-        String resolvedName=GhostModuleRegistry.get(entry.id()).displayName().getString();
+    private static int modulePlayerAdd(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        var source = context.getSource();
+        var player = source.getPlayerOrException();
+        var module = commandModule(context);
+        if (module == null) return 0;
+        var entry = commandEntry(context, module);
+        if (entry == null) return 0;
         if (!new PlayerGhostModuleHost(player).possess(entry)) {
-
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.already_possessed",
-                                    resolvedName
-                            )
-                    );
-
+            source.sendFailure(moduleText("install_failed", module.displayName()));
             return 0;
         }
-
-        context.getSource()
-                .sendSuccess(
-                        () -> Component.translatable(
-                                "command.qisplan2.possess.success",
-                                resolvedName
-                        ),
-                        true
-                );
-
+        source.sendSuccess(() -> moduleText("player_add", module.displayName()), true);
         return 1;
     }
 
-
-    /*
-     * ============================================================
-     * 解除驾驭
-     * ============================================================
-     */
-
-    private static int release(
-            CommandContext<CommandSourceStack> context
-    ) {
-
-        ServerPlayer player =
-                context.getSource().getPlayer();
-
-        if (player == null) {
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.player_only"
-                            )
-                    );
-
+    private static int modulePlayerRemove(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        var source = context.getSource();
+        var player = source.getPlayerOrException();
+        var id = ResourceLocationArgument.getId(context, "module");
+        if (!new PlayerGhostModuleHost(player).release(id)) {
+            source.sendFailure(moduleText("remove_failed", moduleName(id)));
             return 0;
         }
-
-        ResourceLocation ghost =
-                ResourceLocationArgument.getId(
-                        context,
-                        "ghost"
-                );
-
-        String ghostName =
-                Component.translatable(
-                        "module."
-                                + ghost.getNamespace()
-                                + "."
-                                + ghost.getPath()
-                ).getString();
-
-        if (!new PlayerGhostModuleHost(player).release(
-                ghost
-        )) {
-
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.not_possessed",
-                                    ghostName
-                            )
-                    );
-
-            return 0;
-        }
-
-        context.getSource()
-                .sendSuccess(
-                        () -> Component.translatable(
-                                "command.qisplan2.release.success",
-                                ghostName
-                        ),
-                        true
-                );
-
+        source.sendSuccess(() -> moduleText("player_remove", moduleName(id)), true);
         return 1;
     }
-
-
-    /*
-     * ============================================================
-     * 查看所有驾驭
-     * ============================================================
-     */
-
-    private static int possessed(
-            CommandContext<CommandSourceStack> context
-    ) {
-
-        ServerPlayer player =
-                context.getSource().getPlayer();
-
-        if (player == null) {
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.player_only"
-                            )
-                    );
-
-            return 0;
-        }
-
-        Map<ResourceLocation, PossessedGhostData> ghosts =
-                PlayerGhostData.views(player);
-
-        if (ghosts.isEmpty()) {
-
-            context.getSource()
-                    .sendSuccess(
-                            () -> Component.translatable(
-                                    "command.qisplan2.possessed.empty"
-                            ),
-                            false
-                    );
-
-            return 0;
-        }
-
-        MutableComponent message =
-                Component.translatable(
-                        "command.qisplan2.possessed.header"
-                );
-
-        for (var entry :
-                ghosts.entrySet()) {
-
-            ResourceLocation ghost =
-                    entry.getKey();
-
-            PossessedGhostState state =
-                    entry.getValue().state();
-
-            String ghostName =
-                    Component.translatable(
-                            "module."
-                                    + ghost.getNamespace()
-                                    + "."
-                                    + ghost.getPath()
-                    ).getString();
-
-            message
-                    .append("\n")
-                    .append(
-                            Component.literal(
-                                            ghostName
-                                    )
-                                    .withStyle(ChatFormatting.YELLOW)
-                    )
-                    .append(
-                            Component.translatable(
-                                            "command.qisplan2.possessed.entry",
-                                            String.format(
-                                                    "%.1f%%",
-                                                    state.revival() * 100.0D
-                                            )
-                                    )
-                                    .withStyle(ChatFormatting.WHITE)
-                    );
-        }
-
-        context.getSource()
-                .sendSuccess(
-                        () -> Component.literal(
-                                message.toString()
-                        ),
-                        false
-                );
-
-        return ghosts.size();
-    }
-
 
     /*
      * ============================================================
@@ -930,72 +583,6 @@ public final class GhostCommands {
         return 1;
     }
 
-
-    /*
-     * ============================================================
-     * 永久死机
-     * ============================================================
-     */
-
-    private static int permanentStun(
-            CommandContext<CommandSourceStack> context
-    ) {
-
-        ServerPlayer player =
-                context.getSource().getPlayer();
-
-        if (player == null) {
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.player_only"
-                            )
-                    );
-
-            return 0;
-        }
-
-        ResourceLocation ghost =
-                ResourceLocationArgument.getId(
-                        context,
-                        "ghost"
-                );
-
-        String ghostName =
-                Component.translatable(
-                        "module."
-                                + ghost.getNamespace()
-                                + "."
-                                + ghost.getPath()
-                ).getString();
-
-        boolean success =
-                new PlayerGhostModuleHost(player).setDeadlocked(ghost,true);
-
-        if (!success) {
-
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.not_possessed",
-                                    ghostName
-                            )
-                    );
-
-            return 0;
-        }
-
-        context.getSource()
-                .sendSuccess(
-                        () -> Component.translatable(
-                                "command.qisplan2.permanent_stun.success",
-                                ghostName
-                        ),
-                        true
-                );
-
-        return 1;
-    }
 
     /*
      * ============================================================
@@ -1207,100 +794,6 @@ public final class GhostCommands {
                 );
             }
         }
-    }
-
-    /*
-     * ============================================================
-     * 查看肉身强化
-     * ============================================================
-     */
-
-    private static int defense(
-            CommandContext<CommandSourceStack> context
-    ) {
-
-        ServerPlayer player =
-                context.getSource().getPlayer();
-
-        if (player == null) {
-
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.player_only"
-                            )
-                    );
-
-            return 0;
-        }
-
-        double bodyCorrosion =
-                GhostHostProperties.bodyCorrosion(new PlayerGhostModuleHost(player)
-                );
-
-        double reduction =
-                GhostHostProperties.damageReduction(new PlayerGhostModuleHost(player)
-                );
-
-        double healthBonus =
-                GhostHostProperties.maxHealthBonus(new PlayerGhostModuleHost(player)
-                );
-
-
-        Component message =
-                Component.translatable(
-                                "command.qisplan2.defense.title"
-                        )
-                        .append(
-                                Component.translatable(
-                                        "command.qisplan2.defense.body_corrosion",
-                                        String.format(
-                                                "%.1f",
-                                                bodyCorrosion
-                                        )
-                                )
-                        )
-                        .append(
-                                Component.translatable(
-                                        "command.qisplan2.defense.damage_reduction",
-                                        String.format(
-                                                "%.1f%%",
-                                                reduction * 100.0D
-                                        )
-                                )
-                        )
-                        .append(
-                                Component.translatable(
-                                        "command.qisplan2.defense.health_bonus",
-                                        String.format(
-                                                "+%.1f",
-                                                healthBonus
-                                        )
-                                )
-                        )
-                        .append(
-                                Component.translatable(
-                                        "command.qisplan2.defense.max_health",
-                                        String.format(
-                                                "%.1f",
-                                                player.getMaxHealth()
-                                        )
-                                )
-                        )
-                        .append(
-                                Component.translatable(
-                                        "command.qisplan2.defense.footer"
-                                )
-                        );
-
-
-        context.getSource()
-                .sendSuccess(
-                        () -> message,
-                        false
-                );
-
-        return 1;
     }
 
     /*
