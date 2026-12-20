@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.entity.painting;
 
 import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory.Row;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
@@ -49,7 +50,11 @@ public final class GhostPaintingVariants {
     }
 
     public static ResourceLocation of(ItemStack stack, ResourceLocation previous) {
-        for(var entry : GhostItemData.getModules(stack)) {
+        return of(GhostItemData.getModules(stack), previous);
+    }
+
+    public static ResourceLocation of(List<GhostModuleData.Entry> modules, ResourceLocation previous) {
+        for(var entry : modules) {
             if(!entry.id().equals(GhostPaintingModule.ID)) continue;
             String key = entry.customDataKeys(GhostPaintingModule.WORLD).getString(GhostPaintingModule.WORLD);
             if(key.isEmpty()) key = "core";

@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import net.minecraft.world.entity.item.ItemEntity;
-import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
 
 import com.qidate.qisplan2.core.*;
 import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
@@ -61,15 +61,15 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
     }
 
     public static GhostPaintingEntity frame(ServerLevel level,BlockPos pos,Direction facing,String key,boolean exit){
-        var frame=new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(),level,pos);
-        frame.setPaintingId(GhostPaintingVariants.id(key,true));frame.setContents(item(key,exit));frame.setFacing(facing);
+        var frame=new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(),level);
+        frame.place(pos,facing,item(key,exit));
         return frame;
     }
     /** 手动放置与自动生成走同一登记路径，只接受真正位于目标世界内的出口。 */
     public static void registerExit(ServerLevel level,GhostPaintingEntity frame){
         if(!frame.isExit())return;
         var book=PaintingWorlds.get(level.getServer());
-        for(var entry:GhostItemData.getModules(frame.contents())){
+        for(var entry:frame.getModules()){
             if(!entry.id().equals(GhostPaintingModule.ID))continue;
             String key=entry.customData().getString(GhostPaintingModule.WORLD);
             var world=book.find(key);
@@ -97,7 +97,10 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
                 best=frame;distance=hit.get().distanceToSqr(start);
             }
         }
-        if(best==null || !give(best.contents().copy()))return false;
+        if(best==null || !give(best.toItem()))return false;
+        // 外来附着物不属于画本身，收画时单独返还。
+        if(anchor instanceof Player player)GhostAttachments.recover(best,player);
+        else for(var stack:GhostAttachments.detachAll(best))best.spawnAtLocation(stack);
         best.discard();return true;
     }
     @Override public boolean useFrame(LivingEntity visitor,String key){

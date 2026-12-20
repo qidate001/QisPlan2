@@ -1,435 +1,221 @@
 package com.qidate.qisplan2.entity.painting;
-import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds;
-import net.minecraft.server.level.ServerLevel;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.server.level.ServerPlayer;
+import com.qidate.qisplan2.core.ModDataComponents;
+import com.qidate.qisplan2.core.ModItems;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
+import com.qidate.qisplan2.ghost.bearing.HostComposition;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
-import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
-import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachedItemSnapshot;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.CustomData;
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerEntity;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-public class GhostPaintingEntity extends HangingEntity {
-    /** 画框完整持有物品，取画时保留所有组件。 */
+import java.util.List;
+
+/** 固定在墙上的厉鬼。实体继承统一的模块、压制、驾驭和存档生命周期。 */
+public final class GhostPaintingEntity extends ModularGhostEntity {
+    private static final EntityDataAccessor<String> PAINTING =
+            SynchedEntityData.defineId(GhostPaintingEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Direction> FACING =
+            SynchedEntityData.defineId(GhostPaintingEntity.class, EntityDataSerializers.DIRECTION);
+    private static final String STACK = "PaintingStack";
     private ResourceLocation cachedId;
     private GhostPaintingVariant cachedVariant;
-    private ItemStack contents=ItemStack.EMPTY;
+    // 只保留名称、进出口标志等物品组件。活跃模块只存在于父类容器中。
+    private ItemStack shell = ItemStack.EMPTY;
 
-    /** 实体只作为画面和物品数据的锚点，旧存档按人间都市入口迁移。 */
-    public ItemStack contents(){
-        if(contents.isEmpty()){
-            contents=PaintingService.item("city",false);
-            CustomData.update(DataComponents.CUSTOM_DATA,contents,tag->tag.putString("PaintingVariant",getPaintingId().toString()));
-        }
-        return contents;
+    public GhostPaintingEntity(EntityType<? extends GhostPaintingEntity> type, Level level) {
+        super(type, level, HostComposition.UNIVERSAL, List.of(GhostPaintingModule.ticket("city")));
+        blocksBuilding = false;
+        setNoGravity(true);
+        setNoAi(true);
     }
-    public void setContents(ItemStack stack){contents=stack;}
-    /** 卸载区块时保留出口记录，真正被拿取或销毁时才注销。 */
-    @Override public void remove(RemovalReason reason){
-        if(reason.shouldDestroy() && level() instanceof ServerLevel server && isExit())
+
+    /** 手动挂画和能力生成共用同一入口。先确定画幅，再把墙面锚点换算成实体中心。 */
+    public void place(BlockPos anchor, Direction facing, ItemStack stack) {
+        if (stack.isEmpty() || !facing.getAxis().isHorizontal()) throw new IllegalArgumentException("Invalid painting");
+        shell = withoutModules(stack);
+        setPaintingId(GhostPaintingVariants.of(stack));
+        restoreModuleSnapshot(GhostItemData.getModules(stack));
+        setFacing(facing);
+        setPos(center(anchor, facing, getVariant()));
+    }
+
+    private static ItemStack withoutModules(ItemStack stack) {
+        var copy = stack.copyWithCount(1);
+        copy.remove(ModDataComponents.GHOST_MODULES.get());
+        return copy;
+    }
+
+    /** 收画时从实体导出最新状态。显式空列表也要写出，避免默认物品补回已移除的模块。 */
+    public ItemStack toItem() {
+        var stack = shell.isEmpty() ? new ItemStack(ModItems.GHOST_PAINTING.get()) : shell.copy();
+        stack.set(ModDataComponents.GHOST_MODULES.get(), getModules());
+        CustomData.update(DataComponents.CUSTOM_DATA, stack,
+                tag -> tag.putString(GhostPaintingVariants.TAG, getPaintingId().toString()));
+        return stack;
+    }
+
+    public boolean isExit() {
+        return !shell.isEmpty() && shell.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+                .copyTag().getBoolean(PaintingService.EXIT);
+    }
+
+    @Override protected void onModuleBindingsChanged() {
+        if (level().isClientSide()) return;
+        setPaintingId(GhostPaintingVariants.of(getModules(), getPaintingId()));
+        if (isAddedToLevel() && isExit() && level() instanceof ServerLevel server) {
             PaintingWorlds.get(server.getServer()).forget(getUUID());
-        super.remove(reason);
-    }
-    public boolean isExit(){
-        return contents().getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getBoolean(PaintingService.EXIT);
-    }
-    @Override public InteractionResult interact(Player player,InteractionHand hand){
-        if(player instanceof ServerPlayer serverPlayer)
-            GhostModuleRuntime.dispatch(new GhostItemModuleHost(contents(),this),new GhostUseEvent(serverPlayer));
-        return InteractionResult.sidedSuccess(level().isClientSide);
-    }
-
-
-
-    /*
-     * ========================================
-     * 构造
-     * ========================================
-     */
-
-    public GhostPaintingEntity(
-            EntityType<? extends GhostPaintingEntity> type,
-            Level level
-    ) {
-        super(type, level);
-    }
-
-    public GhostPaintingEntity(
-            EntityType<? extends GhostPaintingEntity> type,
-            Level level,
-            BlockPos pos
-    ) {
-        super(type, level, pos);
-    }
-
-    /*
-     * ========================================
-     * 画面尺寸
-     * ========================================
-     */
-
-    private static final EntityDataAccessor<String> PAINTING =
-            SynchedEntityData.defineId(
-                    GhostPaintingEntity.class,
-                    EntityDataSerializers.STRING
-            );
-
-    public GhostPaintingVariant getVariant() {
-
-        if(cachedVariant==null)cachedVariant=GhostPaintingVariants.get(getPaintingId());
-        return cachedVariant;
-    }
-
-    public ResourceLocation getPaintingId() {
-
-        if(cachedId==null)cachedId=ResourceLocation.parse(entityData.get(PAINTING));
-        return cachedId;
-    }
-
-    public void setPaintingId(
-            ResourceLocation id
-    ) {
-        entityData.set(
-                PAINTING,
-                id.toString()
-        );
-
-        recalculateBoundingBox();
-    }
-
-    @Override
-    protected AABB calculateBoundingBox(
-            BlockPos pos,
-            Direction direction
-    ) {
-        GhostPaintingVariant variant = getVariant();
-
-        /*
-         * 原版 Painting：
-         *
-         * Vec3.atCenterOf(pos)
-         *      .relative(direction, -0.46875D)
-         */
-        Vec3 center = Vec3.atCenterOf(pos)
-                .relative(direction, -0.46875D);
-
-        /*
-         * 偶数尺寸需要向对应方向偏移 0.5 格。
-         */
-        double widthOffset =
-                offsetForPaintingSize(variant.width());
-
-        double heightOffset =
-                offsetForPaintingSize(variant.height());
-
-        Direction horizontal =
-                direction.getCounterClockWise();
-
-        center = center
-                .relative(horizontal, widthOffset)
-                .relative(Direction.UP, heightOffset);
-
-        /*
-         * 原版 Painting 的碰撞箱尺寸。
-         */
-        Direction.Axis axis =
-                direction.getAxis();
-
-        double sizeX =
-                axis == Direction.Axis.X
-                        ? 0.0625D
-                        : variant.width();
-
-        double sizeY =
-                variant.height();
-
-        double sizeZ =
-                axis == Direction.Axis.Z
-                        ? 0.0625D
-                        : variant.width();
-
-        return AABB.ofSize(
-                center,
-                sizeX,
-                sizeY,
-                sizeZ
-        );
-    }
-
-    private static double offsetForPaintingSize(int size) {
-        return size % 2 == 0
-                ? 0.5D
-                : 0.0D;
-    }
-
-
-    /*
-     * ========================================
-     * NBT
-     * ========================================
-     */
-
-    private static final String NBT_FACING =
-            "Facing";
-
-    private static final String NBT_PAINTING =
-            "Painting";
-
-    public int getWidth() {
-        return getVariant().width() * 16;
-    }
-
-    public int getHeight() {
-        return getVariant().height() * 16;
-    }
-
-    @Override
-    public void playPlacementSound() {
-        // 暂时不播放
-    }
-
-    @Override
-    public void dropItem(Entity breaker) {
-        // 暂时什么都不掉
-    }
-
-    /*
-     * ========================================
-     * Tick
-     * ========================================
-     */
-
-    @Override
-    public void tick() {
-        super.tick();
-    }
-
-    @Override
-    public void refreshDimensions() {
-        super.refreshDimensions();
-    }
-
-
-    /*
-     * ========================================
-     * 朝向
-     * ========================================
-     */
-
-    public Direction getFacing() {
-        return getDirection();
-    }
-
-    public void setFacing(Direction direction) {
-
-        if (direction.getAxis() == Direction.Axis.Y) {
-            direction = Direction.NORTH;
+            PaintingService.registerExit(server, this);
         }
-
-        setDirection(direction);
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket(
-            ServerEntity entity
-    ) {
-        return new ClientboundAddEntityPacket(
-                this,
-                this.getDirection().get3DDataValue(),
-                this.getPos()
-        );
-    }
-
-    @Override
-    public void recreateFromPacket(
-            ClientboundAddEntityPacket packet
-    ) {
-        super.recreateFromPacket(packet);
-
-        setDirection(
-                Direction.from3DDataValue(
-                        packet.getData()
-                )
-        );
-    }
-
-    @Override
-    public void moveTo(
-            double x,
-            double y,
-            double z,
-            float yaw,
-            float pitch
-    ) {
-        setPos(x, y, z);
-    }
-
-    @Override
-    public void lerpTo(
-            double x,
-            double y,
-            double z,
-            float yRot,
-            float xRot,
-            int steps
-    ) {
-        setPos(x, y, z);
-    }
-
-    @Override
-    public Vec3 trackingPosition() {
-        return Vec3.atLowerCornerOf(this.pos);
-    }
-
-
-
-
-
-    /*
-     * ========================================
-     * 可被创造破坏
-     * ========================================
-     */
-
-    @Override
-    public boolean skipAttackInteraction(
-            Entity attacker
-    ) {
-
-        if (attacker instanceof Player player
-                && player.isCreative()) {
-
-            if (!level().isClientSide()) {
-                discard();
-            }
-
-            return true;
-        }
-
-        return false;
-    }
-
-
-    /*
-     * ========================================
-     * 强制存活
-     * ========================================
-     */
-
-    @Override
-    public boolean survives() {
+    @Override public boolean setModuleCustomData(ResourceLocation id, CompoundTag data) {
+        if (!super.setModuleCustomData(id, data)) return false;
+        if (id.equals(GhostPaintingModule.ID) && !GhostPaintingVariants.of(getModules(), getPaintingId()).equals(getPaintingId()))
+            onModuleBindingsChanged();
         return true;
     }
 
-
-    /*
-     * ========================================
-     * NBT 保存
-     * ========================================
-     */
-
-    @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        tag.put("PaintingStack",GhostAttachedItemSnapshot.save(contents(),registryAccess()));
-        super.addAdditionalSaveData(tag);
-
-        // 朝向
-        tag.putString(
-                NBT_FACING,
-                getDirection().getName()
-        );
-
-        // 画ID
-        tag.putString(
-                NBT_PAINTING,
-                getPaintingId().toString()
-        );
+    @Override public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        var possession = super.mobInteract(player, hand);
+        if (possession.consumesAction()) return possession;
+        if (player instanceof ServerPlayer user) GhostModuleRuntime.dispatch(this, new GhostUseEvent(user));
+        return InteractionResult.sidedSuccess(level().isClientSide());
     }
 
+    @Override public void remove(RemovalReason reason) {
+        if (reason.shouldDestroy() && level() instanceof ServerLevel server && isExit())
+            PaintingWorlds.get(server.getServer()).forget(getUUID());
+        super.remove(reason);
+    }
 
-    /*
-     * ========================================
-     * NBT 读取
-     * ========================================
-     */
+    @Override public boolean skipAttackInteraction(Entity attacker) {
+        if (!(attacker instanceof Player player) || !player.isCreative()) return false;
+        if (!level().isClientSide()) {
+            GhostAttachments.recover(this, player);
+            discard();
+        }
+        return true;
+    }
 
-    @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        if(tag.contains("PaintingStack"))contents=GhostAttachedItemSnapshot.restore(tag.getCompound("PaintingStack"),registryAccess());
+    // 只冻结物理移动，父类 aiStep 继续推进规则、压制与沉睡。
+    @Override protected void registerGoals() {}
+    @Override public boolean isPushable() { return false; }
+    @Override public boolean isPushedByFluid() { return false; }
+    @Override public boolean canBeLeashed() { return false; }
+    @Override protected boolean canRide(Entity vehicle) { return false; }
+    @Override protected void pushEntities() {}
+    @Override public void move(MoverType type, Vec3 movement) {}
+    @Override public void travel(Vec3 movement) { setDeltaMovement(Vec3.ZERO); }
+    @Override protected void checkInsideBlocks() {}
+
+    public ResourceLocation getPaintingId() {
+        if (cachedId == null) cachedId = ResourceLocation.parse(entityData.get(PAINTING));
+        return cachedId;
+    }
+
+    public GhostPaintingVariant getVariant() {
+        if (cachedVariant == null) cachedVariant = GhostPaintingVariants.get(getPaintingId());
+        return cachedVariant;
+    }
+
+    private void setPaintingId(ResourceLocation id) {
+        entityData.set(PAINTING, id.toString());
+    }
+
+    public Direction getFacing() { return entityData.get(FACING); }
+    @Override public Direction getDirection() { return getFacing(); }
+
+    private void setFacing(Direction facing) {
+        if (facing == null || !facing.getAxis().isHorizontal()) facing = Direction.NORTH;
+        entityData.set(FACING, facing);
+        setYRot(facing.toYRot());
+        yRotO = getYRot();
+    }
+
+    private static Vec3 center(BlockPos pos, Direction facing, GhostPaintingVariant variant) {
+        return Vec3.atCenterOf(pos).relative(facing, -.46875)
+                .relative(facing.getCounterClockWise(), variant.width() % 2 == 0 ? .5 : 0)
+                .relative(Direction.UP, variant.height() % 2 == 0 ? .5 : 0);
+    }
+
+    @Override protected AABB makeBoundingBox() {
+        var variant = getVariant();
+        boolean alongX = getFacing().getAxis() == Direction.Axis.X;
+        return AABB.ofSize(position(), alongX ? .0625 : variant.width(), variant.height(),
+                alongX ? variant.width() : .0625);
+    }
+
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(PAINTING, GhostPaintingVariants.LANDSCAPE.toString());
+        builder.define(FACING, Direction.SOUTH);
+    }
+
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key.equals(PAINTING) || key.equals(FACING)) {
+            cachedId = null;
+            cachedVariant = null;
+            setBoundingBox(makeBoundingBox());
+        }
+    }
+
+    @Override public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (!shell.isEmpty()) tag.put(STACK, GhostAttachedItemSnapshot.save(shell, registryAccess()));
+        tag.putString("Facing", getFacing().getName());
+        tag.putString("Painting", getPaintingId().toString());
+    }
+
+    @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-
-        if (tag.contains(NBT_FACING)) {
-            try {
-                setDirection(
-                        Direction.valueOf(
-                                tag.getString(NBT_FACING).toUpperCase()
-                        )
-                );
-            } catch (IllegalArgumentException ignored) {
-                setDirection(Direction.NORTH);
+        setNoGravity(true);
+        setNoAi(true);
+        setFacing(Direction.byName(tag.getString("Facing")));
+        var previous = ResourceLocation.tryParse(tag.getString("Painting"));
+        if (previous == null) previous = GhostPaintingVariants.LANDSCAPE;
+        var stack = tag.contains(STACK) ? GhostAttachedItemSnapshot.restore(tag.getCompound(STACK), registryAccess()) : ItemStack.EMPTY;
+        shell = stack.isEmpty() ? ItemStack.EMPTY : withoutModules(stack);
+        if (!tag.contains(NBT_GHOST_MODULES, Tag.TAG_LIST)) {
+            // 旧 HangingEntity 的模块随物品快照保存。更早的无快照画框按原画面恢复为衍生入口。
+            if (!stack.isEmpty()) restoreModuleSnapshot(GhostItemData.getModules(stack));
+            else {
+                String key = previous.getPath().matches("(core|city|w_[0-9]+)_(horizontal|vertical)")
+                        ? GhostPaintingVariants.world(previous) : "city";
+                restoreModuleSnapshot(List.of(GhostPaintingModule.ticket(key)));
             }
         }
-
-        var previous=ResourceLocation.tryParse(tag.getString(NBT_PAINTING));
-        setPaintingId(GhostPaintingVariants.of(contents,previous==null?GhostPaintingVariants.LANDSCAPE:previous));
-    }
-
-
-    /*
-     * ========================================
-     * 同步数据
-     * ========================================
-     */
-
-    @Override
-    protected void defineSynchedData(
-            SynchedEntityData.Builder builder
-    ) {
-
-        builder.define(
-                PAINTING,
-                GhostPaintingVariants.LANDSCAPE.toString()
-        );
-    }
-
-    @Override
-    public void onSyncedDataUpdated(
-            EntityDataAccessor<?> key
-    ) {
-        super.onSyncedDataUpdated(key);
-
-        if (key.equals(PAINTING)) {
-            cachedId=null;
-            cachedVariant=null;
-            recalculateBoundingBox();
+        setPaintingId(GhostPaintingVariants.of(getModules(), previous));
+        if (tag.contains("TileX") && tag.contains("TileY") && tag.contains("TileZ")) {
+            var anchor = new BlockPos(tag.getInt("TileX"), tag.getInt("TileY"), tag.getInt("TileZ"));
+            if (anchor.closerThan(blockPosition(), 16)) setPos(center(anchor, getFacing(), getVariant()));
         }
-    }
-
-    @Override
-    protected void checkInsideBlocks() {
-
     }
 }

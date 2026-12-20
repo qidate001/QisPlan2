@@ -145,17 +145,8 @@ public class GhostPaintingItem extends GhostModuleItem {
          * ========================================
          */
 
-        GhostPaintingEntity painting =
-                new GhostPaintingEntity(
-                        ModEntities.GHOST_PAINTING.get(),
-                        level,
-                        center
-                );
-
-        painting.setPaintingId(variantId);
-        painting.setFacing(face);
-
-        painting.setContents(context.getItemInHand().copyWithCount(1));
+        var painting = new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(), level);
+        painting.place(center, face, context.getItemInHand());
         if(!level.addFreshEntity(painting))return InteractionResult.FAIL;
         PaintingService.registerExit(level,painting);
 

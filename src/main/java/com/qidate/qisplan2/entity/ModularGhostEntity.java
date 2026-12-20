@@ -48,8 +48,7 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
 public class ModularGhostEntity extends PathfinderMob
         implements GhostModuleDataModifier, GhostModuleCustomDataModifier, SupernaturalEntity {
 
-
-    private static final String NBT_GHOST_MODULES = "QisPlan2GhostModules";
+    protected static final String NBT_GHOST_MODULES = "QisPlan2GhostModules";
     private static final String NBT_MODULE_REVIVAL = "revival";
 
     private static final String NBT_MODULE_ID = "id";
@@ -222,21 +221,29 @@ public class ModularGhostEntity extends PathfinderMob
         }
     }
 
+    /** 仅用于载体形态转换和旧存档恢复，保留完整实例，包括已经清空的列表。 */
+    protected final void restoreModuleSnapshot(List<GhostModuleData.Entry> entries) {
+        ghostModules.loadEntries(entries);
+        refreshModuleBindings();
+    }
+
     /**
      * 刷新当前模块对应的实体行为绑定，保持安装列表与运行时行为一致。
      */
     private void refreshModuleBindings() {
         refreshModuleGoals();
+        onModuleBindingsChanged();
     }
+
+    /** 模块增删后，实体外观可按当前实例更新。 */
+    protected void onModuleBindingsChanged() {}
 
     /**
      * 获取指定模块的完整实例数据。
      *
      * 不存在时返回 null。
      */
-    private GhostModuleData.Entry getModuleEntry(
-            ResourceLocation moduleId
-    ) {
+    private GhostModuleData.Entry getModuleEntry(ResourceLocation moduleId) {
         return ghostModules.getModule(moduleId);
     }
 
@@ -263,10 +270,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 保留该模块的全部通用属性。
      */
     @Override
-    public boolean setModuleCustomData(
-            ResourceLocation moduleId,
-            CompoundTag customData
-    ) {
+    public boolean setModuleCustomData(ResourceLocation moduleId, CompoundTag customData) {
         return ghostModules.setCustomData(moduleId, customData);
     }
 
@@ -274,10 +278,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 修改模块复苏值，保留其他属性。
      */
     @Override
-    public boolean setRevival(
-            ResourceLocation moduleId,
-            double revival
-    ) {
+    public boolean setRevival(ResourceLocation moduleId, double revival) {
         return ghostModules.setRevival(moduleId, revival);
     }
 
@@ -285,10 +286,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 修改模块沉睡状态，保留其他属性。
      */
     @Override
-    public boolean setSleeping(
-            ResourceLocation moduleId,
-            boolean sleeping
-    ) {
+    public boolean setSleeping(ResourceLocation moduleId, boolean sleeping) {
         return ghostModules.setSleeping(moduleId, sleeping);
     }
 
@@ -296,10 +294,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 修改模块死机状态，保留其他属性。
      */
     @Override
-    public boolean setDeadlocked(
-            ResourceLocation moduleId,
-            boolean deadlocked
-    ) {
+    public boolean setDeadlocked(ResourceLocation moduleId, boolean deadlocked) {
         return ghostModules.setDeadlocked(moduleId, deadlocked);
     }
 
@@ -316,10 +311,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 安装模块或更新强度。
      */
     @Override
-    public boolean addModule(
-            ResourceLocation moduleId,
-            double intensity
-    ) {
+    public boolean addModule(ResourceLocation moduleId, double intensity) {
         boolean changed = ghostModules.addModule(moduleId, intensity);
 
         if (changed) {
@@ -368,10 +360,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 修改模块强度。
      */
     @Override
-    public boolean setIntensity(
-            ResourceLocation moduleId,
-            double intensity
-    ) {
+    public boolean setIntensity(ResourceLocation moduleId, double intensity) {
         return ghostModules.setIntensity(moduleId, intensity);
     }
 
