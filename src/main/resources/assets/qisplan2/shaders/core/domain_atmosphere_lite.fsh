@@ -44,13 +44,8 @@ void main() {
             accumulateDomain(index,origin,direction,vec2(start,end),1.0,state);
         }else{
             float cursor=start;
-            for(int step=0;step<DomainConflictCount*2+2 && cursor<end;step++){
-                float next=end;
-                for(int other=0;other<DomainConflictCount;other++){
-                    vec2 interval=qisDomainInterval(other,origin,direction);
-                    if(interval.x>cursor+.00001)next=min(next,interval.x);
-                    if(interval.y>cursor+.00001)next=min(next,interval.y);
-                }
+            for(int step=0;step<DomainConflictCount*4+2 && cursor<end;step++){
+                float next=qisNextBoundary(origin,direction,cursor,end);
                 float weight=qisDomainWeightFor(index,origin+direction*((cursor+next)*.5));
                 accumulateDomain(index,origin,direction,vec2(cursor,next),weight,state);
                 cursor=next;

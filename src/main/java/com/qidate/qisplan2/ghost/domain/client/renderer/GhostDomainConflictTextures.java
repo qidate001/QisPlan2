@@ -50,13 +50,18 @@ public final class GhostDomainConflictTextures {
                 geometryData[offset++]=(float)node.center().z;
                 offset++;
                 geometryData[offset++]=(float)node.strength();
-                geometryData[offset++]=0; geometryData[offset++]=node.shape();
+                double radius=result.radius(node.id());
+                geometryData[offset++]=radius>0?(float)(result.core(node.id())/radius):0;
+                geometryData[offset++]=node.shape();
                 geometryData[offset++]=sources.computeIfAbsent(node.source(),ignored->sources.size());
             }
             offset=0;
             for(var owner:nodes)for(var other:nodes) {
                 cutData[offset++]=result.cuts(owner.id(),other.id())?1:0;
-                cutData[offset++]=owner.sameSpace(other) && owner.strength()==other.strength()?1:0; offset+=2;
+                cutData[offset++]=owner.sameSpace(other) && owner.strength()==other.strength()?1:0;
+                boolean mutual=result.cuts(owner.id(),other.id()) && result.cuts(other.id(),owner.id());
+                cutData[offset++]=mutual && owner.strength()>other.strength()?1:0;
+                cutData[offset++]=mutual && owner.strength()<other.strength()?1:0;
             }
             prepared=result;
         }

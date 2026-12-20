@@ -16,18 +16,18 @@ import java.util.List;
 import java.util.UUID;
 
 /** 施放瞬间的有效领地。只保存本域和实际扣除的形状，不保留世界、实体或整片地形。 */
-record PaintingFootprint(Node main,List<Node> cuts) {
+record PaintingFootprint(Node main,List<Cut> cuts) {
+    record Cut(Node area, double protectedRadius) {}
     static PaintingFootprint freeze(GhostDomainConflict.Result result,UUID id){
-        Node main=null;
-        var cuts=new ArrayList<Node>();
-        for(var n:result.nodes()){
-            if(!n.id().equals(id) && !result.cuts(id,n.id()))continue;
-            var node=new Node(n.id(),n.center(),result.radius(n.id()),n.strength(),n.shape(),
-                    n.source(),n.region(),n.isolation());
-            if(n.id().equals(id))main=node;
-            else cuts.add(node);
-        }
-        return new PaintingFootprint(java.util.Objects.requireNonNull(main),List.copyOf(cuts));
+        var owner=result.nodes().stream().filter(n->n.id().equals(id)).findFirst().orElseThrow();
+        var cuts=new ArrayList<Cut>();
+        for(var n:result.nodes()) if(result.cuts(id,n.id()))
+            cuts.add(new Cut(snapshot(n,result.cutRadius(owner,n)),result.protectedRadius(owner,n)));
+        return new PaintingFootprint(snapshot(owner,result.radius(id)),List.copyOf(cuts));
+    }
+
+    private static Node snapshot(Node n,double radius){
+        return new Node(n.id(),n.center(),radius,n.strength(),n.shape(),n.source(),n.region(),n.isolation());
     }
 
     /** 只有没有裁剪、没有隔绝区的凸形鬼域才能整层通过。边缘仍用原始几何。 */
@@ -44,7 +44,7 @@ record PaintingFootprint(Node main,List<Node> cuts) {
         if(!main.contains(pos,main.radius()))return false;
         for(int i=0;i<cuts.size();i++){
             var cut=cuts.get(i);
-            if(cut.contains(pos,cut.radius()))return false;
+            if(cut.area().contains(pos,cut.area().radius()) && !main.contains(pos,cut.protectedRadius()))return false;
         }
         return true;
     }
@@ -89,7 +89,10 @@ record PaintingFootprint(Node main,List<Node> cuts) {
     ListTag save(){
         var list=new ListTag();
         write(list,main);
-        for(var cut:cuts)write(list,cut);
+        for(var cut:cuts){
+            write(list,cut.area());
+            if(cut.protectedRadius()>0)list.getCompound(list.size()-1).putDouble("protectedRadius",cut.protectedRadius());
+        }
         return list;
     }
 
@@ -130,6 +133,8 @@ record PaintingFootprint(Node main,List<Node> cuts) {
             nodes.add(new Node(tag.getUUID("id"),center,tag.getDouble("radius"),0,tag.getInt("shape"),
                     tag.getUUID("source"),tag.hasUUID("region")?tag.getUUID("region"):null,tag.contains("boxes")?boxes:null));
         }
-        return new PaintingFootprint(nodes.removeFirst(),List.copyOf(nodes));
+        var cuts=new ArrayList<Cut>();
+        for(int i=1;i<nodes.size();i++)cuts.add(new Cut(nodes.get(i),list.getCompound(i).getDouble("protectedRadius")));
+        return new PaintingFootprint(nodes.getFirst(),List.copyOf(cuts));
     }
 }

@@ -102,6 +102,16 @@ public final class PaintingCaptureTest {
         var inside=new GhostDomainConflict.Node(UUID.randomUUID(),center.add(60,0,0),12,120,1);
         var result=GhostDomainConflict.solve(List.of(outside,inside));
         var area=PaintingFootprint.freeze(result,id);
+        var mist=new GhostDomainConflict.Node(id,center,80,800,1);
+        var eye=new GhostDomainConflict.Node(UUID.randomUUID(),center.add(2,0,0),80,900,1);
+        var conflict=GhostDomainConflict.solve(List.of(mist,eye));
+        for (var owner : List.of(mist,eye)) {
+            var snapshot=PaintingFootprint.load(PaintingFootprint.freeze(conflict,owner.id()).save());
+            for(int x : new int[]{0,40,41,60,-79}) {
+                var point=center.add(x,0,0);
+                check(snapshot.owns(point)==conflict.owns(owner.id(),point),"入画快照保留同级入侵时的核心边界");
+            }
+        }
         var sphere=new PaintingFootprint(new GhostDomainConflict.Node(id,new Vec3(-8,-8,-8),40,1,1),List.of());
         check(sphere.coversLayer(new ChunkPos(-1,-1),-8) && !sphere.coversLayer(new ChunkPos(-1,-1),31)
                 && !area.coversLayer(new ChunkPos(-1,-1),64),"完整层快速通道必须避开边界和隔绝裁剪");

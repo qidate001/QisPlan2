@@ -37,13 +37,15 @@ public final class PaperAshRenderer {
         }
     }
     private record Region(UUID id,ClientGhostIsolationCuboid box){}
-    private record Source(Bounds bounds,float visibility,UUID region,Bounds[] cuts){
+    private record Cut(Bounds area,double protectedRadius) {}
+    private record Source(Bounds bounds,float visibility,UUID region,Cut[] cuts){
         /** 范围随鬼域移动，纸片留在原位。边缘逐渐淡入，吸收源头逐 tick 更新造成的跳变。 */
         float opacity(double x,double y,double z,UUID space){
             if(!Objects.equals(space,region))return 0;
             double d2=bounds.distance2(x,y,z);
             if(d2>=bounds.radius*bounds.radius)return 0;
-            for(var cut:cuts)if(cut.distance2(x,y,z)<cut.radius*cut.radius)return 0;
+            for(var cut:cuts)if((cut.protectedRadius<=0 || d2>cut.protectedRadius*cut.protectedRadius)
+                    && cut.area.distance2(x,y,z)<=cut.area.radius*cut.area.radius)return 0;
             return visibility*(float)Math.min(1,(bounds.radius-Math.sqrt(d2))/.85);
         }
     }
@@ -69,9 +71,11 @@ public final class PaperAshRenderer {
                 var conflict=resolved;
                 var b=new Bounds(domain.getX(),domain.getY(),domain.getZ(),domain.getRenderRadius(),domain.getShape() instanceof SphereDomainShape);
                 if(b.radius<=0||b.distance2(pos.x,pos.y,pos.z)>(radius+b.radius)*(radius+b.radius))continue;
+                var owner=conflict.nodes().stream().filter(n->n.id().equals(domain.getId())).findFirst().orElseThrow();
                 var cuts=conflict.nodes().stream().filter(n->conflict.cuts(domain.getId(),n.id()))
-                        .map(n->new Bounds(n.center().x,n.center().y,n.center().z,conflict.radius(n.id()),n.shape()==1))
-                        .toArray(Bounds[]::new);
+                        .map(n->new Cut(new Bounds(n.center().x,n.center().y,n.center().z,conflict.cutRadius(owner,n),n.shape()==1),
+                                conflict.protectedRadius(owner,n)))
+                        .toArray(Cut[]::new);
                 sources.add(new Source(b,domain.visibility(),domain.getSourceRegionUUID(),cuts));
             }
             if(sources.isEmpty())return;

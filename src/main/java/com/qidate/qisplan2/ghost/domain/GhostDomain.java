@@ -40,7 +40,7 @@ public final class GhostDomain {
     public static long changeVersion() { return changes; }
     /** 声明的原始范围，网络与重新求解必须读取此值。 */
     public double getBaseRadius() { return radius; }
-    /** 等级为强度派生值，仅用于能力门槛。 */
+    /** 等级由展开强度派生，用于能力门槛和六级以内的空间对抗。 */
     public int getGrade() { return GhostDomainGrowth.gradeFor(strength); }
     /** 非分层域即使等级很高，也只有一个可占据空间层。 */
     public int maxOccupiedLayer() { return behavior.supportsLayering() ? layer : 1; }

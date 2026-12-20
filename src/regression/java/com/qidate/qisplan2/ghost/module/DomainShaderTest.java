@@ -142,11 +142,11 @@ public final class DomainShaderTest {
             for(int i=0;i<textures.length;i++) {
                 textures[i]=GL11.glGenTextures(); GL20.glUniform1i(GL20.glGetUniformLocation(program,samplers[i]),i);
             }
-            for(int test=0;test<20;test++) {
-                int count=test==16?2:test>=10?1:test>=8?2:test>=6?33:test>=3?2:1;
+            for(int test=0;test<21;test++) {
+                int count=test==20?2:test==16?2:test>=10?1:test>=8?2:test>=6?33:test>=3?2:1;
                 float[] geometry=new float[count*8], optical=new float[count*12], cuts=new float[count*count*4];
                 for(int i=0;i<count;i++) {
-                    geometry[i*8+3]=4; geometry[i*8+4]=100; geometry[i*8+5]=1;
+                    geometry[i*8+3]=4; geometry[i*8+4]=100; geometry[i*8+5]=0;
                     geometry[i*8+6]=1; geometry[i*8+7]=i;
                     optical[i*12]=1; optical[i*12+4]=.5F;
                     for(int j=0;j<count;j++)cuts[(i*count+j)*4+1]=1;
@@ -199,6 +199,14 @@ public final class DomainShaderTest {
                     for(int i=0;i<count;i++) { geometry[i*8]=100; optical[i*12+4]=0; }
                     int index=test==6?0:32;geometry[index*8]=0; optical[index*12+4]=.5F;
                     expectedRed=.2F;
+                }
+                if(test==20){
+                    // 同心域沿视线各占一格。弱域核心半径 .5，强域在两侧。
+                    geometry[13]=.125F;
+                    optical[12]=0; optical[13]=1;
+                    cuts[4]=cuts[6]=cuts[8]=cuts[11]=1;
+                    cuts[5]=cuts[9]=0;
+                    expectedRed=.09F; expectedGreen=.1F;
                 }
                 float[][] values={{0,0,0,1},{1,0,0,1},{0,0,0,1},pack(optical,shader.endsWith("_lite")),geometry,cuts};
                 if(test==19)layout(shader.endsWith("_lite")).merge(values[3],0,new PaperTone(),1,1);

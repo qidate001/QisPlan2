@@ -24,9 +24,33 @@ public final class DomainConflictTest {
         }
         for(var module:GhostModuleRegistry.getAll())module.domainDefinition().ifPresent(definition ->
             check(definition.layered()==module.getId().equals(GhostEyeModule.ID),"只有鬼眼显式分层"));
-        var outer=node(1,0,200,500);var inner=node(2,80,64,100);
+        var mist=node(10,0,80,800);
+        var one=node(11,2,80,100);
+        var two=node(11,2,80,300);
+        var three=node(11,2,80,900);
+        var four=node(11,2,80,2700);
+        var five=node(11,2,80,8100);
+        var second=GhostDomainConflict.solve(List.of(mist,two));
+        var third=GhostDomainConflict.solve(List.of(mist,three));
+        var fourth=GhostDomainConflict.solve(List.of(mist,four));
+        check(GhostDomainConflict.solve(List.of(mist,one)).radius(one.id())==0,"三级鬼雾压爆一级鬼眼");
+        check(second.radius(two.id())>0 && second.radius(two.id())<=80./3 && second.owns(two.id(),two.center())
+                && !second.owns(mist.id(),two.center()),"二级鬼眼能在三级鬼雾里留住小域");
+        check(third.radius(mist.id())==80 && third.radius(three.id())==80 && third.owns(mist.id(),Vec3.ZERO)
+                && !third.owns(three.id(),Vec3.ZERO) && third.owns(three.id(),new Vec3(60,0,0))
+                && !third.owns(mist.id(),new Vec3(60,0,0)) && third.owns(mist.id(),new Vec3(-79,0,0)),
+                "同级强方侵入，弱方保留核心和未重叠部分");
+        check(fourth.radius(mist.id())>0 && fourth.radius(mist.id())<=80./3 && fourth.owns(mist.id(),Vec3.ZERO)
+                && !fourth.owns(mist.id(),new Vec3(30,0,0)) && third.owns(mist.id(),new Vec3(30,0,0)),
+                "升四级只会进一步缩小鬼雾");
+        check(GhostDomainConflict.solve(List.of(mist,five)).radius(mist.id())==0,"五级鬼眼压爆三级鬼雾");
+        check(!second.permitsSource(mist.id(),two.source(),two.center()) && third.permitsSource(three.id(),mist.source(),mist.center()),
+                "通行使用与对抗一致的等级");
+        check(GhostDomainConflict.crushes(8101,2700) && !GhostDomainConflict.crushes(24301,2701)
+                && GhostDomainConflict.crushes(24309,2701),"六级用等级，七级起按九倍压爆");
+        var outer=node(1,0,200,250);var inner=node(2,80,64,100);
         var nested=GhostDomainConflict.solve(List.of(outer,inner));
-        check(nested.radius(inner.id())==12.8,"内域直接按强度比缩小");
+        check(nested.radius(inner.id())<=64./3,"差一级时弱方半径至多保留三分之一");
         check(nested.owns(inner.id(),inner.center())&&!nested.owns(outer.id(),inner.center()),"内域领地排除外域");
         check(nested.crossings(outer.id(),inner.center(),new Vec3(84,0,0))==0,"内域边缘不触发外域禁出");
         check(nested.crossings(outer.id(),new Vec3(-250,0,0),new Vec3(250,0,0))==3,"高速穿过完整外边界检测双向");
@@ -39,19 +63,24 @@ public final class DomainConflictTest {
         var shared=GhostDomainConflict.solve(List.of(a,b));Vec3 intersection=new Vec3(7.5,0,0);
         check(shared.weight(a.id(),intersection)==.5&&shared.weight(b.id(),intersection)==.5,"等强交界双方按强度分摊");
         check(shared.weight(a.id(),Vec3.ZERO)==1,"非交界强度保持完整");
-        var below=GhostDomainConflict.solve(List.of(node(1,0,200,899),inner));
-        check(below.radius(inner.id())>0,"不足9倍时仍有内域");
+        var below=GhostDomainConflict.solve(List.of(node(1,0,200,300),inner));
+        check(below.radius(inner.id())>0,"只差一级时仍有内域");
         var wide = node(4, 0, 120, 100);
         var narrow = node(5, 0, 80, 300);
         var reduced = GhostDomainConflict.solve(List.of(wide, narrow));
         check(reduced.radius(wide.id()) == 40 && reduced.owns(wide.id(), Vec3.ZERO), "较大弱域缩至强域内部仍保留领地");
-        var peer=node(2,15,10,299);
+        var peer=node(2,15,10,99);
         var near=GhostDomainConflict.solve(List.of(a,peer));
-        check(near.radius(a.id())==10 && near.owns(peer.id(),intersection) && !near.owns(a.id(),intersection),"接近三倍不缩小，较强方侵入交界");
+        check(near.radius(a.id())==10 && !near.owns(peer.id(),intersection) && near.owns(a.id(),intersection),"同级不缩小，较强方侵入交界");
         check(near.permitsSource(peer.id(),a.source(),a.center()) && near.permitsSource(a.id(),peer.source(),peer.center())
                 && !near.permitsSource(peer.id(),UUID.randomUUID(),a.center()),"相近强度双方通行，过路者不豁免");
         check(!reduced.permitsSource(narrow.id(),wide.source(),wide.center()),"三倍时弱方不再自由通行");
-        check(nested.coveringStrength(inner.source(),null,inner.center())==500,"开域预判排除同源");
+        check(nested.coveringStrength(inner.source(),null,inner.center())==250,"开域预判排除同源");
+        var gradeFive=node(31,0,80,8100);
+        check(GhostDomainConflict.solve(List.of(gradeFive,node(32,2,80,20000))).radius(gradeFive.id())<=80./3,
+                "六级压五级，无需三倍");
+        check(GhostDomainConflict.solve(List.of(node(31,0,80,8101),node(32,2,80,24301))).radius(gradeFive.id())==80,
+                "七级开始按纯强度，不足三倍不缩小");
         var shrunken=GhostDomainConflict.solve(List.of(node(1,0,80,2700),node(2,60,90,900),node(3,100,10,100)));
         check(shrunken.radius(new UUID(0,3))>0,"中间域有效范围外不能压爆源头");
         var higher=node(2,15,10,300);var edge=GhostDomainConflict.solve(List.of(a,higher));

@@ -48,13 +48,8 @@ void main() {
     if(end<=start){fragColor=scene;return;}
     // 每段边界只寻找一次，所有颜色/雾表现共享积分，不按表现重复裁剪。
     float cursor=start;
-    for(int step=0;step<DomainConflictCount*2+2 && cursor<end;step++) {
-        float next=end;
-        for(int index=0;index<DomainConflictCount;index++) {
-            vec2 span=qisDomainInterval(index,origin,direction);
-            if(span.x>cursor+0.00001)next=min(next,span.x);
-            if(span.y>cursor+0.00001)next=min(next,span.y);
-        }
+    for(int step=0;step<DomainConflictCount*4+2 && cursor<end;step++) {
+        float next=qisNextBoundary(origin,direction,cursor,end);
         float middle=(cursor+next)*0.5;
         vec3 point=origin+direction*middle;
         // 常见的单批场景：每段只计算一次各域归属，多个域求权重时复用。
@@ -74,7 +69,7 @@ void main() {
                     if(!owned[other])continue;
                     vec4 properties=texelFetch(DomainConflictGeometry,ivec2(1,other),0);
                     if(texelFetch(DomainConflictCuts,ivec2(other,index),0).g>0.5
-                            && (other==index || properties.w!=own.w) && abs(properties.y-own.y)<0.5) {
+                            && (other==index || properties.w!=own.w)) {
                         total+=properties.x; count++;
                     }
                 }

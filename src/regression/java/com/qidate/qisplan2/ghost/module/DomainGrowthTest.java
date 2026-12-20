@@ -25,7 +25,9 @@ public final class DomainGrowthTest {
             check(GhostDomainGrowth.firstViableLayer(100,1,opponent,ceilingPower)==Math.max(1,n-1),
                     "smallest viable layer against grade " + n + " ceiling");
         }
-        check(GhostDomainGrowth.firstViableLayer(100,1,899,ceilingPower)==1,"strength only below break ratio");
+        check(GhostDomainGrowth.firstViableLayer(100,1,800,ceilingPower)==2,"grade three mist requires two eye layers");
+        check(GhostDomainGrowth.firstViableLayer(100,1,301,ceilingPower)==2,"grade three floor requires two layers");
+        check(GhostDomainGrowth.firstViableLayer(100,1,300,ceilingPower)==1,"grade two allows one layer");
         check(GhostDomainGrowth.firstViableLayer(100,1,900,0)==0,"no automatic stacking without projection");
         check(GhostDomainGrowth.firstViableLayer(100,1,ceilingPower*9,ceilingPower)==0,"even ten layers would break");
         check(GhostDomainGrowth.firstViableLayer(100,1,Math.nextDown(ceilingPower*9),ceilingPower)==10,"last viable layer");

@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.domain;
 
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import java.util.*;
@@ -13,9 +14,25 @@ public final class GhostDomainConflict {
     private static final double SHRINK_RATIO = 3;
     private static final double BREAK_RATIO = 9;
 
-    public static boolean crushes(double strong, double weak) {
-        return strong > weak && strong >= BREAK_RATIO * weak;
+    /** 两方均在六级以内时按等级差，七级起只比较强度。 */
+    private enum Contest { PEER, INVADE, SHRINK, BREAK }
+    private static Contest contest(double strong, double weak) {
+        if (strong <= weak) return Contest.PEER;
+        int grade = GhostDomainGrowth.gradeFor(strong);
+        if (grade <= 6) {
+            return switch (grade - GhostDomainGrowth.gradeFor(weak)) {
+                case 0 -> Contest.PEER;
+                case 1 -> Contest.SHRINK;
+                default -> Contest.BREAK;
+            };
+        }
+        if (strong >= BREAK_RATIO * weak) return Contest.BREAK;
+        return strong >= SHRINK_RATIO * weak ? Contest.SHRINK : Contest.INVADE;
     }
+    public static boolean crushes(double strong, double weak) {
+        return contest(strong, weak) == Contest.BREAK;
+    }
+
     /** 球体为 1，圆柱为 0；与鬼域网络形状协议一致。 */
     public record Node(UUID id, Vec3 center, double radius, double strength, int shape, UUID source,
                        UUID region, List<AABB> isolation) {
@@ -59,7 +76,9 @@ public final class GhostDomainConflict {
         private final List<Node> nodes;
         private final Map<UUID,Double> radii;
         private final Map<UUID,Set<UUID>> cuts;
-        private Result(List<Node> nodes,Map<UUID,Double> radii,Map<UUID,Set<UUID>> cuts) {
+        private final Map<UUID,Double> cores;
+        private Result(List<Node> nodes,Map<UUID,Double> radii,Map<UUID,Set<UUID>> cuts, Map<UUID,Double> cores) {
+            this.cores = Map.copyOf(cores);
             this.nodes=List.copyOf(nodes);this.radii=Map.copyOf(radii);
             Map<UUID,Set<UUID>> copy=new HashMap<>();cuts.forEach((id,set)->copy.put(id,Set.copyOf(set)));this.cuts=Map.copyOf(copy);
         }
@@ -80,9 +99,9 @@ public final class GhostDomainConflict {
             for (var node : nodes) if (node.id().equals(boundary)) { other = node; break; }
             if (other == null) return false;
             for (var own : nodes) {
-                if (own.source().equals(source) && own.sameSpace(other)
-                        && (own.strength() >= other.strength() || own.strength() * SHRINK_RATIO > other.strength())
-                        && own.contains(from, radius(own.id()))) return true;
+                if (!own.source().equals(source) || !own.sameSpace(other) || !own.contains(from, radius(own.id()))) continue;
+                var mode = contest(other.strength(),own.strength());
+                if (mode == Contest.PEER || mode == Contest.INVADE) return true;
             }
             return false;
         }
@@ -90,11 +109,23 @@ public final class GhostDomainConflict {
         public double radius(UUID id){return radii.getOrDefault(id,0D);}
         /** 需要从本域中扣除的真实空间；不因相机或目标位于哪一侧改变。 */
         public boolean cuts(UUID owner,UUID other){return cuts.getOrDefault(owner,Set.of()).contains(other);}
+        /** 双向裁剪仅出现在同级入侵。强方扣掉弱方核心，弱方只在核心外扣掉强方。 */
+        public double core(UUID id){return cores.getOrDefault(id,0D);}
+        public double cutRadius(Node owner, Node other){
+            return owner.strength()>other.strength() && cuts(other.id(),owner.id()) ? core(other.id()) : radius(other.id());
+        }
+        public double protectedRadius(Node owner, Node other){
+            return owner.strength()<other.strength() && cuts(other.id(),owner.id()) ? core(owner.id()) : 0;
+        }
+        private boolean excluded(Node owner,Node other,Vec3 point){
+            return cuts(owner.id(),other.id()) && other.contains(point,cutRadius(owner,other))
+                    && !owner.contains(point,protectedRadius(owner,other));
+        }
         /** 几何覆盖与空间扣除后的归属，不使用“高等级全屏覆盖”。 */
         public boolean owns(UUID id,Vec3 point) {
             Node node=nodes.stream().filter(n->n.id().equals(id)).findFirst().orElse(null);
             if(node==null||!node.contains(point,radius(id)))return false;
-            for(Node other:nodes)if(cuts(id,other.id())&&other.contains(point,radius(other.id())))return false;
+            for(Node other:nodes)if(excluded(node,other,point))return false;
             return true;
         }
         /** 只在本域真实外边界检查进出；被其他域割出的内部边缘不是外域的囚笼。 */
@@ -122,7 +153,7 @@ public final class GhostDomainConflict {
                 if(before==after)continue;
                 Vec3 point=from.add(movement.scale(t));
                 boolean cut=false;
-                for(Node other:nodes)if(cuts(id,other.id())&&other.contains(point,radius(other.id()))){cut=true;break;}
+                for(Node other:nodes)if(excluded(node,other,point)){cut=true;break;}
                 if(!cut)result|=after?1:2;
             }
             return result;
@@ -146,6 +177,7 @@ public final class GhostDomainConflict {
     public static Result solve(Collection<Node> input) {
         List<Node> nodes=input.stream().sorted(Comparator.comparing(Node::id)).toList();
         Map<UUID,Double> radii=new HashMap<>();Map<UUID,Set<UUID>> cuts=new HashMap<>();
+        Map<UUID,Double> cores=new HashMap<>();
         nodes.forEach(n -> { radii.put(n.id(), n.radius()); cuts.put(n.id(), new HashSet<>()); });
         // 强者先结算。中间域只在自身剩余范围内影响下一个域，不用原始半径隔空压爆源头。
         var ranked = nodes.stream().sorted(Comparator.comparingDouble(Node::strength).reversed()).toList();
@@ -156,12 +188,15 @@ public final class GhostDomainConflict {
                 double extent = radii.get(strong.id());
                 if (extent <= 0 || !strong.sameSpace(weak) || strong.sameSource(weak)
                         || !overlaps(strong, extent, weak, weak.radius())) continue;
-                if (crushes(strong.strength(), weak.strength()) && strong.contains(weak.center(), extent)) {
+                var mode = contest(strong.strength(), weak.strength());
+                if (mode == Contest.BREAK && strong.contains(weak.center(), extent)) {
                     radii.put(weak.id(), 0D);
                     break;
                 }
-                if (strong.strength() > weak.strength() && strong.strength() >= SHRINK_RATIO * weak.strength())
-                    limit(radii, weak, weak.radius() * (weak.strength() / strong.strength()));
+                if (mode == Contest.SHRINK || mode == Contest.BREAK) {
+                    double fraction = Math.min(1 / SHRINK_RATIO, weak.strength() / strong.strength());
+                    limit(radii, weak, weak.radius() * fraction);
+                }
             }
         }
         // 领地扣除只使用最终范围，既不重复缩小，也不让已破碎的域留下空洞。
@@ -179,16 +214,25 @@ public final class GhostDomainConflict {
                     if (encloses(weak, inner, strong, outer)) cuts.get(weak.id()).add(strong.id());
                     continue;
                 }
-                // 相近强度由强方侵入交界，完整嵌套仍给内域留下领地。受压的小域保留源头周围。
+                var mode = contest(strong.strength(), weak.strength());
+                if (mode == Contest.PEER) {
+                    // 保留源头核心和交界外的全部领地。相交的多个同级强方共用一个核心。
+                    cuts.get(weak.id()).add(strong.id());
+                    double core = Math.min(outer,inner) * .5;
+                    if (overlaps(strong,outer,weak,core)) {
+                        cores.merge(weak.id(),core,Math::min);
+                        cuts.get(strong.id()).add(weak.id());
+                    }
+                    continue;
+                }
                 boolean nested = encloses(strong, outer, weak, inner)
-                        || (strong.strength() >= SHRINK_RATIO * weak.strength()
-                            && strong.contains(weak.center(), outer)
+                        || (mode != Contest.INVADE && strong.contains(weak.center(), outer)
                             && (!weak.contains(strong.center(), inner) || inner <= outer));
                 if (nested) cuts.get(strong.id()).add(weak.id());
                 else cuts.get(weak.id()).add(strong.id());
             }
         }
-        return new Result(nodes,radii,cuts);
+        return new Result(nodes,radii,cuts,cores);
     }
     /** 只保留本次线段中的精确交点。 */
     private static void addCrossing(Set<Double> points,double t) { if(t>=0 && t<=1)points.add(t); }
