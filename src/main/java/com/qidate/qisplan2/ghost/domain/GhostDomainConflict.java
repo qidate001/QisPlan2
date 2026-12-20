@@ -14,12 +14,13 @@ public final class GhostDomainConflict {
     private static final double SHRINK_RATIO = 3;
     private static final double BREAK_RATIO = 9;
 
+    private static final int LAST_GRADED = 6;
     /** 两方均在六级以内时按等级差，七级起只比较强度。 */
     private enum Contest { PEER, INVADE, SHRINK, BREAK }
     private static Contest contest(double strong, double weak) {
         if (strong <= weak) return Contest.PEER;
         int grade = GhostDomainGrowth.gradeFor(strong);
-        if (grade <= 6) {
+        if (grade <= LAST_GRADED) {
             return switch (grade - GhostDomainGrowth.gradeFor(weak)) {
                 case 0 -> Contest.PEER;
                 case 1 -> Contest.SHRINK;
@@ -71,6 +72,11 @@ public final class GhostDomainConflict {
             return dx * dx + dy * dy + dz * dz <= extent * extent;
         }
     }
+    /** 以查询方为视角。半径取所有对手共同结算后的值，单挑关系只解释本对的作用。 */
+    public enum Outcome { SHARED, INNER, OUTER, INVADING, INVADED, SHRINKING, SHRUNK, BREAKING, BROKEN }
+    public record Duel(UUID opponent, Outcome outcome, boolean graded, double ratio,
+                       boolean coversWeakSource, boolean stillOverlaps) {}
+
     /** 不可变结算结果同时供归属、边界、能力和客户端表现使用。 */
     public static final class Result {
         private final List<Node> nodes;
@@ -83,6 +89,38 @@ public final class GhostDomainConflict {
             Map<UUID,Set<UUID>> copy=new HashMap<>();cuts.forEach((id,set)->copy.put(id,Set.copyOf(set)));this.cuts=Map.copyOf(copy);
         }
         public List<Node> nodes(){return nodes;}
+        /** 仅由诊断按需读取。即使弱方缩小后已分离，仍要显示造成收缩的对手。 */
+        public List<Duel> duels(UUID id) {
+            Node self = null;
+            for (var n : nodes) if (n.id().equals(id)) { self = n; break; }
+            if (self == null) return List.of();
+            var result = new ArrayList<Duel>();
+            for (var other : nodes) {
+                if (self.sameSource(other) || !self.sameSpace(other)) continue;
+                boolean ahead = self.strength() >= other.strength();
+                var strong = ahead ? self : other;
+                var weak = ahead ? other : self;
+                double outer = radius(strong.id()), inner = radius(weak.id());
+                if (outer <= 0 || weak.radius() <= 0 || !overlaps(strong,outer,weak,weak.radius())) continue;
+                boolean covered = strong.contains(weak.center(),outer);
+                boolean touching = inner > 0 && overlaps(strong,outer,weak,inner);
+                var mode = contest(strong.strength(),weak.strength());
+                Outcome outcome;
+                if (mode == Contest.BREAK && covered) {
+                    outcome = ahead ? Outcome.BREAKING : Outcome.BROKEN;
+                } else if (inner <= 0) continue;
+                else if (mode == Contest.SHRINK || mode == Contest.BREAK) {
+                    outcome = ahead ? Outcome.SHRINKING : Outcome.SHRUNK;
+                } else if (!touching) continue;
+                else if (strong.strength() == weak.strength() || (mode == Contest.INVADE && cuts(strong.id(),weak.id()))) {
+                    outcome = cuts(id,other.id()) ? Outcome.OUTER : cuts(other.id(),id) ? Outcome.INNER : Outcome.SHARED;
+                } else outcome = ahead ? Outcome.INVADING : Outcome.INVADED;
+                result.add(new Duel(other.id(),outcome,GhostDomainGrowth.gradeFor(strong.strength()) <= LAST_GRADED,
+                        weak.strength()==strong.strength()?1:strong.strength()/weak.strength(),covered,touching));
+            }
+            return List.copyOf(result);
+        }
+
         /** 开域前只查当前有效范围，已被压爆的域、同源及隔绝另一侧均不参与。 */
         public double coveringStrength(UUID source, UUID region, Vec3 point) {
             double power = 0;

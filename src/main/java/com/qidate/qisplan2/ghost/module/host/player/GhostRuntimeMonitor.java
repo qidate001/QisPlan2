@@ -6,6 +6,9 @@ import net.minecraft.server.level.ServerPlayer;
 import com.qidate.qisplan2.ghost.module.host.GhostPersistentSuppression;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
 import java.util.List;
+import com.qidate.qisplan2.ghost.domain.GhostDomain;
+import com.qidate.qisplan2.ghost.domain.GhostDomainConflict;
+import com.qidate.qisplan2.ghost.domain.GhostDomainManager;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -15,6 +18,30 @@ public final class GhostRuntimeMonitor {
     private static final Map<ServerPlayer, GhostRuntimeMonitor> OPEN = new WeakHashMap<>();
     private final Map<ResourceLocation, Sample> samples = new HashMap<>();
     private int lastRequest;
+    private Break recent;
+    public record Break(int tick, ResourceLocation dimension, ResourceLocation winner, String winnerId,
+                        double power, ResourceLocation loser, String loserId, double resistance) {}
+
+    /** 破域在两次 HUD 采样之间即可消失。只给正在查看的当事人留一条数值快照。 */
+    public static void observeBreak(GhostDomainManager manager, GhostDomainConflict.Result solved, GhostDomain loser) {
+        if (OPEN.isEmpty()) return;
+        for (var duel : solved.duels(loser.getId())) {
+            if (duel.outcome()!=GhostDomainConflict.Outcome.BROKEN) continue;
+            var winner = manager.get(duel.opponent());
+            if (winner==null) continue;
+            OPEN.forEach((viewer,monitor) -> {
+                int tick=viewer.getServer().getTickCount();
+                if (tick-monitor.lastRequest>24 || !viewer.level().dimension().equals(loser.getDimension())) return;
+                if (!viewer.getUUID().equals(winner.getSourceUUID()) && !viewer.getUUID().equals(loser.getSourceUUID())) return;
+                monitor.recent=new Break(tick,loser.getDimension().location(),winner.getType(),winner.getId().toString().substring(0,6),
+                        winner.getStrength(),loser.getType(),loser.getId().toString().substring(0,6),loser.getStrength());
+            });
+        }
+    }
+    public Break recentBreak(ServerPlayer viewer) {
+        return recent != null && viewer.getServer().getTickCount()-recent.tick()<100
+                && viewer.level().dimension().location().equals(recent.dimension()) ? recent : null;
+    }
     public record Sample(int tick, GhostSuppressionState raw, GhostSuppressionState result,
                          List<CurseManager.SuppressionBlocker> blockers) {}
     private GhostRuntimeMonitor(int tick) { lastRequest = tick; }

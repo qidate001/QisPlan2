@@ -34,6 +34,11 @@ public final class DomainConflictTest {
         var third=GhostDomainConflict.solve(List.of(mist,three));
         var fourth=GhostDomainConflict.solve(List.of(mist,four));
         check(GhostDomainConflict.solve(List.of(mist,one)).radius(one.id())==0,"三级鬼雾压爆一级鬼眼");
+        check(second.duels(two.id()).getFirst().outcome()==GhostDomainConflict.Outcome.SHRUNK
+                && second.duels(mist.id()).getFirst().outcome()==GhostDomainConflict.Outcome.SHRINKING,"对抗双方视角");
+        check(third.duels(three.id()).getFirst().outcome()==GhostDomainConflict.Outcome.INVADING
+                && third.duels(mist.id()).getFirst().outcome()==GhostDomainConflict.Outcome.INVADED
+                && third.core(mist.id())==40 && third.core(three.id())==0,"核心和入侵明细");
         check(second.radius(two.id())>0 && second.radius(two.id())<=80./3 && second.owns(two.id(),two.center())
                 && !second.owns(mist.id(),two.center()),"二级鬼眼能在三级鬼雾里留住小域");
         check(third.radius(mist.id())==80 && third.radius(three.id())==80 && third.owns(mist.id(),Vec3.ZERO)
@@ -84,6 +89,7 @@ public final class DomainConflictTest {
         var shrunken=GhostDomainConflict.solve(List.of(node(1,0,80,2700),node(2,60,90,900),node(3,100,10,100)));
         check(shrunken.radius(new UUID(0,3))>0,"中间域有效范围外不能压爆源头");
         var higher=node(2,15,10,300);var edge=GhostDomainConflict.solve(List.of(a,higher));
+        check(!edge.duels(a.id()).getFirst().stillOverlaps(),"收缩后分离仍显示压缩原因");
         check(Math.abs(edge.radius(a.id())-10.0/3)<1e-9,"外部弱势范围缩小");
         var reversed=GhostDomainConflict.solve(List.of(higher,a));
         check(edge.radius(a.id())==reversed.radius(a.id()),"交换输入顺序不改变结果");
@@ -98,6 +104,7 @@ public final class DomainConflictTest {
         var ownOuter=new GhostDomainConflict.Node(new UUID(0,11),Vec3.ZERO,200,1000,1,source);
         var ownInner=new GhostDomainConflict.Node(new UUID(0,12),new Vec3(80,0,0),64,100,1,source);
         var ownNested=GhostDomainConflict.solve(List.of(ownOuter,ownInner));
+        check(ownNested.duels(ownInner.id()).isEmpty(),"同源不列入对抗明细");
         check(ownNested.radius(ownInner.id())==64&&ownNested.radius(ownOuter.id())==200,"同源嵌套即使相强度达9倍以上也不压制");
         check(!ownNested.cuts(ownOuter.id(),ownInner.id())&&!ownNested.cuts(ownInner.id(),ownOuter.id()),"同源不互相挖空领地");
         check(ownNested.owns(ownOuter.id(),ownInner.center())&&ownNested.owns(ownInner.id(),ownInner.center()),"同源覆盖双方同时生效");
@@ -119,6 +126,7 @@ public final class DomainConflictTest {
         var trapped=node(21,0,100,1000).inIsolation(roomId,room);
         var outside=node(22,10,100,10).inIsolation(null,room);
         var isolated=GhostDomainConflict.solve(List.of(trapped,outside));
+        check(isolated.duels(trapped.id()).isEmpty(),"隔绝对手不列入明细");
         check(isolated.radius(outside.id())==100 && isolated.radius(trapped.id())==100,
                 "区内强势鬼域不能压制区外鬼域");
         check(!isolated.cuts(outside.id(),trapped.id())&&!isolated.cuts(trapped.id(),outside.id()),

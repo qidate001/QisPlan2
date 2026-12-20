@@ -34,6 +34,7 @@ public final class GhostRuntimeReport {
     private final GhostRuntimeMonitor monitor;
     private final GhostDomainEntityTracker tracker;
     private final GhostDomainManager manager;
+    private final Set<UUID> reportedDomains = new HashSet<>();
     private LivingEntity aimed;
 
     private GhostRuntimeReport(ServerPlayer player, GhostRuntimeMonitor monitor) {
@@ -105,11 +106,26 @@ public final class GhostRuntimeReport {
             if (aimed != null) add(true, VALUE, "aim", net.minecraft.util.StringUtil.truncateStringIfNecessary(aimed.getName().getString(), 48, true),
                     number(player.distanceTo(aimed)), GhostLayerHandler.getLayer(aimed));
         }
+        var recent = monitor.recentBreak(player);
+        if (recent != null) add(true, ALERT, "recent_break", module(recent.winner()), recent.winnerId(), number(recent.power()),
+                module(recent.loser()), recent.loserId(), number(recent.resistance()));
         var bearing = host.bearing();
         for (var entry : entries) {
             if (lines.size() >= GhostDebugNetwork.LIMIT) break;
             describe(entry, bearing.accepted().contains(entry.id()));
             domain(entry);
+        }
+        // 没有自己的鬼域时也可查看所在空间，已在自身段展示过的域不重复列出。
+        for (var local : domains) {
+            if (lines.size() >= GhostDebugNetwork.LIMIT) break;
+            if (!reportedDomains.add(local.getId())) continue;
+            var solved = manager.conflict();
+            var duels = solved.duels(local.getId()).stream()
+                    .filter(duel -> !reportedDomains.contains(duel.opponent())).toList();
+            if (duels.isEmpty()) continue;
+            add(true, HEADER, "local_domain", module(local.getType()), shortId(local));
+            stats(local,solved);
+            opponents(local,solved,duels);
         }
         if (!curses.isEmpty()) {
             add(false, HEADER, "curses", curses.size());
@@ -217,14 +233,48 @@ public final class GhostRuntimeReport {
             add(true, DETAIL, "stored", GhostComponentDomains.layers(entry, dominant), number(GhostComponentDomains.domainStrength(entry,dominant)));
             return;
         }
+        var solved = manager.conflict();
         add(true, VALUE, "formula", number(GhostComponentDomains.strength(entry,dominant)), active.getLayer()-1,
                 number(active.getStrength()), active.getGrade(), active.getLayer());
-        add(true, active.getRadius() <= 0 ? ALERT : VALUE, "radius", number(active.getBaseRadius()), number(active.getRadius()),
-                tracker.trackedCount(active));
+        radii(active,solved);
+        add(true, DETAIL, "tracked", tracker.trackedCount(active));
         add(true, DETAIL, "center", number(active.getX()), number(active.getY()), number(active.getZ()));
         if (aimed != null) add(true, DETAIL, "weight", number(manager.influence(active,aimed)*100));
+        reportedDomains.add(active.getId());
+        opponents(active,solved,solved.duels(active.getId()));
         component(entry, entry.id(), active);
         for (var id : GhostModuleComponents.read(entry)) component(entry, id, active);
+    }
+
+    private void radii(GhostDomain domain, GhostDomainConflict.Result solved) {
+        var id = domain.getId();
+        double core = solved.core(id);
+        add(true, solved.radius(id) < domain.getBaseRadius() ? ALERT : DETAIL, "radius",
+                number(domain.getBaseRadius()), number(solved.radius(id)), core > 0 ? number(core) : "—");
+    }
+
+    private void stats(GhostDomain domain, GhostDomainConflict.Result solved) {
+        add(true, VALUE, "opponent_stats", domain.getGrade(), domain.getLayer(), number(domain.getStrength()));
+        radii(domain,solved);
+    }
+
+    private void opponents(GhostDomain self, GhostDomainConflict.Result solved, List<GhostDomainConflict.Duel> duels) {
+        if (duels.isEmpty()) { add(true, DETAIL, "peace"); return; }
+        add(true, HEADER, "duels", module(self.getType()), shortId(self), duels.size());
+        for (var duel : duels) {
+            if (lines.size() >= GhostDebugNetwork.LIMIT) break;
+            var other = manager.get(duel.opponent());
+            if (other == null) continue;
+            boolean weaker = other.getStrength() > self.getStrength();
+            add(true, weaker ? ALERT : VALUE, "opponent", module(other.getType()), shortId(other),
+                    text("outcome." + duel.outcome().name().toLowerCase(Locale.ROOT)));
+            stats(other,solved);
+            add(true, DETAIL, "comparison", text(duel.graded() ? "graded" : "raw"),
+                    Math.abs(self.getGrade()-other.getGrade()), number(duel.ratio()));
+            if (self.getStrength()!=other.getStrength()) {
+                add(true, DETAIL, "coverage", mark(duel.coversWeakSource()), mark(duel.stillOverlaps()));
+            }
+        }
     }
 
     private void component(GhostModuleData.Entry entry, ResourceLocation id, GhostDomain active) {

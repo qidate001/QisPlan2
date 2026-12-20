@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.domain;
 
 import net.minecraft.world.phys.Vec3;
+import com.qidate.qisplan2.ghost.module.host.player.GhostRuntimeMonitor;
 import net.minecraft.core.BlockPos;
 
 import com.qidate.qisplan2.ghost.isolation.GhostIsolationSystem;
@@ -205,6 +206,8 @@ public final class GhostDomainManager {
          * 清理 Source Region 缓存
          * ========================================================
          */
+        if (domain.getBaseRadius()>0 && domain.getRadius()==0)
+            GhostRuntimeMonitor.observeBreak(this,conflict,domain);
         conflictVersion=Long.MIN_VALUE;
         refreshConflict();
         sourceRegionIds.remove(
