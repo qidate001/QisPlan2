@@ -11,6 +11,18 @@ public final class AbilityWheelSlots {
     public static final int SIZE = 10;
     /** 两个 ID 共同确定技能，不依赖译名或当前列表下标。 */
     public record Key(ResourceLocation module, ResourceLocation ability) {
+        /** 仅在读取旧布局时转换末段，保留融合技能的完整来源路径。 */
+        public static Key restore(ResourceLocation module, ResourceLocation ability) {
+            String path = ability.getPath();
+            int start = path.lastIndexOf('/') + 1;
+            if (start == 0 || !ability.getNamespace().equals("qisplan2")) return new Key(module, ability);
+            return switch (path.substring(start)) {
+                case "domain_up" -> new Key(module, ability.withPath(path.substring(0, start) + "stack"));
+                case "domain_down" -> new Key(module, ability.withPath(path.substring(0, start) + "unstack"));
+                default -> new Key(module, ability);
+            };
+        }
+
         /** 从实时目录取得稳定标识。 */
         public static Key of(GhostAbilityCatalog.Entry entry) { return new Key(entry.moduleId(), entry.ability().getId()); }
     }

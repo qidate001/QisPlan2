@@ -24,8 +24,9 @@ public final class ModKeyMappings {
             GhostDomainShortcut.LOWER_TARGET, domainKey("lower_layer", GLFW.GLFW_KEY_PAGE_DOWN),
             GhostDomainShortcut.SELF_UP, domainKey("self_up", GLFW.GLFW_KEY_UP),
             GhostDomainShortcut.SELF_DOWN, domainKey("self_down", GLFW.GLFW_KEY_DOWN),
-            GhostDomainShortcut.DOMAIN_UP, domainKey("layer_up", GLFW.GLFW_KEY_KP_ADD),
-            GhostDomainShortcut.DOMAIN_DOWN, domainKey("layer_down", GLFW.GLFW_KEY_KP_SUBTRACT)
+            // 保留原按键配置键，升级后仍沿用玩家自定义的绑定。
+            GhostDomainShortcut.STACK, domainKey("layer_up", GLFW.GLFW_KEY_KP_ADD),
+            GhostDomainShortcut.UNSTACK, domainKey("layer_down", GLFW.GLFW_KEY_KP_SUBTRACT)
     );
 
     /** 构造通用鬼域按键，显示名由语言资源提供。 */

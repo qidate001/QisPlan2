@@ -1,4 +1,4 @@
-# 鬼域声明、能力与成长
+# 鬼域声明、能力与叠加
 
 [返回开发指南目录](../ghost-module-development.md)
 
@@ -8,7 +8,7 @@
 
 `domainDefinition()` 返回 `Optional.empty()` 表示没有鬼域；返回 `GhostDomainDefinition` 则由统一宿主适配器维护。模块无需注册另一种鬼域，也不需要自己创建 `GhostDomain`。生命周期由 `GhostModuleRuntime` 与宿主适配器负责，模块无需调用手动维护接口。
 
-运行时定位使用“实际宿主＋模块 ID”。物品按物品栈身份区分，不能用携带者 UUID 代替宿主身份；关闭玩家的鬼域不能关闭其手中物品上的同名鬼域。`domainOpen / domainStrength / domainRadius / domainLayer` 保存在模块 `customData`，运行时 `GhostDomain` 由这些数据重建。旧驭鬼数据类型仅保留兼容视图与旧存档迁移用途。
+运行时定位使用“实际宿主＋模块 ID”。物品按物品栈身份区分，不能用携带者 UUID 代替宿主身份；关闭玩家的鬼域不能关闭其手中物品上的同名鬼域。`domainOpen / domainRadius / domainLayer` 保存在模块 `customData`，运行时 `GhostDomain` 由这些数据重建。旧驭鬼数据类型仅保留兼容视图与旧存档迁移用途。
 
 当前适配范围：暴露在世界中的实体、玩家、物品和方块都可展开鬼域；化虹、指向目标升降层与持续重启的输入实现目前仍面向玩家。其他宿主调用这些出口会返回失败，模块不能为此判断宿主类型；扩展支持时应修改适配器与底层操作。
 
@@ -49,7 +49,7 @@ public final class ExampleMistModule implements GhostModule {
     /** 使用框架球形几何和接触语义，组合颜色与体积雾。 */
     @Override public Optional<GhostDomainDefinition> domainDefinition() {
         return Optional.of(new GhostDomainDefinition(
-                32, 1, false, SphereDomainShape::new,
+                32, false, SphereDomainShape::new,
                 true, false, 0, true, true,
                 List.of(new GhostDomainAtmosphere(.78F,.80F,.80F),
                         new DomainMist(.045F,1,12,false))
@@ -82,7 +82,7 @@ public final class ExampleMistModule implements GhostModule {
 | 参数 | 含义与实现责任 |
 | --- | --- |
 | `radius` | 新实例默认范围；运行时范围保存在模块数据 |
-| `initialLayer` | 初始层数；框架统一限制在 1～10 |
+| `layered` | 通过 `.withLayering(true)` 声明可叠加，默认关闭 |
 | `automatic` | 未显式设置开关时，是否允许自主展开；仍受宿主自主许可和模块状态约束 |
 | `shape` | 独立几何实例工厂，例如 `SphereDomainShape::new`，不要共享可变形状 |
 | `touch` | 有效覆盖是否构成身体接触 |
@@ -96,7 +96,7 @@ public final class ExampleMistModule implements GhostModule {
 
 #### 状态、语义和伤害
 
-开关、强度、范围、层数使用模块 `customData` 中的 `domainOpen / domainStrength / domainRadius / domainLayer`，沿用旧字段。无显式开关时，框架结合 `automatic` 和宿主自主运行许可决定是否展开。玩家默认主动开启；实体、物品和方块共用适配入口。物品按实际物品栈身份区分，不能借用携带者的同名模块。模块移除、载体失效、收起物品或外部完全压制会收回运行时域，持久字段保留；主动开启的能力不因规则死机而失效。
+开关、范围、叠加数使用模块 `customData` 中的 `domainOpen / domainRadius / domainLayer`，旧存档保留模块原强度，旧 `domainStrength` 缓存不再参与计算。无显式开关时，框架结合 `automatic` 和宿主自主运行许可决定是否展开。玩家默认主动开启；实体、物品和方块共用适配入口。物品按实际物品栈身份区分，不能借用携带者的同名模块。模块移除、载体失效、收起物品或外部完全压制会收回运行时域，持久字段保留；主动开启的能力不因规则死机而失效。
 
 只对追踪器确认的最终有效覆盖集合采集事实，已经被其他鬼域或隔绝规则排除的目标不会收到事件：
 
@@ -106,39 +106,37 @@ public final class ExampleMistModule implements GhostModule {
 
 鬼雾声明每 20 tick 采样，并由自己的能力调用 `world.hurt(target, ModDamageTypes.GHOST_MIST, 0.1F)`。`hurt` 是原版数值伤害，不提交灵异袭击影响；`world.attack` 才进入灵异袭击裁决。普通伤害仍受原版伤害和死亡事件处理。当前公开的鬼雾侵蚀技能复用相同的普通伤害能力。
 
-### 鬼域等级、分层与空间对抗
+### 强度、等级和空间层数
 
-`GhostDomainDefinition` 的 `initialLayer` / 存档 `domainLayer` 保留兼容名称，含义是鬼域等级（1～10）。等级参与对抗，并不自动提供多个可进入的层。默认 `layered=false`；需要分层时在声明后调用 `.withLayering(true)`，目前只有鬼眼声明此能力。非分层鬼域的占据层上限为 1，目标分层、来源分层和旧热键均检查此声明。
+- **强度**决定鬼域对抗。`GhostDomainGrowth.stackedStrength(base, n)` 按 `基础强度 × 3^(n−1)` 计算展开强度。非分层鬼域固定取 `n = 1`。融合时使用主导鬼域对应组成的基础强度。
+- **等级**用于能力门槛。`GhostDomainGrowth.gradeFor(strength)` 取满足 `强度 ≤ 100 × 3^(等级−1)` 的最小正整数。100、300 和 900 分别是前三级的上限。等级随强度实时变化，不单独保存，交界处的局部强度分摊不改变等级。
+- **层数**描述实际展开的空间。只有声明 `.withLayering(true)` 的鬼域可以叠加，目前为鬼眼。首次展开一层，每次叠加多一层，上限十层。解除叠加每次撤一层，最低一层。主动关闭后清空叠加，临时受压收回时保留状态。
 
-新实例默认所有分类允许进入、禁止离开。模块可用 `.withDefaults(new GhostDomainSettings(enter, leave, rules))` 声明自己的默认权限及自动化；已有实例已保存的设置优先，不被新默认值覆盖。
+| 新实例 | 基础强度 | 初次展开等级 | 空间层数 |
+| --- | ---: | ---: | --- |
+| 鬼眼 | 100 | 1 | 1～10 |
+| 鬼雾、鬼火 | 1000 | 4 | 1 |
+| 源头鬼画、鬼伞 | 30000 | 7 | 1 |
 
-框架以 `GhostDomainConflict.Node` 的原始范围、来源位置、等级、强度和形状求解。模块不判断玩家、实体或物品宿主，也不参与双方身份区分。`GhostDomainManager.conflict()` 缓存结果，输入变化才重新求解；范围从原始值计算，不把上一帧的受压范围再次当作原始范围。
+调低鬼眼基础强度到 10 后，三层鬼眼只有 90 强度，仍是一级。模块用 `world().domain().grade()` 判断能力门槛，用 `layer()` 判断空间是否存在对应层。飞行默认二级解锁，鬼眼五级解锁常态压制，六级解锁重启。融合组成的生效层上限见[模块融合](composition.md)。
 
-- 嵌套低等级内域：`floor(原始范围 / 2^等级差 × 内域强度/外域强度)`，不超过原始范围；差三级完全压制。高等级内域保留原始范围。同级嵌套双方按相对强度收缩。
-- 外部同级交界：双方保留范围，交界处各自影响强度为 `自身强度 / 参与同级域强度之和`。
-- 外部不同级、差距小于三级：低等级域使用 `(原始范围 - 原始范围/2^等级差 × 自身强度/双方强度之和) × (1 - 覆盖面积占比)`，覆盖越多，剩余范围越小。无交集时不执行此式。覆盖面积按水平投影圆交集计算；球体三维完全分离时不算交叠。
-- 外部差三级：只扣除低等级域的交界领地；来源一旦进入高三级域，则整个域完全压制。已完全压制的域不再压制第三域。
-- 双方来源互相在原始范围内时，用较小原始范围作为内域；范围相同则较低等级作为内域，同形同级保持对称交界。
+### 空间对抗
+
+`GhostDomainConflict.Node` 只接收空间、来源和强度等求解所需数据。`GhostDomainManager.conflict()` 缓存结果，输入变化后从原始半径重新计算。新实例默认允许进入、禁止离开，可通过 `.withDefaults(...)` 声明自己的权限和自动化。
+
+- 无交集、同源或位于不同隔绝空间时互不压制。
+- 强度相等时双方保留半径，部分交界均分影响。完全包裹时，较小内域保留独立领地。
+- 强弱相交时，弱方半径缩至 `原始半径 × 弱方强度 / 强方强度`。多个强域同时影响时取最小值。外部相交时强方取得交界，缩小后位于强域内部的弱域保留独立空间。
+- 强方强度达到弱方的 27 倍且覆盖弱方源头时，弱方半径归零。完全受压的鬼域无法继续压制第三方。压制条件解除后重新求解。
 
 `Result.owns` 决定实际领地，`weight` 决定当地有效强度。内域从外域中挖出领地，外域不能在内域中发出接触或曝光。边界检测用真实球体/圆柱交点，内部挖空边缘不当成外域禁出边界。能力效果经影响执行器应用局部倍率，模块持久强度不变；延迟裁决捕获产生事实时的倍率。
 
 客户端使用同一求解器，网络同步原始范围。标准渲染效果共享 `DomainConflictGeometry`、`DomainConflictCuts`、`DomainConflictCount`、`DomainConflictIndex`；`domain_conflict.glsl` 沿视线按球体/圆柱交点分段积分实际归属与强度，外域不会在内域段渲染，内域外的外域段仍可见。专属效果参数前缀继续由模块效果声明负责，公共流水线不列举厉鬼类型。新增自定义后处理应复用该空间契约，不能仅按相机当前所在鬼域做全屏覆盖。
 
 
-### 可选的鬼域成长策略
-
-模块在自己的 `domainDefinition()` 中调用 `.withGrowth(GhostDomainGrowth.STANDARD)` 选择成长。目前仅鬼雾接入；鬼眼的多眼叠加、鬼伞的特殊等级机制不使用成长公式，未声明策略的模块保持原有行为。
-
-默认门槛为 `ceil(50 + 20 × (1.5^(L-1) - 1) / (1.5 - 1))`，公式一级至十级的参考门槛为（不是维持默认等级的条件）：50、70、100、145、213、314、466、694、1036、1548。强度不被升级消耗。`GhostDomainGrowth` 提供 `requiredIntensity(grade)`、`maxGrade()`、`gradeFor(intensity)`；可选预设有 `incremental`、`linear`、`table`，也允许模块自行实现接口。预设仅在声明时计算门槛。
-
-成长只看模块的基础强度，不看 `domainStrength` 或交界对抗的局部强度，避免压制与等级形成反馈循环。公式只控制默认等级以上的成长解锁，`initialLayer` 是永久下限：`最高可展开等级 = max(initialLayer, 公式解锁等级)`。鬼雾默认一级，即使强度为 1 或 5 也能展开一级，70 强度才解锁二级。默认六级、初始强度 5 的鬼域仍有六级，到 466 强度解锁七级，不能把成长门槛改成从默认等级重新累计。当前展开等级由技能选择，不自动升满；强度降低会收回超限的成长等级，但绝不低于默认等级。读档、运行时、主动调级和关闭状态下的等级保存均遵守上下限。鬼眼与鬼伞未声明成长，继续使用原有特殊机制。
-
-模块通过 `GhostDomainAccess.maxGrade()` 查询当前上限，设置等级依然使用 `setLayer`。技能、面板、运行时管理器与关闭状态下的等级存档都执行相同限制。成长不意味着分层；鬼雾仍然只有一个可占据空间层。模块不需要知道宿主类型。
-
-
 ### 同源鬼域的对抗豁免
 
-同源按实际物理来源标识判断，不按模块 ID、厉鬼种类或阵营判断。同一来源展开的多个鬼域跳过彼此的范围压制、三级完全压制、领地扣除及同级交界强度分摊，各自保留效果；与外来源的鬼域仍各自正常对抗。同一实体及其携带物品沿用实体来源 UUID，没有实体身份的静态宿主由适配层提供共用来源标识。模块只声明自己的鬼域，不读取这些宿主信息。
+同源按实际物理来源标识判断，不按模块 ID、厉鬼种类或阵营判断。同一来源展开的多个鬼域跳过彼此的范围压制、27 倍源头压制、领地扣除及等强交界强度分摊，各自保留效果；与外来源的鬼域仍各自正常对抗。同一实体及其携带物品沿用实体来源 UUID，没有实体身份的静态宿主由适配层提供共用来源标识。模块只声明自己的鬼域，不读取这些宿主信息。
 
 来源 UUID 已包含在鬼域同步数据中；服务端和客户端共同传入空间求解器。GPU 几何数据第二列的 w 分量保存本帧来源分组，保证渲染强度与服务端的同源豁免一致，不使用可能碰撞的 UUID 哈希。
 
@@ -148,7 +146,7 @@ public final class ExampleMistModule implements GhostModule {
 
 运行时按有效覆盖发送 `ModuleTickEvent`，按 `exposureInterval` 发送 `GhostDomainExposureEvent`。组件规则遵守来源模块的规则权限，死机、沉睡或高度压制会停用规则；常态压制作为持续能力由鬼域自身生命周期维护。
 
-快速声明压制可使用 `withSuppression(new GhostSuppressionAura(minimumGrade, multiplier))`。鬼眼从 5 级开始、鬼雾始终以 1 倍有效鬼域强度压制覆盖内目标。框架复用有效覆盖集合维护来源关系，退出、空间裁剪、等级变化和鬼域关闭都会撤销对应关系。自己身体不被自己的鬼域压制。
+快速声明压制可使用 `withSuppression(new GhostSuppressionAura(minimumGrade, multiplier))`。鬼眼从 5 级开始、鬼雾与鬼火始终以 1 倍有效鬼域强度压制覆盖内目标。框架复用有效覆盖集合维护来源关系，退出、空间裁剪、等级变化和鬼域关闭都会撤销对应关系。自己身体不被自己的鬼域压制。
 
 更多组件与生命周期约定见 [诅咒与持续能力](curse.md)。
 
@@ -164,4 +162,4 @@ public final class ExampleMistModule implements GhostModule {
 
 ## 鬼域组件与形态
 
-推荐在 xxxModuleDomain.java 定义 GhostDomainDefinition，主模块只返回它。当前鬼眼、鬼雾、鬼伞已采用此结构。form() 提供统一形态，效果存入 form().visual().effects()；旧 effects() 读取门面保留。链式 withProgram/withSuppression/withGrowth 等会保留形态。不要把鬼域等级、分层、隔绝等框架几何写成视觉开关。
+推荐在 xxxModuleDomain.java 定义 GhostDomainDefinition，主模块只返回它。当前鬼眼、鬼雾、鬼伞已采用此结构。form() 提供统一形态，效果存入 form().visual().effects()；旧 effects() 读取门面保留。链式 withProgram/withSuppression 等会保留形态。不要把鬼域等级、分层、隔绝等框架几何写成视觉开关。

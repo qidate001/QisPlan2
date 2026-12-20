@@ -34,19 +34,23 @@ public final class GhostModuleComposition {
     /** 选择最高可达等级的鬼域；同级优先分层，仍相同时按定义 ID 固定排序，融合顺序不影响结果。 */
     public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host,ResourceLocation id){
         if(host instanceof GhostCompositionView child)return dominantDomain(child.parent(),child.rootId());
-        var root=GhostModuleComponents.root(host,id);
+        return dominantDomain(GhostModuleComponents.root(host,id),id);
+    }
+
+    /** 面板和命令可以直接读取同一份同步快照，无需构造临时宿主。 */
+    public static Optional<ResourceLocation> dominantDomain(GhostModuleData.Entry root,ResourceLocation id){
         // 单一声明没有主次竞争，无需读取强度、等级或创建候选列表。
         if(root==null||!root.hasCustomKey(GhostModuleComponents.KEY)){
             return declaredDomain(root,id).isPresent()?Optional.of(id):Optional.empty();
         }
         var ids=new ArrayList<ResourceLocation>();ids.add(id);
-        if(root!=null)ids.addAll(GhostModuleComponents.read(root));
+        ids.addAll(GhostModuleComponents.read(root));
         ResourceLocation best=null;int bestGrade=-1;boolean bestLayered=false;
         // 单次线性比较，不在高频世界接口中构造视图后反复排序、解析声明。
         for(var key:ids){
             var definition=declaredDomain(root,key).orElse(null);
             if(definition==null)continue;
-            int grade=GhostComponentDomains.priority(root,key);
+            int grade=Math.min(10,GhostComponentDomains.priority(root,key));
             if(best==null || grade>bestGrade || grade==bestGrade &&
                     (definition.layered()&&!bestLayered || definition.layered()==bestLayered && key.toString().compareTo(best.toString())<0)){
                 best=key;bestGrade=grade;bestLayered=definition.layered();
@@ -63,7 +67,6 @@ public final class GhostModuleComposition {
     public static boolean domainAffectsLayer(GhostModuleHost host,ResourceLocation id,int layer){
         var space=domain(host,id);if(space.isEmpty() || !space.get().layered())return true;
         var module=GhostModuleRegistry.get(id);if(module==null || module.domainDefinition().isEmpty())return true;
-        var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);
         return Math.max(1,layer)<=GhostComponentDomains.coverage(host,id);
     }
     /** 主导鬼域先声明画布和通用按钮，其余组成追加能力；引用统一映射回主实例。 */

@@ -38,10 +38,10 @@ public final class GhostModuleComponents {
             var type=GhostModuleRegistry.get(definition);
             double strength=record.contains("intensity")?record.getDouble("intensity")
                     :root.id().equals(definition)?root.intensity():type==null?0:type.getInitialData().intensity();
-            var custom=root.id().equals(definition)?root.customDataKeys("domainLayer","domainRadius","domainStrength"):record.getCompound("customData").copy();
+            var custom=root.id().equals(definition)?root.customDataKeys("domainRadius"):record.getCompound("customData").copy();
             if(root.id().equals(definition)&&!record.isEmpty())custom=record.getCompound("customData").copy();
             // 仅投影共用状态，绝不把复苏、死机、压制账本保存回组成数据。
-            var shared=root.customDataKeys("domainOpen","qisplan2:combat","spiritualPower","revivalReserve");
+            var shared=root.customDataKeys("domainOpen","domainLayer","qisplan2:combat","spiritualPower","revivalReserve");
             for(var name:shared.getAllKeys())custom.put(name,shared.get(name).copy());
             value=new GhostModuleData.Entry(definition,Math.max(0,strength),root.revival(),root.sleeping(),root.deadlocked(),custom);
         }
@@ -127,7 +127,7 @@ public final class GhostModuleComponents {
         return key.equals(KEY)||key.equals(DATA)||key.equals(LEGACY)||key.equals(SHARED_STRENGTH)
                 || key.equals("qisplan2:combat")||key.equals("spiritualPower")
                 || key.equals("revivalReserve")||key.equals("qisplan2:player")
-                || key.equals("domainOpen")||key.equals("domainGeometry");
+                || key.equals("domainLayer")|| key.equals("domainStrength")|| key.equals("domainOpen")||key.equals("domainGeometry");
     }
     /** 合并不同规则 ID 对应的状态，不覆盖主模块已有规则阶段。 */
     private static void mergeMissing(CompoundTag target,CompoundTag source) {
@@ -154,7 +154,7 @@ public final class GhostModuleComponents {
             custom.remove("domainLayer");custom.remove("domainStrength");custom.remove("domainRadius");
         }
         if(id.equals(root.id()))for(var key:existing.getCompound("customData").getAllKeys())
-            if(key.startsWith("domain"))custom.put(key,existing.getCompound("customData").get(key).copy());
+            if(key.startsWith("domain")&&!shared(key))custom.put(key,existing.getCompound("customData").get(key).copy());
         record.put("customData",custom);return record;
     }
     /** 首次融合时保留主声明自己的鬼域参数，避免共享空间的值覆盖它。 */
@@ -194,10 +194,23 @@ public final class GhostModuleComponents {
      * 失败时回滚主数据；不留下一个既被融合、又独立安装的实例。
      */
     public static boolean fuse(GhostModuleHost host,ResourceLocation primary,ResourceLocation absorbed) {
+        var entry = root(host, absorbed);
+        return entry != null && host.carriesModule(absorbed) && merge(host, primary, entry, true);
+    }
+
+    /** 管理命令可直接提供缺失的声明。已有实例仍必须走正常吸收路径。 */
+    public static boolean fuseDefinition(GhostModuleHost host, ResourceLocation primary, ResourceLocation absorbed) {
+        var definition = GhostModuleRegistry.get(absorbed);
+        if (definition == null || host.hasModule(absorbed)) return false;
+        return merge(host, primary, GhostModuleData.Entry.fromDefinition(absorbed, definition.getInitialData()), false);
+    }
+
+    private static boolean merge(GhostModuleHost host, ResourceLocation primary, GhostModuleData.Entry b, boolean consume) {
+        var absorbed = b.id();
         if(primary.equals(absorbed)||!(host instanceof GhostModuleCustomDataModifier data)
                 ||!(host instanceof GhostModuleDataModifier state))return false;
-        var a=root(host,primary);var b=root(host,absorbed);
-        if(a==null||b==null||!host.carriesModule(primary)||!host.carriesModule(absorbed))return false;
+        var a=root(host,primary);
+        if(a==null||!host.carriesModule(primary))return false;
         var ids=new LinkedHashSet<>(read(a));ids.add(absorbed);ids.addAll(read(b));ids.remove(primary);
         double total=a.intensity()+b.intensity();
         if(ids.size()>MAX_COMPONENTS||!Double.isFinite(total))return false;
@@ -209,8 +222,8 @@ public final class GhostModuleComponents {
                 var previous=parts.getCompound(id.toString());
                 record.putDouble("intensity",record.getDouble("intensity")+previous.getDouble("intensity"));
                 var business=previous.getCompound("customData").copy();var incoming=record.getCompound("customData");
-                int grade=Math.max(business.getInt("domainLayer"),incoming.getInt("domainLayer"));
-                mergeMissing(business,incoming);if(grade>0)business.putInt("domainLayer",grade);record.put("customData",business);
+                mergeMissing(business,incoming);
+                record.put("customData",business);
             }
             parts.put(id.toString(),record);
         }
@@ -218,7 +231,7 @@ public final class GhostModuleComponents {
         custom.putBoolean(SHARED_STRENGTH,true);
         if(!data.setModuleCustomData(primary,custom))return false;
         if(total!=a.intensity()&&!state.setIntensity(primary,total)){data.setModuleCustomData(primary,a.customData());return false;}
-        if(state.removeModule(absorbed))return true;
+        if(!consume || state.removeModule(absorbed))return true;
         state.setIntensity(primary,a.intensity());data.setModuleCustomData(primary,a.customData());return false;
     }
 }

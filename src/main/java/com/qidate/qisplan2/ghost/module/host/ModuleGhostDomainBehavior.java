@@ -105,7 +105,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private GhostAreaEffectRef effectRef(ResourceLocation id){
         var type=GhostModuleRegistry.get(id);
         int limit=geometry.layered() && type!=null && type.domainDefinition().isPresent()
-                ?GhostComponentDomains.priority(GhostComponentDomains.root(host,module),id):10;
+                ?Math.min(10,GhostComponentDomains.priority(GhostComponentDomains.root(host,module),id)):10;
         return new GhostAreaEffectRef(id,limit);
     }
     /** 同一门槛用于规则、常态压制和语义事实，避免只隐藏火焰而仍然造成压制。 */
@@ -118,12 +118,8 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private int automationTicks;
     private GhostDomainSettings settings=GhostDomainSettings.DEFAULT;
     private CompoundTag settingsTag;
-    /** 管理器同样校验模块成长上限，命令不能绕过能力入口限制。 */
-    @Override public int maxGrade(){return ModuleGhostDomains.maxGrade(host,module);}
-    /** 默认等级不受成长门槛或强度降低影响。 */
-    @Override public int minGrade(){return geometry.minGrade();}
     /** 分层是模块声明的能力，等级高并不意味着拥有多个独立层。 */
-    @Override public boolean supportsLayering() { return GhostModuleComposition.domain(host,module).map(GhostDomainDefinition::layered).orElse(false); }
+    @Override public boolean supportsLayering() { return geometry.layered(); }
     /** 配置只在变化时重新解码，边界检查不会为每个实体反复解析完整配置。 */
     private GhostDomainSettings settings() {
         var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
@@ -174,7 +170,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     /** 共享几何来源被拆出时重建空间；普通组件状态变化不重建鬼域。 */
     public boolean sameGeometry(GhostDomainDefinition other){
         return geometry!=null&&other!=null&&geometry.radius()==other.radius()&&geometry.shape().equals(other.shape())
-                &&geometry.initialLayer()==other.initialLayer()&&geometry.layered()==other.layered()&&Objects.equals(geometry.growth(),other.growth())
+                &&geometry.layered()==other.layered()
                 &&geometry.defaultSettings().equals(other.defaultSettings());
     }
     /** 只匹配同一实际宿主上的模块实例。 */
@@ -320,8 +316,6 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private void clearSuppression(GhostDomain domain){for(var target:suppressed)GhostPersistentSuppression.remove(target,relationId(domain));suppressed.clear();for(var component:components.values())component.clearSuppression(domain);}
     /** 世界管理器移除鬼域时同步撤销快速索引。 */
     @Override public void onRemove(ServerLevel level,GhostDomain domain) { clearSuppression(domain); ModuleGhostDomains.forget(host,module,domain); }
-    /** 通用层数变化写回模块，以便转移、跨维度与读档重建。 */
-    @Override public void onDomainLayerChanged(ServerLevel level,GhostDomain domain) { ModuleGhostDomains.saveLayer(host,module,domain.getLayer()); }
     /** 视觉与传送开关来自声明，层数运算保留框架默认实现。 */
     @Override public boolean hasEntityVision(ServerLevel level,GhostDomain domain) { return GhostModuleComposition.domain(host,module).map(GhostDomainDefinition::entityVision).orElse(false); }
     /** 是否允许框架化虹，不在这里实现某个厉鬼的技能。 */

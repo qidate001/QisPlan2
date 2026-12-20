@@ -34,7 +34,7 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
         return shortcut.name().toLowerCase(Locale.ROOT);
     }
 
-    /** 升降层使用面板的成对按钮，化虹走普通技能按钮。 */
+    /** 叠加与解除叠加使用面板的成对按钮，化虹走普通技能按钮。 */
     public String panelKey() {
         return switch (domainShortcut) {
             case TELEPORT, RAISE_TARGET, LOWER_TARGET -> null;
@@ -50,8 +50,8 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
             case TELEPORT -> "ender_pearl";
             case RAISE_TARGET, SELF_UP -> "feather";
             case LOWER_TARGET, SELF_DOWN -> "flint";
-            case DOMAIN_UP -> "glowstone_dust";
-            case DOMAIN_DOWN -> "redstone";
+            case STACK -> "glowstone_dust";
+            case UNSTACK -> "redstone";
         };
         return ResourceLocation.withDefaultNamespace("textures/item/" + icon + ".png");
     }
@@ -63,6 +63,10 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
     @Override public boolean canExecute(GhostAbilityContext context) {
         var module = context.getModuleContext();
         var world = module.world();
+        if (domainShortcut == GhostDomainShortcut.STACK)
+            return world.domain().exists() && world.domain().layer() < GhostDomainGrowth.MAX_STACKS;
+        if (domainShortcut == GhostDomainShortcut.UNSTACK)
+            return world.domain().exists() && world.domain().layer() > 1;
         if (domainShortcut != GhostDomainShortcut.TOGGLE) return world.domain().exists();
         return minimumOpenTicks <= 0 || !world.domain().exists()
                 || world.gameTime() - module.getCustomData().getLong("domainOpenedAt") >= minimumOpenTicks;
@@ -96,8 +100,8 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
             case LOWER_TARGET -> target.changeDomainLayer(-1);
             case SELF_UP -> domain.setOccupiedLayer(domain.occupiedLayer() + 1);
             case SELF_DOWN -> domain.setOccupiedLayer(domain.occupiedLayer() - 1);
-            case DOMAIN_UP -> domain.setLayer(domain.layer() + 1);
-            case DOMAIN_DOWN -> domain.setLayer(domain.layer() - 1);
+            case STACK -> domain.setLayer(domain.layer() + 1);
+            case UNSTACK -> domain.setLayer(domain.layer() - 1);
         };
     }
 }

@@ -81,6 +81,7 @@ public final class QisDeathHandler {
                     var custom = modifier.getModuleCustomData(entry.id());
                     if (custom.contains("domainOpen")) {
                         custom.putBoolean("domainOpen", false);
+                        custom.putInt("domainLayer", 1);
                         modifier.setModuleCustomData(entry.id(), custom);
                     }
                 }

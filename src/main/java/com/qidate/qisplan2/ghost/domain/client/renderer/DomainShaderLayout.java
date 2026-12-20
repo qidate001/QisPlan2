@@ -32,9 +32,9 @@ public final class DomainShaderLayout {
     public Set<Fragment> fragments(){return java.util.Collections.unmodifiableSet(columns.keySet());}
 
     /** 相同片段合并到同一列，未声明的参数保持为零。 */
-    public void merge(float[] data,int row,GhostDomainVisualEffect effect,int grade,double strength){
+    public void merge(float[] data,int row,GhostDomainVisualEffect effect,int layers,double strength){
         int offset=row+4*columns.get(effect.fragment());
-        effect.merge(data,offset,grade,strength);
+        effect.merge(data,offset,layers,strength);
         if(data[offset]>0)data[row+5]=1;
     }
 

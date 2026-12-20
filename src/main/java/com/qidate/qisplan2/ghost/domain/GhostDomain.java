@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.domain;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 
 import net.minecraft.world.phys.Vec3;
 import com.qidate.qisplan2.ghost.domain.shape.CylinderDomainShape;
@@ -39,8 +40,8 @@ public final class GhostDomain {
     public static long changeVersion() { return changes; }
     /** 声明的原始范围，网络与重新求解必须读取此值。 */
     public double getBaseRadius() { return radius; }
-    /** 等级独立于是否分层；旧 getLayer 保留为等级读取兼容入口。 */
-    public int getGrade() { return layer; }
+    /** 等级为强度派生值，仅用于能力门槛。 */
+    public int getGrade() { return GhostDomainGrowth.gradeFor(strength); }
     /** 非分层域即使等级很高，也只有一个可占据空间层。 */
     public int maxOccupiedLayer() { return behavior.supportsLayering() ? layer : 1; }
     /** 对抗结果只更新有效形状，不污染原始范围或触发下一轮缩小。 */
@@ -51,7 +52,7 @@ public final class GhostDomain {
     }
     /** 提供不包含宿主类型的不可变几何快照。 */
     public GhostDomainConflict.Node conflictNode() {
-        return new GhostDomainConflict.Node(id,new Vec3(x,y,z),radius,strength,layer,
+        return new GhostDomainConflict.Node(id,new Vec3(x,y,z),radius,strength,
                 shape instanceof SphereDomainShape ? 1 : 0,sourceUUID);
     }
 
@@ -90,9 +91,9 @@ public final class GhostDomain {
             );
         }
 
-        if (layer < 1 || layer > 10) {
+        if (layer < 1 || layer > (behavior.supportsLayering() ? GhostDomainGrowth.MAX_STACKS : 1)) {
             throw new IllegalArgumentException(
-                    "GhostDomain layer must be between 1 and 10."
+                    "Unsupported domain stack count."
             );
         }
 
@@ -158,11 +159,9 @@ public final class GhostDomain {
 
     public void setLayer(int layer) {
 
-        if(layer<behavior.minGrade() || layer>behavior.maxGrade())throw new IllegalArgumentException("Domain grade exceeds module growth limit");
-
-        if (layer < 1 || layer > 10) {
+        if (layer < 1 || layer > (behavior.supportsLayering() ? GhostDomainGrowth.MAX_STACKS : 1)) {
             throw new IllegalArgumentException(
-                    "GhostDomain layer must be between 1 and 10."
+                    "Unsupported domain stack count."
             );
         }
 

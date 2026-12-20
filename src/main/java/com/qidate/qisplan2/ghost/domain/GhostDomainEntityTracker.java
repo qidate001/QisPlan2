@@ -1121,7 +1121,7 @@ public final class GhostDomainEntityTracker {
     }
 
     /**
-     * 返回当前真实归属于此域的实体。内域领地排除外域，同级交界可同时属于多个域。
+     * 返回当前真实归属于此域的实体。内域领地排除外域，等强交界可同时属于多个域。
      * 复用成员索引与缓存空间求解结果，不再用单个代表鬼域过滤所有效果。
      */
     public Set<Entity> getEffectiveEntities(

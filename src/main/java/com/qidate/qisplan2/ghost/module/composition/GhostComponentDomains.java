@@ -6,8 +6,9 @@ import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
 import net.minecraft.resources.ResourceLocation;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 
-/** 组成鬼域的数值出口：当前等级不等于成长上限，也不借用另一组成的强度。 */
+/** 组成鬼域的数值出口：层数只描述空间，等级由各自的有效展开强度派生。 */
 public final class GhostComponentDomains {
     private GhostComponentDomains() {}
     /** 临时声明视图定位到唯一持久化主实例。 */
@@ -28,38 +29,60 @@ public final class GhostComponentDomains {
         return root.id().equals(id)&&GhostModuleComponents.read(root).isEmpty()?root:GhostModuleComponents.project(root,id);
     }
     public static double strength(GhostModuleData.Entry root,ResourceLocation id){var entry=entry(root,id);return entry==null?0:entry.intensity();}
-    public static double domainStrength(GhostModuleData.Entry root,ResourceLocation id){
-        var entry=entry(root,id);if(entry==null)return 0;
-        var data=entry.customDataKeys("domainStrength");double value=data.contains("domainStrength")?data.getDouble("domainStrength"):entry.intensity();
-        return Double.isFinite(value)&&value>=0?value:entry.intensity();
+    /** 旧存档里非分层鬼域的 domainLayer 曾代表等级，不能据此放大强度。 */
+    public static int layers(GhostModuleData.Entry root, ResourceLocation id) {
+        var definition = definition(id);
+        if (definition == null || !definition.layered() || root == null) return 1;
+        var data = root.customDataKeys("domainLayer", "domainGeometry");
+        if (!root.id().equals(id) && !id.toString().equals(data.getString("domainGeometry"))) return 1;
+        return Math.clamp(data.getInt("domainLayer"), 1, GhostDomainGrowth.MAX_STACKS);
     }
-    /** 未保存当前等级时使用默认等级；强度只解锁上限，不自动替玩家升级。 */
-    public static int grade(GhostModuleData.Entry root,ResourceLocation id){
-        var definition=definition(id);if(definition==null)return 1;
-        var entry=entry(root,id);var data=entry==null?null:entry.customDataKeys("domainLayer");
-        return Math.clamp(data!=null&&data.contains("domainLayer")?data.getInt("domainLayer"):definition.initialLayer(),definition.minGrade(),10);
+
+    public static double domainStrength(GhostModuleData.Entry root, ResourceLocation id) {
+        return GhostDomainGrowth.stackedStrength(strength(root, id), layers(root, id));
     }
+
+    public static int grade(GhostModuleData.Entry root, ResourceLocation id) {
+        return GhostDomainGrowth.gradeFor(domainStrength(root, id));
+    }
+
     public static int grade(GhostModuleHost host,ResourceLocation id){return grade(root(host,id),definitionId(host,id));}
     public static double domainStrength(GhostModuleHost host,ResourceLocation id){return domainStrength(root(host,id),definitionId(host,id));}
-    /** 分层域按可达层数争夺主导；非分层域仅按已获得的当前等级比较。 */
-    public static int priority(GhostModuleData.Entry root,ResourceLocation id){
-        var definition=definition(id);return definition!=null&&definition.layered()?definition.maxGrade(strength(root,id)):grade(root,id);
+
+    /** 共享空间的三个展示值来自同一份主实例快照，避免混用融合总强度与组成强度。 */
+    public record Stats(double strength, int layers) {
+        public int grade() { return GhostDomainGrowth.gradeFor(strength); }
     }
-    public static int maxGrade(GhostModuleHost host,ResourceLocation id){
-        var key=definitionId(host,id);var definition=definition(key);return definition==null?0:definition.maxGrade(strength(root(host,id),key));
+
+    public static java.util.Optional<Stats> stats(GhostModuleData.Entry root) {
+        return GhostModuleComposition.dominantDomain(root, root.id()).map(key -> {
+            int count = layers(root, key);
+            return new Stats(GhostDomainGrowth.stackedStrength(strength(root, key), count), count);
+        });
     }
-    /** 非分层组成按当前等级覆盖前 N 层；分层组成保留自身全部可达层。 */
-    public static int coverage(GhostModuleHost host,ResourceLocation id){return priority(root(host,id),definitionId(host,id));}
-    /** 写入指定组成的当前等级，能力、命令和运行时回写共用这一验证。 */
-    public static boolean setGrade(GhostModuleHost host,ResourceLocation id,int value){
-        var key=definitionId(host,id);var definition=definition(key);var root=root(host,id);
-        if(root==null||definition==null||value<definition.minGrade()||value>maxGrade(host,id))return false;
-        var physical=host instanceof GhostCompositionView view?view.parent():host;
-        if(!(physical instanceof GhostModuleCustomDataModifier modifier))return false;
-        if(GhostModuleComponents.read(root).isEmpty()){
-            var data=root.customData();data.putInt("domainLayer",value);return modifier.setModuleCustomData(root.id(),data);
-        }
-        var data=entry(root,key).customData();data.putInt("domainLayer",value);
-        return GhostModuleComponents.setCustom(physical,root.id(),key,data);
+
+    /** 分层声明按最大可叠加层数参与主导比较，其余声明按当前等级。 */
+    public static int priority(GhostModuleData.Entry root, ResourceLocation id) {
+        var definition = definition(id);
+        return definition != null && definition.layered() ? GhostDomainGrowth.MAX_STACKS : grade(root, id);
+    }
+
+    public static int coverage(GhostModuleHost host,ResourceLocation id) {
+        return Math.min(GhostDomainGrowth.MAX_STACKS, priority(root(host,id),definitionId(host,id)));
+    }
+
+    /** 只允许分层声明改变当前展开数。共享空间在主实例保存一份叠加状态。 */
+    public static boolean setLayers(GhostModuleHost host, ResourceLocation id, int count) {
+        if (count < 1 || count > GhostDomainGrowth.MAX_STACKS) return false;
+        var physical = GhostCompositionView.physical(host);
+        var root = root(host,id);
+        if (root == null || !(physical instanceof GhostModuleCustomDataModifier modifier)) return false;
+        var dominant = GhostModuleComposition.dominantDomain(physical, root.id()).orElse(null);
+        if (dominant == null || !definition(dominant).layered()) return false;
+        var data = root.customData();
+        data.putInt("domainLayer", count);
+        data.putString("domainGeometry", dominant.toString());
+        data.remove("domainStrength");
+        return modifier.setModuleCustomData(root.id(), data);
     }
 }

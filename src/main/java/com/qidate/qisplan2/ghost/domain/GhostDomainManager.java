@@ -55,7 +55,7 @@ public final class GhostDomainManager {
             for(var domain:List.copyOf(domains.values()))GhostDomainEntityTracker.get(level).updateDomain(domain);
         } finally { refreshingConflict=false; }
     }
-    /** 一个位置可以属于多个同级交界域；单域查询仅用于旧界面代表值。 */
+    /** 一个位置可以属于多个等强交界域；单域查询仅用于旧界面代表值。 */
     public boolean owns(GhostDomain domain,double x,double y,double z) {
         return conflict().owns(domain.getId(),new Vec3(x,y,z));
     }
@@ -445,10 +445,9 @@ public final class GhostDomainManager {
             return;
         }
 
-        if(layer<domain.getBehavior().minGrade() || layer>domain.getBehavior().maxGrade())return;
+        if (layer < 1 || layer > 10 || !domain.getBehavior().supportsLayering()) return;
         domain.setLayer(layer);
         refreshConflict();
-        domain.getBehavior().onDomainLayerChanged(level,domain);
 
         GhostDomainEntityTracker
                 .get(level)
@@ -867,22 +866,22 @@ public final class GhostDomainManager {
                 continue;
             }
 
-            int unlockLayer =
+            int unlockGrade =
                     domain.getBehavior()
-                            .getFlightUnlockLayer();
+                            .getFlightUnlockGrade();
 
             /*
-             * 解锁层数为 0：
+             * 解锁等级为 0：
              * 该鬼域不提供飞行能力。
              */
-            if (unlockLayer <= 0) {
+            if (unlockGrade <= 0) {
                 continue;
             }
 
             /*
-             * 当前鬼域达到飞行解锁层数。
+             * 当前鬼域达到飞行解锁等级。
              */
-            if (domain.getLayer() >= unlockLayer) {
+            if (domain.getGrade() >= unlockGrade) {
                 canFly = true;
                 break;
             }

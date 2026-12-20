@@ -8,13 +8,22 @@
 
 ### 玩家与调试命令
 
-以下命令用于管理执行者自身的厉鬼模块。
+玩家命令省略目标时操作自己。指定玩家名或选择器时，把目标写在模块 ID 前。控制台需要显式指定玩家。
+
+- `/qisplan2 module player add [玩家] <模块> [衍生参数]`
+- `/qisplan2 module player remove [玩家] <模块>`
+- `/qisplan2 module player info [玩家] [模块]`
+
+玩家、物品、实体和方块的 remove 和 info 按宿主补全顶层模块。多目标时补全取并集。info 省略模块时显示全部，指定模块时只列该模块及对应的对抗关系。
 
 ```text
 /qisplan2 module list
 /qisplan2 module player add qisplan2:contact_echo
 /qisplan2 module player info
 /qisplan2 module player remove qisplan2:contact_echo
+/qisplan2 module player add @a[tag=test] qisplan2:ghost_painting city
+/qisplan2 module player info @s qisplan2:ghost_painting
+/qisplan2 module player remove @a[tag=test] qisplan2:ghost_painting
 ```
 
 添加支持衍生形态的模块时，可在模块 ID 后指定源头或衍生编号。例如用 `/qisplan2 module player add qisplan2:ghost_painting city` 驾驭人间都市，将 `city` 换成 `source` 即可驾驭源头鬼画。移除时只需模块 ID。正常玩法沿用统一驾驭流程。

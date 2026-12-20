@@ -37,7 +37,7 @@ public final class GhostEyeDomainControls {
                 GhostDomainPresets.layers(GhostEyeModule.ID,10),Map.of());
     }
 
-    /** 普通层数能力也能修改鬼域；保存的眼睛数量不一致时按实际层数重建表现。 */
+    /** 叠加和解除叠加也会改变空间层数；保存的眼睛数量不一致时按实际层数重建表现。 */
     public static int mask(GhostModuleContext c) {
         var data = c.getCustomData();
         boolean open = data.getBoolean("domainOpen");

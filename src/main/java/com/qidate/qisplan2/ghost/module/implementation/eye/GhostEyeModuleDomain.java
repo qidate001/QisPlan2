@@ -11,6 +11,6 @@ import com.qidate.qisplan2.ghost.domain.shape.SphereDomainShape;
 public final class GhostEyeModuleDomain {
     private GhostEyeModuleDomain() {}
     /** 定义不可变，可被所有宿主实例共享；实例状态仍放在模块数据中。 */
-    public static final GhostDomainDefinition DEFINITION = new GhostDomainDefinition(80, 1, true, SphereDomainShape::new,
+    public static final GhostDomainDefinition DEFINITION = new GhostDomainDefinition(80, true, SphereDomainShape::new,
                 true, true, 20, true, true, List.of(new GhostDomainAtmosphere(1,0,0), new DomainTint(.25F,.10F,.65F,0))).withLayering(true).withSuppression(new GhostSuppressionAura(5,1));
 }

@@ -2,7 +2,6 @@ package com.qidate.qisplan2.ghost.module.host;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
-import com.qidate.qisplan2.network.ghostdomain.GhostDomainNetwork;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainSettings;
@@ -80,28 +79,11 @@ public final class ModuleGhostDomains {
                 && domain.getBehavior() instanceof ModuleGhostDomainBehavior behavior && behavior.belongsTo(host) ? domain : null;
     }
 
-    /** 默认等级作为成长下限，未声明成长的特殊鬼域维持原行为。 */
-    public static int minGrade(GhostModuleHost host, ResourceLocation id) {
-        if(host instanceof GhostCompositionView child)return minGrade(child.parent(),child.rootId());
-        var module=GhostModuleRegistry.get(id);
-        return GhostModuleComposition.domain(host,id).map(GhostDomainDefinition::minGrade).orElse(1);
-    }
-
-    /** 只读取模块基础强度，不能用存档 domainStrength 或局部对抗强度计算成长。 */
-    public static int maxGrade(GhostModuleHost host, ResourceLocation id) {
-        if(host instanceof GhostCompositionView child)return maxGrade(child.parent(),child.rootId());
-        var module=GhostModuleRegistry.get(id);
-        if(GhostModuleComposition.domain(host,id).isEmpty())return 0;
-        var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);
-        return entry==null?0:GhostModuleComposition.domain(host,id).orElseThrow().maxGrade(GhostComponentDomains.strength(entry,GhostModuleComposition.dominantDomain(host,id).orElse(id)));
-    }
-
     /** 有效展开必须满足承载、压制、沉睡和物理暴露条件。死机只关闭规则，不关闭已启动能力。 */
     public static boolean enabled(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostCompositionView child)return enabled(child.parent(),child.rootId());
         var module = GhostModuleRegistry.get(id);
         var definition=GhostModuleComposition.domain(host,id);
-        // 已声明的鬼域至少一级，成长上限只在调级时计算。
         if (definition.isEmpty() || !host.carriesModule(id)) return false;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
         if (entry == null || (entry.sleeping() && !host.controlsIntrinsicModules())
@@ -116,8 +98,9 @@ public final class ModuleGhostDomains {
     private static CompoundTag state(GhostModuleHost host, ResourceLocation id, GhostDomainDefinition definition) {
         var data = ((GhostModuleCustomDataModifier)host).getModuleCustomData(id);
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
-        data.putDouble("domainStrength",GhostComponentDomains.domainStrength(entry,GhostModuleComposition.dominantDomain(host,id).orElse(id)));
-        var dominant=GhostModuleComposition.dominantDomain(host,id).orElse(id).toString();
+        data.remove("domainStrength");
+        var key = GhostModuleComposition.dominantDomain(host,id).orElse(id);
+        var dominant = key.toString();
         String previous=data.getString("domainGeometry");
         if(!previous.equals(dominant) && (!previous.isEmpty() || !dominant.equals(id.toString()))) {
             data.putDouble("domainRadius",definition.radius());
@@ -125,8 +108,7 @@ public final class ModuleGhostDomains {
         data.putString("domainGeometry",dominant);
         if (!data.contains("domainRadius")) data.putDouble("domainRadius", definition.radius());
         if (!data.contains(GhostDomainSettings.KEY)) data = definition.defaultSettings().write(data);
-        data.putInt("domainLayer",GhostComponentDomains.grade(entry,GhostModuleComposition.dominantDomain(host,id).orElse(id)));
-        data.putInt("domainLayer",Math.clamp(data.getInt("domainLayer"),definition.minGrade(),maxGrade(host,id)));
+        data.putInt("domainLayer", GhostComponentDomains.layers(entry, key));
         return data;
     }
 
@@ -148,28 +130,25 @@ public final class ModuleGhostDomains {
         if(existing!=null&&existing.getBehavior() instanceof ModuleGhostDomainBehavior behavior&&!behavior.sameGeometry(resolved)){
             closeRuntime(host,id);existing=null;
         }
+        var entry = GhostComponentDomains.root(host, id);
+        var key = GhostModuleComposition.dominantDomain(host,id).orElse(id);
+        double strength = GhostComponentDomains.domainStrength(entry, key);
+        int stacks = GhostComponentDomains.layers(entry, key);
         if (existing != null) {
-            {
-                var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElseThrow();
-                double strength=GhostComponentDomains.domainStrength(entry,GhostModuleComposition.dominantDomain(host,id).orElse(id));
-                if(existing.getStrength()!=strength){
-                    existing.setStrength(strength);
-                    var custom=modifier.getModuleCustomData(id);custom.putDouble("domainStrength",strength);modifier.setModuleCustomData(id,custom);
-                    GhostDomainNetwork.sendUpdate(level,existing,false);
-                }
-            }
-            int maximum=maxGrade(host,id);
-            int corrected=Math.clamp(GhostComponentDomains.grade(GhostComponentDomains.root(host,id),GhostModuleComposition.dominantDomain(host,id).orElse(id)),minGrade(host,id),maximum);
-            if(existing.getLayer()!=corrected)GhostDomainManager.get(level).updateLayer(existing.getId(),corrected);
+            boolean changed = existing.getStrength() != strength;
+            if (changed) existing.setStrength(strength);
+            var manager = GhostDomainManager.get(level);
+            if (existing.getLayer() != stacks) manager.updateLayer(existing.getId(), stacks);
+            else if (changed) manager.syncUpdate(existing);
             return;
         }
-        var definition = GhostModuleComposition.domain(host,id).orElseThrow();
+        var definition = resolved;
         var data = state(host,id,definition);
         modifier.setModuleCustomData(id,data);
         var position = host.moduleWorld(id).position();
         var radius = finite(data.getDouble("domainRadius"),definition.radius());
         var domain = new GhostDomain(UUID.randomUUID(), sourceId(host), id,
-                finite(data.getDouble("domainStrength"),0), Math.clamp(data.getInt("domainLayer"),1,10),
+                strength, stacks,
                 radius, level.dimension(),position.x,position.y,position.z, definition.shape().apply(radius),
                 GhostDomainUpdateMode.DISTANCE, 0, new ModuleGhostDomainBehavior(host,id,definition));
         INDEX.computeIfAbsent(key(host),ignored -> new HashMap<>()).put(id,new WeakReference<>(domain));
@@ -187,7 +166,7 @@ public final class ModuleGhostDomains {
         if (GhostModuleComposition.domain(host,id).isEmpty() || !host.hasModule(id)) return false;
         var data = state(host,id,GhostModuleComposition.domain(host,id).orElseThrow());
         boolean open=data.contains("domainOpen")?data.getBoolean("domainOpen"):enabled(host,id);
-        if(!open && maxGrade(host,id)<1)return false;
+        if (open) data.putInt("domainLayer", 1);
         data.putBoolean("domainOpen", !open);
         modifier.setModuleCustomData(id,data);
         sync(host,id);
@@ -200,12 +179,4 @@ public final class ModuleGhostDomains {
         if (domain != null) GhostDomainManager.get(level(host)).remove(domain.getId());
     }
 
-    /** 框架修改层数后同步到模块数据，使换宿主和重载仍保留层数。 */
-    public static void saveLayer(GhostModuleHost host, ResourceLocation id, int layer) {
-        if (host instanceof GhostModuleCustomDataModifier modifier && host.hasModule(id) && layer>=minGrade(host,id) && layer<=maxGrade(host,id)) {
-            var dominant=GhostModuleComposition.dominantDomain(host,id).orElse(id);
-            if(!GhostComponentDomains.setGrade(dominant.equals(id)?host:new GhostCompositionView(host,id,dominant),dominant,layer))return;
-            var data = modifier.getModuleCustomData(id);data.putInt("domainLayer",layer);modifier.setModuleCustomData(id,data);
-        }
-    }
 }

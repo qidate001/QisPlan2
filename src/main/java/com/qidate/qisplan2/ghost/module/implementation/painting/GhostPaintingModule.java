@@ -42,7 +42,8 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     private static ResourceLocation action(String name){return ID.withSuffix("/"+name);}
     @Override public ResourceLocation getId(){return ID;}
     @Override public GhostDirectory directory(){return this;}
-    @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(50,0);}
+    public static final double INITIAL_INTENSITY = 30000;
+    @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(INITIAL_INTENSITY,0);}
     @Override public GhostForm form(){return form;}
     @Override public Optional<GhostDomainDefinition> domainDefinition(){
         return Optional.of(GhostPaintingModuleDomain.DEFINITION);

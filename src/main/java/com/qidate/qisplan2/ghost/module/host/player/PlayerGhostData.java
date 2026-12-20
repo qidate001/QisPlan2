@@ -8,6 +8,8 @@ import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.possession.data.*;
 import java.util.*;
+import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -73,16 +75,12 @@ public final class PlayerGhostData {
                 custom.contains(GhostModuleOperations.REVIVAL_RESERVE) ? custom.getDouble(GhostModuleOperations.REVIVAL_RESERVE) : player.getDouble("shallowStun"), GhostModuleCombatState.sleepTicks(entry),
                 entry.deadlocked(), player.getLong("lastAbilityUseTick"));
         Optional<PossessedGhostDomainData> domain = Optional.empty();
-        if (custom.contains("domainStrength")) {
-            domain = Optional.of(new PossessedGhostDomainData(custom.getBoolean("domainOpen"),
-                    custom.getDouble("domainStrength"), custom.getDouble("domainRadius"),
-                    Math.clamp(custom.getInt("domainLayer"), 1, 10)));
-        } else {
-            var module = GhostModuleRegistry.get(entry.id());
-            if (module != null) domain = module.domainDefinition(entry).map(definition ->
-                    new PossessedGhostDomainData(false, entry.intensity(),
-                            definition.radius(), definition.initialLayer()));
-        }
+        var key = GhostModuleComposition.dominantDomain(entry, entry.id()).orElse(null);
+        if (key != null) domain = GhostModuleComposition.declaredDomain(entry, key).map(definition ->
+                new PossessedGhostDomainData(custom.getBoolean("domainOpen"),
+                        GhostComponentDomains.domainStrength(entry, key),
+                        custom.contains("domainRadius") ? custom.getDouble("domainRadius") : definition.radius(),
+                        GhostComponentDomains.layers(entry, key)));
         return new PossessedGhostData(state, domain);
     }
     /** 写入旧接口修改的字段时，以最新模块为基础，保留其全部专属数据及沉睡/裁决死机状态。 */
@@ -109,9 +107,9 @@ public final class PlayerGhostData {
         }
         value.domain().ifPresent(domain -> {
             custom.putBoolean("domainOpen", domain.open());
-            custom.putDouble("domainStrength", domain.strength());
+            custom.remove("domainStrength");
             custom.putDouble("domainRadius", domain.radius());
-            custom.putInt("domainLayer", domain.layer());
+            custom.putInt("domainLayer", domain.open() ? domain.layer() : 1);
         });
         return new GhostModuleData.Entry(id, state.strength(), state.revival() * maximum(id),
                 previous != null && previous.sleeping(),

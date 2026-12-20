@@ -16,8 +16,9 @@ public final class GhostFireModule implements GhostModule {
     private static final ResourceLocation ICON = ResourceLocation.parse("minecraft:textures/item/soul_lantern.png");
     /** 注册身份不代表实例身份。 */
     @Override public ResourceLocation getId() {return ID;}
-    /** 初始强度暂定三十；鬼域等级独立于强度，始终至少三级。 */
-    @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(30,0);}
+    /** 新鬼火的初始强度为 1000，对应四级。 */
+    public static final double INITIAL_INTENSITY = 1000;
+    @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(INITIAL_INTENSITY,0);}
     /** 源头形态拥有无限力量；图标与效果由宿主和客户端解释。 */
     @Override public GhostForm form(){return GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ICON,true,List.of()));}
     /** 未受控时通过通用行为端口游荡；鬼域常态压制由鬼域声明负责。 */

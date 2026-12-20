@@ -120,7 +120,7 @@ public final class DomainEffectExtensionTest {
         var second=ResourceLocation.parse("qisplan2_test:effect_two");
         var shader=ResourceLocation.parse("qisplan2:ghost_mist");
         var source=new ArrayList<GhostDomainEffect>(List.of(new Pulse(2),new Sparks(7)));
-        var definition=new GhostDomainDefinition(16,1,false,SphereDomainShape::new,true,false,0,true,true,source);
+        var definition=new GhostDomainDefinition(16,false,SphereDomainShape::new,true,false,0,true,true,source);
         source.clear();
         check(definition.effects().size()==2,"声明必须复制效果列表，不能受外部修改影响");
         try { definition.effects().clear(); throw new AssertionError("效果列表必须不可变"); }
@@ -132,7 +132,7 @@ public final class DomainEffectExtensionTest {
         GhostModuleRegistry.register(new GhostModule() {
             public ResourceLocation getId(){return second;}
             public Optional<GhostDomainDefinition> domainDefinition(){return Optional.of(new GhostDomainDefinition(
-                    8,1,false,SphereDomainShape::new,true,false,0,true,true,List.of(new Pulse(4))));}
+                    8,false,SphereDomainShape::new,true,false,0,true,true,List.of(new Pulse(4))));}
         });
         var calls=new ArrayList<String>();
         // 内置声明也必须有绑定；此测试不创建任何窗口或真实 Shader。

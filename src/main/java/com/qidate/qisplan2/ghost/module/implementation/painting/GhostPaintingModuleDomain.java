@@ -11,7 +11,7 @@ public final class GhostPaintingModuleDomain {
     private GhostPaintingModuleDomain(){}
     private static final ResourceLocation CORE=ResourceLocation.parse("qisplan2:painting_core");
     public static final GhostDomainDefinition DEFINITION=new GhostDomainDefinition(
-            120,1,false,SphereDomainShape::new,true,false,0,true,true,
+            120,false,SphereDomainShape::new,true,false,0,true,true,
             List.of(new GhostDomainAtmosphere(.83F,.82F,.78F),new PaperTone(),
                     new PaperAsh(CORE),new DimensionVisual(CORE,CORE)));
 
@@ -23,6 +23,6 @@ public final class GhostPaintingModuleDomain {
         private static final Fragment PART=new Fragment(ResourceLocation.parse("qisplan2:effects/painting.glsl"),
                 "qisPainting",Set.of(Stage.EMISSION));
         @Override public Fragment fragment(){return PART;}
-        @Override public void merge(float[] row,int i,int grade,double strength){row[i]=1;}
+        @Override public void merge(float[] row,int i,int layers,double strength){row[i]=1;}
     }
 }

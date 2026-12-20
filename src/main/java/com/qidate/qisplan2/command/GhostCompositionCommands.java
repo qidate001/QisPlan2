@@ -4,76 +4,101 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.qidate.qisplan2.core.ModTags;
-import com.qidate.qisplan2.ghost.module.*;
-import com.qidate.qisplan2.ghost.module.composition.*;
-import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
+import com.qidate.qisplan2.ghost.module.GhostModuleDataModifier;
+import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
-import net.minecraft.commands.*;
-import net.minecraft.commands.arguments.*;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
 
-/** 实验性组合入口。只操作同一宿主已有实例，不创建免费的新子模块。 */
+import static com.qidate.qisplan2.command.GhostCommandTargets.*;
+
+/** 组合命令只要求宿主已经承载主模块。 */
 public final class GhostCompositionCommands {
-    private GhostCompositionCommands(){}
-    /** 物品、玩家和实体复用同一操作，不增加玩家专属融合系统。 */
-    public static void register(LiteralArgumentBuilder<CommandSourceStack> root){
-        var module=Commands.literal("module");
-        module.then(Commands.literal("player").then(operations("self")));
-        module.then(Commands.literal("item").then(operations("item")));
-        module.then(Commands.literal("entity").then(Commands.literal("composition").requires(s->s.hasPermission(2))
-            .then(Commands.argument("target",EntityArgument.entity()).then(actions("entity")))));
-        root.then(module);
+    private GhostCompositionCommands() {}
+
+    public static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
+        root.then(Commands.literal("module")
+                .then(Commands.literal("player").then(operations()
+                        .then(Commands.argument("targets", EntityArgument.players()).then(actions(PLAYER)))
+                        .then(actions(SELF))))
+                .then(Commands.literal("item").then(operations().then(actions(ITEM))))
+                .then(Commands.literal("entity").then(operations()
+                        .then(Commands.argument("target", EntityArgument.entity()).then(actions(ENTITY)))))
+                .then(Commands.literal("block").then(operations()
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos()).then(actions(BLOCK))))));
     }
-    /** 为指定宿主类别创建权限受控的组合命令节点。 */
-    private static LiteralArgumentBuilder<CommandSourceStack> operations(String kind){
-        return Commands.literal("composition").requires(s->s.hasPermission(2)).then(actions(kind));
+
+    private static LiteralArgumentBuilder<CommandSourceStack> operations() {
+        return Commands.literal("composition").requires(source -> source.hasPermission(2));
     }
-    /** 主模块下仅提供融合与组成查询；组成没有可拆回的旧实例。 */
-    private static RequiredArgumentBuilder<CommandSourceStack,ResourceLocation> actions(String kind){
-        return Commands.argument("parent",ResourceLocationArgument.id()).suggests((c,b)->{for(var m:GhostModuleRegistry.getAll())b.suggest(m.getId().toString());return b.buildFuture();})
-            .then(Commands.literal("fuse").then(Commands.argument("child",ResourceLocationArgument.id()).suggests((c,b)->{for(var m:GhostModuleRegistry.getAll())b.suggest(m.getId().toString());return b.buildFuture();})
-                .executes(c->modify(c,kind))))
-            .then(Commands.literal("info").executes(c->info(c,kind)));
+
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> actions(GhostCommandTargets targets) {
+        return targets.installed("parent")
+                .then(Commands.literal("fuse").then(Commands.argument("child", ResourceLocationArgument.id())
+                        .suggests((context, builder) -> {
+                            var parent = ResourceLocationArgument.getId(context, "parent");
+                            return SharedSuggestionProvider.suggestResource(GhostModuleRegistry.ids().stream()
+                                    .filter(id -> !id.equals(parent)), builder);
+                        })
+                        .executes(context -> run(context, targets, true))))
+                .then(Commands.literal("info").executes(context -> run(context, targets, false)));
     }
-    /** 命令边界选择真实宿主，模块定义不会接收或判断此类别。 */
-    private static GhostModuleHost host(CommandContext<CommandSourceStack> c,String kind)throws CommandSyntaxException{
-        if(kind.equals("entity")){var target=EntityArgument.getEntity(c,"target");return target instanceof Player player?new PlayerGhostModuleHost(player):target instanceof GhostModuleHost host?host:null;}
-        var player=c.getSource().getPlayerOrException();
-        if(kind.equals("self"))return new PlayerGhostModuleHost(player);
-        return player.getMainHandItem().is(ModTags.Items.SUPERNATURAL_ITEMS)?new GhostItemModuleHost(player.getMainHandItem(),player):null;
-    }
-    /** 执行同一宿主内的实例转移；仅报告实际成功写入的操作。 */
-    private static int modify(CommandContext<CommandSourceStack> c,String kind)throws CommandSyntaxException{
-        var host=host(c,kind);var parent=ResourceLocationArgument.getId(c,"parent");
-        if(host==null)return failure(c,"unsupported_host");
-        if(!host.hasModule(parent))return failure(c,"missing_parent",parent.toString());
-        {
-            var child=ResourceLocationArgument.getId(c,"child");
-            if(parent.equals(child))return failure(c,"same_module");
-            if(!host.hasModule(child))return failure(c,"missing_child",child.toString());
-            if(!host.carriesModule(parent))return failure(c,"unborne",parent.toString());
-            if(!host.carriesModule(child))return failure(c,"unborne",child.toString());
+
+    private static int run(CommandContext<CommandSourceStack> context, GhostCommandTargets targets, boolean fuse)
+            throws CommandSyntaxException {
+        var source = context.getSource();
+        var parent = ResourceLocationArgument.getId(context, "parent");
+        var child = fuse ? ResourceLocationArgument.getId(context, "child") : null;
+        if (parent.equals(child)) return failure(source, "same_module");
+        if (fuse && GhostModuleRegistry.get(child) == null) return failure(source, "missing_child", child.toString());
+        var hosts = targets.hosts(context);
+        if (hosts.isEmpty()) return failure(source, "unsupported_host");
+        int result = 0;
+        for (var host : hosts) {
+            if (hosts.size() > 1 && host instanceof PlayerGhostModuleHost player)
+                source.sendSuccess(() -> player.player().getDisplayName(), false);
+            if (!host.hasModule(parent)) failure(source, "missing_parent", parent.toString());
+            else if (fuse) result += modify(source, host, parent, child);
+            else {
+                var children = GhostModuleComposition.components(host, parent);
+                source.sendSuccess(() -> text("header", parent.toString(), children.size()), false);
+                for (var component : children)
+                    source.sendSuccess(() -> text("entry", component.componentId().toString()), false);
+                result += children.size();
+            }
         }
-        boolean ok=GhostModuleComponents.fuse(host,parent,ResourceLocationArgument.getId(c,"child"));
-        if(ok)c.getSource().sendSuccess(()->text("fused",parent.toString()),true);
-        else c.getSource().sendFailure(text("failed"));return ok?1:0;
+        return result;
     }
-    /** 只列出平铺的组成定义；数值在主模块 info 中查看，不伪造独立状态。 */
-    private static int info(CommandContext<CommandSourceStack> c,String kind)throws CommandSyntaxException{
-        var host=host(c,kind);var id=ResourceLocationArgument.getId(c,"parent");
-        if(host==null||!host.hasModule(id)){c.getSource().sendFailure(text("failed"));return 0;}
-        var children=GhostModuleComposition.components(host,id);
-        c.getSource().sendSuccess(()->text("header",id.toString(),children.size()),false);
-        for(var component:children)c.getSource().sendSuccess(()->text("entry",component.componentId().toString()),false);
-        return children.size();
+
+    private static int modify(CommandSourceStack source, GhostModuleHost host, ResourceLocation parent, ResourceLocation child) {
+        if (!(host instanceof GhostModuleDataModifier && host instanceof GhostModuleCustomDataModifier))
+            return failure(source, "immutable");
+        if (!host.carriesModule(parent)) return failure(source, "unborne", parent.toString());
+        boolean installed = host.hasModule(child);
+        if (installed && !host.carriesModule(child)) return failure(source, "unborne", child.toString());
+        boolean success = installed ? GhostModuleComponents.fuse(host, parent, child)
+                : GhostModuleComponents.fuseDefinition(host, parent, child);
+        if (!success) return failure(source, "failed");
+        source.sendSuccess(() -> text("fused", parent.toString(), child.toString()), true);
+        return 1;
     }
-    /** 在执行转移前报告明确缺失条件，不把缺少模块混同为存档或容量错误。 */
-    private static int failure(CommandContext<CommandSourceStack> c,String key,Object... args){
-        c.getSource().sendFailure(text(key,args));return 0;
+
+    private static int failure(CommandSourceStack source, String key, Object... args) {
+        source.sendFailure(text(key, args));
+        return 0;
     }
-    /** 所有命令显示文本统一交给语言资源。 */
-    private static Component text(String key,Object... args){return Component.translatable("command.qisplan2.composition."+key,args);}
+
+    private static Component text(String key, Object... args) {
+        return Component.translatable("command.qisplan2.composition." + key, args);
+    }
 }

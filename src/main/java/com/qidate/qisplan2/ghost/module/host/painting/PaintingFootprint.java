@@ -22,7 +22,7 @@ record PaintingFootprint(Node main,List<Node> cuts) {
         var cuts=new ArrayList<Node>();
         for(var n:result.nodes()){
             if(!n.id().equals(id) && !result.cuts(id,n.id()))continue;
-            var node=new Node(n.id(),n.center(),result.radius(n.id()),n.strength(),n.grade(),n.shape(),
+            var node=new Node(n.id(),n.center(),result.radius(n.id()),n.strength(),n.shape(),
                     n.source(),n.region(),n.isolation());
             if(n.id().equals(id))main=node;
             else cuts.add(node);
@@ -127,7 +127,7 @@ record PaintingFootprint(Node main,List<Node> cuts) {
                 boxes.add(new AABB(b.getDouble("x0"),b.getDouble("y0"),b.getDouble("z0"),
                         b.getDouble("x1"),b.getDouble("y1"),b.getDouble("z1")));
             }
-            nodes.add(new Node(tag.getUUID("id"),center,tag.getDouble("radius"),0,1,tag.getInt("shape"),
+            nodes.add(new Node(tag.getUUID("id"),center,tag.getDouble("radius"),0,tag.getInt("shape"),
                     tag.getUUID("source"),tag.hasUUID("region")?tag.getUUID("region"):null,tag.contains("boxes")?boxes:null));
         }
         return new PaintingFootprint(nodes.removeFirst(),List.copyOf(nodes));

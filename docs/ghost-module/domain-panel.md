@@ -7,15 +7,15 @@
 H 总面板的“鬼域”页分为控制与配置两个子页，右侧列出当前玩家实际承载的鬼域模块。模块通过 `domainPanel()` 返回 `GhostDomainPanel`，默认是空声明，界面不会识别具体模块名称。
 
 - `controls`：归一化布局坐标、控件样式（通用按钮或眼形）、语言键、能力 ID、可选整数参数及状态读取函数。点击后由服务端从声明中恢复能力和参数，不接受客户端任意执行代码。
-- `common`：通用操作与模块能力 ID 的显式映射，支持 `toggle / domain_up / domain_down / self_up / self_down`。复用已有技能时直接映射；需要预设时选用 `GhostDomainPresets.common(...)`，并将 `commonAbilities(...)` 加入本模块能力集合。
+- `common` 保存通用操作到能力 ID 的映射。`GhostDomainSkill.appendTo` 为鬼域提供开关，允许传送时提供化虹，可分层时再提供叠加、解除叠加与自身及目标换层。面板通用键为 `toggle / stack / unstack / self_up / self_down`。
 - `buttons`：本模块挑选的额外公开能力，最多显示五项；空项不占位。
 - `automations`：自动化下拉目录，包含功能能力 ID 与语言键。自动化能力仍必须出现在模块能力集合中，可以是私有能力。现有分层预设为 `layers(ID, 10)` 与 `layerAbilities(ID, 10)`，二者应配套选入。
 
 控件状态函数只能读模块数据与环境接口，不得读取玩家、实体或方块宿主。声明属于服务端安全代码，不能引用 Minecraft 客户端 GUI 类。专属图形由通用控件样式实现，新的样式可在客户端渲染适配层扩展。
 
-鬼眼的十只眼睛声明在 `GhostEyeDomainControls`：每次点击切换对应位，实际层数等于睁眼数量，全部闭眼则关闭鬼域。普通层数技能改变层数后，眼睛数量会根据真实配置重建；鬼眼层数范围现在是 1～10。开关与层数操作均经过真实能力执行器，因此死机后的主动操作仍可用，完全压制时不能靠面板绕过能力限制。
+`GhostEyeDomainControls` 的十只眼睛分别控制一层。睁眼数量代表空间层数，全部闭眼会关闭鬼域。叠加与解除叠加通过真实能力执行器改变层数，眼睛数量随之更新。右侧列表显示当前等级和层数，悬停查看展开强度。
 
-`GhostDomainAccess.setOpen(...) / setLayer(...) / setTargetLayer(...)` 是通用操作出口。关闭状态的 `setLayer` 只保存下次展开层数；`setTargetLayer` 要求目标仍被当前模块鬼域有效覆盖，且指定层数存在。
+`GhostDomainAccess.setOpen(false)` 主动关域并重置叠加。`setLayer` 仅修改分层鬼域的叠加数。`setTargetLayer` 要求目标仍被当前模块鬼域有效覆盖，且指定层已展开。
 
 #### 进出权限、配置持久化与运行机制
 

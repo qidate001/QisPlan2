@@ -356,16 +356,7 @@ public final class ClientGhostDomainManager {
              * --------------------------------------------------------
              */
 
-            // 更高层级优先
-            if (domain.getLayer() > effective.getLayer()) {
-                effective = domain;
-                continue;
-            }
-
-            // 同层级，强度更高优先
-            if (domain.getLayer() == effective.getLayer()
-                    && domain.getStrength() > effective.getStrength()) {
-
+            if (domain.getStrength() > effective.getStrength()) {
                 effective = domain;
             }
         }

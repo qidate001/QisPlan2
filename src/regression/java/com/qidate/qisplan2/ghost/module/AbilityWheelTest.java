@@ -122,6 +122,11 @@ public final class AbilityWheelTest {
         check(slots.resolve(entries).get(0).equals(entries.get(11)), "重新拥有能力应恢复原位置");
         var restored = new AbilityWheelSlots(slots.snapshot());
         check(restored.snapshot().equals(slots.snapshot()), "保存的空槽应原位恢复");
+        var direct = AbilityWheelSlots.Key.restore(GhostEyeModule.ID, GhostEyeModule.ID.withSuffix("/domain_up"));
+        check(direct.ability().equals(GhostEyeModule.ID.withSuffix("/stack")), "原叠加槽位迁移");
+        var prefix = ResourceLocation.parse("qisplan2:inherited/qisplan2/ghost_eye/qisplan2/ghost_eye");
+        var inherited = AbilityWheelSlots.Key.restore(GhostFireModule.ID, prefix.withSuffix("/domain_down"));
+        check(inherited.module().equals(GhostFireModule.ID) && inherited.ability().equals(prefix.withSuffix("/unstack")), "融合轮盘保留来源路径");
         var duplicate = new AbilityWheelSlots(List.of(keys.get(0), keys.get(0), keys.get(2)));
         check(duplicate.snapshot().get(1) == null && duplicate.snapshot().get(2).equals(keys.get(2)), "重复项不挤占后续槽位");
         var before = slots.snapshot();

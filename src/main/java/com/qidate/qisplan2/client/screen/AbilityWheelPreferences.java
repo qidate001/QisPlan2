@@ -55,7 +55,7 @@ public final class AbilityWheelPreferences {
                 AbilityWheelSlots.Key key = null;
                 try {
                     var object = element.getAsJsonObject();
-                    key = new AbilityWheelSlots.Key(ResourceLocation.parse(object.get("module").getAsString()),
+                    key = AbilityWheelSlots.Key.restore(ResourceLocation.parse(object.get("module").getAsString()),
                             ResourceLocation.parse(object.get("ability").getAsString()));
                 } catch (RuntimeException ignored) { /* 无效项只使当前槽失效，不移动其他技能。 */ }
                 keys.add(key);

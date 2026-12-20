@@ -69,7 +69,7 @@ public List<GhostAbility> getIntrinsicAbilities() {
 
 ```java
 new DefinedGhostAbility(
-        ResourceLocation.fromNamespaceAndPath("qisplan2", "example/domain_up"),
+        ResourceLocation.fromNamespaceAndPath("qisplan2", "example/stack"),
         ResourceLocation.parse("minecraft:textures/item/glowstone_dust.png"),
         c -> c.getModuleContext().world().domain().exists()
                 && c.getModuleContext().world().domain().layer() < 6,
@@ -117,7 +117,7 @@ flowchart TD
 
 能力可通过 `domainShortcut()` 声明可选的 `GhostDomainShortcut` 输入语义；`DefinedGhostAbility` 的第五个构造参数可直接传入该声明，原四参数构造不绑定快捷键。该枚举仅用于选择能力，不定义技能效果，也不要求模块认识玩家宿主。
 
-默认键：化虹 R，目标升降层 Page Up / Page Down，自身升降层 ↑ / ↓，总层数升降 小键盘＋ / －。均可在按键设置中重绑。输入桥从已驾驭、可承载且鬼域已开启的能力中选择匹配项；多个模块匹配时按模块保存顺序取第一个。只声明自己支持的操作（目前鬼眼七项，鬼雾为化虹及目标升降层三项）。
+默认按键为化虹 R、目标换层 Page Up / Page Down、自身换层 ↑ / ↓、鬼域叠加和解除叠加小键盘 ＋ / －。可在按键设置中重绑。输入桥按模块保存顺序选择首个已驾驭、可承载、已开启鬼域且支持该操作的模块。
 
 快捷键与轮盘发送相同的 `GhostAbilityUsePayload`，共用服务端归属检查、媒介和效果执行。界面打开、失焦、死亡或旁观时不触发快捷能力，轮盘中的能力仍保留。
 

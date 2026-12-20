@@ -16,7 +16,7 @@ import java.util.List;
 public class GhostUmbrellaItem extends GhostModuleItem {
     /** 默认安装完整模块，随物品保存和转移。 */
     public GhostUmbrellaItem(Properties properties) {
-        super(properties.component(ModDataComponents.GHOST_MODULES.get(),List.of(new GhostModuleData.Entry(GhostUmbrellaModule.ID,100,0))));
+        super(properties.component(ModDataComponents.GHOST_MODULES.get(),List.of(new GhostModuleData.Entry(GhostUmbrellaModule.ID,GhostUmbrellaModule.INITIAL_INTENSITY,0))));
     }
     /** 客户端模型继续读取原有组件。 */
     public static boolean isOpen(ItemStack stack) { return Boolean.TRUE.equals(stack.get(ModItems.GHOST_UMBRELLA_OPEN)); }

@@ -40,7 +40,7 @@ public final class GhostDomainAdapters {
                 if(!(host instanceof GhostModuleCustomDataModifier modifier))return false;
                 var data=modifier.getModuleCustomData(moduleId);
                 boolean requested=data.contains("domainOpen")?data.getBoolean("domainOpen"):ModuleGhostDomains.enabled(host,moduleId);
-                if(open && maxGrade()<1)return false;
+                if(open && GhostModuleComposition.domain(host,moduleId).isEmpty())return false;
                 if(requested==open){ModuleGhostDomains.sync(host,moduleId);return true;}
                 return ModuleGhostDomains.toggle(host,moduleId);
             }
@@ -63,17 +63,17 @@ public final class GhostDomainAdapters {
             private GhostDomain current() { return ModuleGhostDomains.current(host,moduleId); }
             /** 仅查询当前模块的鬼域。 */
             public boolean exists() { return current() != null; }
-            /** 所有技能入口共享模块声明的成长上限。 */
-            public int maxGrade(){return GhostComponentDomains.maxGrade(component,componentId);}
-            /** 返回当前总层数。 */
-            public int layer() { return GhostComponentDomains.grade(component,componentId); }
+            public int layer() {
+                var root = GhostComponentDomains.root(host, moduleId);
+                return GhostModuleComposition.dominantDomain(host,moduleId)
+                        .map(key -> GhostComponentDomains.layers(root, key)).orElse(0);
+            }
             /** 写入鬼域层数；接口不规定某个技能的增减步长。 */
             public boolean setLayer(int value) {
-                if(!GhostComponentDomains.setGrade(component,componentId,value))return false;
+                if(!GhostComponentDomains.setLayers(host,moduleId,value))return false;
                 ModuleGhostDomains.sync(host,moduleId);
                 var domain=current();
-                if(source!=null&&domain!=null&&domain.getBehavior().supportsLayering()
-                        && GhostModuleComposition.dominantDomain(host,moduleId).orElse(moduleId).equals(componentId))
+                if(source!=null&&domain!=null&&domain.getBehavior().supportsLayering())
                     GhostLayerHandler.setLayer(source,Math.min(value,domain.maxOccupiedLayer()));
                 return true;
             }
@@ -88,7 +88,7 @@ public final class GhostDomainAdapters {
             public boolean teleportToAim() { return source instanceof ServerPlayer player && GhostDomainTeleportHandler.teleport(player, current()); }
             /** 调整当前鬼域实际覆盖的指向目标。 */
             public boolean shiftTargetLayer(int delta) { return current()!=null && current().getBehavior().supportsLayering() && source instanceof ServerPlayer player && GhostDomainLayerHandler.changeLayer(player, delta, current()); }
-            /** 重启操作仍由统一重启系统实施，层数门槛归模块媒介定义。 */
+            /** 重启操作仍由统一重启系统实施，等级门槛由模块能力定义。 */
             public boolean toggleReboot() {
                 if (!(source instanceof ServerPlayer player) || !exists()) return false;
                 GhostRebootManager.toggleContinuousReboot(player, GhostRebootSources.ghost(source.getUUID(), moduleId));

@@ -97,7 +97,7 @@ public final class ModuleCompositionTest {
         for(var view:GhostModuleComposition.components(host,PARENT)) {
             check(GhostComponentDomains.domainStrength(view,view.componentId())==view.entry().intensity(),"do not reimport shared geometry strength");
             check(view.parent()==host&&view.entry().intensity()==(view.componentId().equals(GhostEyeModule.ID)?100:50),"all definitions directly reference primary");
-            check(GhostComponentDomains.grade(view,view.componentId())==GhostModuleRegistry.get(view.componentId()).domainDefinition().orElseThrow().initialLayer(),"shared geometry does not overwrite component grades");
+            check(GhostComponentDomains.grade(view,view.componentId())==1,"shared geometry does not overwrite component grades");
         }
     }
     /** 验证主次选择与真实压制查询，而不只检查视觉声明。 */
@@ -107,10 +107,10 @@ public final class ModuleCompositionTest {
         for(var id:List.of(low,high))GhostModuleRegistry.register(new GhostModule(){
             public ResourceLocation getId(){return id;}
             public Optional<GhostDomainDefinition> domainDefinition(){return Optional.of(
-                new GhostDomainDefinition(16,id.equals(low)?2:6,false,
+                new GhostDomainDefinition(16,false,
                     SphereDomainShape::new,false,false,0,false,false,List.of()));}
         });
-        var fixed=new Host();fixed.addModule(low,1);fixed.addModule(high,1);
+        var fixed=new Host();fixed.addModule(low,1);fixed.addModule(high,30000);
         check(GhostModuleComponents.fuse(fixed,low,high),"fixed domains fuse");
         check(GhostModuleComposition.dominantDomain(fixed,low).orElseThrow().equals(high),"fixed domains compare declared grade, not universal command limit ten");
 
@@ -119,12 +119,15 @@ public final class ModuleCompositionTest {
         for(boolean reverse:List.of(false,true)){
             var root=reverse?GhostEyeModule.ID:GhostFireModule.ID;
             var other=reverse?GhostFireModule.ID:GhostEyeModule.ID;
-            var host=new Host();host.addModule(root,30);host.addModule(other,30);
+            var host=new Host();host.addModule(GhostEyeModule.ID,100);host.addModule(GhostFireModule.ID,900);
             check(GhostModuleComponents.fuse(host,root,other),"fuse layer declarations");
             var data=host.getModuleCustomData(root);data.putInt("domainLayer",1);host.setModuleCustomData(root,data);
             check(GhostModuleComposition.dominantDomain(host,root).orElseThrow().equals(GhostEyeModule.ID),"eye reachable ten layers wins even when only one open, in either fusion order");
             var definition=GhostModuleComposition.domain(host,root).orElseThrow();
-            check(definition.layered() && definition.initialLayer()==1,"geometry belongs to highest reachable declaration");
+            check(definition.layered(),"geometry belongs to highest reachable declaration");
+            check(GhostComponentDomains.setLayers(host,root,3),"stack the dominant domain");
+            var stats=GhostComponentDomains.stats(host.entries.get(root)).orElseThrow();
+            check(stats.strength()==900 && stats.layers()==3 && stats.grade()==3,"shared stats use eye strength in both orders");
             var behavior=new ModuleGhostDomainBehavior(host,root,definition);
             var refs=behavior.areaEffects();
             var fire=refs.stream().filter(ref->ref.module().equals(GhostFireModule.ID)).findFirst().orElseThrow();
@@ -135,7 +138,7 @@ public final class ModuleCompositionTest {
             check(behavior.suppressionAt(domain,1,3)!=null,"third layer retains fire suppression");
             check(behavior.suppressionAt(domain,1,4)==null,"fourth layer loses fire suppression before eye unlocks its aura");
             domain.setLayer(5);
-            check(GhostComponentDomains.setGrade(root.equals(GhostEyeModule.ID)?host:new GhostCompositionView(host,root,GhostEyeModule.ID),GhostEyeModule.ID,5),"upgrade eye locally");
+            check(GhostComponentDomains.setLayers(root.equals(GhostEyeModule.ID)?host:new GhostCompositionView(host,root,GhostEyeModule.ID),GhostEyeModule.ID,5),"upgrade eye locally");
             check(behavior.suppressionAt(domain,1,4)!=null,"fifth grade eye suppression still uses same aura implementation");
             var panel=GhostModuleComposition.panel(host,GhostModuleRegistry.get(root));
             check(panel.controls().size()==10,"dominant eye controls survive reversed fusion");
@@ -143,10 +146,10 @@ public final class ModuleCompositionTest {
                     .filter(a->a.domainShortcut()!=null).collect(java.util.stream.Collectors.toMap(GhostAbility::domainShortcut,GhostAbility::getId));
             check(shortcuts.size()==GhostDomainShortcut.values().length,"one set of shortcuts in either fusion order");
             check(panel.buttons().contains(shortcuts.get(GhostDomainShortcut.TELEPORT))
-                    && shortcuts.get(GhostDomainShortcut.DOMAIN_UP).equals(panel.common().get("domain_up")),
+                    && shortcuts.get(GhostDomainShortcut.STACK).equals(panel.common().get("stack")),
                     "panel and wheel use the same dominant skill IDs");
             var fireHost=root.equals(GhostFireModule.ID)?host:new GhostCompositionView(host,root,GhostFireModule.ID);
-            check(GhostComponentDomains.setGrade(fireHost,GhostFireModule.ID,4),"upgrade fire independently");
+            check(GhostModuleComponents.setStrength(host,root,GhostFireModule.ID,1000),"upgrade fire independently");
             check(behavior.areaEffects().stream().filter(ref->ref.module().equals(GhostFireModule.ID)).findFirst().orElseThrow().maxLayer()==4,"fire dynamically reaches fourth layer");
             var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
             try {GhostAreaEffectRef.write(buffer,refs);check(GhostAreaEffectRef.read(buffer).equals(refs),"component layer limits survive network round trip");}
@@ -154,7 +157,7 @@ public final class ModuleCompositionTest {
         }
     }
 
-    /** 高强度主域不能自动提升鬼雾；组成的当前等级与成长上限分别持久化。 */
+    /** 高强度主域不能自动提升鬼雾；等级由独立强度派生。 */
     private static void independentMist(){
         var mist=new GhostMistModule();
         if(GhostModuleRegistry.get(mist.getId())==null)GhostModuleRegistry.register(mist);
@@ -162,15 +165,13 @@ public final class ModuleCompositionTest {
         check(GhostModuleComponents.fuse(host,GhostEyeModule.ID,mist.getId()),"mist fusion");
         var view=new GhostCompositionView(host,GhostEyeModule.ID,mist.getId());
         check(GhostComponentDomains.coverage(view,mist.getId())==1,"mist stays on layer one despite strong primary");
-        check(!GhostComponentDomains.setGrade(view,mist.getId(),2),"growth threshold uses local strength");
-        check(view.setIntensity(mist.getId(),70),"local strength upgrade");
-        check(GhostComponentDomains.coverage(view,mist.getId())==1,"unlocking capacity does not auto upgrade");
-        check(GhostComponentDomains.setGrade(view,mist.getId(),2),"explicit local upgrade");
+        check(view.setIntensity(mist.getId(),101),"local strength upgrade");
+        check(GhostComponentDomains.coverage(view,mist.getId())==2,"local strength unlocks coverage");
         var entry=host.entries.get(GhostEyeModule.ID);
         var encoded=GhostModuleData.Entry.CODEC.encodeStart(NbtOps.INSTANCE,entry).getOrThrow();
         host.entries.put(entry.id(),GhostModuleData.Entry.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow());
-        check(GhostComponentDomains.coverage(view,mist.getId())==2&&view.entry().intensity()==70,"local state survives save and load");
-        check(host.entries.get(entry.id()).intensity()==1070,"strength delta updates aggregate");
+        check(GhostComponentDomains.coverage(view,mist.getId())==2&&view.entry().intensity()==101,"local state survives save and load");
+        check(host.entries.get(entry.id()).intensity()==1101,"strength delta updates aggregate");
     }
 
     /** 构造真实旧格式，验证 UUID、贡献和子属性不进入新存档。 */
@@ -214,6 +215,16 @@ public final class ModuleCompositionTest {
                 public void onTrigger(GhostRuleContext c,GhostEvent e){rules++;}
             });}
         });
+        var direct = new Host();
+        direct.addModule(PARENT, 10);
+        direct.rejectRemoval = true;
+        check(!GhostModuleComponents.fuse(direct,PARENT,CHILD),"normal fusion still requires a real child");
+        check(GhostModuleComponents.fuseDefinition(direct,PARENT,CHILD),"command fusion without an extra slot");
+        check(direct.getModules().size()==1 && GhostModuleComponents.read(direct.entries.get(PARENT)).equals(List.of(CHILD))
+                && direct.entries.get(PARENT).intensity()==10+GhostModuleRegistry.get(CHILD).getInitialData().intensity(),
+                "direct fusion stores the default contribution once");
+        direct.addModule(CHILD, 4);
+        check(!GhostModuleComponents.fuseDefinition(direct,PARENT,CHILD),"never bypass an installed instance");
         var host=new Host();host.addModule(PARENT,1000);host.addModule(CHILD,37);
         var data=new CompoundTag();data.putString("marker","primary business");host.setModuleCustomData(CHILD,data);
         host.setRevival(CHILD,9);host.setDeadlocked(CHILD,true);

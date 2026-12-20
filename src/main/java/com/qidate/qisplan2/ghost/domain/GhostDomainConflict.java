@@ -5,27 +5,27 @@ import net.minecraft.world.phys.AABB;
 import java.util.*;
 
 /**
- * 鬼域对抗的纯空间求解器。输入只有来源标识与位置、原始范围、形状、等级和强度，
+ * 鬼域对抗的纯空间求解器。输入只有来源标识与位置、原始范围、形状和强度，
  * 不读取玩家、厉鬼、阵营或模块类型。每次都从原始范围求解，禁止迭代缩小。
  */
 public final class GhostDomainConflict {
     private GhostDomainConflict() {}
     /** 球体为 1，圆柱为 0；与鬼域网络形状协议一致。 */
-    public record Node(UUID id, Vec3 center, double radius, double strength, int grade, int shape, UUID source,
+    public record Node(UUID id, Vec3 center, double radius, double strength, int shape, UUID source,
                        UUID region, List<AABB> isolation) {
         /** 不需要隔绝裁剪的旧几何调用。 */
-        public Node(UUID id,Vec3 center,double radius,double strength,int grade,int shape,UUID source) {
-            this(id,center,radius,strength,grade,shape,source,null,null);
+        public Node(UUID id,Vec3 center,double radius,double strength,int shape,UUID source) {
+            this(id,center,radius,strength,shape,source,null,null);
         }
         /** 适配层提供隔绝空间快照；null 为仅做分组的客户端节点。 */
         public Node inIsolation(UUID region,List<AABB> boxes) {
-            return new Node(id,center,radius,strength,grade,shape,source,region,boxes);
+            return new Node(id,center,radius,strength,shape,source,region,boxes);
         }
         /** 不同隔绝空间完全不参与对抗，包括内外两个方向。 */
         public boolean sameSpace(Node other) { return Objects.equals(region,other.region); }
         /** 旧调用未提供来源时按独立来源处理，不能因缺省值互相豁免。 */
-        public Node(UUID id,Vec3 center,double radius,double strength,int grade,int shape) {
-            this(id,center,radius,strength,grade,shape,id);
+        public Node(UUID id,Vec3 center,double radius,double strength,int shape) {
+            this(id,center,radius,strength,shape,id);
         }
         /** 来源由宿主适配层提供；不读取具体实体类型、模块种类或阵营。 */
         public boolean sameSource(Node other) { return source.equals(other.source); }
@@ -33,7 +33,7 @@ public final class GhostDomainConflict {
             Objects.requireNonNull(id);
             if (isolation != null) isolation=List.copyOf(isolation);
             if (source == null) source=id;
-            if (!Double.isFinite(radius) || radius < 0 || !Double.isFinite(strength) || strength < 0 || grade < 1)
+            if (!Double.isFinite(radius) || radius < 0 || !Double.isFinite(strength) || strength < 0)
                 throw new IllegalArgumentException("Invalid domain conflict input");
         }
         /** 对给定范围执行真实几何包含查询，圆柱沿用框架的无限高度。 */
@@ -99,20 +99,19 @@ public final class GhostDomainConflict {
             }
             return result;
         }
-        /** 同级外部交界按本地参与者强度分摊；嵌套内域已经排除外域，不再次削弱。 */
+        /** 等强交界由各个独立来源均分。 */
         public double weight(UUID id,Vec3 point) {
             if(!owns(id,point))return 0;
             Node self=nodes.stream().filter(n->n.id().equals(id)).findFirst().orElseThrow();
-            double sum=0;int count=0;
+            int count=0;
             for (Node node:nodes)
                 if((node.id().equals(self.id()) || !node.sameSource(self))
-                        && node.sameSpace(self) && node.grade() == self.grade()
+                        && node.sameSpace(self) && node.strength() == self.strength()
                         && owns(node.id(),point)) {
 
-                    sum += node.strength();
                     count++;
                 }
-            return sum > 0 ? self.strength() / sum : 1D / Math.max(1, count);
+            return 1D / Math.max(1, count);
         }
     }
     /** 成对独立求解并采用最严格的范围限制，结果与注册顺序无关。 */
@@ -120,46 +119,43 @@ public final class GhostDomainConflict {
         List<Node> nodes=input.stream().sorted(Comparator.comparing(Node::id)).toList();
         Map<UUID,Double> radii=new HashMap<>();Map<UUID,Set<UUID>> cuts=new HashMap<>();
         nodes.forEach(n -> { radii.put(n.id(), n.radius()); cuts.put(n.id(), new HashSet<>()); });
-        // 高等级先裁定完全压制；已失去领地的来源不再压制第三个域。
-        List<Node> byGrade=nodes.stream().sorted(Comparator.comparingInt(Node::grade).reversed()).toList();
-        for(Node low:byGrade)for(Node high:byGrade) {
-            if(low.sameSpace(high) && !low.sameSource(high) && high.grade() - low.grade() >= 3 && radii.get(high.id()) > 0 && high.contains(low.center(),high.radius())) {
-                radii.put(low.id(), 0D);break;
+        // 从强到弱剔除源头已被完全压制的鬼域，避免被压制者继续影响第三方。
+        var ranked = nodes.stream().sorted(Comparator.comparingDouble(Node::strength).reversed()).toList();
+        for (var weak : ranked) {
+            for (var strong : ranked) {
+                if (strong.strength() <= weak.strength() || strong.strength() < 27 * weak.strength()) break;
+                if (strong.sameSpace(weak) && !strong.sameSource(weak) && radii.get(strong.id()) > 0
+                        && strong.contains(weak.center(), strong.radius())) {
+                    radii.put(weak.id(), 0D);
+                    break;
+                }
             }
         }
-        Set<UUID> suppressed=new HashSet<>();
-        radii.forEach((id,radius)->{if(radius<=0)suppressed.add(id);});
-        for(int i=0;i<nodes.size();i++)for(int j=i+1;j<nodes.size();j++){
-            Node a=nodes.get(i),b=nodes.get(j);
-            if(!a.sameSpace(b) || a.sameSource(b) || suppressed.contains(a.id()) || suppressed.contains(b.id()))continue;
-            double overlap=overlapArea(a,b);if(overlap<=0)continue;
-            boolean aInB=b.contains(a.center(),b.radius()),bInA=a.contains(b.center(),a.radius());
-            // 源头进入高三级鬼域时，无论两者几何大小如何都完全压制。
-            if(aInB && b.grade()-a.grade()>=3)radii.put(a.id(),0D);
-            if(bInA && a.grade()-b.grade()>=3)radii.put(b.id(),0D);
-            Node inner=null,outer=null;
-            if(aInB&&!bInA){inner=a;outer=b;}
-            else if(bInA&&!aInB){inner=b;outer=a;}
-            else if(aInB&&bInA){
-                // 双方来源互在范围内：几何较小者作为内域；完全同形同级时保持对称交界。
-                if(a.radius()!=b.radius()){inner=a.radius()<b.radius()?a:b;outer=inner==a?b:a;}
-                else if(a.grade()!=b.grade()){inner=a.grade()<b.grade()?a:b;outer=inner==a?b:a;}
-            }
-            if(inner!=null){
-                int difference=outer.grade()-inner.grade();
-                if(difference>=3)radii.put(inner.id(),0D);
-                else if(difference>=0)limit(radii,inner,nestedRadius(inner.radius(),inner.strength(),outer.strength(),difference));
-                if(difference==0)limit(radii,outer,nestedRadius(outer.radius(),outer.strength(),inner.strength(),0));
-                cuts.get(outer.id()).add(inner.id());
-            }else if(a.grade()!=b.grade()){
-                Node low=a.grade()<b.grade()?a:b,high=low==a?b:a;
-                int difference=high.grade()-low.grade();
-                cuts.get(low.id()).add(high.id());
-                if(difference<3)limit(radii,low,edgeRadius(low.radius(),low.strength(),high.strength(),difference,
-                        overlap/(Math.PI*low.radius()*low.radius())));
+        for (int i = 0; i < ranked.size(); i++) {
+            var strong = ranked.get(i);
+            if (radii.get(strong.id()) <= 0) continue;
+            for (int j = i + 1; j < ranked.size(); j++) {
+                var weak = ranked.get(j);
+                if (!strong.sameSpace(weak) || strong.sameSource(weak)
+                        || radii.get(weak.id()) <= 0 || !overlaps(strong, weak)) continue;
+                if (strong.strength() == weak.strength()) {
+                    // 同强度交界共享，完全包裹时仍保留内域的独立归属。
+                    var inner = strong.radius() < weak.radius() ? strong : weak;
+                    var outer = inner == weak ? strong : weak;
+                    if (outer.radius() > inner.radius() && (outer.shape() == 0 || inner.shape() == 1)
+                            && outer.contains(inner.center(), outer.radius() - inner.radius()))
+                        cuts.get(outer.id()).add(inner.id());
+                    continue;
+                }
+                double reduced = weak.radius() * (weak.strength() / strong.strength());
+                limit(radii, weak, reduced);
+                // 弱域可能原本更大，缩小后变成内域。按缩小后的范围判断，避免未达 27 倍就被挖空。
+                boolean nested = strong.contains(weak.center(), strong.radius())
+                        && (!weak.contains(strong.center(), reduced) || reduced <= strong.radius());
+                if (nested) cuts.get(strong.id()).add(weak.id());
+                else cuts.get(weak.id()).add(strong.id());
             }
         }
-        // 完全压制的域不能继续从其他鬼域中挖空空间。
         return new Result(nodes,radii,cuts);
     }
     /** 只保留本次线段中的精确交点。 */
@@ -178,26 +174,12 @@ public final class GhostDomainConflict {
         addCrossing(points,lo);addCrossing(points,hi);
     }
     private static void limit(Map<UUID,Double> radii,Node node,double value){radii.compute(node.id(),(id,old)->Math.min(old,value));}
-    /** 内域按等级差与相对强度收缩；强度优势不把范围扩大到原始声明之外。 */
-    public static double nestedRadius(double radius,double own,double other,int difference){
-        if(difference>=3)return 0;
-        if(difference<0)return radius;
-        double ratio=other>0?own/other:1;
-        return Math.max(0,Math.min(radius,Math.floor(radius/Math.pow(2,difference)*ratio)));
-    }
-    /** 外部交界范围：(原始范围－压制量)×未覆盖面积占比；覆盖越多，剩余范围越小。无交集时不调用。 */
-    public static double edgeRadius(double radius,double own,double other,int difference,double covered){
-        double share=own+other>0?own/(own+other):.5;
-        return Math.max(0,Math.min(radius,(radius-radius/Math.pow(2,difference)*share)*(1-Math.clamp(covered,0,1))));
-    }
-    /** 水平投影圆的精确交叠面积；球体垂直完全分离时没有交叠。 */
-    public static double overlapArea(Node a,Node b){
-        double r=a.radius(),s=b.radius();if(r<=0||s<=0)return 0;
-        if(a.shape()==1&&b.shape()==1&&a.center().distanceToSqr(b.center())>=(r+s)*(r+s))return 0;
-        double d=Math.sqrt(Math.pow(a.center().x-b.center().x,2)+Math.pow(a.center().z-b.center().z,2));
-        if(d>=r+s)return 0;if(d<=Math.abs(r-s))return Math.PI*Math.min(r,s)*Math.min(r,s);
-        double first=r*r*Math.acos(Math.clamp((d*d+r*r-s*s)/(2*d*r),-1,1));
-        double second=s*s*Math.acos(Math.clamp((d*d+s*s-r*r)/(2*d*s),-1,1));
-        return first+second-.5*Math.sqrt(Math.max(0,(-d+r+s)*(d+r-s)*(d-r+s)*(d+r+s)));
+    /** 只需判定正体积交集。圆柱沿竖直方向无限延伸，两个球体才需比较高度。 */
+    private static boolean overlaps(Node a, Node b) {
+        double dx = a.center().x - b.center().x;
+        double dy = a.shape() == 1 && b.shape() == 1 ? a.center().y - b.center().y : 0;
+        double dz = a.center().z - b.center().z;
+        double reach = a.radius() + b.radius();
+        return dx * dx + dy * dy + dz * dz < reach * reach;
     }
 }

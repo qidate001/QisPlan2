@@ -16,18 +16,11 @@ import java.util.Set;
 public interface GhostDomainBehavior {
     /** 当前范围实际附着的视觉声明，与具体厉鬼名称无关。 */
     default List<GhostAreaEffectRef> areaEffects(){return List.of();}
-    /** 默认沿用框架等级范围，模块适配器可提供更低的实时成长上限。 */
-    default int maxGrade(){return 10;}
-    /** 成长型模块可声明自身天生的最低等级。 */
-    default int minGrade(){return 1;}
     /** 是否允许独立空间分层。 */
     default boolean supportsLayering() { return false; }
 
     /** 普通跨界权限；未来强行入侵可在边界执行层增加独立的授权路径。 */
     default boolean permitsCrossing(ServerLevel level,GhostDomain domain,Entity target,boolean entering) { return entering; }
-
-    /** 框架层数变动的持久化通知；实体层数传播仍由追踪器处理。 */
-    default void onDomainLayerChanged(ServerLevel level,GhostDomain domain) {}
 
     /** 框架默认实体来源；模块适配器可解释静态方块或物品来源。 */
     default boolean sourcePresent(ServerLevel level, GhostDomain domain) {
@@ -347,15 +340,15 @@ public interface GhostDomainBehavior {
     }
 
     /**
-     * 获取该鬼域达到多少层后可以解锁飞行能力。
+     * 获取该鬼域达到多少级后可以解锁飞行能力。
      *
      * <p>
      * 返回小于等于 0 的值表示该鬼域不提供飞行能力。
      * </p>
      *
-     * @return 飞行解锁层数
+     * @return 飞行解锁等级
      */
-    default int getFlightUnlockLayer() {
+    default int getFlightUnlockGrade() {
         return 2;
     }
 }

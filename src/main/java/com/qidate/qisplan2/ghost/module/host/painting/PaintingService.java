@@ -51,7 +51,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         if(source && !"core".equals(key))throw new IllegalArgumentException("Only the original leads to the core");
 
         var stack=new ItemStack(ModItems.GHOST_PAINTING.get());
-        var entry=source?new GhostModuleData.Entry(GhostPaintingModule.ID,50):GhostPaintingModule.ticket(key);
+        var entry=source?new GhostModuleData.Entry(GhostPaintingModule.ID,GhostPaintingModule.INITIAL_INTENSITY):GhostPaintingModule.ticket(key);
         stack.set(ModDataComponents.GHOST_MODULES.get(),List.of(entry));
         CustomData.update(DataComponents.CUSTOM_DATA,stack,tag->{
             tag.putBoolean(EXIT,exit);

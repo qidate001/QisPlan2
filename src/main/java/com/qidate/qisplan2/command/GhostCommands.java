@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.command;
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import static com.qidate.qisplan2.command.GhostCommandTargets.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -31,6 +33,7 @@ import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import net.minecraft.network.chat.HoverEvent;
 import com.qidate.qisplan2.ghost.module.GhostModuleDataModifier;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
+import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
 import java.util.List;
 import java.util.Locale;
@@ -124,42 +127,10 @@ public final class GhostCommands {
          * ========================================================
          */
 
-        root.then(
-                Commands.literal("sleep")
-                        .then(
-                                Commands.argument(
-                                                "ghost",
-                                                ResourceLocationArgument.id()
-                                        )
-                                        .then(
-                                                Commands.argument(
-                                                                "seconds",
-                                                                IntegerArgumentType.integer(
-                                                                        1,
-                                                                        3600
-                                                                )
-                                                        )
-                                                        .suggests(
-                                                                (context, builder) -> {
-
-                                                                    for (ResourceLocation id :
-                                                                            GhostModuleRegistry.ids()) {
-
-                                                                        builder.suggest(
-                                                                                id.toString()
-                                                                        );
-                                                                    }
-
-                                                                    return builder.buildFuture();
-                                                                }
-                                                        )
-                                                        .executes(
-                                                                GhostCommands::sleep
-                                                        )
-                                        )
-                        )
-        );
-
+        root.then(Commands.literal("sleep")
+                .then(SELF.installed("ghost")
+                        .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 3600))
+                                .executes(GhostCommands::sleep))));
 
         /*
          * ========================================================
@@ -233,278 +204,84 @@ public final class GhostCommands {
                         )
         );
 
-        /*
-         * ========================================================
-         * /qisplan2 module list
-         * /qisplan2 module item add <module>
-         * /qisplan2 module item remove <module>
-         * /qisplan2 module item info
-         *
-         * /qisplan2 module player add <module> [variant]
-         * /qisplan2 module player remove <module>
-         * /qisplan2 module player info [targets]
-         *
-         * /qisplan2 module entity add <targets> <module>
-         * /qisplan2 module entity remove <targets> <module>
-         * /qisplan2 module entity info <targets>
-         *
-         * /qisplan2 module block add <x> <y> <z> <module>
-         * /qisplan2 module block remove <x> <y> <z> <module>
-         * /qisplan2 module block info <x> <y> <z>
-         * ========================================================
-         */
-
-        root.then(
-                Commands.literal("module")
-                        .then(
-                                Commands.literal("list")
-                                        .executes(GhostCommands::moduleList)
-                        )
-                        .then(Commands.literal("player")
-                                .executes(GhostCommands::modulePlayerInfoSelf)
-                                .then(Commands.literal("add")
-                                        .then(moduleArgument()
-                                                .executes(GhostCommands::modulePlayerAdd)
-                                                .then(variantArgument().executes(GhostCommands::modulePlayerAdd))))
-                                .then(Commands.literal("remove")
-                                        .then(moduleArgument().executes(GhostCommands::modulePlayerRemove)))
-                                .then(Commands.literal("info")
-                                        .executes(GhostCommands::modulePlayerInfoSelf)
-                                        .then(Commands.argument("targets", EntityArgument.players())
-                                                .executes(GhostCommands::modulePlayerInfo))))
-                        .then(Commands.literal("item")
-                                .then(Commands.literal("list").executes(GhostCommands::moduleList))
-                                .then(
-                                        Commands.literal("add")
-                                                .then(
-                                                        Commands.argument(
-                                                                        "module",
-                                                                        ResourceLocationArgument.id()
-                                                                )
-                                                                .suggests(
-                                                                        (context, builder) -> {
-                                                                            for (GhostModule module :
-                                                                                    GhostModuleRegistry.getAll()) {
-                                                                                builder.suggest(
-                                                                                        module.getId().toString()
-                                                                                );
-                                                                            }
-
-                                                                            return builder.buildFuture();
-                                                                        }
-                                                                )
-                                                                .executes(GhostCommands::moduleAdd)
-                                                                .then(variantArgument().executes(GhostCommands::moduleAdd))
-                                                )
-                                )
-                                .then(
-                                        Commands.literal("remove")
-                                                .then(
-                                                        Commands.argument(
-                                                                        "module",
-                                                                        ResourceLocationArgument.id()
-                                                                )
-                                                                .suggests(
-                                                                        (context, builder) -> {
-                                                                            for (GhostModule module :
-                                                                                    GhostModuleRegistry.getAll()) {
-                                                                                builder.suggest(
-                                                                                        module.getId().toString()
-                                                                                );
-                                                                            }
-
-                                                                            return builder.buildFuture();
-                                                                        }
-                                                                )
-                                                                .executes(GhostCommands::moduleRemove)
-                                                )
-                                )
-                                .then(
-                                        Commands.literal("info")
-                                                .executes(GhostCommands::moduleInfo)
-                                )
-                        )
-                        .then(
-                                Commands.literal("entity")
-                                        .then(
-                                                Commands.literal("add")
-                                                        .then(
-                                                                Commands.argument(
-                                                                                "targets",
-                                                                                EntityArgument.entities()
-                                                                        )
-                                                                        .then(
-                                                                                Commands.argument(
-                                                                                                "module",
-                                                                                                ResourceLocationArgument.id()
-                                                                                        )
-                                                                                        .suggests(
-                                                                                                (context, builder) -> {
-                                                                                                    for (GhostModule module :
-                                                                                                            GhostModuleRegistry.getAll()) {
-                                                                                                        builder.suggest(
-                                                                                                                module.getId().toString()
-                                                                                                        );
-                                                                                                    }
-
-                                                                                                    return builder.buildFuture();
-                                                                                                }
-                                                                                        )
-                                                                                        .executes(
-                                                                                                GhostCommands::moduleEntityAdd
-                                                                                        )
-                                                                                        .then(variantArgument().executes(GhostCommands::moduleEntityAdd))
-                                                                        )
-                                                        )
-                                        )
-                                        .then(
-                                                Commands.literal("remove")
-                                                        .then(
-                                                                Commands.argument(
-                                                                                "targets",
-                                                                                EntityArgument.entities()
-                                                                        )
-                                                                        .then(
-                                                                                Commands.argument(
-                                                                                                "module",
-                                                                                                ResourceLocationArgument.id()
-                                                                                        )
-                                                                                        .suggests(
-                                                                                                (context, builder) -> {
-                                                                                                    for (GhostModule module :
-                                                                                                            GhostModuleRegistry.getAll()) {
-                                                                                                        builder.suggest(
-                                                                                                                module.getId().toString()
-                                                                                                        );
-                                                                                                    }
-
-                                                                                                    return builder.buildFuture();
-                                                                                                }
-                                                                                        )
-                                                                                        .executes(
-                                                                                                GhostCommands::moduleEntityRemove
-                                                                                        )
-                                                                        )
-                                                        )
-                                        )
-                                        .then(
-                                                Commands.literal("info")
-                                                        .then(
-                                                                Commands.argument(
-                                                                                "targets",
-                                                                                EntityArgument.entities()
-                                                                        )
-                                                                        .executes(
-                                                                                GhostCommands::moduleEntityInfo
-                                                                        )
-                                                        )
-                                        )
-                        )
-                        .then(
-                                Commands.literal("block")
-                                        .then(
-                                                Commands.literal("add")
-                                                        .then(
-                                                                Commands.argument(
-                                                                                "pos",
-                                                                                BlockPosArgument.blockPos()
-                                                                        )
-                                                                        .then(
-                                                                                Commands.argument(
-                                                                                                "module",
-                                                                                                ResourceLocationArgument.id()
-                                                                                        )
-                                                                                        .suggests(
-                                                                                                (context, builder) -> {
-                                                                                                    for (GhostModule module :
-                                                                                                            GhostModuleRegistry.getAll()) {
-                                                                                                        builder.suggest(
-                                                                                                                module.getId().toString()
-                                                                                                        );
-                                                                                                    }
-
-                                                                                                    return builder.buildFuture();
-                                                                                                }
-                                                                                        )
-                                                                                        .executes(
-                                                                                                GhostCommands::moduleBlockAdd
-                                                                                        )
-                                                                                        .then(variantArgument().executes(GhostCommands::moduleBlockAdd))
-                                                                        )
-                                                        )
-                                        )
-                                        .then(
-                                                Commands.literal("remove")
-                                                        .then(
-                                                                Commands.argument(
-                                                                                "pos",
-                                                                                BlockPosArgument.blockPos()
-                                                                        )
-                                                                        .then(
-                                                                                Commands.argument(
-                                                                                                "module",
-                                                                                                ResourceLocationArgument.id()
-                                                                                        )
-                                                                                        .suggests(
-                                                                                                (context, builder) -> {
-                                                                                                    for (GhostModule module :
-                                                                                                            GhostModuleRegistry.getAll()) {
-                                                                                                        builder.suggest(
-                                                                                                                module.getId().toString()
-                                                                                                        );
-                                                                                                    }
-
-                                                                                                    return builder.buildFuture();
-                                                                                                }
-                                                                                        )
-                                                                                        .executes(
-                                                                                                GhostCommands::moduleBlockRemove
-                                                                                        )
-                                                                        )
-                                                        )
-                                        )
-                                        .then(
-                                                Commands.literal("info")
-                                                        .then(
-                                                                Commands.argument(
-                                                                                "pos",
-                                                                                BlockPosArgument.blockPos()
-                                                                        )
-                                                                        .executes(
-                                                                                GhostCommands::moduleBlockInfo
-                                                                        )
-                                                        )
-                                        )
-                        )
-        );
+        root.then(Commands.literal("module")
+                .then(Commands.literal("list").executes(GhostCommands::moduleList))
+                .then(Commands.literal("player")
+                        .executes(GhostCommands::modulePlayerInfo)
+                        .then(Commands.literal("add")
+                                .then(Commands.argument("targets", EntityArgument.players()).then(add(GhostCommands::modulePlayerAdd)))
+                                .then(add(GhostCommands::modulePlayerAdd)))
+                        .then(Commands.literal("remove")
+                                .then(Commands.argument("targets", EntityArgument.players()).then(remove(PLAYER, GhostCommands::modulePlayerRemove)))
+                                .then(remove(SELF, GhostCommands::modulePlayerRemove)))
+                        .then(Commands.literal("info")
+                                .executes(GhostCommands::modulePlayerInfo)
+                                .then(Commands.argument("targets", EntityArgument.players())
+                                        .executes(GhostCommands::modulePlayerInfo)
+                                        .then(filter(PLAYER, GhostCommands::modulePlayerInfo)))
+                                .then(filter(SELF, GhostCommands::modulePlayerInfo))))
+                .then(Commands.literal("item")
+                        .then(Commands.literal("list").executes(GhostCommands::moduleList))
+                        .then(Commands.literal("add").then(add(GhostCommands::moduleAdd)))
+                        .then(Commands.literal("remove").then(remove(ITEM, GhostCommands::moduleRemove)))
+                        .then(Commands.literal("info").executes(GhostCommands::moduleInfo)
+                                .then(filter(ITEM, GhostCommands::moduleInfo))))
+                .then(Commands.literal("entity")
+                        .then(Commands.literal("add").then(Commands.argument("targets", EntityArgument.entities())
+                                .then(add(GhostCommands::moduleEntityAdd))))
+                        .then(Commands.literal("remove").then(Commands.argument("targets", EntityArgument.entities())
+                                .then(remove(ENTITIES, GhostCommands::moduleEntityRemove))))
+                        .then(Commands.literal("info").then(Commands.argument("targets", EntityArgument.entities())
+                                .executes(GhostCommands::moduleEntityInfo)
+                                .then(filter(ENTITIES, GhostCommands::moduleEntityInfo)))))
+                .then(Commands.literal("block")
+                        .then(Commands.literal("add").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(add(GhostCommands::moduleBlockAdd))))
+                        .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(remove(BLOCK, GhostCommands::moduleBlockRemove))))
+                        .then(Commands.literal("info").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(GhostCommands::moduleBlockInfo)
+                                .then(filter(BLOCK, GhostCommands::moduleBlockInfo))))));
     }
 
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> add(Command<CommandSourceStack> action) {
+        return moduleArgument().executes(action).then(variantArgument().executes(action));
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> remove(
+            GhostCommandTargets targets, Command<CommandSourceStack> action) {
+        return targets.installed("module").executes(action);
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> filter(
+            GhostCommandTargets targets, Command<CommandSourceStack> action) {
+        return targets.installed("filter").executes(action);
+    }
 
     private static int modulePlayerAdd(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var source = context.getSource();
-        var player = source.getPlayerOrException();
         var module = commandModule(context);
         if (module == null) return 0;
         var entry = commandEntry(context, module);
         if (entry == null) return 0;
-        if (!new PlayerGhostModuleHost(player).possess(entry)) {
-            source.sendFailure(moduleText("install_failed", module.displayName()));
-            return 0;
-        }
-        source.sendSuccess(() -> moduleText("player_add", module.displayName()), true);
-        return 1;
+        return changePlayers(context, "player_add", module.displayName(), host -> host.possess(entry));
     }
 
     private static int modulePlayerRemove(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var source = context.getSource();
-        var player = source.getPlayerOrException();
         var id = ResourceLocationArgument.getId(context, "module");
-        if (!new PlayerGhostModuleHost(player).release(id)) {
-            source.sendFailure(moduleText("remove_failed", moduleName(id)));
-            return 0;
+        return changePlayers(context, "player_remove", moduleName(id), host -> host.release(id));
+    }
+
+    private static int changePlayers(CommandContext<CommandSourceStack> context, String key, Component name,
+                                     java.util.function.Predicate<PlayerGhostModuleHost> change) throws CommandSyntaxException {
+        var targets = players(context);
+        int changed = 0;
+        for (var player : targets) {
+            if (change.test(new PlayerGhostModuleHost(player))) changed++;
         }
-        source.sendSuccess(() -> moduleText("player_remove", moduleName(id)), true);
-        return 1;
+        var message = moduleText(key, name, changed, targets.size() - changed);
+        if (changed == 0) context.getSource().sendFailure(message);
+        else context.getSource().sendSuccess(() -> message, true);
+        return changed;
     }
 
     /*
@@ -1061,27 +838,17 @@ public final class GhostCommands {
     /** 显示主手物品实例，复用全部宿主的详细输出格式。 */
     private static int moduleInfo(CommandContext<CommandSourceStack> context) {
         var host = moduleItemHost(context.getSource());
-        return host == null ? 0 : printModuleInfo(context.getSource(), host,
+        return host == null ? 0 : printModuleInfo(context, host,
                 moduleText("item_header", host.stack().getHoverName()));
     }
 
-    /** 无目标时查看自己；控制台应使用带玩家选择器的版本。 */
-    private static int modulePlayerInfoSelf(CommandContext<CommandSourceStack> context) {
-        var player = context.getSource().getPlayer();
-        if (player == null) {
-            context.getSource().sendFailure(moduleText("player_target_required")); return 0;
-        }
-        return printModuleInfo(context.getSource(), new PlayerGhostModuleHost(player),
-                moduleText("player_header", player.getDisplayName(), player.getUUID()));
-    }
-
-    /** 查询指定玩家自身的模块，不混入其背包或穿戴物品的模块。 */
     private static int modulePlayerInfo(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var players = EntityArgument.getPlayers(context, "targets");
-        for (var player : players)
-            printModuleInfo(context.getSource(), new PlayerGhostModuleHost(player),
-                    moduleText("player_header", player.getDisplayName(), player.getUUID()));
-        return players.size();
+        int count = 0;
+        for (var player : players(context)) {
+            if (printModuleInfo(context, new PlayerGhostModuleHost(player),
+                    moduleText("player_header", player.getDisplayName(), player.getUUID())) > 0) count++;
+        }
+        return count;
     }
 
     /** 批量安装实体模块，分别统计不支持的实体与重复或容量不足的拒绝项。 */
@@ -1124,10 +891,9 @@ public final class GhostCommands {
         int count = 0;
         for (var target : EntityArgument.getEntities(context, "targets")) {
             if (!(target instanceof ModularGhostEntity host)) continue;
-            printModuleInfo(context.getSource(), host, moduleText("entity_header", host.getDisplayName(), host.getUUID()));
-            count++;
+            if (printModuleInfo(context, host, moduleText("entity_header", host.getDisplayName(), host.getUUID())) > 0) count++;
         }
-        if (count == 0) context.getSource().sendFailure(moduleText("no_entities"));
+        if (count == 0 && !specified(context, "filter")) context.getSource().sendFailure(moduleText("no_entities"));
         return count;
     }
 
@@ -1181,7 +947,7 @@ public final class GhostCommands {
         if (host == null) {
             source.sendFailure(moduleText("block_not_host", pos.toShortString())); return 0;
         }
-        return printModuleInfo(source, host, moduleText("block_header", pos.toShortString()));
+        return printModuleInfo(context, host, moduleText("block_header", pos.toShortString()));
     }
 
     /**
@@ -1189,11 +955,17 @@ public final class GhostCommands {
      * 沉睡剩余 tick 与裁决死机分别显示；规则就绪不代表当前能力媒介已经满足。
      * 独有数据放在悬浮文本里，避免较大的 NBT 直接刷满聊天栏。
      */
-    private static int printModuleInfo(CommandSourceStack source, GhostModuleHost host, Component header) {
-        var entries = host.getModules();
+    private static int printModuleInfo(CommandContext<CommandSourceStack> context, GhostModuleHost host, Component header) {
+        var source = context.getSource();
+        var filter = specified(context, "filter") ? ResourceLocationArgument.getId(context, "filter") : null;
+        var entries = host.getModules().stream().filter(e -> filter == null || filter.equals(e.id())).toList();
+        if (filter != null && entries.isEmpty()) {
+            source.sendFailure(moduleText("missing", header, filter));
+            return 0;
+        }
         var allocation = host.bearing();
         source.sendSuccess(() -> header, false);
-        source.sendSuccess(() -> moduleText("summary", entries.size(), host.composition().capacities().size()), false);
+        if (filter == null) source.sendSuccess(() -> moduleText("summary", entries.size(), host.composition().capacities().size()), false);
         if (entries.isEmpty()) source.sendSuccess(() -> moduleText("empty"), false);
         for (var entry : entries) {
             var definition = GhostModuleRegistry.get(entry.id());
@@ -1213,6 +985,8 @@ public final class GhostCommands {
             Component maximum = definition == null ? moduleText("unknown_value") : Component.literal(Double.toString(definition.getMaxRevival()));
             source.sendSuccess(() -> moduleText("name", moduleName(entry.id()), entry.id()), false);
             source.sendSuccess(() -> moduleText("values", entry.intensity(), entry.revival(), maximum), false);
+            GhostComponentDomains.stats(entry).ifPresent(stats -> source.sendSuccess(() ->
+                    moduleText("domain_stats", stats.strength(), stats.grade(), stats.layers()), false));
             source.sendSuccess(() -> moduleText("bearing", form, required, actual, status), false);
             if (definition != null){
                 Component origin = moduleText(definition.form().existence().isSource(entry)?"existence.source":"existence.finite");
@@ -1228,13 +1002,14 @@ public final class GhostCommands {
                     .withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                             Component.literal(entry.customData().toString())))), false);
         }
-        printConflictInfo(source, host);
+        printConflictInfo(source, host, filter);
         return Math.max(1, entries.size());
     }
 
     /** 来源关系与最终权限分别输出；同一来源对不同强度模块可能形成不同等级。 */
-    private static void printConflictInfo(CommandSourceStack source, GhostModuleHost host) {
-        var relations = GhostConflictDiagnostics.snapshot(host);
+    private static void printConflictInfo(CommandSourceStack source, GhostModuleHost host, ResourceLocation filter) {
+        var relations = GhostConflictDiagnostics.snapshot(host).stream()
+                .filter(r -> filter == null || filter.equals(r.outgoing() ? r.sourceModule() : r.targetModule())).toList();
         source.sendSuccess(() -> moduleText("conflict.header", relations.size()), false);
         if (relations.isEmpty()) source.sendSuccess(() -> moduleText("conflict.empty"), false);
         int number = 0;
@@ -1257,6 +1032,7 @@ public final class GhostCommands {
                     moduleText("conflict." + (relation.internal() ? "internal" : "external")), duration), false);
         }
         for (var entry : host.getModules()) {
+            if (filter != null && !filter.equals(entry.id())) continue;
             var state = host.suppression(entry.id());
             var body=GhostConflictDiagnostics.body(host);
             var report=body==null?null:GhostPersistentSuppression.protectionReport(body);

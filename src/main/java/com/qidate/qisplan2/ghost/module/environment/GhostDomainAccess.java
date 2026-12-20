@@ -17,9 +17,9 @@ public interface GhostDomainAccess {
     default boolean exists() { return false; }
     /** 获取鬼域层数，缺少鬼域时为零。 */
     default int layer() { return 0; }
-    /** 包含天生默认等级的成长上限；没有鬼域声明时为零。 */
-    default int maxGrade(){return 0;}
-    /** 设置当前展开等级，不得超过成长上限。 */
+    /** 等级随当前组成的鬼域强度变化，不能单独调级。 */
+    default int grade() { return com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth.gradeFor(intensity()); }
+    /** 修改分层域的叠加数。 */
     default boolean setLayer(int value) { return false; }
     /** 读取可移动作用对象所在层数。 */
     default int occupiedLayer() { return 0; }

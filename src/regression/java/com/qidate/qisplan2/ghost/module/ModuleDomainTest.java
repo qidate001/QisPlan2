@@ -34,8 +34,8 @@ public final class ModuleDomainTest {
         savedDomain.putDouble("domainStrength", 23); savedDomain.putDouble("domainRadius", 12);
         savedDomain.putInt("domainLayer", 4); savedDomain.putBoolean("domainOpen", true);
         var savedView = PlayerGhostData.view(new GhostModuleData.Entry(mist.getId(), 37, 0, false, false, savedDomain)).domain().orElseThrow();
-        check(savedView.strength()==23 && savedView.radius()==12 && savedView.layer()==4 && savedView.open(),"保存的鬼域独立数据优先于默认声明");
-        check(PlayerGhostData.view(new GhostModuleData.Entry(umbrella.getId(),100,0)).domain().orElseThrow().layer()==3,"鬼伞初始三层由声明派生");
+        check(savedView.strength()==37 && savedView.radius()==12 && savedView.layer()==1 && savedView.open(),"忽略旧强度快照及非分层等级，保留半径与开关");
+        check(PlayerGhostData.view(new GhostModuleData.Entry(umbrella.getId(),100,0)).domain().orElseThrow().layer()==1,"鬼伞没有空间叠加");
         check(umbrella.domainDefinition().orElseThrow().effects().contains(GhostRainEffect.INSTANCE) && !mist.domainDefinition().orElseThrow().effects().contains(GhostRainEffect.INSTANCE),"天气表现从模块声明选择，不写死鬼伞类型");
         var samples=new GhostContactEvents.Samples();var target=UUID.randomUUID();
         check(samples.sample(target,1)==TouchEvent.Phase.BEGIN,"首次覆盖是开始接触");

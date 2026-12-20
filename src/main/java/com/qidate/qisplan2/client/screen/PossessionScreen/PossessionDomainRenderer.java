@@ -8,6 +8,7 @@ import com.qidate.qisplan2.ghost.module.ability.GhostAbilityDefinitions;
 import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
+import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainSettings;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
@@ -134,16 +135,25 @@ public final class PossessionDomainRenderer {
         hits.clear();tooltip=null;var module=refresh();
         g.fill(489, 30, 594, 310, 0xff18212a);
         g.drawCenteredString(mc.font,text("available"), 541, 37, 0xffa7d4d5);
+        var host = module == null ? null : new PlayerGhostModuleHost(mc.player);
         for(int i=moduleScroll;i<Math.min(modules.size(),moduleScroll + 5); i++){
             var m=modules.get(i);int y=57+(i-moduleScroll)*48;
             button(g,494,y,94,43,Component.empty(),m.getId().equals(selected),()->select(m.getId()));
             ResourceLocation icon=m.iconTexture();if(icon==null)icon=ResourceLocation.parse("minecraft:textures/item/nether_star.png");
             g.blit(icon,499,y+6,0,0,20,20,20,20);
-            g.drawString(mc.font,mc.font.substrByWidth(m.displayName(),64).getString(),521,y+15,0xffe5ebee);
+            g.drawString(mc.font,mc.font.substrByWidth(m.displayName(),64).getString(),521,y+12,0xffe5ebee);
+            var entry = GhostComponentDomains.root(host, m.getId());
+            if (entry == null) continue;
+            var stats = GhostComponentDomains.stats(entry).orElse(null);
+            if (stats == null) continue;
+            var label = Component.translatable("screen.qisplan2.domain.stats", stats.grade(), stats.layers());
+            g.drawCenteredString(mc.font,label,541,y+29,0xffa7d4d5);
+            if (mx >= 494 && mx < 588 && my >= y && my < y + 43)
+                tooltip = Component.translatable("screen.qisplan2.domain.strength",stats.strength()).getString();
         }
         scrollbar(g,590,57,240,moduleScroll,modules.size(),5);
         button(g,10,32,233,20,text("control"),tab==0,()->{tab=0;cancelFocus();});
-        boolean configurable=module!=null && GhostModuleComposition.domain(new PlayerGhostModuleHost(mc.player),selected).isPresent();
+        boolean configurable=module!=null && GhostModuleComposition.domain(host,selected).isPresent();
         if(!configurable)tab=0;
         if(configurable)button(g,247,32,235,20,text("configuration"),tab==1,()->{tab=1;cancelFocus();});
         if(module==null){g.drawCenteredString(mc.font,text("empty"),245,150,0xffaaaaaa);return;}
@@ -151,7 +161,7 @@ public final class PossessionDomainRenderer {
         else if(tab==0)renderControls(g);else renderConfiguration(g,module);
         if(tab==1)for(EditBox box:fields)box.render(g,(int)mx,(int)my,partial);
         renderDropdown(g,mx,my);
-        if(dropdown<0)for(Hit hit:hits)if(hit.contains(mx,my))tooltip=hit.tip;
+        if(dropdown<0)for(Hit hit:hits)if(hit.contains(mx,my)&&!hit.tip.isBlank())tooltip=hit.tip;
         if(tooltip!=null&&!tooltip.isBlank())g.drawString(mc.font,mc.font.plainSubstrByWidth(tooltip,565),12,310,0xffacbec7);
     }
 
@@ -229,13 +239,13 @@ public final class PossessionDomainRenderer {
     private void renderConfiguration(GuiGraphics g,GhostModule module){
         g.fill(10,57,114,306,0xff18212a);g.fill(118,57,263,306,0xff18212a);g.fill(268,57,483,306,0xff18212a);
         g.drawCenteredString(mc.font,text("abilities"),62,62,0xffa7d4d5);
-        String[] common={"toggle","domain_up","domain_down","self_up","self_down"};
+        String[] common={"toggle","stack","unstack","self_up","self_down"};
         for(int i=0;i<common.length;i++){
             String key=common[i];if(!panel.common().containsKey(key))continue;
             int x=i==0?15:15+((i-1)%2)*48,y=i==0?77:101+((i-1)/2)*23,w=i==0?94:45;
             button(g,x,y,w,20,text(key),false,()->send("common",key,0,"",""));
         }
-        int by=panel.common().containsKey("domain_up")?153:101;
+        int by=panel.common().containsKey("stack")?153:101;
         var abilities=panel.buttons().isEmpty()?List.<GhostAbility>of():GhostAbilityDefinitions.abilities(new PlayerGhostModuleHost(mc.player),module);
         for(var id:panel.buttons().stream().limit(5).toList()){
             var ability=abilities.stream().filter(a->a.getId().equals(id)&&a.isPublicSkill()).findFirst().orElse(null);

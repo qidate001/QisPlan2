@@ -124,19 +124,7 @@ public final class GhostRainClient {
             /*
              * 使用与服务器完全相同的优先级规则。
              */
-            if (domain.getLayer()
-                    > effectiveDomain.getLayer()) {
-
-                effectiveDomain = domain;
-
-                continue;
-            }
-
-            if (domain.getLayer()
-                    == effectiveDomain.getLayer()
-                    && domain.getStrength()
-                    > effectiveDomain.getStrength()) {
-
+            if (domain.getStrength() > effectiveDomain.getStrength()) {
                 effectiveDomain = domain;
             }
         }

@@ -25,10 +25,11 @@ public final class GhostUmbrellaModule implements GhostModule {
     /** 模块身份也是鬼域类型和渲染资源身份。 */
     @Override public ResourceLocation getId(){return ID;}
 
-    /** 沿用原有鬼域强度；袭击倍率由能力单独定义。 */
-    @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(100,0);}
+    /** 新鬼伞的基础强度，袭击倍率由能力单独定义。 */
+    public static final double INITIAL_INTENSITY = 30000;
+    @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(INITIAL_INTENSITY,0);}
 
-    /** 雨幕使用圆柱几何，三层起始；不开启框架透视和化虹。 */
+    /** 雨幕使用单层圆柱，不开启框架透视和化虹。 */
     @Override public Optional<GhostDomainDefinition> domainDefinition(){
         return Optional.of(GhostUmbrellaModuleDomain.DEFINITION);
     }

@@ -97,19 +97,19 @@ public final class PaintingCaptureTest {
         travelPackets();
         var center=new Vec3(-16.2,64,-3.5);
         var id=UUID.randomUUID();
-        var outside=new GhostDomainConflict.Node(id,center,2048,120,1,1)
+        var outside=new GhostDomainConflict.Node(id,center,2048,120,1)
                 .inIsolation(null,List.of(new AABB(-12,63,-4,-10,67,-2)));
-        var inside=new GhostDomainConflict.Node(UUID.randomUUID(),center.add(60,0,0),12,120,3,1);
+        var inside=new GhostDomainConflict.Node(UUID.randomUUID(),center.add(60,0,0),12,120,1);
         var result=GhostDomainConflict.solve(List.of(outside,inside));
         var area=PaintingFootprint.freeze(result,id);
-        var sphere=new PaintingFootprint(new GhostDomainConflict.Node(id,new Vec3(-8,-8,-8),40,1,1,1),List.of());
+        var sphere=new PaintingFootprint(new GhostDomainConflict.Node(id,new Vec3(-8,-8,-8),40,1,1),List.of());
         check(sphere.coversLayer(new ChunkPos(-1,-1),-8) && !sphere.coversLayer(new ChunkPos(-1,-1),31)
                 && !area.coversLayer(new ChunkPos(-1,-1),64),"完整层快速通道必须避开边界和隔绝裁剪");
         var edge=new ChunkPos(2,-1);
         check(sphere.band(edge,-64,319).equals(new PaintingFootprint.Band(-8,-8)),"相切的边缘实体不能被跳过");
         check(sphere.band(new ChunkPos(2,0),-64,319)==null,"无交集时不应加载");
         check(sphere.band(new ChunkPos(-1,-1),-64,319).equals(new PaintingFootprint.Band(-48,32)),"中心跨越负高度");
-        var cylinder=new PaintingFootprint(new GhostDomainConflict.Node(id,new Vec3(-8,-8,-8),40,1,1,0),List.of());
+        var cylinder=new PaintingFootprint(new GhostDomainConflict.Node(id,new Vec3(-8,-8,-8),40,1,0),List.of());
         check(cylinder.band(edge,-64,319).equals(new PaintingFootprint.Band(-64,319)),"圆柱保留世界高度");
         var seen=new HashSet<Long>();
         for(long i=0;i<area.count();i++){

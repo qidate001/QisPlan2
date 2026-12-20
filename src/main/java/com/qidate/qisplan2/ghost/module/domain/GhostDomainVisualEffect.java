@@ -26,7 +26,7 @@ public interface GhostDomainVisualEffect extends GhostDomainEffect {
     default GhostDomainVisualEffect lightweight(){return this;}
 
     /** 在本效果的四个连续浮点数上合并参数。首值大于零时启用，初始值全零。 */
-    void merge(float[] row,int offset,int grade,double strength);
+    void merge(float[] row,int offset,int layers,double strength);
 
     /** 统一检查声明中的非负光学参数。 */
     static void validate(float... values){

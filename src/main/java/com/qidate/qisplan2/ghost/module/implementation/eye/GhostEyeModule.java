@@ -148,7 +148,7 @@ public final class GhostEyeModule implements GhostModule {
         List<GhostAbility> abilities = new ArrayList<>(List.of(
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/reboot"),
                 ResourceLocation.parse("minecraft:textures/item/clock_00.png"),
-                c -> c.getModuleContext().world().domain().layer() >= 6,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().domain().toggleReboot(), context -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia())));
+                c -> c.getModuleContext().world().domain().grade() >= 6,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().domain().toggleReboot(), context -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia())));
 
         abilities.add(GhostEyeDomainControls.ability());
         abilities.addAll(GhostDomainPresets.layerAbilities(ID, 10));
