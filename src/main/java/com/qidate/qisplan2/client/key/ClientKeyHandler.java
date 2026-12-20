@@ -26,6 +26,7 @@ public final class ClientKeyHandler {
     /** 注册面板、轮盘和模块声明的通用鬼域操作按键。 */
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(ModKeyMappings.OPEN_POSSESSION_SCREEN);
+        event.register(ModKeyMappings.DEBUG_HUD);
         event.register(ModKeyMappings.ABILITY_WHEEL);
         for (var key : ModKeyMappings.WHEEL_SLOTS) event.register(key);
         ModKeyMappings.DOMAIN_SHORTCUTS.values().forEach(event::register);
@@ -64,6 +65,7 @@ public final class ClientKeyHandler {
     /** 只在游戏中允许打开；失焦、死亡和其他界面都不会产生技能请求。 */
     public static void clientTick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
+        com.qidate.qisplan2.client.hud.GhostDebugHud.tick(mc);
         handleDomainShortcuts(mc);
         for (int i = 0; i < ModKeyMappings.WHEEL_SLOTS.length; i++) {
             boolean pressed = false;

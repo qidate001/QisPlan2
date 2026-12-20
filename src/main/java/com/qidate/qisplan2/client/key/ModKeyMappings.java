@@ -11,6 +11,9 @@ import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
 public final class ModKeyMappings {
     public static final String CATEGORY = "key.categories.qisplan2";
 
+    public static final KeyMapping DEBUG_HUD = new KeyMapping("key.qisplan2.debug_hud",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F4, CATEGORY);
+
     public static final KeyMapping OPEN_POSSESSION_SCREEN = new KeyMapping("key.qisplan2.possession_screen",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 

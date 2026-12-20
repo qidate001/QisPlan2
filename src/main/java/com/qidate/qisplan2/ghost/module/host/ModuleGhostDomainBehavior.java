@@ -286,6 +286,16 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         }
         return strongest;
     }
+    /** 只读当前已建立的压制关系，区分组成，不重复遍历覆盖目标或执行裁决。 */
+    public record AuraSnapshot(int targets, double aimedPressure) {}
+    public AuraSnapshot auraSnapshot(GhostDomain domain, ResourceLocation id, LivingEntity aimed) {
+        var part = module.equals(id) ? this : components.get(id);
+        if (part == null) return new AuraSnapshot(0, 0);
+        var relation = aimed != null && part.suppressed.contains(aimed)
+                ? GhostPersistentSuppression.relations(aimed).get(part.relationId(domain)) : null;
+        return new AuraSnapshot(part.suppressed.size(), relation == null ? 0 : relation.suppression().strength());
+    }
+
     /** 利用管理器已算好的有效覆盖集合维护关系，离开、遮断、等级变化都会撤销旧来源。 */
     private void updateSuppression(ServerLevel level,GhostDomain domain,Set<Entity> entities){
         var current=new HashSet<LivingEntity>();
@@ -307,7 +317,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
         for(var entity:entities)if(entity instanceof LivingEntity target && target!=source && target.isAlive() && Math.max(1,GhostLayerHandler.getLayer(target))<=limit){
             double weight=GhostDomainManager.get(level).influence(domain,target);
             var offer=definition.suppression().offer(componentGrade,componentStrength*weight);
-            if(offer!=null){current.add(target);GhostPersistentSuppression.put(target,relation,offer,owner);}
+            if(offer!=null && GhostPersistentSuppression.put(target,relation,offer,owner))current.add(target);
         }
         for(var target:suppressed)if(!current.contains(target))GhostPersistentSuppression.remove(target,relationId(domain));
         suppressed.clear();suppressed.addAll(current);

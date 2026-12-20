@@ -15,7 +15,7 @@ public final class GhostPower {
         if(module==null)return 0;
         var existence=module.form().existence();
         if(existence.isSource(entry))return Double.POSITIVE_INFINITY;
-        var data=entry.customData();
+        var data=entry.customDataKeys(KEY);
         double value=data.contains(KEY)?data.getDouble(KEY):existence.powerFor(entry);
         return Double.isFinite(value)?Math.max(0,value):0;
     }

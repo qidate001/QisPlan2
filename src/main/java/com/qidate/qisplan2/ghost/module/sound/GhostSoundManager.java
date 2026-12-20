@@ -92,9 +92,18 @@ public final class GhostSoundManager {
      * 同一宿主体内的关系只显示一次；排除发声模块本身，但保留强度不足的已成立关系。
      */
     public static List<GhostConflictDiagnostics.Relation> conflictRelations(GhostModuleHost inspected) {
+        return conflictRelations(inspected, false);
+    }
+    /** 本人 HUD 只查询听众索引，不遍历其他听众的关系。 */
+    public static List<GhostConflictDiagnostics.Relation> conflictRelations(GhostModuleHost inspected, boolean incomingOnly) {
         var result = new ArrayList<GhostConflictDiagnostics.Relation>();
         var body = GhostConflictDiagnostics.body(inspected);
-        for (var heard : HEARD_SOURCES.entrySet()) {
+        var listeners = HEARD_SOURCES;
+        if (incomingOnly) {
+            if (body == null || !HEARD_SOURCES.containsKey(body.getUUID())) return List.of();
+            listeners = Map.of(body.getUUID(), HEARD_SOURCES.get(body.getUUID()));
+        }
+        for (var heard : listeners.entrySet()) {
             var reference = LISTENERS.get(heard.getKey());
             var listener = reference == null ? null : reference.get();
             if (listener == null || !listener.isAlive() || listener.isRemoved()) continue;

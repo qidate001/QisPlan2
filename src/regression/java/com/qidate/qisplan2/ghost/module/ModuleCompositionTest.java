@@ -151,6 +151,13 @@ public final class ModuleCompositionTest {
             var fireHost=root.equals(GhostFireModule.ID)?host:new GhostCompositionView(host,root,GhostFireModule.ID);
             check(GhostModuleComponents.setStrength(host,root,GhostFireModule.ID,1000),"upgrade fire independently");
             check(behavior.areaEffects().stream().filter(ref->ref.module().equals(GhostFireModule.ID)).findFirst().orElseThrow().maxLayer()==4,"fire dynamically reaches fourth layer");
+            check(host.entries.get(root).intensity()==1100,"fusion total includes both components");
+            check(GhostComponentDomains.stats(host.entries.get(root)).orElseThrow().strength()==8100,"only the eye base stacks");
+            check(behavior.suppressionAt(domain,1,4).strength()==8100,"stronger aura wins, fire does not add to eye");
+            check(GhostComponentDomains.setLayers(host,root,4),"unstack to four");
+            domain.setLayer(4);
+            check(behavior.suppressionAt(domain,1,4).strength()==1000,"fire uses independent pressure");
+            check(behavior.suppressionAt(domain,.5,4).strength()==500,"shared intersection scales actual pressure");
             var buffer=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
             try {GhostAreaEffectRef.write(buffer,refs);check(GhostAreaEffectRef.read(buffer).equals(refs),"component layer limits survive network round trip");}
             finally {buffer.release();}

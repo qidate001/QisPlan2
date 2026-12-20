@@ -64,7 +64,10 @@ public final class GhostConflictDiagnostics {
     }
     /** 汇集所有已成立的入向/出向声音关系、外来附着关系和未到期短时袭击。 */
     public static List<Relation> snapshot(GhostModuleHost host) {
-        var result = new ArrayList<>(GhostSoundManager.conflictRelations(host));
+        return snapshot(host, false);
+    }
+    public static List<Relation> snapshot(GhostModuleHost host, boolean incomingOnly) {
+        var result = new ArrayList<>(GhostSoundManager.conflictRelations(host, incomingOnly));
         var target = body(host);
         if (target != null) for (var source : GhostAttachments.suppressionSources(target)) {
             for (var entry : host.getModules()) result.add(new Relation(false, "attachment", source.instance().toString(),
@@ -74,7 +77,7 @@ public final class GhostConflictDiagnostics {
             for(var entry:host.getModules())result.add(persistentRelation(source.getKey(),source.getValue(),host,entry));
         }
         for (var entry : host.getModules()) {
-            var data = entry.customData().getCompound(GhostModuleCombatState.KEY);
+            var data = entry.customDataKeys(GhostModuleCombatState.KEY).getCompound(GhostModuleCombatState.KEY);
             if (!data.contains("attackUntil")) continue;
             long remaining = data.getLong("attackUntil") - host.moduleWorld(entry.id()).gameTime();
             double strength = data.getDouble("attackStrength");

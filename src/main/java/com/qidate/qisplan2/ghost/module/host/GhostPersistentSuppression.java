@@ -60,9 +60,11 @@ public final class GhostPersistentSuppression {
         return result;
     }
     /** 更新一条外来关系；普通目标也可有诅咒，不能在此仅过滤实体厉鬼。 */
-    public static void put(LivingEntity target,UUID source,GhostSuppression offer,GhostSuppressionLedger.Source owner){
-        if(!carriesSupernaturalContent(target)){remove(target,source);return;}
-        TARGETS.computeIfAbsent(target,k->new GhostSuppressionLedger()).put(source,new GhostSuppressionLedger.Relation(offer,false,null,owner));}
+    public static boolean put(LivingEntity target,UUID source,GhostSuppression offer,GhostSuppressionLedger.Source owner){
+        if(!carriesSupernaturalContent(target)){remove(target,source);return false;}
+        TARGETS.computeIfAbsent(target,k->new GhostSuppressionLedger()).put(source,new GhostSuppressionLedger.Relation(offer,false,null,owner));
+        return true;
+    }
     /** 退出覆盖或媒介消失时仅撤销该来源。 */
     public static void remove(LivingEntity target,UUID source){var ledger=TARGETS.get(target);if(ledger!=null){ledger.remove(source);if(ledger.isEmpty())TARGETS.remove(target);}}
     /** 诊断读取实际账本，不触发能力或重新扫描覆盖。 */

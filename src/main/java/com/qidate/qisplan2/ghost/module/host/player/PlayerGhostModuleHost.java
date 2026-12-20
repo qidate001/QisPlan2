@@ -107,9 +107,12 @@ public final class PlayerGhostModuleHost
 
     /** 只读附着关系计算出的状态，不从背包或世界扫描压制来源。 */
     @Override public GhostSuppressionState suppression(ResourceLocation module) {
-        return GhostPersistentSuppression.protect(player, GhostAttachments.suppression(player, module).merge(
+        var raw = GhostAttachments.suppression(player, module).merge(
                 GhostSoundSuppression.state(player, module)).merge(GhostModuleCombatState.attackSuppression(this, module))
-                .merge(GhostPersistentSuppression.state(player, module, getModules().stream().filter(e->e.id().equals(module)).mapToDouble(e->e.intensity()).findFirst().orElse(0))));
+                .merge(GhostPersistentSuppression.state(player, module, getModules().stream().filter(e->e.id().equals(module)).mapToDouble(e->e.intensity()).findFirst().orElse(0)));
+        var result = GhostPersistentSuppression.protect(player, raw);
+        if (player instanceof ServerPlayer server) GhostRuntimeMonitor.observe(server, module, raw, result);
+        return result;
     }
 
     /** 玩家固定采用二十一个人形承载部位。 */

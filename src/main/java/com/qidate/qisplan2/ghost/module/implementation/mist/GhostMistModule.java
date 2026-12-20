@@ -25,7 +25,7 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
 /** 完整鬼雾模块：声明鬼域身体，游荡参与行为调度；雾气每秒造成原版数值伤害。 */
 public final class GhostMistModule implements GhostModule {
     public static final ResourceLocation ID = id("ghost_mist");
-    public static final double INITIAL_INTENSITY = 1000;
+    public static final double INITIAL_INTENSITY = 800;
     public static final ResourceLocation ATTACK = id("ghost_mist/attack");
 
     /** 鬼域属于本模块的身体；覆盖产生接触，额外感知由声明决定。 */

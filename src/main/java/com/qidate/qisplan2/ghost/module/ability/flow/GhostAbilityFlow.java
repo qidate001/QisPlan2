@@ -60,6 +60,7 @@ public record GhostAbilityFlow<C>(GhostAbilityBehavior<C> behavior,
         public void scope(Object scope){this.scope=scope;}
         /** 诊断与干扰者只操作该调用的状态，不能修改共享定义。 */
         public Progress progress(){return progress;}
+        C context() { return context; }
         /** 已结束会话不再推进或重放结果。 */
         public boolean closed(){return closed;}
         /** 是否至少成功提交了一个结果。 */

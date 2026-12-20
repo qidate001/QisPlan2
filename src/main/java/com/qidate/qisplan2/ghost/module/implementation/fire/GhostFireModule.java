@@ -17,7 +17,7 @@ public final class GhostFireModule implements GhostModule {
     /** 注册身份不代表实例身份。 */
     @Override public ResourceLocation getId() {return ID;}
     /** 新鬼火的初始强度为 1000，对应四级。 */
-    public static final double INITIAL_INTENSITY = 1000;
+    public static final double INITIAL_INTENSITY = 800;
     @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(INITIAL_INTENSITY,0);}
     /** 源头形态拥有无限力量；图标与效果由宿主和客户端解释。 */
     @Override public GhostForm form(){return GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ICON,true,List.of()));}

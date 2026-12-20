@@ -42,6 +42,9 @@ import java.util.UUID;
  * 5. 自动清理失效诅咒
  */
 public final class CurseManager {
+    /** 最近一次实际运行判定，诊断读取不能再次派发诅咒过程。 */
+    public static Curse.Status lastStatus(UUID id) { return LAST_STATUS.get(id); }
+
     private static final Map<UUID, Curse.Status> LAST_STATUS=new HashMap<>();
     /** 目标索引使事件只查询该对象身上的诅咒，不再扫描全服诅咒。 */
     private static final Map<UUID, Map<UUID, Curse>> BY_TARGET = new HashMap<>();

@@ -144,6 +144,16 @@ public final class GhostModuleData {
         /** 只检查键是否存在，不创建临时 NBT，供未融合模块的快速判断使用。 */
         public boolean hasCustomKey(String key){return customData.contains(key);}
 
+        /** 仅投影顶层数值，诊断不复制组成树、目标列表或任意文本。 */
+        public java.util.Map<String, Number> numericState() {
+            var values = new java.util.TreeMap<String, Number>();
+            for (var key : customData.getAllKeys()) {
+                if (customData.get(key) instanceof net.minecraft.nbt.NumericTag value)
+                    values.put(key, value.getAsNumber());
+            }
+            return values;
+        }
+
         /** 只复制指定字段；读取小状态不应深拷贝无关的组成清单和目标表，仍不泄漏可变引用。 */
         public CompoundTag customDataKeys(String... keys) {
             var selected=new CompoundTag();

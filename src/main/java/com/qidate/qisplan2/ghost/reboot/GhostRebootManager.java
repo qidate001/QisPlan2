@@ -669,6 +669,16 @@ public final class GhostRebootManager {
         return result.toString();
     }
 
+    /** 仅读已有时间线，查看状态不会给玩家创建重启历史。 */
+    public record Snapshot(int commits, boolean active, boolean continuous, int current, int target) {}
+    public static Snapshot snapshot(UUID player) {
+        var timeline = TIMELINES.get(player);
+        var state = REBOOTING.get(player);
+        return new Snapshot(timeline == null ? 0 : timeline.size(), state != null,
+                state != null && state.isContinuous(), state == null ? 0 : state.getCurrentIndex(),
+                state == null ? 0 : state.getTargetIndex());
+    }
+
     public static GhostRebootTimeline get(
             ServerPlayer player
     ) {

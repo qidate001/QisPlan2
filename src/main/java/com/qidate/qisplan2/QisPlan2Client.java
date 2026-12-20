@@ -116,6 +116,7 @@ public class QisPlan2Client {
 
         // 按键按键监听
         NeoForge.EVENT_BUS.addListener(ClientKeyHandler::clientTick);
+        NeoForge.EVENT_BUS.addListener(com.qidate.qisplan2.client.hud.GhostDebugHud::render);
 
         // 鬼域客户端平滑移动
         NeoForge.EVENT_BUS.addListener(ClientGhostDomainManager::tick);

@@ -12,6 +12,20 @@ public final class GhostAbilityActions {
     public static boolean occupied(Object owner){return ACTIVE.stream().anyMatch(a->a.owner.equals(owner)&&a.body&&!a.session.closed());}
     /** 返回只读当前会话，供统一诊断与干扰入口使用。 */
     public static List<GhostAbilityFlow.Progress> current(Object owner){return ACTIVE.stream().filter(a->a.owner.equals(owner)&&!a.session.closed()).map(a->a.session.progress()).toList();}
+    /** 仅投影活跃行为的诊断值，不把可变会话交给界面。 */
+    public record Activity(String ability, boolean body, boolean interrupted, long ticks) {}
+    public static List<Activity> activities(Object owner) {
+        var result = new ArrayList<Activity>();
+        for (var action : ACTIVE) {
+            if (!action.owner.equals(owner) || action.session.closed()) continue;
+            var progress = action.session.progress();
+            String id = action.session.context() instanceof com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext c
+                    ? c.abilityId().toString() : "-";
+            result.add(new Activity(id, action.body, progress.interrupted(), progress.ticks()));
+        }
+        return List.copyOf(result);
+    }
+
     /** 接受调用后立即推进首步；尚未结束的会话才保留在活动队列。 */
     public static <C> boolean start(Object scope,Object owner,GhostAbilityFlow<C> flow,C context,
             BooleanSupplier valid,Consumer<Boolean> completion,boolean requireSuccess){
