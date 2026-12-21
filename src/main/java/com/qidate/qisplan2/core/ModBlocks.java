@@ -2,6 +2,7 @@ package com.qidate.qisplan2.core;
 
 import com.qidate.qisplan2.block.*;
 import com.qidate.qisplan2.item.GhostPorcelainItem;
+import com.qidate.qisplan2.item.MonitoringPoleItem;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.implementation.porcelain.GhostPorcelainModule;
 import com.qidate.qisplan2.block.entity.*;
@@ -37,6 +38,19 @@ public class ModBlocks {
             () -> new SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.GRAVEL)));
     public static final DeferredItem<BlockItem> GRAVEL_SLAB_ITEM = ITEMS.register("gravel_slab",
             () -> new BlockItem(GRAVEL_SLAB.get(), new Item.Properties()));
+
+    private static BlockBehaviour.Properties poleProperties(){
+        return BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK);
+    }
+
+    public static final DeferredBlock<MonitoringPoleBlock> MONITORING_POLE =
+            BLOCKS.register("monitoring_pole",()->new MonitoringPoleBlock(poleProperties()));
+    public static final DeferredBlock<MonitoringPoleBlock.Section> MONITORING_POLE_SECTION =
+            BLOCKS.register("monitoring_pole_section",()->new MonitoringPoleBlock.Section(poleProperties().noLootTable()));
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<MonitoringPoleBlockEntity>> MONITORING_POLE_BLOCK_ENTITY =
+            BLOCK_ENTITY_TYPES.register("monitoring_pole",()->BlockEntityType.Builder.of(MonitoringPoleBlockEntity::new,MONITORING_POLE.get()).build(null));
+    public static final DeferredItem<MonitoringPoleItem> MONITORING_POLE_ITEM =
+            ITEMS.register("monitoring_pole",()->new MonitoringPoleItem(MONITORING_POLE.get(),new Item.Properties()));
 
     public static final DeferredBlock<GhostPorcelainBlock> GHOST_PORCELAIN =
             BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT).pushReaction(PushReaction.BLOCK)));

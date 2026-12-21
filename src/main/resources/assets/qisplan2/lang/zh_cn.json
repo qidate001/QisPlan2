@@ -140,6 +140,8 @@
   "hud.qisplan2.debug.limit": "已达诊断行数上限",
 
   "block.qisplan2.sand_slab": "沙子台阶",
+  "block.qisplan2.monitoring_pole": "监控杆",
+  "block.qisplan2.monitoring_pole_section": "监控杆",
   "block.qisplan2.gravel_slab": "沙砾台阶",
 
   "block.qisplan2.ghost_carpet": "§4鬼地毯",
