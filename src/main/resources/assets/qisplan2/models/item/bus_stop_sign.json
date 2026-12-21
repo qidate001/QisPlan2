@@ -1,0 +1,93 @@
+{
+  "parent": "builtin/entity",
+  "textures": {
+    "particle": "qisplan2:block/bus_stop_sign"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        0,
+        14,
+        0
+      ],
+      "translation": [
+        2,
+        -6,
+        0
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        2,
+        1,
+        0
+      ],
+      "scale": [
+        0.21,
+        0.21,
+        0.21
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        14,
+        0
+      ],
+      "translation": [
+        2,
+        -6,
+        0
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        14,
+        0
+      ],
+      "translation": [
+        2,
+        -3,
+        0
+      ],
+      "scale": [
+        0.2975,
+        0.2975,
+        0.2975
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        14,
+        0
+      ],
+      "translation": [
+        2,
+        -3,
+        0
+      ],
+      "scale": [
+        0.322,
+        0.322,
+        0.322
+      ]
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "parent": "builtin/entity",
+  "textures": {
+    "particle": "qisplan2:block/port_billboard"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        0,
+        12,
+        0
+      ],
+      "translation": [
+        0,
+        -6,
+        0
+      ],
+      "scale": [
+        0.087,
+        0.087,
+        0.087
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        1,
+        0
+      ],
+      "scale": [
+        0.0522,
+        0.0522,
+        0.0522
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        12,
+        0
+      ],
+      "translation": [
+        0,
+        -6,
+        0
+      ],
+      "scale": [
+        0.087,
+        0.087,
+        0.087
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        12,
+        0
+      ],
+      "translation": [
+        0,
+        -3,
+        0
+      ],
+      "scale": [
+        0.0739,
+        0.0739,
+        0.0739
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        12,
+        0
+      ],
+      "translation": [
+        0,
+        -3,
+        0
+      ],
+      "scale": [
+        0.08,
+        0.08,
+        0.08
+      ]
+    }
+  }
+}

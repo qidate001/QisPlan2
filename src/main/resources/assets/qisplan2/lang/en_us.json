@@ -140,6 +140,11 @@
   "hud.qisplan2.debug.limit": "Report limit reached",
 
   "block.qisplan2.sand_slab": "Sand Slab",
+  "block.qisplan2.bus_stop_sign": "Bus Stop Sign",
+  "block.qisplan2.double_road_sign": "Double Road Sign",
+  "block.qisplan2.port_billboard": "Port Billboard",
+  "block.qisplan2.single_arm_streetlight": "Single-arm Streetlight",
+  "block.qisplan2.street_fixture_section": "Street Fixture Section",
   "block.qisplan2.monitoring_pole": "Monitoring Pole",
   "block.qisplan2.monitoring_pole_section": "Monitoring Pole",
   "block.qisplan2.gravel_slab": "Gravel Slab",

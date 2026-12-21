@@ -140,6 +140,11 @@
   "hud.qisplan2.debug.limit": "已达诊断行数上限",
 
   "block.qisplan2.sand_slab": "沙子台阶",
+  "block.qisplan2.bus_stop_sign": "公交站牌",
+  "block.qisplan2.double_road_sign": "双向路牌",
+  "block.qisplan2.port_billboard": "港口广告牌",
+  "block.qisplan2.single_arm_streetlight": "单臂路灯",
+  "block.qisplan2.street_fixture_section": "街道设施部件",
   "block.qisplan2.monitoring_pole": "监控杆",
   "block.qisplan2.monitoring_pole_section": "监控杆",
   "block.qisplan2.gravel_slab": "沙砾台阶",

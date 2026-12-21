@@ -2,6 +2,11 @@
   "replace": false,
   "values": [
     "qisplan2:monitoring_pole",
-    "qisplan2:monitoring_pole_section"
+    "qisplan2:monitoring_pole_section",
+    "qisplan2:bus_stop_sign",
+    "qisplan2:double_road_sign",
+    "qisplan2:port_billboard",
+    "qisplan2:single_arm_streetlight",
+    "qisplan2:street_fixture_section"
   ]
 }

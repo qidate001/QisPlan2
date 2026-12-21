@@ -1,0 +1,93 @@
+{
+  "parent": "builtin/entity",
+  "textures": {
+    "particle": "qisplan2:block/single_arm_streetlight"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        0,
+        65,
+        0
+      ],
+      "translation": [
+        0,
+        -6,
+        0
+      ],
+      "scale": [
+        0.117,
+        0.117,
+        0.117
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        1,
+        0
+      ],
+      "scale": [
+        0.0702,
+        0.0702,
+        0.0702
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        65,
+        0
+      ],
+      "translation": [
+        0,
+        -6,
+        0
+      ],
+      "scale": [
+        0.117,
+        0.117,
+        0.117
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        65,
+        0
+      ],
+      "translation": [
+        0,
+        -3,
+        0
+      ],
+      "scale": [
+        0.0994,
+        0.0994,
+        0.0994
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        65,
+        0
+      ],
+      "translation": [
+        0,
+        -3,
+        0
+      ],
+      "scale": [
+        0.1076,
+        0.1076,
+        0.1076
+      ]
+    }
+  }
+}

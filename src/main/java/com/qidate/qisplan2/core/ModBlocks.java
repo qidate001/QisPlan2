@@ -3,6 +3,8 @@ package com.qidate.qisplan2.core;
 import com.qidate.qisplan2.block.*;
 import com.qidate.qisplan2.item.GhostPorcelainItem;
 import com.qidate.qisplan2.item.MonitoringPoleItem;
+import com.qidate.qisplan2.item.StreetFixtureItem;
+import java.util.EnumMap;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.implementation.porcelain.GhostPorcelainModule;
 import com.qidate.qisplan2.block.entity.*;
@@ -51,6 +53,21 @@ public class ModBlocks {
             BLOCK_ENTITY_TYPES.register("monitoring_pole",()->BlockEntityType.Builder.of(MonitoringPoleBlockEntity::new,MONITORING_POLE.get()).build(null));
     public static final DeferredItem<MonitoringPoleItem> MONITORING_POLE_ITEM =
             ITEMS.register("monitoring_pole",()->new MonitoringPoleItem(MONITORING_POLE.get(),new Item.Properties()));
+
+    public static final DeferredBlock<StreetFixtureBlock.Section> STREET_FIXTURE_SECTION =
+            BLOCKS.register("street_fixture_section",()->new StreetFixtureBlock.Section(
+                    poleProperties().noLootTable().lightLevel(StreetFixtureBlock.Section::light)));
+    public static final EnumMap<StreetFixture,DeferredBlock<StreetFixtureBlock>> STREET_FIXTURES=new EnumMap<>(StreetFixture.class);
+    public static final EnumMap<StreetFixture,DeferredItem<StreetFixtureItem>> FIXTURE_ITEMS=new EnumMap<>(StreetFixture.class);
+    public static final EnumMap<StreetFixture,DeferredHolder<BlockEntityType<?>,BlockEntityType<StreetFixtureBlockEntity>>> FIXTURE_ENTITIES=new EnumMap<>(StreetFixture.class);
+    static {
+        for(var kind:StreetFixture.values()){
+            var block=BLOCKS.register(kind.id,()->new StreetFixtureBlock(poleProperties(),kind));
+            STREET_FIXTURES.put(kind,block);
+            FIXTURE_ITEMS.put(kind,ITEMS.register(kind.id,()->new StreetFixtureItem(block.get(),new Item.Properties())));
+            FIXTURE_ENTITIES.put(kind,BLOCK_ENTITY_TYPES.register(kind.id,()->BlockEntityType.Builder.of(StreetFixtureBlockEntity::new,block.get()).build(null)));
+        }
+    }
 
     public static final DeferredBlock<GhostPorcelainBlock> GHOST_PORCELAIN =
             BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT).pushReaction(PushReaction.BLOCK)));
