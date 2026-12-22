@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IG ",
+    "IB ",
+    "I  "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "G": {
+      "item": "minecraft:green_banner"
+    },
+    "B": {
+      "item": "minecraft:blue_banner"
+    }
+  },
+  "result": {
+    "id": "qisplan2:double_road_sign",
+    "count": 1
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IB ",
+    "IW ",
+    "I  "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "W": {
+      "item": "minecraft:white_banner"
+    },
+    "B": {
+      "item": "minecraft:blue_banner"
+    }
+  },
+  "result": {
+    "id": "qisplan2:bus_stop_sign",
+    "count": 1
+  }
+}
