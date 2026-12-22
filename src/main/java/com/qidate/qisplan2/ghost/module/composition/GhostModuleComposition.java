@@ -94,7 +94,8 @@ public final class GhostModuleComposition {
             }
             if(controls.isEmpty())for(var control:panel.controls())if(aliases.containsKey(control.ability()))controls.add(
                     new GhostDomainPanel.Control(control.label(),control.x(),control.y(),control.style(),aliases.get(control.ability()),
-                            control.integer(),context->control.active().test(view==null?context:new GhostModuleContext(view,id))));
+                            control.integer(),context->control.active().test(view==null?context:new GhostModuleContext(view,id)),
+                            context->control.unlocked().test(view==null?context:new GhostModuleContext(view,id))));
             for(var button:panel.buttons())if(aliases.containsKey(button))buttons.add(aliases.get(button));
             for(var automation:panel.automations())if(aliases.containsKey(automation.ability()))automations.add(new GhostDomainPanel.Automation(aliases.get(automation.ability()),automation.label()));
             panel.common().forEach((key,value)->{if(aliases.containsKey(value))common.putIfAbsent(key,aliases.get(value));});

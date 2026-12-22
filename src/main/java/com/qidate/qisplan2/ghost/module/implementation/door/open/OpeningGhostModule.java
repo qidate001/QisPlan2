@@ -182,7 +182,7 @@ public final class OpeningGhostModule implements GhostModule {
             // 规则只提交袭击影响，不直接杀死触发者。裁决系统会汇总同一事件内
             // 所有模块的影响并统一计算结果；只有该能力通过裁决后才会瞬移并执行袭击。
             context.submitAbilityInfluence(ABILITY_ID, event, doorEvent.source().getUUID(),
-                    GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
+                    GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
         }
     }
 
@@ -227,7 +227,7 @@ public final class OpeningGhostModule implements GhostModule {
         @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext context) {
             return context.source() == GhostAbilityContext.Source.POSSESSION
                     ? new GhostAbilityStimulation(5, GhostAbilityStimulation.Timing.ON_ACCEPTED)
-                    : GhostAbilityStimulation.none();
+                    : GhostAbilityStimulation.standard(context);
         }
 
         /**
@@ -287,14 +287,6 @@ public final class OpeningGhostModule implements GhostModule {
                     .add(SpiritualPart.GLOBAL, 10)
                     .add(SpiritualPart.HAND, 20)
                     .build();
-
-    /**
-     * 返回复苏值为零时可发挥的本质强度比例，供有效强度计算使用。
-     */
-    @Override
-    public double minimumStrengthRatio() {
-        return 1.0D / 3.0D;
-    }
 
     /**
      * 返回本厉鬼对各身体部位和全局的侵蚀配置。

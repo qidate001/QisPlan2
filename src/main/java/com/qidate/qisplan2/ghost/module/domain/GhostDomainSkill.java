@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.domain;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.GhostModule;
@@ -12,7 +13,8 @@ import java.util.Locale;
 
 /** 共享鬼域只提供一套通用操作。能力 ID 跟随声明，名称、图标和执行逻辑共用。 */
 public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domainShortcut, int minimumOpenTicks,
-                               GhostStrengthEstimate strengthEstimate) implements GhostAbility {
+                               GhostStrengthEstimate strengthEstimate, GhostModule owner) implements GhostAbility {
+    @Override public boolean unlocked(GhostRevival revival) { return owner.unlockedDomainLayers(revival) > 0; }
     public static List<GhostAbility> appendTo(List<GhostAbility> intrinsic, GhostModule module,
                                                GhostDomainDefinition domain) {
         if (domain == null) return List.copyOf(intrinsic);
@@ -26,7 +28,7 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
             if (!enabled) continue;
             var id = shortcut == GhostDomainShortcut.TOGGLE ? module.domainToggleId()
                     : module.getId().withSuffix("/" + key(shortcut));
-            result.add(new GhostDomainSkill(id, shortcut, module.minimumDomainOpenTicks(), module.domainEstimate(shortcut)));
+            result.add(new GhostDomainSkill(id, shortcut, module.minimumDomainOpenTicks(), module.domainEstimate(shortcut), module));
         }
         return List.copyOf(result);
     }
@@ -65,7 +67,7 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
         var module = context.getModuleContext();
         var world = module.world();
         if (domainShortcut == GhostDomainShortcut.STACK)
-            return world.domain().exists() && world.domain().layer() < GhostDomainGrowth.MAX_STACKS;
+            return world.domain().exists() && world.domain().layer() < owner.unlockedDomainLayers(module.progress());
         if (domainShortcut == GhostDomainShortcut.UNSTACK)
             return world.domain().exists() && world.domain().layer() > 1;
         if (domainShortcut != GhostDomainShortcut.TOGGLE) return world.domain().exists();

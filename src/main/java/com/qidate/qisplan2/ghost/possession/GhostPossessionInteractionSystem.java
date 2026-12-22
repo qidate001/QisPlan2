@@ -56,7 +56,7 @@ public final class GhostPossessionInteractionSystem {
                     .filter(e -> !ghost.suppression(e.id()).canRunRules() || !GhostModuleCombatState.available(e))
                     .map(e -> e.id()).findFirst().orElse(null);
             if (moduleId == null) {
-                serverPlayer.displayClientMessage(Component.literal("没有可以驾驭的死机厉鬼模块。"), true);
+                serverPlayer.displayClientMessage(Component.literal("没有可以驾驭的厉鬼模块。"), true);
                 return InteractionResult.CONSUME;
             }
 

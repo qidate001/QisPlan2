@@ -94,7 +94,7 @@ public record PossessedGhostState(
         revival =
                 Math.clamp(
                         revival,
-                        0.0D,
+                        -Double.MAX_VALUE,
                         1.0D
                 );
 

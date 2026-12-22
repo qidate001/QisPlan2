@@ -44,7 +44,9 @@ public final class GhostEventSubscriptions {
         Map<Class<?>,List<Listener>> pending=new HashMap<>();
         Set<ResourceLocation> ids=new HashSet<>();
         List<CarriedSubscription> carried=new ArrayList<>();
-        List<GhostRule> rules=List.copyOf(module.getRules());
+        List<GhostRule> rules=new ArrayList<>(module.getRules());
+        if (module.domainDefinition().filter(d -> d.automatic()).isPresent())
+            rules.add(new GhostAutomaticDomainRule(module));
         for(int i=0;i<rules.size();i++) {
             GhostRule rule=rules.get(i);
             if(!ids.add(Objects.requireNonNull(rule.getId())))throw new IllegalArgumentException("Duplicate rule: "+rule.getId());

@@ -24,7 +24,6 @@ public final class GhostPorcelainModule implements GhostModule {
     @Override public GhostForm form(){return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)).withRepresentation(GhostForm.TEXT);}
     @Override public ResourceLocation getId(){return ID;}
     @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(30,0);}
-    @Override public double getNaturalRevivalRate(){return 0;}
 
     /** 认证属于对外能力，交互规则与主动调用使用同一入口。 */
     @Override public List<GhostAbility> getIntrinsicAbilities(){

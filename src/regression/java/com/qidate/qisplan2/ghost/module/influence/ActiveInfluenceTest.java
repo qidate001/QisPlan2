@@ -32,6 +32,7 @@ public final class ActiveInfluenceTest {
                 new Class<?>[]{GhostModuleDataModifier.class}, (proxy, method, args) -> {
                     if (method.getName().equals("getModules")) return List.of(
                             new GhostModuleData.Entry(id, 30, 0, false, deadlocked, new CompoundTag()));
+                    if (method.getName().equals("setRevival")) return (double)args[1] > 0;
                     if (method.getName().equals("setDeadlocked")) { deadlocked = (boolean)args[1]; return true; }
                     if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
                     throw new AssertionError("Unexpected host operation: " + method.getName());

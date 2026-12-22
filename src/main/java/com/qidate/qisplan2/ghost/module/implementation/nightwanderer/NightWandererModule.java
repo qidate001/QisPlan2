@@ -132,7 +132,7 @@ public final class NightWandererModule implements GhostModule {
                     }
                 } else if (e instanceof EntityNearbyEvent nearby) {
                     c.submitAbilityInfluence(ATTACK, e, nearby.target().getUUID(),
-                            GhostInfluenceType.ATTACK, c.getModuleContext().intensity());
+                            GhostInfluenceType.ATTACK, c.getModuleContext().effectiveIntensity());
                 } else {
                     if (e instanceof SleepTimeSkippedEvent sleep && sleep.skippedTicks() >= 600)
                         addKills(c.getModuleContext(), (int)Math.min(Integer.MAX_VALUE, sleep.skippedTicks() / 600));
@@ -176,7 +176,7 @@ public final class NightWandererModule implements GhostModule {
 
             /** 主动使用复苏代价由模块声明；规则与行为调用不重复收取。 */
             @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
-                if (c.source() != GhostAbilityContext.Source.POSSESSION) return GhostAbilityStimulation.none();
+                if (c.source() != GhostAbilityContext.Source.POSSESSION) return GhostAbilityStimulation.standard(c);
                 var data = c.getModuleContext().getCustomData();
                 long last = data.getLong("lastDirectUse");
                 long now = c.getModuleContext().world().gameTime();

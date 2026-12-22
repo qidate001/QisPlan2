@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.entity.ai;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
@@ -27,7 +28,7 @@ public final class ModuleScheduledGoal extends Goal {
         execution=new GhostRuleExecution(schedulingId,order,task,
                 () -> host.isAlive() && !host.isSupernaturallyStunned()
                         && logical.carriesModule(module) && logical.suppression(module).canAct()
-                        && logical.suppression(module).canRunRules()
+                        && logical.suppression(module).canRunRules() && task.unlocked(GhostRevival.of(logical,module))
                         && logical.getModules().stream().anyMatch(e -> e.id().equals(module) && GhostModuleCombatState.available(e)),
                 () -> logical.getModules().stream().filter(e -> e.id().equals(module)).mapToDouble(e -> e.intensity()).findFirst().orElse(0),
                 () -> host.level().getGameTime(),

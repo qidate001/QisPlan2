@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.ability;
+import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 
 /**
  * 灵异能力的复苏刺激声明。
@@ -45,13 +46,14 @@ public record GhostAbilityStimulation(
         }
     }
 
-    /**
-     * 不产生复苏刺激。
-     */
-    public static GhostAbilityStimulation none() {
-        return new GhostAbilityStimulation(
-                0.0D,
-                Timing.ON_ACCEPTED
-        );
+    /** 每次成功调用的基础代价，持续一秒的逐刻行为合计一次。 */
+    public static GhostAbilityStimulation standard(GhostAbilityContext context) {
+        boolean ticking = context != null && (context.event() instanceof ModuleTickEvent
+                || context.source() == GhostAbilityContext.Source.CONTINUATION && context.event() == null);
+        return new GhostAbilityStimulation(standardAmount(ticking), Timing.ON_EFFECT_SUCCESS);
+    }
+
+    public static double standardAmount(boolean ticking) {
+        return ticking ? 0.0005 : 0.01;
     }
 }

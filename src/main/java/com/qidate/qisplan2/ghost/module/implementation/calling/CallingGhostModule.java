@@ -66,7 +66,7 @@ public final class CallingGhostModule implements GhostModule {
                     /** 在当前事件会话中提交能力影响。 */
                     public void onTrigger(GhostRuleContext c, GhostEvent e) {
                         var turn = (SourceSeenEvent)e;
-                        c.submitAbilityInfluence(ATTACK, turn, turn.observer().getUUID(), GhostInfluenceType.ATTACK, c.getModuleContext().intensity());
+                        c.submitAbilityInfluence(ATTACK, turn, turn.observer().getUUID(), GhostInfluenceType.ATTACK, c.getModuleContext().effectiveIntensity());
                     }
                 }
         );
@@ -163,7 +163,7 @@ public final class CallingGhostModule implements GhostModule {
         /** 为持续能力的袭击声明真实目标与强度。 */
         public GhostAbilityInfluence activeInfluence(GhostAbilityContext c) {
             return GhostAbilityInfluence.of(c.event() instanceof SourceSeenEvent turn ? turn.observer() : null,
-                    GhostInfluenceType.ATTACK, c.getModuleContext().intensity());
+                    GhostInfluenceType.ATTACK, c.getModuleContext().effectiveIntensity());
         }
         /** 在通过统一执行器后更新本能力的状态与效果。 */
 

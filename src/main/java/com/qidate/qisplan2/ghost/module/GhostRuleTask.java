@@ -8,6 +8,12 @@ import java.util.EnumSet;
  * 任务只通过模块提供的环境与行动接口操作世界，控制资源由适配层仲裁。
  */
 public abstract class GhostRuleTask {
+    private GhostRule rule;
+    public final GhostRuleTask bind(GhostRule owner) { rule = owner; return this; }
+    public final boolean unlocked(GhostRevival revival) {
+        return !revival.dormant() && (rule == null || rule.unlocked(revival));
+    }
+
     public enum Flag { MOVE, LOOK, JUMP, TARGET }
     private EnumSet<Flag> flags = EnumSet.noneOf(Flag.class);
     /** 声明当前任务所需的控制资源。 */

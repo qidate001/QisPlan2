@@ -142,7 +142,7 @@ public final class GhostShroudModule implements GhostModule {
                 if (!canExecute(context)) return false;
                 var attack = (SupernaturalAttackEvent) context.event();
                 var module = context.getModuleContext();
-                double capacity = module.intensity();
+                double capacity = module.effectiveIntensity();
                 if (!Double.isFinite(capacity) || capacity <= 0) return false;
                 double absorbed = Math.min(attack.remainingIntensity(), capacity);
                 if (!module.world().consumeMaxHealth(LOSS, protectionCost(absorbed), 1)) return false;

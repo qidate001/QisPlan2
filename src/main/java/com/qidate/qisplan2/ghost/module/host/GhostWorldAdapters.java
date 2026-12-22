@@ -1,4 +1,8 @@
 package com.qidate.qisplan2.ghost.module.host;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityStimulation;
+import com.qidate.qisplan2.ghost.module.GhostModuleContext;
+import com.qidate.qisplan2.ghost.module.GhostModuleDataModifier;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.module.environment.PaintingAccess;
 import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
@@ -97,6 +101,11 @@ public final class GhostWorldAdapters {
                 var anchor=physical instanceof GhostItemModuleHost item?item.anchor():source();
                 return level() instanceof ServerLevel server
                         ?new PaintingService(server,anchor,position(),()->ModuleGhostDomains.current(host,id)):null;
+            }
+            public GhostRevival revivalProgress() { return GhostRevival.of(host,id); }
+            public void componentAbilitySucceeded(boolean tick) {
+                if (host.hasModule(id) && host.allowsAbilityRevivalStimulation() && host instanceof GhostModuleDataModifier)
+                    new GhostModuleContext(host,id).addRevival(GhostAbilityStimulation.standardAmount(tick));
             }
             public boolean actionSuppressed(){return !host.suppression(id).canUseAbility(host.controlsIntrinsicModules());}
             public Object actionOwner(){return GhostAbilityHostAccess.owner(host);}

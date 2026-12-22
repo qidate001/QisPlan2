@@ -20,6 +20,9 @@ import java.util.function.Function;
  * 规则负责决定何时触发，能力负责产生具体效果。
  */
 public interface GhostRule {
+    /** 独立声明复苏门槛。休眠期由运行时强制拦截。 */
+    default boolean unlocked(GhostRevival revival) { return !revival.dormant(); }
+
     /** 是否声明持续过程；注册索引允许这类规则没有语义事件入口。 */
     default boolean hasTasks() { return false; }
     /** 为一个模块实例创建持续任务，禁止返回跨实例共享的可变任务。 */
@@ -28,7 +31,13 @@ public interface GhostRule {
     /** 声明仅由自主条件启动的规则；没有行动端口时，工厂可以返回空列表。 */
     static GhostRule autonomous(ResourceLocation id,
             Function<GhostRuleServices, List<GhostRuleTask>> factory) {
+        return autonomous(id, revival -> !revival.dormant(), factory);
+    }
+
+    static GhostRule autonomous(ResourceLocation id, java.util.function.Predicate<GhostRevival> condition,
+            Function<GhostRuleServices, List<GhostRuleTask>> factory) {
         return new GhostRule() {
+            @Override public boolean unlocked(GhostRevival revival) { return condition.test(revival); }
             public ResourceLocation getId() { return id; }
             public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(); }
             public boolean hasTasks() { return true; }

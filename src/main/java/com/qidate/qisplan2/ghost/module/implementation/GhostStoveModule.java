@@ -70,7 +70,7 @@ public final class GhostStoveModule implements GhostModule {
         /** 同一次携带事实参与本轮共享裁决，不再由模块伪造事件。 */
         public void onTrigger(GhostRuleContext c, GhostEvent event) {
             var target = ((ItemCarriedEvent) event).target();
-            c.submitAbilityInfluence(ATTACK,event,target.getUUID(),GhostInfluenceType.ATTACK,c.getModuleContext().intensity());
+            c.submitAbilityInfluence(ATTACK,event,target.getUUID(),GhostInfluenceType.ATTACK,c.getModuleContext().effectiveIntensity());
         }
     }); }
     /** 两个独立公开能力分别声明自己的媒介，工作台不继承携食袭击条件。 */
@@ -90,7 +90,7 @@ public final class GhostStoveModule implements GhostModule {
             public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/bread.png"); }
             /** 主动袭击同样参加保护与死机裁决。 */
             public GhostAbilityInfluence activeInfluence(GhostAbilityContext c) {
-                return GhostAbilityInfluence.of(target(c),GhostInfluenceType.ATTACK,c.getModuleContext().intensity());
+                return GhostAbilityInfluence.of(target(c),GhostInfluenceType.ATTACK,c.getModuleContext().effectiveIntensity());
             }
             /** 范围和食物是能力硬前提，延迟执行也会重新校验。 */
             public List<GhostMedium> media(GhostAbilityContext ignored) {

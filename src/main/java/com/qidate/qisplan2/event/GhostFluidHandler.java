@@ -489,6 +489,7 @@ public final class GhostFluidHandler {
              *
              * 0.80 - 0.05
              */
+            if (state.revival() < 0) continue;
             double newRevival =
                     Math.max(
                             0.0D,

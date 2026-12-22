@@ -13,7 +13,7 @@ public final class GhostUmbrellaModuleDomain {
     /** 定义不可变，可被所有宿主实例共享；实例状态仍放在模块数据中。 */
     public static final GhostDomainDefinition DEFINITION = new GhostDomainDefinition(
                 50,
-                false,
+                true,
                 CylinderDomainShape::new,
                 true,false,
                 20,

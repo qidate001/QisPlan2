@@ -133,7 +133,7 @@ public final class GhostStoneBricksModule implements GhostModule {
          */
         @Override public void onTrigger(GhostRuleContext context, GhostEvent event) {
             context.submitAbilityInfluence(RETALIATION, event, target(event).getUUID(),
-                    GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
+                    GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
         }
     }
 
@@ -152,7 +152,7 @@ public final class GhostStoneBricksModule implements GhostModule {
 
         /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
-            return GhostAbilityInfluence.of(context.event() instanceof DestructionAttemptEvent ? target(context.event()) : null, GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
+            return GhostAbilityInfluence.of(context.event() instanceof DestructionAttemptEvent ? target(context.event()) : null, GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
         }
 
         /** 技能图标由所属模块直接声明。 */

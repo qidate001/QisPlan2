@@ -79,7 +79,7 @@ public final class InvisibleGhostModule implements GhostModule {
                     event,
                     player.getUUID(),
                     GhostInfluenceType.ATTACK,
-                    context.getModuleContext().intensity()
+                    context.getModuleContext().effectiveIntensity()
             );
         }
     }
@@ -95,7 +95,7 @@ public final class InvisibleGhostModule implements GhostModule {
 
         /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
-            return GhostAbilityInfluence.of(context.getModuleContext().world().aimedTarget(8), GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
+            return GhostAbilityInfluence.of(context.getModuleContext().world().aimedTarget(8), GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
         }
 
         /** 技能图标由所属模块直接声明。 */

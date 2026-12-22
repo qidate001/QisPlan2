@@ -44,6 +44,12 @@ public final class PlayerGhostModuleHost
     public boolean possess(GhostModuleData.Entry entry) {
         var module=GhostModuleRegistry.get(entry.id());
         if(!player.isAlive() || module==null)return false;
+        if (entry.hasCustomKey("domainOpen") && entry.customDataKeys("domainOpen").getBoolean("domainOpen")) {
+            var data = entry.customData();
+            data.putBoolean("domainOpen", false);
+            data.putInt("domainLayer", 1);
+            entry = entry.withCustomData(data);
+        }
         if(module.form().existence().derivatives()!=null)return importModule(entry);
         return (hasModule(entry.id()) ? GhostPower.assimilate(this,entry) : importModule(entry));
     }

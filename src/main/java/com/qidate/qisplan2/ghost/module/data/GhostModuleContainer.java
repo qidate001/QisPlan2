@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.data;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.bearing.HostComposition;
 import com.qidate.qisplan2.ghost.bearing.GhostBearing;
@@ -186,10 +187,11 @@ public final class GhostModuleContainer {
             ResourceLocation moduleId,
             double revival
     ) {
-        if (!isValidValue(revival)) {
+        if (!Double.isFinite(revival)) {
             return false;
         }
 
+        revival = Math.min(revival, GhostRevival.maximum(moduleId));
         GhostModuleData.Entry current = getModule(moduleId);
 
         if (current == null
@@ -205,7 +207,8 @@ public final class GhostModuleContainer {
                         current.id(),
                         current.intensity(),
                         revival,
-                        current.sleeping(),
+                        current.sleeping() && (!current.dormant()
+                                || current.customDataKeys("qisplan2:combat").getCompound("qisplan2:combat").getDouble("sleepTicks") > 0),
                         current.deadlocked(),
                         current.customData()
                 )
@@ -217,7 +220,7 @@ public final class GhostModuleContainer {
     /**
      * 设置模块实例的沉睡状态。
      *
-     * 沉睡状态独立于复苏值，不会自动改变复苏值。
+     * 普通沉睡独立计时，负复苏期间不能手动唤醒。
      */
     public boolean setSleeping(
             ResourceLocation moduleId,
@@ -228,7 +231,7 @@ public final class GhostModuleContainer {
         GhostModuleData.Entry current = getModule(moduleId);
 
         if (current == null
-                || current.sleeping() == sleeping) {
+                || current.dormant() && !sleeping || current.sleeping() == sleeping) {
             return false;
         }
 
@@ -326,20 +329,14 @@ public final class GhostModuleContainer {
             }
 
             if (!isValidValue(entry.intensity())
-                    || !isValidValue(entry.revival())) {
+                    || !Double.isFinite(entry.revival())) {
                 continue;
             }
 
-            putEntry(
-                    new GhostModuleData.Entry(
-                            entry.id(),
-                            entry.intensity(),
-                            entry.revival(),
-                            entry.sleeping(),
-                            entry.deadlocked(),
-                            entry.customData()
-                    )
-            );
+            double max = GhostRevival.maximum(entry.id());
+            // Entry 的 NBT 读写边界已有防御性复制，普通加载共享不可变条目。
+            putEntry(entry.revival() <= max ? entry : new GhostModuleData.Entry(
+                    entry.id(), entry.intensity(), max, entry.sleeping(), entry.deadlocked(), entry.customData()));
         }
     }
 

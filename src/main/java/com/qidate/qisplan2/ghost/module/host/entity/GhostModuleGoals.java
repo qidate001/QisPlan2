@@ -25,7 +25,7 @@ public final class GhostModuleGoals {
      */
     public static List<GhostRuleTask> goals(GhostModule module, GhostModuleHost host) {
         return module.getRules().stream()
-                .flatMap(rule -> rule.createTasks(GhostRuleRuntime.services(host,module.getId(),rule.getId())).stream())
+                .flatMap(rule -> rule.createTasks(GhostRuleRuntime.services(host,module.getId(),rule.getId())).stream().map(task -> task.bind(rule)))
                 .toList();
     }
 

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.environment;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.death.GhostAttackMode;
 
@@ -36,6 +37,8 @@ public interface GhostWorldAccess {
     default PaintingAccess paintings(){return null;}
     /** 统一行为调度的身份由宿主提供，模块不得解析它。 */
     /** 适配层提供最终压制许可，模块不识别来源的物理类型。 */
+    default GhostRevival revivalProgress() { return new GhostRevival(0,100); }
+    default void componentAbilitySucceeded(boolean tick) {}
     default boolean actionSuppressed(){return false;}
     default Object actionOwner(){return this;}
     default Object actionScope(){return this;}

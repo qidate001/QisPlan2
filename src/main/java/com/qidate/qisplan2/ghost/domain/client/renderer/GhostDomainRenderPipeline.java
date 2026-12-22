@@ -185,75 +185,11 @@ public final class GhostDomainRenderPipeline {
 
 
 
-    /**
-     * 准备鬼域后处理所需要的深度缓冲。
-     *
-     * <p>
-     * 将 MainRenderTarget 当前帧的深度复制到独立的深度 RenderTarget，
-     * 避免后处理阶段直接采样 MainRenderTarget 自身的 Depth Attachment。
-     * </p>
-     */
+    /** 颜色使用合成后的主目标，深度来自当前画质保留的世界几何。 */
     public static void prepareDepth() {
         Minecraft minecraft = Minecraft.getInstance();
-
-        var mainTarget = minecraft.getMainRenderTarget();
-        var depthTarget = GhostDomainDepthTarget.get();
-
-        /*
-         * ========================================================
-         * 复制深度缓冲
-         * ========================================================
-         *
-         * 千万不要直接采样 MainRenderTarget 的 Depth Attachment。
-         *
-         * 这里有一个非常隐蔽的坑：
-         *
-         * - 小窗口
-         * - 飞行
-         * - 特定视角
-         *
-         * 会出现：
-         *
-         * - 左上到右下斜边撕裂
-         * - 顶部原版残块
-         * - 鬼域区域闪烁
-         *
-         * 根因是：
-         *
-         * 当前 Framebuffer 一边写 Color，
-         * 一边采样自己的 Depth，
-         * 触发了 Framebuffer Feedback。
-         *
-         * 解决办法：
-         *
-         * 先复制深度到独立 TextureTarget，
-         * 再从这个独立深度纹理采样。
-         *
-         * 注意：
-         *
-         * copyDepthFrom() 会修改当前 FBO，
-         * 所以复制完成后必须重新绑定 MainRenderTarget，
-         * 同时恢复 viewport。
-         */
-        depthTarget.copyDepthFrom(mainTarget);
-
-        /*
-         * 重新绑定主渲染目标。
-         */
-        mainTarget.bindWrite(false);
-
-        /*
-         * 恢复主渲染目标的 viewport。
-         */
-        RenderSystem.viewport(
-                0,
-                0,
-                mainTarget.width,
-                mainTarget.height
-        );
+        GhostDomainDepthTarget.prepare(minecraft.getMainRenderTarget(), minecraft.levelRenderer.getTranslucentTarget());
     }
-
-
 
     /**
      * 准备指定 Shader 的后处理输入。
@@ -261,7 +197,7 @@ public final class GhostDomainRenderPipeline {
      * <p>
      * DiffuseSampler 使用本次绘制前复制的独立颜色纹理。
      * 每个 Domain 都重新捕获颜色，使后续叠加读取上一遍结果而不读写同一附件。
-     * MainDepthSampler 使用独立复制出来的鬼域深度纹理。
+     * MainDepthSampler 使用独立于主目标的世界深度纹理。
      * </p>
      */
     public static void setupShader(ShaderInstance shader) {
@@ -288,6 +224,6 @@ public final class GhostDomainRenderPipeline {
          * 绝对不能直接使用 mainTarget 的 Depth Attachment，
          * 否则会再次触发 Framebuffer Feedback。
          */
-        shader.setSampler("MainDepthSampler", GhostDomainDepthTarget.get().getDepthTextureId());
+        shader.setSampler("MainDepthSampler", GhostDomainDepthTarget.textureId());
     }
 }

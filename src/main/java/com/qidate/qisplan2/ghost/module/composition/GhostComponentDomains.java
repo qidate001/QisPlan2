@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.composition;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -30,12 +31,17 @@ public final class GhostComponentDomains {
     }
     public static double strength(GhostModuleData.Entry root,ResourceLocation id){var entry=entry(root,id);return entry==null?0:entry.intensity();}
     /** 旧存档里非分层鬼域的 domainLayer 曾代表等级，不能据此放大强度。 */
+    public static int unlockedLayers(GhostModuleData.Entry root, ResourceLocation id) {
+        var type = GhostModuleRegistry.get(id);
+        if (type == null || root == null || root.dormant()) return 0;
+        return Math.clamp(type.unlockedDomainLayers(GhostRevival.of(root)), 0, GhostDomainGrowth.MAX_STACKS);
+    }
     public static int layers(GhostModuleData.Entry root, ResourceLocation id) {
         var definition = definition(id);
         if (definition == null || !definition.layered() || root == null) return 1;
         var data = root.customDataKeys("domainLayer", "domainGeometry");
         if (!root.id().equals(id) && !id.toString().equals(data.getString("domainGeometry"))) return 1;
-        return Math.clamp(data.getInt("domainLayer"), 1, GhostDomainGrowth.MAX_STACKS);
+        return Math.clamp(data.getInt("domainLayer"), 1, Math.max(1, unlockedLayers(root, id)));
     }
 
     public static double domainStrength(GhostModuleData.Entry root, ResourceLocation id) {
@@ -78,7 +84,7 @@ public final class GhostComponentDomains {
         var root = root(host,id);
         if (root == null || !(physical instanceof GhostModuleCustomDataModifier modifier)) return false;
         var dominant = GhostModuleComposition.dominantDomain(physical, root.id()).orElse(null);
-        if (dominant == null || !definition(dominant).layered()) return false;
+        if (dominant == null || !definition(dominant).layered() || count > unlockedLayers(root, dominant)) return false;
         var data = root.customData();
         data.putInt("domainLayer", count);
         data.putString("domainGeometry", dominant.toString());

@@ -20,11 +20,11 @@ public record GhostModuleInitialData(
     /**
      * 创建初始数据时进行基本校验。
      *
-     * 两个属性均要求是非负有限数值。
+     * 强度非负，负复苏表示休眠。
      */
     public GhostModuleInitialData {
         validate("intensity", intensity);
-        validate("revival", revival);
+        if (!Double.isFinite(revival)) throw new IllegalArgumentException("Invalid initial revival");
     }
 
     /**

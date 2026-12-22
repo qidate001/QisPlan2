@@ -73,7 +73,7 @@ public final class PlayerModuleEvents {
         var block = GhostBlockHosts.blockEntity(player.serverLevel(), event.getPos());
         if (!(block instanceof GhostModuleDataModifier host)) return;
         var entry = host.getModules().stream().filter(e -> !GhostModuleCombatState.available(e)
-                && !new PlayerGhostModuleHost(player).hasModule(e.id())).findFirst().orElse(null);
+                && new PlayerGhostModuleHost(player).canPossess(e)).findFirst().orElse(null);
         if (entry != null && GhostPossessionManager.start(player, new BlockGhostPossessionTarget(block, entry.id()))) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.CONSUME);

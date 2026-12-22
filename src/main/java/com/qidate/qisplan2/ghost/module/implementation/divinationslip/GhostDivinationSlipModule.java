@@ -275,7 +275,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
                             event,
                             user.getUUID(),
                             GhostInfluenceType.PROTECTION,
-                            context.getModuleContext().intensity()
+                            context.getModuleContext().effectiveIntensity()
                     );
                 }
 
@@ -290,8 +290,8 @@ public final class GhostDivinationSlipModule implements GhostModule {
                             resultAbility(result),
                             event,
                             user.getUUID(),
-                            GhostAbilityInfluence.of(user, GhostAttackMode.AUTO, context.getModuleContext().intensity()).type(),
-                            context.getModuleContext().intensity()
+                            GhostAbilityInfluence.of(user, GhostAttackMode.AUTO, context.getModuleContext().effectiveIntensity()).type(),
+                            context.getModuleContext().effectiveIntensity()
                     );
                 }
 
@@ -331,8 +331,8 @@ public final class GhostDivinationSlipModule implements GhostModule {
         /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
             return switch (result) {
-                case LIFE_RESULT -> GhostAbilityInfluence.of(recipient(context), GhostInfluenceType.PROTECTION, context.getModuleContext().intensity());
-                case DEATH_RESULT -> GhostAbilityInfluence.of(recipient(context), GhostAttackMode.AUTO, context.getModuleContext().intensity());
+                case LIFE_RESULT -> GhostAbilityInfluence.of(recipient(context), GhostInfluenceType.PROTECTION, context.getModuleContext().effectiveIntensity());
+                case DEATH_RESULT -> GhostAbilityInfluence.of(recipient(context), GhostAttackMode.AUTO, context.getModuleContext().effectiveIntensity());
                 default -> null;
             };
         }
@@ -355,7 +355,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
         public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
             return c.source() == GhostAbilityContext.Source.POSSESSION
                     ? new GhostAbilityStimulation(20, GhostAbilityStimulation.Timing.ON_ACCEPTED)
-                    : GhostAbilityStimulation.none();
+                    : GhostAbilityStimulation.standard(c);
         }
 
         /** 每个实例只执行自己声明的结果，没有中央技能预设。 */

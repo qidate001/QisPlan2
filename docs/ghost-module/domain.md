@@ -83,7 +83,7 @@ public final class ExampleMistModule implements GhostModule {
 | --- | --- |
 | `radius` | 新实例默认范围；运行时范围保存在模块数据 |
 | `layered` | 通过 `.withLayering(true)` 声明可叠加，默认关闭 |
-| `automatic` | 未显式设置开关时，是否允许自主展开；仍受宿主自主许可和模块状态约束 |
+| `automatic` | 是否注册自主开域规则，仅独立厉鬼身体运行 |
 | `shape` | 独立几何实例工厂，例如 `SphereDomainShape::new`，不要共享可变形状 |
 | `touch` | 有效覆盖是否构成身体接触 |
 | `sight` | 有效覆盖是否构成来源看见目标 |
@@ -96,7 +96,7 @@ public final class ExampleMistModule implements GhostModule {
 
 #### 状态、语义和伤害
 
-开关、范围、叠加数使用模块 `customData` 中的 `domainOpen / domainRadius / domainLayer`，旧存档保留模块原强度，旧 `domainStrength` 缓存不再参与计算。无显式开关时，框架结合 `automatic` 和宿主自主运行许可决定是否展开。玩家默认主动开启；实体、物品和方块共用适配入口。物品按实际物品栈身份区分，不能借用携带者的同名模块。模块移除、载体失效、收起物品或外部完全压制会收回运行时域，持久字段保留；主动开启的能力不因规则死机而失效。
+开关、范围、叠加数使用模块 `customData` 中的 `domainOpen / domainRadius / domainLayer`，旧存档保留模块原强度，旧 `domainStrength` 缓存不再参与计算。自主开域规则每秒检查一次，调用开关或叠加技能。只有主导鬼域执行这条规则，每次增加一层。玩家手动控制，物品和方块由各自的规则或交互控制。物品按实际物品栈身份区分，不能借用携带者的同名模块。模块移除、载体失效、收起物品或外部完全压制会收回运行时域，持久字段保留；主动开启的能力不因规则死机而失效。
 
 只对追踪器确认的最终有效覆盖集合采集事实，已经被其他鬼域或隔绝规则排除的目标不会收到事件：
 
@@ -177,3 +177,9 @@ public final class ExampleMistModule implements GhostModule {
 ## 鬼域组件与形态
 
 推荐在 xxxModuleDomain.java 定义 GhostDomainDefinition，主模块只返回它。当前鬼眼、鬼雾、鬼伞已采用此结构。form() 提供统一形态，效果存入 form().visual().effects()；旧 effects() 读取门面保留。链式 withProgram/withSuppression 等会保留形态。不要把鬼域等级、分层、隔绝等框架几何写成视觉开关。
+
+### 鬼眼与可用层数
+
+`unlockedDomainLayers(revival)` 返回 0 时禁止开域。鬼眼在 2%、4%、6%、8%、10%、12%、14%、16%、18% 各解锁一颗眼，99% 解锁第十颗。第六颗眼解锁时才可开域。正常手动开域从一层开始，若敌方覆盖源头，会在当前上限内寻找最低可展开层。复苏回落后，超出的层数收回，低于开域门槛时关域。
+
+鬼域叠加与常态压制继续采用各组成的本质强度。鬼眼初始一层 100，每次叠加乘 3。鬼火默认压制 800，融合后只在其等级覆盖的层生效。

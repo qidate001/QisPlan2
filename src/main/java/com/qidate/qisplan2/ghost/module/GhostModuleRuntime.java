@@ -159,7 +159,7 @@ public final class GhostModuleRuntime {
     /** 持续能力与规则各自检查状态，死机只阻止规则。 */
     private static boolean abilitiesAvailable(GhostModuleHost host,GhostModuleData.Entry snapshot) {
         var entry=host.getModules().stream().filter(e->e.id().equals(snapshot.id())).findFirst().orElse(null);
-        return entry!=null && (!entry.sleeping()||host.controlsIntrinsicModules()) && host.carriesModule(entry.id())
+        return entry!=null && !entry.dormant() && (!entry.sleeping()||host.controlsIntrinsicModules()) && host.carriesModule(entry.id())
                 && host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules());
     }
 

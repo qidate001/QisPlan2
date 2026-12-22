@@ -66,7 +66,7 @@ public final class ExampleModule implements GhostModule {
 |---|---|
 | `getId()` | 唯一注册身份；必须实现 |
 | `getInitialData()` | 新实例强度、复苏；默认 `(1, 0)`，不重置旧实例 |
-| `getNaturalRevivalRate()` | 每秒自然复苏，默认 1 |
+| `getNaturalRevivalRate()` | 每秒自然复苏，默认上限的 0.02% |
 | `getMaxRevival()` | 复苏上限，默认 100 |
 | `form()` | 默认独立式；替换式声明占据部位 |
 | `displayName()` | 默认读取 `module.<namespace>.<path>` |
@@ -211,9 +211,13 @@ module.setCustomData(data);
 ### 强度与复苏单位
 
 - `intensity()`：实例保存的本质强度。
-- `effectiveIntensity()`：通过共享宿主属性适配计算当前可发挥强度；受控关系与复苏比例由框架解释，不依赖模块判断玩家身份。
+- `effectiveIntensity()`：默认等于本质强度乘以复苏进度。通过模块的 `actualStrength(essence, revival)` 可以改写正值区间的公式。
 - `revival()`：模块保存的原始数值，默认上限 100；不要与旧驭鬼视图中常见的 0～1 比例混用。
-- `getNaturalRevivalRate()`：定义声明的每秒自然复苏值，但具体宿主仍要有对应推进逻辑。
+- `getNaturalRevivalRate()`：每秒自然复苏点数。在宿主的 ModuleTick 中结算，离线时间不补算。
+
+可变模块的复苏值小于 0 时强制沉睡，所有渠道的能力和规则都不可用。默认每秒回升 1 点，达到 0 后进入复苏期。已有的压制沉睡计时与裁决死机分别保留。复苏上限必须为有限正数。融合组成使用主实例的点数、上限和缓冲。
+
+默认上限 100 时，每秒自然复苏 0.02 点。一层鬼域每秒额外增加约 0.063333 点，合计每秒 1/12 点。维持费按共享空间的实际层数线性递增。每次成功施放还支付独立的能力代价。死机时保留原有快速回落，下降至 0 为止。
 
 规则提交影响时与技能真正袭击时应采用一致的强度口径。本例两处都用 `effectiveIntensity()`。
 

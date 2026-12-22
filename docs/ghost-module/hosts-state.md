@@ -13,6 +13,8 @@
 - `/qisplan2 module player add [玩家] <模块> [衍生参数]`
 - `/qisplan2 module player remove [玩家] <模块>`
 - `/qisplan2 module player info [玩家] [模块]`
+- `/qisplan2 module player revival [玩家] <模块> <点数>`
+- `/qisplan2 module entity revival <实体选择器> <模块> <点数>`
 
 玩家、物品、实体和方块的 remove 和 info 按宿主补全顶层模块。多目标时补全取并集。info 省略模块时显示全部，指定模块时只列该模块及对应的对抗关系。
 
@@ -114,7 +116,7 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 
 `bodyEffects(context)` 返回 `GhostBodyEffects`，声明移动速度加值和短时药水效果。夜游鬼的明暗速度、失明和夜视已经使用这个入口；不再存在玩家版和厉鬼实体版两套公式。
 
-`GhostHostProperties` 根据宿主实际组成和已承载模块计算侵蚀、普通伤害减免、生命上限加成及有效强度。自主模块完整发挥，受控模块按复苏比例发挥；此差异由通用承载关系声明，不能按玩家身份判断。`GhostHostBodyHandler` 只把身体自身承载的通用生命上限和减伤应用到该身体。`GhostLivingHosts` 区分 `INTRINSIC` 与 `CARRIED_ITEM`；手持或穿戴物品仍是独立宿主，其侵蚀和通用属性不会转移给携带者。装备通过媒介提供的显式能力效果（例如寿衣抵挡）仍照常执行；没有生命属性的载体不会被强行添加生命值。界面同样读取这个计算入口。
+`GhostHostProperties` 根据宿主实际组成和已承载模块计算侵蚀、普通伤害减免、生命上限加成及有效强度。可变模块统一按复苏进度发挥，不可变静态方块保留本质强度。`GhostHostBodyHandler` 只把身体自身承载的通用生命上限和减伤应用到该身体。`GhostLivingHosts` 区分 `INTRINSIC` 与 `CARRIED_ITEM`；手持或穿戴物品仍是独立宿主，其侵蚀和通用属性不会转移给携带者。装备通过媒介提供的显式能力效果（例如寿衣抵挡）仍照常执行；没有生命属性的载体不会被强行添加生命值。界面同样读取这个计算入口。
 
 ### 安装、生命周期与数据
 
@@ -130,3 +132,9 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 多格宿主由方块实现 GhostBlockDataLocator，使用 ghostDataPosition 声明真实数据位置；无效结构返回 null。鬼瓷和墓碑的上半部指向匹配的下半部。模块无需识别上下半部。
 
 调用方统一使用 GhostBlockHosts.dataPosition、blockEntity 或 find 查询实际位置、方块实体或模块宿主。入口支持间接定位，拒绝循环、无效结构和未加载区块，不主动加载区块。交互、命令、驾驭与刻字均应走此入口；只有数据部分保存与运行模块。
+
+### 调试休眠和复苏
+
+管理员可用 `/qisplan2 module player revival qisplan2:ghost_eye -5` 让自己的鬼眼休眠约 5 秒。改成 12 可测试六颗眼和开域，改成 99 可测试第十颗眼。命令直接写入点数，超过上限会封顶，受控实例达到上限可能触发失控。
+
+空手右键沉睡或死机的独立厉鬼、方块可直接驾驭。手持同状态的灵异物品时可右键驾驭。直接驾驭仍检查承载部位、容量、来源和距离，保留原复苏值，接手后需手动开启鬼域。

@@ -76,7 +76,7 @@ public final class GhostRuleRuntime {
     /** 只执行订阅计划中的规则；不再请求模块全部规则或逐条检查事件类型。 */
     static void dispatchSubscribed(GhostModuleHost host,GhostModuleData.Entry entry,GhostEvent event,
             GhostInfluenceSession session,List<GhostRule> rules) {
-        if(rules.isEmpty()||!host.allowsRules())return;
+        if(rules.isEmpty()||entry.dormant()||!host.allowsRules())return;
         boolean observingSleep = entry.sleeping() && !entry.deadlocked() && host.carriesModule(entry.id());
         if (!observingSleep && !canRunRules(host, entry.id())) {
             return;
@@ -87,7 +87,8 @@ public final class GhostRuleRuntime {
                 break;
             }
 
-            if (!rule.matches(event)) {
+            var revival = GhostRevival.of(host, entry.id());
+            if (revival.dormant() || !rule.unlocked(revival) || !rule.matches(event)) {
                 continue;
             }
 
@@ -106,11 +107,8 @@ public final class GhostRuleRuntime {
             if (!rule.canTrigger(context, event)) continue;
 
             // canTrigger 也可能改变模块状态。
-            if (!host.hasModule(entry.id()) || !observingSleep && !canRunRules(host, entry.id())) {
-                break;
-            }
-
-            rule.onTrigger(context, event);
+            if (!host.hasModule(entry.id()) || !canRunRules(host, entry.id())) break;
+            if (rule.unlocked(GhostRevival.of(host,entry.id()))) rule.onTrigger(context, event);
         }
     }
 

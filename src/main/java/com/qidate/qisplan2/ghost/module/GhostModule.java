@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainSkill;
 
@@ -108,13 +109,13 @@ public interface GhostModule {
      *
      * 单位：复苏值/秒。
      *
-     * 默认每秒增加 1 点复苏值。
+     * 默认每秒恢复上限的 0.02%。
      * 返回 0 表示默认不进行自然复苏。
      *
      * 具体的自然复苏条件由状态运行机制决定。
      */
     default double getNaturalRevivalRate() {
-        return 1.0D;
+        return getMaxRevival() / 5000;
     }
 
     /**
@@ -236,17 +237,22 @@ public interface GhostModule {
         return getInitialData().intensity();
     }
 
-    /**
-     * 复苏值为 0 时，
-     * 这只鬼能够发挥自身本质强度的多少。
-     *
-     * 默认：
-     *
-     * 1 / 3
-     */
-    default double minimumStrengthRatio() {
+    /** 默认实际强度与复苏进度成正比，可按模块重写。 */
+    default double actualStrength(double essence, GhostRevival revival) {
+        return essence * revival.fraction();
+    }
 
-        return 1.0D / 3.0D;
+    /** 每秒额外复苏量。一层鬼域与默认自然恢复合计 1200 秒满值。 */
+    default double domainRevivalPerSecond(int layers) {
+        return getMaxRevival() * (1.0 / 1200 - 1.0 / 5000) * layers;
+    }
+
+    /** 休眠期单独倒计时，默认每秒恢复一点。 */
+    default double dormantRecoveryPerSecond() { return 1; }
+
+    /** 返回当前可用层数，0 表示尚未解锁开域。 */
+    default int unlockedDomainLayers(GhostRevival revival) {
+        return revival.dormant() ? 0 : domainDefinition().map(d -> d.layered() ? GhostDomainGrowth.MAX_STACKS : 1).orElse(0);
     }
 
     /**

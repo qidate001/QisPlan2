@@ -14,4 +14,7 @@ public interface GhostComponentContext {
 
     /** 获取当前组件实例的规则存储端口。 */
     GhostComponentState ruleState();
+
+    /** 有持续来源的组件将成功的调用结算到所属模块。 */
+    default void abilitySucceeded() {}
 }

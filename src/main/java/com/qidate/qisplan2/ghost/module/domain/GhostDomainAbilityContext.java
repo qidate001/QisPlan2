@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.domain;
+import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 
 import com.qidate.qisplan2.ghost.module.component.GhostComponentContext;
 
@@ -18,5 +19,10 @@ public record GhostDomainAbilityContext(UUID domain, LivingEntity target, int gr
     @Override public Object actionOwner(){return world==null?domain:world.actionOwner();}
     @Override public boolean actionSuppressed(){return world!=null&&world.actionSuppressed();}
     @Override public Object actionScope(){return world==null?domain:world.actionScope();}
-    @Override public boolean actionAvailable(){return world==null||(world.present()&&world.domain().exists());}
+    @Override public boolean actionAvailable() {
+        return world == null || (world.present() && !world.revivalProgress().dormant() && world.domain().exists());
+    }
+    @Override public void abilitySucceeded() {
+        if (world != null) world.componentAbilitySucceeded(event instanceof ModuleTickEvent);
+    }
 }

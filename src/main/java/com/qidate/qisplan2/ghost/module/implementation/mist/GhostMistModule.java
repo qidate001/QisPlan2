@@ -151,10 +151,4 @@ public final class GhostMistModule implements GhostModule {
         });
     }
 
-    /** 基础强度。*/
-    @Override
-    public double minimumStrengthRatio() {
-        return 0.50D;
-    }
-
 }

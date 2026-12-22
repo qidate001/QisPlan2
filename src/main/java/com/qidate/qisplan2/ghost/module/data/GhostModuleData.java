@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.data;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 
 import com.mojang.serialization.Codec;
@@ -39,6 +40,8 @@ public final class GhostModuleData {
             CompoundTag customData
     ) {
 
+        public boolean dormant() { return revival < 0; }
+
         public Entry {
             Objects.requireNonNull(id, "id");
 
@@ -47,6 +50,7 @@ public final class GhostModuleData {
                     : customData.copy();
             id=GhostModuleRegistry.migrate(id,customData);
             GhostModuleComponents.migrate(id,customData);
+            if (revival < 0) sleeping = true;
             // 旧玩家缓冲只是历史字段名；迁移到通用模块字段，跨宿主转移不丢失。
             var legacy = customData.getCompound("qisplan2:player");
             if (!customData.contains("revivalReserve") && legacy.contains("shallowStun"))
@@ -221,7 +225,7 @@ public final class GhostModuleData {
         /**
          * 根据模块定义创建新的模块实例数据。
          *
-         * 新实例默认不处于沉睡状态。
+         * 负复苏实例自动进入强制沉睡。
          */
         public static Entry fromDefinition(
                 ResourceLocation id,
@@ -233,7 +237,7 @@ public final class GhostModuleData {
             return new Entry(
                     id,
                     initialData.intensity(),
-                    initialData.revival(),
+                    Math.min(initialData.revival(), GhostRevival.maximum(id)),
                     false,
                     new CompoundTag()
             );
@@ -274,7 +278,9 @@ public final class GhostModuleData {
                                                 new CompoundTag()
                                         )
                                         .forGetter(Entry::customData)
-                        ).apply(instance, Entry::new)
+                        ).apply(instance, (id, strength, revival, sleeping, deadlocked, data) ->
+                                new Entry(id, strength, new GhostRevival(revival, GhostRevival.maximum(id)).value(),
+                                        sleeping, deadlocked, data))
                 );
     }
 

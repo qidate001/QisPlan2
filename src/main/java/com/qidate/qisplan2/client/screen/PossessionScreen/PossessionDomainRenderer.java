@@ -219,19 +219,24 @@ public final class PossessionDomainRenderer {
 
     private void renderControls(GuiGraphics g){
         var context=new GhostModuleContext(new PlayerGhostModuleHost(mc.player),selected);
+        var revival = context.progress();
+        var available = GhostAbilityDefinitions.abilities(context.host(),GhostModuleRegistry.get(selected)).stream()
+                .filter(a -> !revival.dormant() && a.unlocked(revival)).map(GhostAbility::getId).collect(java.util.stream.Collectors.toSet());
         if(panel.controls().isEmpty()){g.drawCenteredString(mc.font,text("no_controls"),245,160,0xff91a3af);return;}
         for(int i=0;i<panel.controls().size();i++){
             final int index=i;var control=panel.controls().get(i);int x=20+(int)(control.x()*450),y=63+(int)(control.y()*225);
-            boolean active=control.active().test(context);Component label=Component.translatable(control.label());
+            boolean unlocked=control.unlocked().test(context);
+            boolean usable=unlocked && available.contains(control.ability());
+            boolean active=usable && control.active().test(context);Component label=Component.translatable(control.label());
             if(control.style()==GhostDomainPanel.Style.EYE){
                 for(int dx=-22;dx<=22;dx++){
-                    int h=(int)(9*Math.sin(Math.PI*(dx+22)/44));int color=active?0xffdfb4ac:0xff657580;
+                    int h=(int)(9*Math.sin(Math.PI*(dx+22)/44));int color=active?0xffdfb4ac:unlocked?0xff99aeb6:0xff39434b;
                     g.fill(x+dx,y-h,x+dx+1,y-h+2,color);
                     g.fill(x+dx,active?y+h-1:y-h,x+dx+1,active?y+h+1:y-h+2,color);
                 }
                 if(active){g.fill(x-4,y-6,x+5,y+7,0xff9f2835);g.fill(x-1,y-5,x+2,y+6,0xff130c11);g.fill(x+1,y-4,x+3,y-2,0xffffd2bc);}
-                hits.add(new Hit(x-26,y-18,52,36,()->send("control","",index,"",""),label.getString()));
-            }else button(g,x-35,y-10,70,20,label,active,()->send("control","",index,"",""));
+                if (usable) hits.add(new Hit(x-26,y-18,52,36,()->send("control","",index,"",""),label.getString()));
+            }else if (usable) button(g,x-35,y-10,70,20,label,active,()->send("control","",index,"",""));
         }
     }
 
@@ -239,14 +244,17 @@ public final class PossessionDomainRenderer {
     private void renderConfiguration(GuiGraphics g,GhostModule module){
         g.fill(10,57,114,306,0xff18212a);g.fill(118,57,263,306,0xff18212a);g.fill(268,57,483,306,0xff18212a);
         g.drawCenteredString(mc.font,text("abilities"),62,62,0xffa7d4d5);
+        var host = new PlayerGhostModuleHost(mc.player);
+        var progress = new GhostModuleContext(host,selected).progress();
+        var abilities = GhostAbilityDefinitions.abilities(host,module).stream()
+                .filter(a -> !progress.dormant() && a.unlocked(progress)).toList();
         String[] common={"toggle","stack","unstack","self_up","self_down"};
         for(int i=0;i<common.length;i++){
-            String key=common[i];if(!panel.common().containsKey(key))continue;
+            String key=common[i];if(abilities.stream().noneMatch(a -> a.getId().equals(panel.common().get(key))))continue;
             int x=i==0?15:15+((i-1)%2)*48,y=i==0?77:101+((i-1)/2)*23,w=i==0?94:45;
             button(g,x,y,w,20,text(key),false,()->send("common",key,0,"",""));
         }
         int by=panel.common().containsKey("stack")?153:101;
-        var abilities=panel.buttons().isEmpty()?List.<GhostAbility>of():GhostAbilityDefinitions.abilities(new PlayerGhostModuleHost(mc.player),module);
         for(var id:panel.buttons().stream().limit(5).toList()){
             var ability=abilities.stream().filter(a->a.getId().equals(id)&&a.isPublicSkill()).findFirst().orElse(null);
             if(ability==null)continue;

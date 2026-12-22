@@ -92,7 +92,7 @@ public final class GhostCarpetModule implements GhostModule {
                     GhostInfluenceCollector.collectCurses(c, touch.target().getUUID(), touch.target().getServer());
                 for (int i = 0; i < attempts; i++)
                     c.submitAbilityInfluence(ATTACK, touch, touch.target().getUUID(),
-                            GhostInfluenceType.ATTACK, context.intensity());
+                            GhostInfluenceType.ATTACK, context.effectiveIntensity());
             }
         });
     }
@@ -131,7 +131,7 @@ public final class GhostCarpetModule implements GhostModule {
 
             /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
             @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
-                return GhostAbilityInfluence.of(contactTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
+                return GhostAbilityInfluence.of(contactTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
             }
 
             /** 技能图标由所属模块直接声明。 */

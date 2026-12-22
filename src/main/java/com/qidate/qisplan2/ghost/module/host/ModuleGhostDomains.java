@@ -97,6 +97,9 @@ public final class ModuleGhostDomains {
     /** 一次查询覆盖源头的最强有效鬼域。仅开域时可上探层数，撤层不允许落入必破档。 */
     static int viableLayer(GhostModuleHost host, ResourceLocation id, int requested, boolean opening) {
         if (requested < 1 || requested > GhostDomainGrowth.MAX_STACKS) return 0;
+        var key = GhostModuleComposition.dominantDomain(host, id).orElse(null);
+        var root = GhostComponentDomains.root(host, id);
+        if (key == null || requested > GhostComponentDomains.unlockedLayers(root, key)) return 0;
         var world = level(host);
         if (world == null) return 0;
         var conflict = GhostDomainManager.get(world).conflict();
@@ -105,13 +108,13 @@ public final class ModuleGhostDomains {
         var region = GhostIsolationSystem.getRegionId(world, BlockPos.containing(point));
         double opposing = conflict.coveringStrength(sourceId(host), region, point);
         if (opposing == 0) return requested;
-        var key = GhostModuleComposition.dominantDomain(host, id).orElseThrow();
         var owner = GhostModuleRegistry.get(key);
         var base = GhostComponentDomains.strength(GhostComponentDomains.root(host, id), key);
         var estimate = owner.domainEstimate(GhostDomainShortcut.TOGGLE);
         double ceiling = opening && estimate != null && GhostModuleComposition.domain(host,id).orElseThrow().layered()
                 ? estimate.forComponent(host, id, key) : 0;
-        return GhostDomainGrowth.firstViableLayer(base, requested, opposing, ceiling);
+        int viable = GhostDomainGrowth.firstViableLayer(base, requested, opposing, ceiling);
+        return viable <= GhostComponentDomains.unlockedLayers(root, key) ? viable : 0;
     }
 
     /** 破域时撤销手动开关和叠加。自动鬼域没有手动开关，待压制解除再按自身规则展开。 */
@@ -133,12 +136,13 @@ public final class ModuleGhostDomains {
         var definition=GhostModuleComposition.domain(host,id);
         if (definition.isEmpty() || !host.carriesModule(id)) return false;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
-        if (entry == null || (entry.sleeping() && !host.controlsIntrinsicModules())
+        if (entry == null || entry.dormant()
+                || GhostComponentDomains.unlockedLayers(entry, GhostModuleComposition.dominantDomain(host,id).orElseThrow()) == 0
+                || (!host.controlsIntrinsicModules() && (entry.sleeping() || entry.deadlocked()))
                 || !permitsDomain(host, id)
                 || !host.moduleEnvironment(id).exposed()) return false;
         var data = entry.customDataKeys("domainOpen");
-        return data.contains("domainOpen") ? data.getBoolean("domainOpen")
-                : definition.orElseThrow().automatic() && host.allowsAutomaticAbilities() && !entry.deadlocked();
+        return data.getBoolean("domainOpen");
     }
 
     /** 读取并补齐通用持久状态；沿用旧 customData 键，保留已有鬼域范围和成长数据。 */
@@ -175,7 +179,14 @@ public final class ModuleGhostDomains {
         var level = level(host);
         if (level == null || !(host instanceof GhostModuleCustomDataModifier modifier)) return;
         var existing = current(host,id);
-        if (!enabled(host,id)) { closeRuntime(host,id); return; }
+        if (!enabled(host,id)) {
+            closeRuntime(host,id);
+            var root = GhostComponentDomains.root(host,id);
+            var owner = GhostModuleComposition.dominantDomain(host,id).orElse(null);
+            if (owner != null && root != null && GhostComponentDomains.unlockedLayers(root,owner) == 0)
+                resetCrushed(host,id);
+            return;
+        }
         var resolved=GhostModuleComposition.domain(host,id).orElseThrow();
         if(existing!=null&&existing.getBehavior() instanceof ModuleGhostDomainBehavior behavior&&!behavior.sameGeometry(resolved)){
             closeRuntime(host,id);existing=null;
@@ -185,6 +196,8 @@ public final class ModuleGhostDomains {
         double strength = GhostComponentDomains.domainStrength(entry, key);
         int stacks = GhostComponentDomains.layers(entry, key);
         if (existing != null) {
+            if (entry.customDataKeys("domainLayer").getInt("domainLayer") > stacks)
+                GhostComponentDomains.setLayers(host,id,stacks);
             boolean changed = existing.getStrength() != strength;
             if (changed) existing.setStrength(strength);
             var manager = GhostDomainManager.get(level);

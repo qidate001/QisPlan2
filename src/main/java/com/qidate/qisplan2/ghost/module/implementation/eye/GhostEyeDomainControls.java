@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.eye;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -29,7 +30,7 @@ public final class GhostEyeDomainControls {
             final int eye = i;
             controls.add(new GhostDomainPanel.Control("screen.qisplan2.domain.eye_" + (i + 1),
                 positions[i][0], positions[i][1], GhostDomainPanel.Style.EYE, TOGGLE_EYE, i,
-                c -> (mask(c) & (1 << eye)) != 0)
+                c -> (mask(c) & (1 << eye)) != 0, c -> eye < GhostEyeModule.eyes(c.progress()))
             );
         }
 
@@ -41,8 +42,9 @@ public final class GhostEyeDomainControls {
     public static int mask(GhostModuleContext c) {
         var data = c.getCustomData();
         boolean open = data.getBoolean("domainOpen");
-        int count = open ? Math.clamp(data.getInt("domainLayer"), 1, 10) : 0;
-        int saved = data.getInt("eyeMask") & 1023;
+        int available = GhostEyeModule.eyes(c.progress());
+        int count = open && available >= 6 ? Math.clamp(data.getInt("domainLayer"), 1, available) : 0;
+        int saved = data.getInt("eyeMask") & ((1 << available) - 1);
         return Integer.bitCount(saved) == count ? saved : (1 << count) - 1;
     }
 
@@ -56,11 +58,12 @@ public final class GhostEyeDomainControls {
             @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){return List.of(GhostAbilityFlow.LOCAL);}
 
             @Override public GhostStrengthEstimate strengthEstimate() { return GhostEyeModule.STACKED; }
+            @Override public boolean unlocked(GhostRevival revival) { return revival.atPercent(12); }
             public ResourceLocation getId() {return TOGGLE_EYE;}
             /** 输入是十只眼睛的零基索引，不是要设置的总层数。 */
             public GhostIntegerInput integerInput() {return new GhostIntegerInput(0,9,0);}
             /** 独立验证索引和鬼域出口，网络与其他调用渠道遵守相同条件。 */
-            public boolean canExecute(GhostAbilityContext c) {return c.parameters() instanceof GhostInvocationParameters p && p.number()!=null && integerInput().accepts(p.number()) && c.getModuleContext().world().canToggleDomain();}
+            public boolean canExecute(GhostAbilityContext c) {return c.parameters() instanceof GhostInvocationParameters p && p.number()!=null && integerInput().accepts(p.number()) && p.number() < GhostEyeModule.eyes(c.getModuleContext().progress()) && c.getModuleContext().world().canToggleDomain();}
             /** 先更新实际鬼域，再保存眼睛位图；任一步失败都不伪造成功状态。 */
             public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
                 var context=c.getModuleContext(); int bits=mask(context)^(1<<((GhostInvocationParameters)c.parameters()).number());

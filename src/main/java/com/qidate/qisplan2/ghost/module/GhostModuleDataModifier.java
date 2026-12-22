@@ -21,7 +21,7 @@ public interface GhostModuleDataModifier extends GhostModuleHost {
      * 初始属性只在模块尚未安装时使用。
      * 如果宿主已经拥有该模块，则不覆盖其当前数据。
      *
-     * 新实例默认不处于沉睡状态。
+     * 负复苏的新实例强制沉睡。
      * 沉睡状态由实例数据容器负责初始化。
      *
      * @param module 模块定义
@@ -97,7 +97,7 @@ public interface GhostModuleDataModifier extends GhostModuleHost {
     /**
      * 修改指定模块的沉睡状态。
      *
-     * 沉睡状态独立于复苏值：
+     * 普通沉睡独立计时，负复苏期间不能手动唤醒。
      * 修改沉睡状态不会自动改变复苏值，
      * 也不会自动决定厉鬼何时苏醒。
      *

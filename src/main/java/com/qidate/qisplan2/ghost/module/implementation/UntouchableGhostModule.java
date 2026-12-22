@@ -99,7 +99,7 @@ public final class UntouchableGhostModule implements GhostModule {
                     event,
                     touchEvent.target().getUUID(),
                     GhostInfluenceType.ATTACK,
-                    context.getModuleContext().intensity()
+                    context.getModuleContext().effectiveIntensity()
             );
         }
     }
@@ -121,7 +121,7 @@ public final class UntouchableGhostModule implements GhostModule {
 
         /** 主动渠道与规则使用相同的袭击/保护语义，获准前不执行世界效果。 */
         @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
-            return GhostAbilityInfluence.of(contactTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
+            return GhostAbilityInfluence.of(contactTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
         }
 
         /** 技能图标由所属模块直接声明。 */

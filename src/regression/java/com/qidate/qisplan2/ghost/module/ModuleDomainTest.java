@@ -65,7 +65,7 @@ public final class ModuleDomainTest {
             if(method.getName().equals("exposed"))return exposed[0];throw new AssertionError(method.getName());
         });
         var host=(GhostModuleHost)Proxy.newProxyInstance(ModuleDomainTest.class.getClassLoader(),new Class<?>[]{GhostModuleHost.class},(proxy,method,args)->switch(method.getName()){
-            case "getModules" -> List.of(new GhostModuleData.Entry(mist.getId(),5,0,sleeping[0],deadlocked[0],custom[0]));
+            case "getModules" -> List.of(new GhostModuleData.Entry(mist.getId(),5,50,sleeping[0],deadlocked[0],custom[0]));
             case "controlsIntrinsicModules" -> controlled[0];
             case "allowsAutomaticAbilities" -> automatic[0];
             case "moduleWorld" -> world;
@@ -86,7 +86,9 @@ public final class ModuleDomainTest {
         exposed[0]=true;suppression[0]=GhostSuppressionState.EXTERNAL_COMPLETE;
         check(!ModuleGhostDomains.enabled(host,mist.getId()),"外部完全压制必须收回鬼域");
         suppression[0]=GhostSuppressionState.NONE;controlled[0]=false;automatic[0]=true;custom[0]=new CompoundTag();deadlocked[0]=false;
-        check(ModuleGhostDomains.enabled(host,mist.getId()),"未受控的复苏模块按声明自动展开");
+        check(!ModuleGhostDomains.enabled(host,mist.getId()),"自动开域必须由规则调用能力，不能从缺失的存档字段推断");
+        custom[0].putBoolean("domainOpen",true);
+        check(ModuleGhostDomains.enabled(host,mist.getId()),"独立厉鬼可以维持已开启的鬼域");
         sleeping[0]=true;check(!ModuleGhostDomains.enabled(host,mist.getId()),"未驾驭的沉睡模块不维持主动鬼域");
         System.out.println("Module domain declarations, contact aggregation and vanilla mist damage checks passed");
     }

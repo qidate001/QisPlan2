@@ -2,6 +2,10 @@ package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModuleDomain.PaperTone;
 
 import com.mojang.blaze3d.preprocessor.GlslPreprocessor;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.qidate.qisplan2.ghost.domain.client.renderer.GhostDomainDepthTarget;
+import com.qidate.qisplan2.ghost.module.implementation.mist.GhostMistModuleDomain;
 import net.neoforged.neoforge.client.ClientHooks;
 import net.minecraft.ResourceLocationException;
 import java.io.IOException;
@@ -80,6 +84,9 @@ public final class DomainShaderTest {
         if(window==0)throw new IllegalStateException("OpenGL context unavailable");
         try {
             GLFW.glfwMakeContextCurrent(window);GL.createCapabilities();
+            RenderSystem.initRenderThread();
+            verifyWorldDepth();
+            verifyMistDensity();
             Path core=Path.of(args[0]);
             // 旧写法必须失败，保证测试不会再次绕开资源命名空间错误。
             boolean rejected=false;
@@ -117,6 +124,62 @@ public final class DomainShaderTest {
             verifyPaintingTransition(core);
         } finally {GLFW.glfwDestroyWindow(window);GLFW.glfwTerminate();}
     }
+    /** 复现极佳画质最后一次 blit 清空主深度，切换回普通画质后不能沿用旧纹理。 */
+    private static void verifyWorldDepth() {
+        boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        var main = new TextureTarget(1, 1, true, false);
+        var translucent = new TextureTarget(1, 1, true, false);
+        try {
+            main.bindWrite(true);
+            GL11.glClearDepth(.25);
+            GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+            translucent.copyDepthFrom(main);
+            main.bindWrite(true);
+            GL11.glClearDepth(1);
+            GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+            GhostDomainDepthTarget.prepare(main, translucent);
+            if (GhostDomainDepthTarget.textureId() != translucent.getDepthTextureId())
+                throw new AssertionError("Fabulous world depth lost");
+            checkDepth(.25F);
+            GhostDomainDepthTarget.prepare(main, null);
+            if (GhostDomainDepthTarget.textureId() == main.getDepthTextureId())
+                throw new AssertionError("Reading current draw attachment");
+            checkDepth(1);
+            GhostDomainDepthTarget.destroy();
+            if (!GL11.glIsTexture(translucent.getDepthTextureId()))
+                throw new AssertionError("Vanilla texture was deleted");
+            System.out.println("Fabulous and ordinary world depth selection passed");
+        } finally {
+            GL11.glClearDepth(1);
+            GhostDomainDepthTarget.destroy();
+            translucent.destroyBuffers();
+            main.destroyBuffers();
+            if (!depthTest) RenderSystem.disableDepthTest();
+        }
+    }
+
+    private static void checkDepth(float expected) {
+        var depth = BufferUtils.createFloatBuffer(1);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, GhostDomainDepthTarget.textureId());
+        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, depth);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        if (Math.abs(depth.get(0) - expected) > .0001F)
+            throw new AssertionError("Wrong scene depth " + depth.get(0));
+    }
+
+    private static void verifyMistDensity() {
+        var mist = GhostMistModuleDomain.DEFINITION.effects().stream()
+                .filter(DomainMist.class::isInstance).map(DomainMist.class::cast).findFirst().orElseThrow();
+        for (var effect : List.of(mist, mist.lightweight())) {
+            for (double strength : new double[]{5, 800, 1968300}) {
+                float[] row = new float[4];
+                effect.merge(row, 0, 1, strength);
+                if (Math.abs(row[0] - .045F * 5) > .00001F)
+                    throw new AssertionError("Mist density changed with combat strength");
+            }
+        }
+    }
+
     /** 在真实 GPU 上验证大气混合、隔绝、嵌套扣除、同级权重及超过一批的空间。 */
     private static void verifyAtmosphere(Path core,String shader) throws Exception {
         String vertexSource="""
@@ -142,7 +205,7 @@ public final class DomainShaderTest {
             for(int i=0;i<textures.length;i++) {
                 textures[i]=GL11.glGenTextures(); GL20.glUniform1i(GL20.glGetUniformLocation(program,samplers[i]),i);
             }
-            for(int test=0;test<21;test++) {
+            for(int test=0;test<23;test++) {
                 int count=test==20?2:test==16?2:test>=10?1:test>=8?2:test>=6?33:test>=3?2:1;
                 float[] geometry=new float[count*8], optical=new float[count*12], cuts=new float[count*count*4];
                 for(int i=0;i<count;i++) {
@@ -209,6 +272,19 @@ public final class DomainShaderTest {
                     expectedRed=.09F; expectedGreen=.1F;
                 }
                 float[][] values={{0,0,0,1},{1,0,0,1},{0,0,0,1},pack(optical,shader.endsWith("_lite")),geometry,cuts};
+                // 近裁面 z=-1，深度 .25 的墙位于 z=-.5。仅墙前半格有光程。
+                if(test==21 || test==22) {
+                    values[1][0]=.25F;
+                    expectedRed=.05F;
+                    if(test==22) {
+                        // 将整个染色、雾和火幕放到墙后，应完全保留场景底色。
+                        geometry[3]=.4F;
+                        optical[5]=1; optical[8]=1; optical[9]=.22F; optical[10]=1;
+                        values[3]=pack(optical,shader.endsWith("_lite"));
+                        values[0][0]=.24F;values[0][1]=.53F;
+                        expectedRed=.24F; expectedGreen=.53F;
+                    }
+                }
                 if(test==19)layout(shader.endsWith("_lite")).merge(values[3],0,new PaperTone(),1,1);
                 int[] widths={1,1,1,layout(shader.endsWith("_lite")).width(),2,count}, heights={1,1,1,count,count,count};
                 for(int i=0;i<textures.length;i++) {
@@ -234,7 +310,7 @@ public final class DomainShaderTest {
                 if(Math.abs(red-expectedRed)>.012 || Math.abs(green-expectedGreen)>.012)
                     throw new AssertionError("Atmosphere pixel case "+test+": "+red+","+green+" expected "+expectedRed+","+expectedGreen);
             }
-            System.out.println("Atmosphere GPU pixels passed: paper tone, tint, fog, isolation, nesting, equal-grade overlap, same source and 33-domain batches");
+            System.out.println("Atmosphere GPU pixels passed: wall occlusion, paper tone, tint, fog, isolation, nesting, equal-grade overlap, same source and 33-domain batches");
         } finally {
             GL20.glUseProgram(0);GL30.glBindVertexArray(0);GL30.glDeleteVertexArrays(vao);
             for(int texture:textures)GL11.glDeleteTextures(texture);

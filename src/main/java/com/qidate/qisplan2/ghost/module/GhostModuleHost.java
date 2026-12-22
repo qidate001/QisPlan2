@@ -39,7 +39,10 @@ public interface GhostModuleHost {
     /** 只有真正的驭鬼承载关系可以豁免体内压制。附着于身体不代表驾驭。 */
     default boolean controlsIntrinsicModules() { return false; }
 
-    /** 是否允许未显式启动的自主表现；受控宿主可关闭，模块无需得知载体身份。 */
+    /** 只有独立活动的厉鬼身体允许鬼域规则自主展开空间。 */
+    default boolean autonomousDomains() { return false; }
+
+    /** 是否允许未显式启动的自主表现。 */
     default boolean allowsAutomaticAbilities() { return true; }
 
     /** 物品和方块暂用一个万能部位；其他宿主可自行声明任意组成。 */

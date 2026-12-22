@@ -179,7 +179,7 @@ public class PossessionHudOverlay {
                 y,
                 BAR_WIDTH,
                 BAR_HEIGHT,
-                state.revival(),
+                Math.max(0,state.revival()),
                 REVIVAL_COLOR
         );
 

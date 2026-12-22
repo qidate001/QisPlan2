@@ -125,6 +125,10 @@ public final class ModuleCompositionTest {
             check(GhostModuleComposition.dominantDomain(host,root).orElseThrow().equals(GhostEyeModule.ID),"eye reachable ten layers wins even when only one open, in either fusion order");
             var definition=GhostModuleComposition.domain(host,root).orElseThrow();
             check(definition.layered(),"geometry belongs to highest reachable declaration");
+            check(!GhostComponentDomains.setLayers(host,root,3),"unawakened component must not stack");
+            host.setRevival(root,12);
+            check(!GhostComponentDomains.setLayers(host,root,7),"only six eyes at 12%");
+            host.setRevival(root,99);
             check(GhostComponentDomains.setLayers(host,root,3),"stack the dominant domain");
             var stats=GhostComponentDomains.stats(host.entries.get(root)).orElseThrow();
             check(stats.strength()==900 && stats.layers()==3 && stats.grade()==3,"shared stats use eye strength in both orders");
@@ -251,6 +255,9 @@ public final class ModuleCompositionTest {
         var context=new GhostModuleContext(view,CHILD);
         context.setCustomString("sharedMarker","one storage");
         check(context.getCustomData().getString("sharedMarker").equals("one storage"),"business writes use primary data");
+        GhostModuleOperations.addRevivalReserve(host, 1);
+        context.addRevival(1);
+        check(context.revival()==0 && host.getModuleCustomData(PARENT).getDouble(GhostModuleOperations.REVIVAL_RESERVE)==0,"one shared reserve");
         context.setRevival(90);check(host.entries.get(PARENT).revival()==90,"revival routed to primary");
         context.addRevival(2);check(host.entries.get(PARENT).revival()==92,"primary revival maximum used");
         host.setRevival(PARENT,0);

@@ -80,12 +80,26 @@ public final class SuppressionSleepTest {
         var quiet=deadlocked.getModuleCustomData(ID);deadlocked.advance(20);
         check(quiet.equals(deadlocked.getModuleCustomData(ID)),"零复苏死机不重复写入状态");
         deadlocked.setDeadlocked(ID,false);deadlocked.setRevival(ID,50);deadlocked.advance(20);
-        check(deadlocked.entry().revival()==50,"未死机模块不能误享快速回落");
+        check(Math.abs(deadlocked.entry().revival()-50.02)<1e-9,"解除死机后应恢复自然复苏");
+        var dormant = new Host();
+        dormant.setRevival(ID,-1);
+        check(dormant.entry().sleeping() && !dormant.setSleeping(ID,false),"休眠强制沉睡");
+        check(GhostModuleCombatState.sleepTicks(dormant.entry())==20,"负值换算唤醒时间");
+        var encoded = GhostModuleData.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,dormant.getModules()).getOrThrow();
+        dormant.data.loadEntries(GhostModuleData.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,encoded).getOrThrow());
+        check(dormant.entry().revival()==-1 && dormant.entry().sleeping(),"负复苏必须通过存档往返");
+        dormant.advance(19);
+        check(dormant.entry().dormant() && dormant.entry().sleeping(),"未到零不能苏醒");
+        dormant.advance(1);
+        check(dormant.entry().revival()==0 && !dormant.entry().sleeping(),"正好到零解除强制沉睡");
+        dormant.setRevival(ID,120);
+        check(dormant.entry().revival()==100,"直接赋值也不能越过上限");
         var base = new Host(); base.pressure=150;
         base.advance(5999); check(!base.entry().sleeping(), "基准完整压制不足五分钟不入睡");
         base.advance(1); check(base.entry().sleeping(), "恰好1.5倍时五分钟入睡");
         base.advance(40); check(GhostModuleCombatState.sleepTicks(base.entry())==1220, "普通压制两秒增加一秒沉睡");
         base.advance(24000); check(GhostModuleCombatState.sleepTicks(base.entry()) <= 12001, "基础沉睡最多十分钟");
+        base.setRevival(ID,100); // 同时达到复苏与睡眠上限后，整个实例应保持稳定。
         int stable = GhostModuleCombatState.sleepTicks(base.entry()); var frozen = base.getModuleCustomData(ID); base.advance(100);
         check(frozen.equals(base.getModuleCustomData(ID)), "稳定上限不重复写入或同步状态");
         check(GhostModuleCombatState.sleepTicks(base.entry()) == stable, "继续压制不能突破上限");

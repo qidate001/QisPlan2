@@ -252,9 +252,7 @@ public final class GhostDomainStencil {
          */
         shader.setSampler(
                 "MainDepthSampler",
-                GhostDomainDepthTarget
-                        .get()
-                        .getDepthTextureId()
+                GhostDomainDepthTarget.textureId()
         );
 
         /*
@@ -484,9 +482,7 @@ public final class GhostDomainStencil {
          */
         shader.setSampler(
                 "MainDepthSampler",
-                GhostDomainDepthTarget
-                        .get()
-                        .getDepthTextureId()
+                GhostDomainDepthTarget.textureId()
         );
 
         /*

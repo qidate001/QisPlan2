@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.eye;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -59,14 +60,6 @@ public final class GhostEyeModule implements GhostModule {
     @Override
     public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(100, 0); }
 
-    /**
-     * 返回复苏值为零时可发挥的本质强度比例，供有效强度计算使用。
-     */
-    @Override
-    public double minimumStrengthRatio() {
-        return 0.50D;
-    }
-
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
     @Override public GhostForm form() {
         return GhostForm.DEFAULT
@@ -122,8 +115,19 @@ public final class GhostEyeModule implements GhostModule {
         return 100.0D;
     }
 
+    public static int eyes(GhostRevival revival) {
+        if (revival.atPercent(99)) return 10;
+        for (int n = 9; n > 0; n--) if (revival.atPercent(n * 2)) return n;
+        return 0;
+    }
+
+    @Override public int unlockedDomainLayers(GhostRevival revival) {
+        return revival.atPercent(12) ? eyes(revival) : 0;
+    }
+
     static final GhostStrengthEstimate STACKED = new GhostStrengthEstimate(values ->
-            GhostDomainGrowth.stackedStrength(values.componentEssence(), GhostDomainGrowth.MAX_STACKS));
+            values.revival().atPercent(12) ? GhostDomainGrowth.stackedStrength(
+                    values.componentEssence(), eyes(values.revival())) : 0);
 
     @Override public GhostStrengthEstimate domainEstimate(GhostDomainShortcut shortcut) {
         return switch (shortcut) {
@@ -161,7 +165,7 @@ public final class GhostEyeModule implements GhostModule {
         List<GhostAbility> abilities = new ArrayList<>(List.of(
         new DefinedGhostAbility(ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/reboot"),
                 ResourceLocation.parse("minecraft:textures/item/clock_00.png"),
-                c -> c.getModuleContext().world().domain().grade() >= 6,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().domain().toggleReboot(), context -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia())));
+                c -> c.getModuleContext().world().domain().grade() >= 6,new GhostAbilityFlow<>(GhostAbilityBehavior.instant(), c -> List.of(GhostAbilityFlow.LOCAL), (c, resolvedTarget, resolvedIntensity) ->  c.getModuleContext().world().domain().toggleReboot(), context -> context.getModuleContext().effectiveIntensity())).withMedia(abilityMedia()).withUnlock(r -> r.atPercent(12))));
 
         abilities.add(GhostEyeDomainControls.ability());
         abilities.addAll(GhostDomainPresets.layerAbilities(ID, 10));

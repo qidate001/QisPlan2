@@ -11,6 +11,17 @@ public final class DomainGrowthTest {
     private DomainGrowthTest() {}
     private static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
     public static void run() {
+        var eye = new GhostEyeModule();
+        for (int index=1; index<=10; index++) {
+            int threshold = index==10 ? 99 : 2*index;
+            var before = new GhostRevival(Math.nextDown((double)threshold),100);
+            var at = new GhostRevival(threshold,100);
+            check(GhostEyeModule.eyes(before)==index-1 && GhostEyeModule.eyes(at)==index, "eye unlock "+index);
+            check(GhostEyeModule.eyes(new GhostRevival(2*threshold,200))==index,"scaled eye unlock");
+            check(eye.unlockedDomainLayers(at)==(index<6?0:index),"domain threshold "+index);
+        }
+        check(eye.actualStrength(100,new GhostRevival(10,100))==10,"linear strength");
+        check(Math.abs((eye.getNaturalRevivalRate()+eye.domainRevivalPerSecond(1))*1200-100)<1e-9,"twenty minute budget");
         double ceiling = 100;
         for (int n = 1; n <= 10; n++, ceiling *= 3) {
             check(GhostDomainGrowth.stackedStrength(100,n) == ceiling, "stack multiplier");

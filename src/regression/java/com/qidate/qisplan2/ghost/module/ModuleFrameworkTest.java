@@ -63,11 +63,14 @@ public final class ModuleFrameworkTest {
         equal(GhostHostProperties.damageReduction(first),GhostHostProperties.damageReduction(second),"宿主身份不能改变减伤");
         equal(GhostHostProperties.maxHealthBonus(first),GhostHostProperties.maxHealthBonus(second),"宿主身份不能改变生命加成");
         equal(GhostHostProperties.effectiveStrength(first,ID),GhostHostProperties.effectiveStrength(second,ID),"宿主身份不能改变强度");
-        equal(GhostHostProperties.effectiveStrength(first,ID),30,"自主模块保留完整强度");
+        equal(GhostHostProperties.effectiveStrength(first,ID),0,"零复苏时实际强度为零");
         first.controlled=true;second.controlled=true;
         equal(GhostHostProperties.effectiveStrength(first,ID),GhostHostProperties.effectiveStrength(second,ID),"受控关系也必须跨宿主一致");
         for(var host:List.of(first,second)){
             definition.getRules().getFirst().createTasks(GhostRuleRuntime.services(host,ID,ID));
+            for (int n=0;n<600;n++) new GhostModuleContext(host,ID).addRevival(definition.getNaturalRevivalRate());
+            equal(host.entry.revival(),12,"自然复苏恰好十分钟到十二点");
+            host.setRevival(ID,0);
             GhostModuleOperations.addRevivalReserve(host,10);
             new GhostModuleContext(host,ID).addRevival(15);
             equal(host.entry.revival(),5,"缓冲在所有宿主统一抵消复苏");

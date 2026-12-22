@@ -93,7 +93,7 @@ public final class GhostPianoModule implements GhostModule {
     @Override public GhostSuppression soundSuppression(
             GhostModuleContext context, ResourceLocation soundType) {
         return ID.equals(soundType) ? new GhostSuppression(
-                GhostSuppression.Kind.NORMAL, context.intensity() * 0.30D) : null;
+                GhostSuppression.Kind.NORMAL, context.effectiveIntensity() * 0.30D) : null;
     }
 
     /** 自主状态默认播放；显式开始的音乐不因规则死机而被取消。 */
@@ -190,7 +190,7 @@ public final class GhostPianoModule implements GhostModule {
                     soundEvent,
                     soundEvent.listener().getUUID(),
                     GhostInfluenceType.ATTACK,
-                    context.getModuleContext().intensity()
+                    context.getModuleContext().effectiveIntensity()
             );
         }
     }
@@ -219,7 +219,7 @@ public final class GhostPianoModule implements GhostModule {
             @Override public GhostAbilityInfluence activeInfluence(GhostAbilityContext context) {
                 return GhostAbilityInfluence.of(context.event()
                         instanceof GhostSoundEvent sound ? sound.listener() : null,
-                        GhostInfluenceType.ATTACK, context.getModuleContext().intensity());
+                        GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
             }
 
             /** 技能图标由所属模块直接声明。 */

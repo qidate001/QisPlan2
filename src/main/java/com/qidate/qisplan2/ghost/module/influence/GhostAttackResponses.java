@@ -21,7 +21,7 @@ public final class GhostAttackResponses {
         var responses = new ArrayList<Response>();
         for (var original : hosts) for(var host:GhostModuleComposition.hosts(original)) {
             for (var entry : List.copyOf(host.getModules())) {
-                if (!host.carriesModule(entry.id())) continue;
+                if (entry.dormant() || !host.carriesModule(entry.id())) continue;
                 var definition = GhostModuleRegistry.get(entry.id());
                 if (definition == null) continue;
                 for (var response : definition.getAttackResponses()) {

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.ability;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
@@ -17,6 +18,9 @@ import net.minecraft.resources.ResourceLocation;
  * 不依赖某个特定的 GhostEvent 才能执行。
  */
 public interface GhostAbility {
+    /** 独立声明复苏门槛。休眠期由运行时强制拦截。 */
+    default boolean unlocked(GhostRevival revival) { return !revival.dormant(); }
+
     /** 可选的抗压上限，只影响该技能的发动与维持，不提高结果强度。 */
     default GhostStrengthEstimate strengthEstimate() { return null; }
 
@@ -80,13 +84,13 @@ public interface GhostAbility {
     /**
      * 获取本次能力调用的复苏刺激声明。
      *
-     * 默认不产生复苏刺激。
+     * 默认在效果成功后结算基础复苏刺激。
      * 返回的声明只描述刺激数值与结算时机，
      * 不会直接修改模块实例的复苏值。
      */
     default GhostAbilityStimulation getStimulation(
             GhostAbilityContext context
     ) {
-        return GhostAbilityStimulation.none();
+        return GhostAbilityStimulation.standard(context);
     }
 }

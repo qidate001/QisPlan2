@@ -92,6 +92,9 @@
   "hud.qisplan2.debug.inactive": "Inactive",
   "hud.qisplan2.debug.deadlocked": "Deadlocked",
   "hud.qisplan2.debug.sleeping": "Asleep",
+  "hud.qisplan2.debug.dormant": "Dormant",
+  "hud.qisplan2.debug.unlocked_layers": "Unlocked domain layers %s",
+  "screen.qisplan2.possession.dormant": "Rest",
   "hud.qisplan2.debug.awake": "Awake",
   "hud.qisplan2.debug.estimate": "%s   Estimated %s   Suppression permits %s",
   "hud.qisplan2.debug.strength": "Essence %s   Actual %s   Power %s",
@@ -312,6 +315,7 @@
   "command.qisplan2.isay.api_key_missing": "§cError: Please set the API Key in the mod configuration first!",
   "command.qisplan2.isay.thinking": "§eThinking, please wait...",
   "command.qisplan2.isay.error": "§cAn error occurred while processing the request: %s",
+  "command.qisplan2.module.revival_set": "Set %s revival to %s. Changed %s instances.",
   "command.qisplan2.module.player_add": "Possess %s — %s succeeded, %s skipped.",
 
   "command.qisplan2.not_possessed": "You are not possessing: %s",

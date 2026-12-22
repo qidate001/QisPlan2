@@ -922,7 +922,7 @@ public class PossessionStatusRenderer {
 
         graphics.drawString(
                 this.font,
-                Component.translatable("screen.qisplan2.possession.revival").getString(),
+                Component.translatable(state.revival()<0?"screen.qisplan2.possession.dormant":"screen.qisplan2.possession.revival").getString(),
                 x + 28,
                 y + 20,
                 0xFFCCCCCC
@@ -934,15 +934,15 @@ public class PossessionStatusRenderer {
                 y + 22,
                 58,
                 3,
-                state.revival(),
+                Math.max(0,state.revival()),
                 0xFFB44AFF
         );
 
         graphics.drawString(
                 this.font,
                 String.format(
-                        "%.0f%%",
-                        state.revival() * 100
+                        state.revival()<0 ? "%.0fs" : "%.0f%%",
+                        state.revival()<0 ? state.sleepTicks()/20.0 : state.revival() * 100
                 ),
                 x + 114,
                 y + 17,

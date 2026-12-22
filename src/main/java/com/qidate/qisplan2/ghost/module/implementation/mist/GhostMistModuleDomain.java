@@ -16,7 +16,8 @@ public final class GhostMistModuleDomain {
     public static final GhostDomainDefinition DEFINITION = new GhostDomainDefinition(80, true, SphereDomainShape::new,
                 true, false, 20, true, true,
                 List.of(new GhostDomainAtmosphere(.78F,.80F,.80F),
-                        new DomainMist(.045F,1,12,false)))
+                        // 旧版默认密度为 .045 × 5。战斗强度改用百位数后，保留原来的光学厚度。
+                        new DomainMist(.225F,1,12,false)))
                             .withSuppression(new GhostSuppressionAura(1,1));
 
     /** 体积雾独立定义密度、雾带波动和边缘渐隐。 */
@@ -36,7 +37,7 @@ public final class GhostMistModuleDomain {
 
         /** 融合时叠加实际密度，保留最大的噪声和渐隐参数。 */
         @Override public void merge(float[] row, int i, int layers, double strength){
-            row[i] += density * (float)Math.clamp(strength, 1, 20);
+            row[i] += density;
             row[i + 1] = Math.max(row[i + 1], noise);
             row[i + 2] = Math.max(row[i + 2], fade);
         }

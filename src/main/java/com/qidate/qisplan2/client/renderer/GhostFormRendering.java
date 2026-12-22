@@ -35,8 +35,6 @@ public final class GhostFormRendering {
                     if(root!=null)data=root.customData();
                 }
                 boolean active=data.getBoolean(appearance.activeState());
-                if(appearance.activeState().equals("domainOpen")&&!data.contains("domainOpen"))
-                    active=GhostModuleComposition.domain(host,entry.id()).map(d->d.automatic()&&host.allowsAutomaticAbilities()&&!entry.deadlocked()&&!entry.sleeping()).orElse(false);
                 var model=active&&appearance.activeModel()!=null?appearance.activeModel():appearance.closedModel();
                 if(model!=null)result.add(new Projection(appearance,model));
             }

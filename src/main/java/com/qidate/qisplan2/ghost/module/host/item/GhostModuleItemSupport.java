@@ -31,7 +31,7 @@ public interface GhostModuleItemSupport {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
             GhostItemModuleHost host = new GhostItemModuleHost(stack, player);
-            if (player.isShiftKeyDown()) {
+            if (player.isShiftKeyDown() || host.getModules().stream().anyMatch(e -> e.sleeping() || e.deadlocked())) {
                 var entry = host.getModules().stream()
                         .filter(e -> !GhostModuleCombatState.available(e))
                         .filter(e -> new PlayerGhostModuleHost(serverPlayer).canPossess(e))

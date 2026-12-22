@@ -140,3 +140,7 @@ protected void onEvent(GhostRuleContext context, String phase, GhostEvent event)
 持久状态只决定行为进度，不构成释放能力的许可；能力执行器始终重新检查媒介与状态。
 沉睡时仍走独立的触犯观察，不调用正常状态转移和攻击效果。
 持续任务与中断清理详见[自主过程](autonomous-behavior.md)。
+
+### 复苏门槛
+
+覆写 `GhostRule.unlocked(GhostRevival revival)` 可以单独规定状态机何时运行。声明自主任务时可使用 `GhostRule.autonomous(id, r -> r.atPercent(12), factory)`。事件分发、任务启动和持续推进都会检查当前门槛。若状态机依赖某个技能，建议将解锁表达式提取为模块内部的共享函数，规则和能力各自引用它。

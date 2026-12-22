@@ -58,11 +58,10 @@ public final class GhostHostProperties {
             return view.hasModule(id)?effectiveStrength(view.parent(),view.rootId()):0;
         var module=GhostModuleRegistry.get(id);if(module==null||!host.carriesModule(id))return 0;
         var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);if(entry==null)return 0;
-        // 自主复苏的厉鬼完整发挥；只有受控关系使用复苏比例，任何宿主都可声明此关系。
-        // 不能把这条承载关系判断写成 Player 的类型判断，也不能意外削弱所有野生厉鬼。
-        if (!host.controlsIntrinsicModules()) return entry.intensity();
-        double ratio=Math.clamp(module.minimumStrengthRatio(),0,1);
-        double revival=Math.clamp(entry.revival()/Math.max(1,module.getMaxRevival()),0,1);
-        return entry.intensity()*(ratio+revival*(1-ratio));
+        if (entry.dormant()) return 0;
+        // 不可变方块没有运行中的复苏实例。
+        if (!host.allowsAbilityRevivalStimulation()) return entry.intensity();
+        double strength = module.actualStrength(entry.intensity(), GhostRevival.of(entry));
+        return Double.isFinite(strength) ? Math.max(0, strength) : 0;
     }
 }

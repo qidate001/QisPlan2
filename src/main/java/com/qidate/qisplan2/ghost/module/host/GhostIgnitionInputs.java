@@ -20,7 +20,7 @@ public final class GhostIgnitionInputs {
      */
     public static boolean setLit(GhostModuleHost host, ResourceLocation id, boolean lit) {
         var module = GhostModuleRegistry.get(id);
-        if (module == null || !module.supportsIgnition() || !host.hasModule(id)
+        if (module == null || !module.supportsIgnition() || !host.hasModule(id) || (lit && GhostRevival.of(host,id).dormant())
                 || !(host instanceof GhostModuleCustomDataModifier modifier)) return false;
         var custom = modifier.getModuleCustomData(id);
         if (custom.contains("remainingFuel") && custom.getDouble("remainingFuel") <= 0 && lit) return false;
@@ -71,7 +71,7 @@ public final class GhostIgnitionInputs {
             var module = GhostModuleRegistry.get(entry.id());
             if (module == null || !module.supportsIgnition()) continue;
             supports = true;
-            lit |= (GhostModuleCombatState.available(entry) || entry.customData().getBoolean("manualBurn")) && entry.customData().getBoolean("lit");
+            lit |= !entry.dormant() && (GhostModuleCombatState.available(entry) || entry.customData().getBoolean("manualBurn")) && entry.customData().getBoolean("lit");
         }
         if (!supports) return;
         if (lit) host.stack().set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(1));

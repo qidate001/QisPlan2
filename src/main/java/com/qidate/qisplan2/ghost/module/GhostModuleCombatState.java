@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module;
+import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 
 import com.qidate.qisplan2.ghost.module.host.GhostEnvironmentAdapters;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
@@ -27,8 +28,13 @@ public final class GhostModuleCombatState {
     public static int sleepTicks(GhostModuleData.Entry entry) {
         if (!entry.sleeping()) return 0;
         var data = entry.customDataKeys(KEY).getCompound(KEY);
-        return (int)Math.min(Integer.MAX_VALUE, Math.ceil(Math.max(0,
-                data.contains("sleepTicks") ? data.getDouble("sleepTicks") : 1200)));
+        double ticks = data.contains("sleepTicks") ? data.getDouble("sleepTicks") : entry.dormant() ? 0 : 1200;
+        if (entry.dormant()) {
+            var type = GhostModuleRegistry.get(entry.id());
+            double rate = type == null ? 1 : type.dormantRecoveryPerSecond();
+            ticks = Math.max(ticks, -entry.revival() * 20 / rate);
+        }
+        return (int)Math.clamp(Math.ceil(ticks), 0, Integer.MAX_VALUE);
     }
     /** 基准 1.5 倍约五分钟；平方加速不设倍率上限，无解压制用独立的二十倍速度。 */
     public static double sleepRate(double pressure, double intensity) {
@@ -87,16 +93,16 @@ public final class GhostModuleCombatState {
     public static void tick(GhostModuleHost host) {
         if (!(host instanceof GhostModuleDataModifier state) || !(host instanceof GhostModuleCustomDataModifier data)) return;
         for (var entry : List.copyOf(host.getModules())) {
-            var custom = data.getModuleCustomData(entry.id());
-            var combat = custom.getCompound(KEY).copy();
-            boolean sleeping = entry.sleeping();
+            var combat = entry.customDataKeys(KEY).getCompound(KEY);
+            boolean legacyState = combat.contains("stunTicks") || combat.contains("permanentStun");
+            boolean sleeping = entry.dormant() ? combat.getDouble("sleepTicks") > 0 : entry.sleeping();
             var definition = GhostModuleRegistry.get(entry.id());
             double decay = entry.deadlocked() && definition != null ? definition.deadlockedRevivalDecayPerSecond() : 0;
             if (!Double.isFinite(decay) || decay < 0) throw new IllegalStateException("Invalid deadlocked revival decay: " + entry.id());
             boolean decaying = entry.deadlocked() && entry.revival() > 0 && decay > 0;
 
             // 旧状态只迁移一次：有限停滞变为沉睡，永久停滞统一进入模块裁决死机。
-            if (combat.contains("stunTicks") || combat.contains("permanentStun")) {
+            if (legacyState) {
                 double legacy = Math.max(0, combat.getInt("stunTicks"));
                 if (legacy > 0) { combat.putDouble("sleepTicks", Math.max(legacy, combat.getDouble("sleepTicks"))); sleeping = true; }
                 if (combat.getBoolean("permanentStun")) state.setDeadlocked(entry.id(), true);
@@ -105,14 +111,18 @@ public final class GhostModuleCombatState {
             var suppression = host.suppression(entry.id());
             boolean complete = suppression.external() == GhostSuppression.Level.COMPLETE
                     || suppression.internal() == GhostSuppression.Level.COMPLETE;
-            if (!decaying && !sleeping && !complete && combat.getDouble("pressureProgress") == 0 && !combat.contains("attackUntil")
-                    && combat.equals(custom.getCompound(KEY))) continue;
-            // 已到稳定上限且没有待清理短时关系时，不反复修改 NBT 或触发同步。
-            if (!decaying && sleeping && complete && !combat.contains("attackUntil")
-                    && combat.getDouble("sleepTicks") == sleepCap(suppression.pressure(), entry.intensity())
-                    && combat.equals(custom.getCompound(KEY))) continue;
             long now = host.moduleWorld(entry.id()).gameTime();
             if (combat.contains("lastTick") && combat.getLong("lastTick") == now) continue;
+            boolean second = now > 0 && now % 20 == 0;
+            boolean recover = definition != null && (entry.dormant() || second && entry.revival() < definition.getMaxRevival()
+                    && (!entry.deadlocked() || entry.customDataKeys("domainOpen").getBoolean("domainOpen")))
+                    && host.allowsAbilityRevivalStimulation() && host.carriesModule(entry.id());
+            if (!recover && !decaying && !sleeping && !complete && combat.getDouble("pressureProgress") == 0 && !combat.contains("attackUntil")
+                    && !legacyState) continue;
+            // 已到稳定上限且没有待清理短时关系时，不反复修改 NBT 或触发同步。
+            if (!recover && !decaying && sleeping && complete && !combat.contains("attackUntil")
+                    && combat.getDouble("sleepTicks") == sleepCap(suppression.pressure(), entry.intensity())
+                    && !legacyState) continue;
             combat.putLong("lastTick", now);
             // 同一游戏 tick 只回落一次；不补算离线时间，归零后停止重复写入。
             if (decaying) state.setRevival(entry.id(), Math.max(0, entry.revival() - decay / 20D));
@@ -140,9 +150,22 @@ public final class GhostModuleCombatState {
                 combat.putDouble("sleepTicks", remaining);
                 sleeping = remaining > 0;
             }
+            var custom = data.getModuleCustomData(entry.id());
             custom.put(KEY, combat);
-            if (!custom.equals(data.getModuleCustomData(entry.id()))) data.setModuleCustomData(entry.id(), custom);
-            if (sleeping != entry.sleeping()) state.setSleeping(entry.id(), sleeping);
+            data.setModuleCustomData(entry.id(), custom);
+            if (sleeping != entry.sleeping() && !entry.dormant()) state.setSleeping(entry.id(), sleeping);
+            if (recover) {
+                if (entry.dormant()) {
+                    double next = entry.revival() + definition.dormantRecoveryPerSecond() / 20;
+                    state.setRevival(entry.id(), next >= -1e-10 ? 0 : next);
+                } else {
+                    // 一秒一次按实际展开的共享空间收费，融合组成、覆盖目标不重复收取维持费。
+                    var domain = ModuleGhostDomains.current(host, entry.id());
+                    double gain = entry.deadlocked() ? 0 : definition.getNaturalRevivalRate();
+                    if (domain != null) gain += definition.domainRevivalPerSecond(domain.getLayer());
+                    if (gain > 0) new GhostModuleContext(host, entry.id()).addRevival(gain);
+                }
+            }
         }
     }
     /**
@@ -152,7 +175,7 @@ public final class GhostModuleCombatState {
     public static void disturbed(GhostModuleHost host, ResourceLocation id) {
         if (!(host instanceof GhostModuleCustomDataModifier data) || !(host instanceof GhostModuleDataModifier state)) return;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
-        if (entry == null || !entry.sleeping()) return;
+        if (entry == null || entry.dormant() || !entry.sleeping()) return;
         var custom = data.getModuleCustomData(id);
         var combat = custom.getCompound(KEY).copy();
         long now = host.moduleWorld(id).gameTime();

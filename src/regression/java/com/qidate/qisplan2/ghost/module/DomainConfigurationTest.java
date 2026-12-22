@@ -64,13 +64,25 @@ public final class DomainConfigurationTest {
         var world=(GhostWorldAccess)Proxy.newProxyInstance(DomainConfigurationTest.class.getClassLoader(),new Class<?>[]{GhostWorldAccess.class},(p,m,a)->switch(m.getName()){
             case "domain"->domain;case "canToggleDomain","present"->true;default->throw new AssertionError(m.getName());
         });
+        double[] revival={-1};
         var host=(GhostModuleHost)Proxy.newProxyInstance(DomainConfigurationTest.class.getClassLoader(),new Class<?>[]{GhostModuleHost.class,GhostModuleCustomDataModifier.class},(p,m,a)->switch(m.getName()){
-            case "getModules"->List.of(new GhostModuleData.Entry(GhostEyeModule.ID,100,0,false,true,data[0]));
+            case "getModules"->List.of(new GhostModuleData.Entry(GhostEyeModule.ID,100,revival[0],false,true,data[0]));
             case "getModuleCustomData"->data[0].copy();
             case "setModuleCustomData"->{data[0]=((CompoundTag)a[1]).copy();yield true;}
             case "moduleWorld"->world;case "suppression"->suppression[0];case "controlsIntrinsicModules"->true;
             default->{if(m.isDefault())yield InvocationHandler.invokeDefault(p,m,a);throw new AssertionError(m.getName());}
         });
+        for (var source : GhostAbilityContext.Source.values()) {
+            var request = new GhostAbilityContext(host,GhostEyeModule.ID,GhostEyeDomainControls.TOGGLE_EYE,source,null);
+            check(!request.isModuleAvailable(),"休眠锁住所有来源 "+source);
+        }
+        check(GhostAbilityCatalog.all(host).isEmpty(),"休眠期轮盘为空");
+        revival[0]=11.99;
+        check(!toggle(host,0),"第六颗眼前无法开域");
+        revival[0]=12;
+        check(!toggle(host,6),"第七颗眼尚未解锁");
+        check(toggle(host,5) && toggle(host,5),"可点选第六颗眼开关鬼域");
+        revival[0]=99;
         for(int i:new int[]{0,9})check(toggle(host,i),"死机状态仍可主动开眼");
         check(data[0].getInt("domainLayer")==2&&data[0].getInt("eyeMask")==513,"任意两只眼睛对应两层，而不是最高眼睛编号");
         check(toggle(host,0)&&data[0].getInt("domainLayer")==1,"闭一眼减一层");

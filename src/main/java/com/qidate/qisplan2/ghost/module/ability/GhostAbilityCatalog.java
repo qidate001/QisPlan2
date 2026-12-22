@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.ability;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -22,8 +23,10 @@ public final class GhostAbilityCatalog {
         for (var entry : host.getModules()) {
             var module = GhostModuleRegistry.get(entry.id());
             if (module == null || !host.carriesModule(entry.id())) continue;
+            var revival = GhostRevival.of(host, entry.id());
+            if (revival.dormant()) continue;
             for (var ability : GhostAbilityDefinitions.abilities(host,module))
-                if (ability.isPublicSkill()) result.add(new Entry(entry.id(), ability));
+                if (ability.isPublicSkill() && ability.unlocked(revival)) result.add(new Entry(entry.id(), ability));
         }
         return List.copyOf(result);
     }

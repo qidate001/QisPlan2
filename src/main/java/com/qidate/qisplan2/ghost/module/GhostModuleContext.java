@@ -134,6 +134,8 @@ public record GhostModuleContext(
     /**
      * 读取模块当前的复苏值，数值以模块实例保存的数据为准。
      */
+    public GhostRevival progress() { return GhostRevival.of(host, moduleId); }
+
     public double revival() {
         return getData().revival();
     }
@@ -157,7 +159,7 @@ public record GhostModuleContext(
     /**
      * 增加当前模块的复苏值。
      *
-     * 复苏值不会低于 0，也不会超过模块定义的最大复苏值。
+     * 允许从负值恢复，封顶于主实例的复苏上限。
      *
      * @param amount 增加量
      * @return 是否成功提交复苏值
@@ -169,7 +171,9 @@ public record GhostModuleContext(
             );
         }
 
-        GhostModule module = GhostModuleRegistry.get(GhostCompositionView.stateContext(this).moduleId());
+        if (host instanceof GhostCompositionView)
+            return exists() && GhostCompositionView.stateContext(this).addRevival(amount);
+        GhostModule module = GhostModuleRegistry.get(moduleId);
 
         if (module == null || !host.hasModule(moduleId)) {
             return false;
@@ -183,14 +187,15 @@ public record GhostModuleContext(
             );
         }
 
+        if (amount == 0 || revival() >= maxRevival) return false;
         var body = GhostEnvironmentAdapters.bearer(host);
         if (body != null) amount *= CurseManager.revivalMultiplier(body);
         // 所有载体共享复苏缓冲；百分比储备按当前模块的复苏上限换算。
         if (host instanceof GhostModuleCustomDataModifier modifier && maxRevival > 0 && amount > 0) {
-            var custom = modifier.getModuleCustomData(moduleId);
-            double reserve = Math.clamp(custom.getDouble(GhostModuleOperations.REVIVAL_RESERVE), 0, 100);
+            double reserve = Math.clamp(getData().customDataKeys(GhostModuleOperations.REVIVAL_RESERVE).getDouble(GhostModuleOperations.REVIVAL_RESERVE), 0, 100);
             double consumed = Math.min(reserve, amount * 100 / maxRevival);
             if (consumed > 0) {
+                var custom = modifier.getModuleCustomData(moduleId);
                 custom.putDouble(GhostModuleOperations.REVIVAL_RESERVE, reserve - consumed);
                 modifier.setModuleCustomData(moduleId, custom);
                 amount = Math.max(0, amount - consumed * maxRevival / 100);
@@ -200,10 +205,13 @@ public record GhostModuleContext(
 
         double newRevival = Math.min(
                 maxRevival,
-                Math.max(0.0D, currentRevival) + amount
+                currentRevival + amount
         );
 
-        return setRevival(newRevival);
+        // 避免逐秒累加后的浮点误差使恰好到达的整点解锁晚一秒。
+        double nearest = Math.rint(newRevival);
+        if (Math.abs(newRevival - nearest) < 1e-10) newRevival = nearest;
+        return newRevival > currentRevival && setRevival(maxRevival - newRevival < 1e-10 ? maxRevival : newRevival);
     }
 
     /**

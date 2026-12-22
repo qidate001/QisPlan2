@@ -15,7 +15,13 @@ public record GhostDomainPanel(List<Control> controls, List<ResourceLocation> bu
     public enum Style { BUTTON, EYE }
     /** x/y 为控制区内的归一化坐标；integer 是向声明能力提交的参数，不是客户端代码。 */
     public record Control(String label, double x, double y, Style style, ResourceLocation ability,
-                          Integer integer, Predicate<GhostModuleContext> active) {}
+                          Integer integer, Predicate<GhostModuleContext> active,
+                          Predicate<GhostModuleContext> unlocked) {
+        public Control(String label, double x, double y, Style style, ResourceLocation ability,
+                       Integer integer, Predicate<GhostModuleContext> active) {
+            this(label,x,y,style,ability,integer,active,context -> !context.progress().dormant());
+        }
+    }
     /** 自动化仅引用模块已有能力；实现不允许客户端传入任意代码或任意能力 ID。 */
     public record Automation(ResourceLocation ability, String label) {}
 }

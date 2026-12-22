@@ -42,7 +42,7 @@ public List<GhostAbility> getIntrinsicAbilities() {
 | `targets(context)` | 必须实现；行为完成后选择抽象存在列表 |
 | `result(context, target, intensity)` | 必须实现；仅向最终目标提交结果，不能重新查找原目标 |
 | `resultIntensity(context)` | 默认模块有效强度；分流前确定本次影响强度 |
-| `getStimulation(context)` | 默认无复苏刺激；代价声明见[裁决与对抗](adjudication-combat.md) |
+| `getStimulation(context)` | 成功后默认增加 0.01 点，逐刻调用每次增加 0.0005 点；代价声明见[裁决与对抗](adjudication-combat.md) |
 
 媒介组合方式：
 
@@ -109,7 +109,10 @@ flowchart TD
 
 `RULE`、`BEHAVIOR` 要求模块满足 `GhostModuleCombatState.available()`；承载失败、沉睡、死机等会使其不可用。
 
-当前 `GhostAbilityContext.isModuleAvailable()` 对 `POSSESSION` 的实现，是检查模块存在且可承载，然后绕过整个 `available()` 检查。因此当前代码不只是绕过裁决死机，也绕过该检查包含的沉睡和裁决死机状态。若未来要单独限制主动调用时的沉睡行为，需要修改统一策略，不能在各技能里悄悄添加宿主分支。
+主动和持续调用必须通过复苏门槛。休眠期所有能力均锁定。复苏值非负时，沉睡和裁决死机阻止规则，驭鬼者仍可使用已解锁的主动能力。媒介和压制继续单独判定。
+
+在能力上覆写 `unlocked(GhostRevival revival)` 即可按表达式解锁。使用 `DefinedGhostAbility` 时可以链式调用 `.withUnlock(r -> r.value() >= 12)`。若上限会变化且希望使用百分比，可写 `.withUnlock(r -> r.atPercent(12))`。执行器会在行为推进、结果提交前复核。
+
 
 这不意味着主动技能无条件成功：媒介、目标资格、能力条件、世界接口支持范围仍然有效。
 
@@ -207,10 +210,10 @@ boolean success = GhostAbilityExecutor.tryExecuteWithResult(invocation);
 ### 本质强度、实际强度和技能预计强度
 
 - `GhostModuleContext.intensity()` 读取本质强度。融合后主实例记录合计值，鬼域叠加、鬼域等级和常态压制各用所属组成的本质强度。
-- `effectiveIntensity()` 读取实际强度。受控模块按最低发挥比例和复苏进度折算，自主模块完整发挥。普通能力默认用实际强度结算结果。
+- `effectiveIntensity()` 读取实际强度。可变模块统一由本质强度与复苏进度折算。普通能力默认用实际强度结算结果。
 - `GhostAbility.strengthEstimate()` 默认无声明。需要抵抗普通完全压制的技能可以返回共享的 `GhostStrengthEstimate`，也可以使用 `DefinedGhostAbility.withStrengthEstimate(...)`。框架按本质强度、实际强度和组成自身本质强度缓存上一次公式结果。公式仅依赖这些输入，不引用宿主或世界。
 
-通用鬼域技能通过模块的 `domainEstimate(shortcut)` 逐项指定。鬼眼只为开关、叠加、解除叠加和点眼声明 `GhostDomainGrowth.stackedStrength(values.componentEssence(), GhostDomainGrowth.MAX_STACKS)`。初始预计强度为 1,968,300。该值只用于判定技能能否抵抗压力，普通技能、规则、行动、入睡与伤害结算仍按原本条件执行。F4 会同时显示模块数值和各技能的预计强度及压制许可。
+通用鬼域技能通过模块的 `domainEstimate(shortcut)` 逐项指定。鬼眼为开关、叠加、解除叠加和点眼声明预计强度。以组成自身本质强度为基数，只计算当前可开层数。初始本质强度 100 时，六颗眼对应 24,300，十颗眼对应 1,968,300。该值只用于判定技能能否抵抗压力，普通技能、规则、行动、入睡与伤害结算仍按原本条件执行。F4 会同时显示模块数值和各技能的预计强度及压制许可。
 
 ### 压制与正在运行的行为
 

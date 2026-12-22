@@ -94,7 +94,9 @@ public final class GhostComponentProgram<C> {
                 ()->(!(context instanceof GhostComponentContext component)||component.actionAvailable())
                         && ((context instanceof GhostComponentContext component && component.actionSuppressed())||ability.medium().test(context)),
                 ()->!(context instanceof GhostComponentContext component)||(component.actionAvailable()&&!component.actionSuppressed()),
-                ()->context instanceof GhostComponentContext component && component.actionSuppressed(),success->{},false);
+                ()->context instanceof GhostComponentContext component && component.actionSuppressed(),success -> {
+                    if (success && context instanceof GhostComponentContext component) component.abilitySucceeded();
+                },false);
     }
     /** 只查询匹配订阅；同一规则被多个父接口命中时只执行一次，并保持声明顺序。 */
     public void dispatch(GhostEvent event,C context){

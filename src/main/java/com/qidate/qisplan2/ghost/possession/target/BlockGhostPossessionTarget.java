@@ -16,6 +16,10 @@ public final class BlockGhostPossessionTarget implements GhostPossessionTarget {
         this.moduleId = moduleId;
     }
     /** 新宿主缺少部位、部位已满或已有同名模块时，拒绝开始驾驭。 */
+    @Override public boolean direct() {
+        return block instanceof GhostModuleDataModifier host && host.getModules().stream().anyMatch(e -> e.id().equals(moduleId) && (e.sleeping() || e.deadlocked()));
+    }
+
     @Override public boolean canStart(ServerPlayer player) {
         var destination = new PlayerGhostModuleHost(player);
         return block instanceof GhostModuleDataModifier host && moduleId!=null && host.getModules().stream()

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.command;
+import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import static com.qidate.qisplan2.command.GhostCommandTargets.*;
@@ -211,6 +212,9 @@ public final class GhostCommands {
                         .then(Commands.literal("add")
                                 .then(Commands.argument("targets", EntityArgument.players()).then(add(GhostCommands::modulePlayerAdd)))
                                 .then(add(GhostCommands::modulePlayerAdd)))
+                        .then(Commands.literal("revival")
+                                .then(Commands.argument("targets", EntityArgument.players()).then(revival(PLAYER)))
+                                .then(revival(SELF)))
                         .then(Commands.literal("remove")
                                 .then(Commands.argument("targets", EntityArgument.players()).then(remove(PLAYER, GhostCommands::modulePlayerRemove)))
                                 .then(remove(SELF, GhostCommands::modulePlayerRemove)))
@@ -227,6 +231,8 @@ public final class GhostCommands {
                         .then(Commands.literal("info").executes(GhostCommands::moduleInfo)
                                 .then(filter(ITEM, GhostCommands::moduleInfo))))
                 .then(Commands.literal("entity")
+                        .then(Commands.literal("revival").then(Commands.argument("targets", EntityArgument.entities())
+                                .then(revival(ENTITIES))))
                         .then(Commands.literal("add").then(Commands.argument("targets", EntityArgument.entities())
                                 .then(add(GhostCommands::moduleEntityAdd))))
                         .then(Commands.literal("remove").then(Commands.argument("targets", EntityArgument.entities())
@@ -256,6 +262,26 @@ public final class GhostCommands {
     private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> filter(
             GhostCommandTargets targets, Command<CommandSourceStack> action) {
         return targets.installed("filter").executes(action);
+    }
+
+    /** 调试解锁门槛使用原始点数，直接写入不触发能力刺激或消耗缓冲。 */
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> revival(GhostCommandTargets targets) {
+        return targets.installed("module").then(Commands.argument("value", DoubleArgumentType.doubleArg()).executes(context -> {
+            var id = ResourceLocationArgument.getId(context, "module");
+            var type = GhostModuleRegistry.get(id);
+            if (type == null) return 0;
+            double value = Math.min(type.getMaxRevival(), DoubleArgumentType.getDouble(context, "value"));
+            int changed = 0;
+            for (var host : targets.hosts(context)) {
+                if (host instanceof GhostModuleDataModifier mutable && mutable.setRevival(id,value)) {
+                    ModuleGhostDomains.sync(host,id);
+                    changed++;
+                }
+            }
+            var message = moduleText("revival_set", moduleName(id), value, changed);
+            context.getSource().sendSuccess(() -> message, true);
+            return changed;
+        }));
     }
 
     private static int modulePlayerAdd(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

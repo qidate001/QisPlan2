@@ -80,6 +80,10 @@ public final class GhostModuleRegistry {
             );
         }
 
+        if (!Double.isFinite(module.getMaxRevival()) || module.getMaxRevival() <= 0
+                || !Double.isFinite(module.dormantRecoveryPerSecond()) || module.dormantRecoveryPerSecond() <= 0
+                || !Double.isFinite(module.getNaturalRevivalRate()) || module.getNaturalRevivalRate() < 0)
+            throw new IllegalArgumentException("Invalid revival settings for " + id);
         CurseRegistry.validate(module);
         GhostEventSubscriptions.register(module);
         MODULES.put(id, module);

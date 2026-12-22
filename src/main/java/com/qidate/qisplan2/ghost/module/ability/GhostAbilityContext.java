@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.ability;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import java.util.UUID;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceExecution;
@@ -156,7 +157,24 @@ public record GhostAbilityContext(
         return false;
     }
 
-    public boolean isModuleAvailable() {
+    GhostAbility findAbility() {
+        var type = GhostModuleRegistry.get(moduleId);
+        if (type == null || !host.hasModule(moduleId)) return null;
+        for (var ability : GhostAbilityDefinitions.abilities(host,type))
+            if (ability.getId().equals(abilityId)) return ability;
+        return null;
+    }
+
+    boolean unlocked(GhostAbility ability) {
+        if (ability == null) return false;
+        var revival = GhostRevival.of(host, moduleId);
+        return !revival.dormant() && ability.unlocked(revival);
+    }
+
+    public boolean isModuleAvailable() { return isModuleAvailable(findAbility()); }
+
+    boolean isModuleAvailable(GhostAbility ability) {
+        if (!unlocked(ability)) return false;
         // 死机禁用自动规则和行为，但不禁止驭鬼者主动调用；媒介仍由执行器检查。
         boolean controlled = host.controlsIntrinsicModules()
                 && (source == Source.POSSESSION || source == Source.CONTINUATION);

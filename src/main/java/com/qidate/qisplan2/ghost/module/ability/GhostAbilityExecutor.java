@@ -54,13 +54,14 @@ public final class GhostAbilityExecutor {
         Objects.requireNonNull(context, "context");
 
 
-        // 模块必须仍然存在。
-        if (!context.isModuleAvailable()) {
+        // 同一次同步校验只解析一次能力目录。跨 tick 的行为仍重新读取实例声明。
+        var ability = context.findAbility();
+        if (!context.isModuleAvailable(ability)) {
             return false;
         }
 
         // 继承入口只负责寻址；原能力独立支付代价、检查媒介并使用自己的状态。
-        if (context.getAbility() instanceof InheritedGhostAbility inherited){
+        if (ability instanceof InheritedGhostAbility inherited){
             var child = inherited.resolve(context);
             return child!=null&&execute(child,returnEffectResult);
         }
@@ -72,10 +73,10 @@ public final class GhostAbilityExecutor {
         }
 
         // 检查该模块声明的全部媒介。
-        List<GhostMedium> media = List.copyOf(GhostAbilityDefinitions.media(module, context));
+        List<GhostMedium> media = List.copyOf(ability.media(context));
 
         for (GhostMedium medium : media) {
-            if (!context.isModuleAvailable()) {
+            if (!context.isModuleAvailable(ability)) {
                 return false;
             }
 
@@ -85,11 +86,10 @@ public final class GhostAbilityExecutor {
         }
 
         // 获取能力定义并检查执行条件。
-        if (!context.isModuleAvailable()) {
+        if (!context.isModuleAvailable(ability)) {
             return false;
         }
 
-        GhostAbility ability = context.getAbility();
 
         if (context.source() == GhostAbilityContext.Source.POSSESSION && !ability.isPublicSkill()) return false;
         if (!ability.canExecute(context)) {
@@ -97,7 +97,7 @@ public final class GhostAbilityExecutor {
         }
 
         // 检查前置条件判断期间模块是否被移除。
-        if (!context.isModuleAvailable()) {
+        if (!context.isModuleAvailable(ability)) {
             return false;
         }
 
@@ -115,15 +115,9 @@ public final class GhostAbilityExecutor {
         double powerCost=ability.powerCost(context);
         if (!GhostPower.canSpend(context.getModuleContext(),powerCost)) return false;
 
-        // 获取本次能力声明的复苏刺激。
-        GhostAbilityStimulation stimulation =
-                Objects.requireNonNull(
-                        ability.getStimulation(context),
-                        "Ability stimulation must not be null"
-                );
-
-        GhostAbilityStimulation.Timing timing =
-                stimulation.timing();
+        var declared = Objects.requireNonNull(ability.getStimulation(context), "Ability stimulation");
+        var stimulation = declared.revivalAmount() > 0 ? declared : GhostAbilityStimulation.standard(context);
+        var timing = stimulation.timing();
 
         // ON_ACCEPTED：能力被接受执行后结算。
         // 在调用能力效果前结算，避免效果执行失败或提前返回
@@ -146,7 +140,7 @@ public final class GhostAbilityExecutor {
         return GhostAbilityActions.start(GhostAbilityHostAccess.scope(context.host()),
                 GhostAbilityHostAccess.owner(context.host()),flow,runningContext,
                 () -> context.host().carriesModule(context.moduleId()) && GhostAbilityHostAccess.alive(context.host())
-                        && (context.isActionSuppressed() || (context.isModuleAvailable()
+                        && (context.isActionSuppressed() ? context.unlocked(context.findAbility()) : (context.isModuleAvailable()
                         && GhostAbilityDefinitions.media(module,context).stream().allMatch(m->m.allows(context))
                         && GhostPower.canSpend(context.getModuleContext(),powerCost))),
                 () -> context.isModuleAvailable() && GhostAbilityHostAccess.alive(context.host()),
@@ -170,13 +164,13 @@ public final class GhostAbilityExecutor {
      * 也不负责改变模块的沉睡状态或死机状态。
      */
     private static boolean applyStimulation(GhostAbilityContext context, GhostAbilityStimulation stimulation) {
-        // 模块不可用时，不允许结算复苏刺激。
-        if (!context.isModuleAvailable()) {
+        // 成功后媒介或状态可能已经改变，结算只要求来源实例仍存在。
+        if (!context.host().hasModule(context.moduleId())) {
             return false;
         }
 
         // 不可变宿主不接受能力刺激。
-        if (!context.host().allowsAbilityRevivalStimulation()) {
+        if (!context.host().allowsAbilityRevivalStimulation() || !(context.host() instanceof GhostModuleDataModifier)) {
             return false;
         }
 

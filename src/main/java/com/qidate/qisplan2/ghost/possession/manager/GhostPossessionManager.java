@@ -44,6 +44,8 @@ public final class GhostPossessionManager {
             return false;
         }
 
+        if (target.direct()) return target.onSuccess(player);
+
         GhostPossessionSession session =
                 new GhostPossessionSession(
                         player,

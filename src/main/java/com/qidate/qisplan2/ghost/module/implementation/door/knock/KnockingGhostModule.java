@@ -129,7 +129,7 @@ public final class KnockingGhostModule implements GhostModule {
 
             /** 主动使用复苏代价由模块声明；规则与行为调用不重复收取。 */
             @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
-                if (c.source() != GhostAbilityContext.Source.POSSESSION) return GhostAbilityStimulation.none();
+                if (c.source() != GhostAbilityContext.Source.POSSESSION) return GhostAbilityStimulation.standard(c);
                 var data = c.getModuleContext().getCustomData();
                 long last = data.getLong("lastDirectUse");
                 long now = c.getModuleContext().world().gameTime();

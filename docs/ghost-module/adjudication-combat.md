@@ -104,7 +104,7 @@ double actual = context.resolvedIntensity(target.getUUID(), originalIntensity);
 
 初次沉睡获得六十秒自然苏醒深度。无完全压制时每个有效宿主 tick 自然减少 1 tick 深度；完全压制期间默认每 tick 净增 `0.5`，即压制 2 秒积累 1 秒沉睡。普通与无解压制采用相同积累速率，入睡门槛仍使用 q。模块可覆盖 `suppressionSleepAccumulationRate()` 声明非负有限速率。普通上限为 `12000q` tick（基础十分钟，三倍强度时四十分钟），无解上限二十四小时。更弱来源接管不会瞬间抹掉已有深度；超过新上限时自然恢复。稳定上限不重复写入状态。卸载/离线不补算时间，数据随模块保存和转移；恢复宿主生命周期后继续。
 
-`entry.sleeping()` 是唯一沉睡开关，`qisplan2:combat.sleepTicks` 只是对应的自然苏醒剩余深度；不要另建一份沉睡布尔量。沉睡恢复不修改玩家原有失控复苏值，也不解除裁决 deadlocked。旧 stunTicks 迁移为沉睡深度，旧 permanentStun 迁移为模块 deadlocked，迁移后移除旧字段。调试命令由 `/qisplan2 stun` 改为 `/qisplan2 sleep`。
+`entry.sleeping()` 是唯一沉睡开关，`qisplan2:combat.sleepTicks` 只是对应的自然苏醒剩余深度；不要另建一份沉睡布尔量。压制沉睡与负复苏的强制沉睡分别计时。任一仍生效时规则都不执行，负复苏期间也不触发惊醒。恢复不解除裁决 deadlocked。旧 stunTicks 迁移为沉睡深度，旧 permanentStun 迁移为模块 deadlocked，迁移后移除旧字段。调试命令由 `/qisplan2 stun` 改为 `/qisplan2 sleep`。
 
 新增 `GhostRule.disturbedWhileSleeping(context, event)`：返回 true 表示本次确实触犯沉睡规则。运行时只调用此观察方法，不执行 `onTrigger` 或反击。默认离散事件复用 canTrigger，ModuleTick 默认不算触犯。以 Tick 查询目标、累计接触或等待开门的规则必须覆写，允许维护接触/计时数据，但禁止操作世界、提交影响、释放能力。鬼地毯继续累计满十五秒才惊醒；鬼灶台必须确有携食目标；鬼门必须计时到点且袭击线上有人。鬼寿衣的受袭观察也从统一对抗管线接收事实，不会重复抵挡。
 
