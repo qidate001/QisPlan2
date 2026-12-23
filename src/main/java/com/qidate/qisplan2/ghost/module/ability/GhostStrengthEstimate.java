@@ -12,9 +12,12 @@ import java.util.function.ToDoubleFunction;
 
 /** 技能声明的纯数值公式。只缓存最后一组输入和结果，不持有宿主、世界或存档。 */
 public final class GhostStrengthEstimate {
-    public record Inputs(double essence, double actual, double componentEssence, GhostRevival revival) {
+    public record Inputs(double essence, double actual, double componentEssence, double componentActual, GhostRevival revival) {
         public Inputs(double essence, double actual, double componentEssence) {
-            this(essence, actual, componentEssence, new GhostRevival(100, 100));
+            this(essence, actual, componentEssence, componentEssence, new GhostRevival(100, 100));
+        }
+        public Inputs(double essence, double actual, double componentEssence, GhostRevival revival) {
+            this(essence, actual, componentEssence, componentEssence * revival.fraction(), revival);
         }
     }
     private record Cached(Inputs inputs, double strength) {}
@@ -38,7 +41,7 @@ public final class GhostStrengthEstimate {
         var root = GhostComponentDomains.root(host, id);
         if (root == null) return 0;
         return calculate(new Inputs(root.intensity(), GhostModuleHosts.strength(host, id),
-                GhostComponentDomains.strength(root, component), GhostRevival.of(root)));
+                GhostComponentDomains.essence(root, component), GhostComponentDomains.base(host, root, component), GhostRevival.of(root)));
     }
 
     public static double forAbility(GhostModuleHost host, ResourceLocation id, GhostAbility ability) {

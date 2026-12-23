@@ -148,8 +148,6 @@ public interface GhostModule {
         return List.of();
     }
 
-
-
     /** 持续关系的强度与类型由模块声明；框架只在媒介关系变化时重新收集。 */
     default List<GhostSuppression> getSuppressions(GhostModuleContext context) {
         return List.of();
@@ -288,41 +286,24 @@ public interface GhostModule {
         return null;
     }
 
-
-
     /**
      * 修改驭鬼者的非灵异伤害减免。
      *
      * 默认不修改。
      */
-    default double modifyNonSupernaturalDamageReduction(
-            double currentReduction
-    ) {
-
-        return currentReduction;
-    }
+    default double modifyNonSupernaturalDamageReduction(double currentReduction) {return currentReduction;}
 
     /**
      * 修改驭鬼者的非灵异伤害减免上限。
      *
      * 默认上限为90%。
      */
-    default double modifyNonSupernaturalDamageReductionCap(
-            double currentCap
-    ) {
-
-        return currentCap;
-    }
+    default double modifyNonSupernaturalDamageReductionCap(double currentCap) {return currentCap;}
 
     /**
      * 修改驭鬼带来的生命上限加成。
      */
-    default double modifyMaxHealthBonus(
-            double currentBonus
-    ) {
-
-        return currentBonus;
-    }
+    default double modifyMaxHealthBonus(double currentBonus) {return currentBonus;}
 
     /**
      * 这个鬼的灵异分类。
@@ -331,10 +312,7 @@ public interface GhostModule {
      * 用于描述鬼的本质、存在形态以及具体灵异特征。
      * </p>
      */
-    default GhostClassification classification() {
-
-        return GhostClassification.empty();
-    }
+    default GhostClassification classification() {return GhostClassification.empty();}
 
     /**
      * 这个鬼的灵异能够压制的目标分类。
@@ -343,10 +321,7 @@ public interface GhostModule {
      * 用于描述这个鬼的灵异规则可以针对哪些类型的存在。
      * </p>
      */
-    default GhostClassification suppressionTargets() {
-
-        return GhostClassification.empty();
-    }
+    default GhostClassification suppressionTargets() {return GhostClassification.empty();}
 
     /**
      * 判断这个鬼的灵异是否能够压制目标鬼。
@@ -403,22 +378,12 @@ public interface GhostModule {
      *
      * 默认 90%。
      */
-    default double suppressionEfficiency(
-            GhostModule target
-    ) {
-        return 0.9D;
-    }
+    default double suppressionEfficiency(GhostModule target) {return 0.9D;}
 
     /**
      * 被目标反向限制时的效率。
      *
      * 默认是正向的一半。
      */
-    default double reverseSuppressionEfficiency(
-            GhostModule target
-    ) {
-        return suppressionEfficiency(target) * 0.5D;
-    }
-
-
+    default double reverseSuppressionEfficiency(GhostModule target) {return suppressionEfficiency(target) * 0.5D;}
 }

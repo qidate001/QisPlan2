@@ -88,6 +88,7 @@ public final class ModuleCompositionTest {
         check(GhostModuleComponents.fuse(host,PARENT,GhostUmbrellaModule.ID),"absorb existing composition");
         check(host.entries.get(PARENT).intensity()==157,"add absorbed total once");
         check(GhostModuleComponents.read(host.entries.get(PARENT)).equals(List.of(GhostUmbrellaModule.ID,GhostEyeModule.ID)),"flat ordered definitions");
+        host.setRevival(PARENT,100);
         var definition=GhostModuleComposition.domain(host,PARENT).orElseThrow();
         var behavior=new ModuleGhostDomainBehavior(host,PARENT,definition);
         check(definition.layered()&&definition.sight(),"composed domain capabilities retained");
@@ -111,6 +112,7 @@ public final class ModuleCompositionTest {
                     SphereDomainShape::new,false,false,0,false,false,List.of()));}
         });
         var fixed=new Host();fixed.addModule(low,1);fixed.addModule(high,30000);
+        fixed.setRevival(low,100);
         check(GhostModuleComponents.fuse(fixed,low,high),"fixed domains fuse");
         check(GhostModuleComposition.dominantDomain(fixed,low).orElseThrow().equals(high),"fixed domains compare declared grade, not universal command limit ten");
 
@@ -128,7 +130,20 @@ public final class ModuleCompositionTest {
             check(!GhostComponentDomains.setLayers(host,root,3),"unawakened component must not stack");
             host.setRevival(root,12);
             check(!GhostComponentDomains.setLayers(host,root,7),"only six eyes at 12%");
+            check(GhostComponentDomains.stats(host.entries.get(root)).orElseThrow().strength()==12,"one eye layer uses actual strength");
+            check(GhostComponentDomains.setLayers(host,root,3),"stack at 12%");
+            check(GhostComponentDomains.stats(host.entries.get(root)).orElseThrow().strength()==108,"scale before stacking");
+            check(GhostEyeModule.ID.equals(GhostModuleComposition.dominantDomain(host,root).orElseThrow()),"eye remains dominant");
+            var estimate = GhostModuleRegistry.get(GhostEyeModule.ID).domainEstimate(GhostDomainShortcut.TOGGLE);
+            check(estimate.forComponent(host,root,GhostEyeModule.ID)==2916,"six unlocked layers at 12%");
+            var partial = new ModuleGhostDomainBehavior(host,root,definition);
+            var partialDomain = new GhostDomain(UUID.randomUUID(),UUID.randomUUID(),root,108,3,80,Level.OVERWORLD,
+                    0,0,0,definition.shape().apply(80),GhostDomainUpdateMode.DISTANCE,0,partial);
+            check(partial.suppressionAt(partialDomain,1,2).strength()==108 && partial.suppressionAt(partialDomain,1,3)==null,
+                    "fire pressure and coverage follow current revival");
             host.setRevival(root,99);
+            check(estimate.forComponent(host,root,GhostEyeModule.ID)==99*19683,"estimate updates with revival");
+            host.setRevival(root,100);
             check(GhostComponentDomains.setLayers(host,root,3),"stack the dominant domain");
             var stats=GhostComponentDomains.stats(host.entries.get(root)).orElseThrow();
             check(stats.strength()==900 && stats.layers()==3 && stats.grade()==3,"shared stats use eye strength in both orders");
@@ -178,6 +193,7 @@ public final class ModuleCompositionTest {
         if(GhostModuleRegistry.get(mist.getId())==null)GhostModuleRegistry.register(mist);
         var host=new Host();host.addModule(GhostEyeModule.ID,1000);host.addModule(mist.getId(),1);
         check(GhostModuleComponents.fuse(host,GhostEyeModule.ID,mist.getId()),"mist fusion");
+        host.setRevival(GhostEyeModule.ID,100);
         var view=new GhostCompositionView(host,GhostEyeModule.ID,mist.getId());
         check(GhostComponentDomains.coverage(view,mist.getId())==1,"mist stays on layer one despite strong primary");
         check(view.setIntensity(mist.getId(),101),"local strength upgrade");

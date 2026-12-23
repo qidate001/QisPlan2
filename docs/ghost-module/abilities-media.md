@@ -209,11 +209,11 @@ boolean success = GhostAbilityExecutor.tryExecuteWithResult(invocation);
 
 ### 本质强度、实际强度和技能预计强度
 
-- `GhostModuleContext.intensity()` 读取本质强度。融合后主实例记录合计值，鬼域叠加、鬼域等级和常态压制各用所属组成的本质强度。
+- `GhostModuleContext.intensity()` 读取本质强度。融合后主实例记录合计值，鬼域叠加、鬼域等级和常态压制各用所属组成的实际强度。
 - `effectiveIntensity()` 读取实际强度。可变模块统一由本质强度与复苏进度折算。普通能力默认用实际强度结算结果。
-- `GhostAbility.strengthEstimate()` 默认无声明。需要抵抗普通完全压制的技能可以返回共享的 `GhostStrengthEstimate`，也可以使用 `DefinedGhostAbility.withStrengthEstimate(...)`。框架按本质强度、实际强度和组成自身本质强度缓存上一次公式结果。公式仅依赖这些输入，不引用宿主或世界。
+- `GhostAbility.strengthEstimate()` 默认无声明。需要抵抗普通完全压制的技能可以返回共享的 `GhostStrengthEstimate`，也可以使用 `DefinedGhostAbility.withStrengthEstimate(...)`。框架按主实例和组成各自的本质强度、实际强度及共享复苏进度缓存上一次公式结果。公式仅依赖这些输入，不引用宿主或世界。
 
-通用鬼域技能通过模块的 `domainEstimate(shortcut)` 逐项指定。鬼眼为开关、叠加、解除叠加和点眼声明预计强度。以组成自身本质强度为基数，只计算当前可开层数。初始本质强度 100 时，六颗眼对应 24,300，十颗眼对应 1,968,300。该值只用于判定技能能否抵抗压力，普通技能、规则、行动、入睡与伤害结算仍按原本条件执行。F4 会同时显示模块数值和各技能的预计强度及压制许可。
+通用鬼域技能通过模块的 `domainEstimate(shortcut)` 逐项指定。鬼眼为开关、叠加、解除叠加和点眼声明预计强度。以组成实际强度 `componentActual()` 为基数，只计算当前可开层数。鬼眼本质强度 100 时，复苏 12% 可开六层，预计强度为 2,916。复苏 99% 可开十层，预计强度为 1,948,617。该值只用于判定技能能否抵抗压力，普通技能、规则、行动、入睡与伤害结算仍按原本条件执行。F4 会同时显示模块数值和各技能的预计强度及压制许可。
 
 ### 压制与正在运行的行为
 

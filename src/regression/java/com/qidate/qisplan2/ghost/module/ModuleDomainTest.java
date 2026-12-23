@@ -29,12 +29,12 @@ public final class ModuleDomainTest {
         check(eye.domainDefinition().orElseThrow().sight() && !mist.domainDefinition().orElseThrow().sight(),"只有声明了看见的鬼域产生看见事实");
         check(mist.domainDefinition().orElseThrow().exposureInterval()==20,"鬼雾每20 tick产生一次周期曝光");
         var initialView = PlayerGhostData.view(new GhostModuleData.Entry(mist.getId(), 37, 0)).domain().orElseThrow();
-        check(initialView.radius()==80 && initialView.strength()==37 && !initialView.open(),"旧UI视图由适配层生成，强度取当前实例而非模块默认值");
+        check(initialView.radius()==80 && initialView.strength()==0 && !initialView.open(),"旧UI视图由适配层生成，强度取当前实例而非模块默认值");
         var savedDomain = new CompoundTag();
         savedDomain.putDouble("domainStrength", 23); savedDomain.putDouble("domainRadius", 12);
         savedDomain.putInt("domainLayer", 4); savedDomain.putBoolean("domainOpen", true);
-        var savedView = PlayerGhostData.view(new GhostModuleData.Entry(mist.getId(), 37, 0, false, false, savedDomain)).domain().orElseThrow();
-        check(savedView.strength()==37 && savedView.radius()==12 && savedView.layer()==1 && savedView.open(),"忽略旧强度快照及非分层等级，保留半径与开关");
+        var savedView = PlayerGhostData.view(new GhostModuleData.Entry(mist.getId(), 37, 50, false, false, savedDomain)).domain().orElseThrow();
+        check(savedView.strength()==18.5 && savedView.radius()==12 && savedView.layer()==1 && savedView.open(),"忽略旧强度快照及非分层等级，保留半径与开关");
         check(PlayerGhostData.view(new GhostModuleData.Entry(umbrella.getId(),100,0)).domain().orElseThrow().layer()==1,"鬼伞没有空间叠加");
         check(umbrella.domainDefinition().orElseThrow().effects().contains(GhostRainEffect.INSTANCE) && !mist.domainDefinition().orElseThrow().effects().contains(GhostRainEffect.INSTANCE),"天气表现从模块声明选择，不写死鬼伞类型");
         var samples=new GhostContactEvents.Samples();var target=UUID.randomUUID();

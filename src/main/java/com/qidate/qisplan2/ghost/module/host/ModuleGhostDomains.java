@@ -109,7 +109,7 @@ public final class ModuleGhostDomains {
         double opposing = conflict.coveringStrength(sourceId(host), region, point);
         if (opposing == 0) return requested;
         var owner = GhostModuleRegistry.get(key);
-        var base = GhostComponentDomains.strength(GhostComponentDomains.root(host, id), key);
+        var base = GhostComponentDomains.base(host, root, key);
         var estimate = owner.domainEstimate(GhostDomainShortcut.TOGGLE);
         double ceiling = opening && estimate != null && GhostModuleComposition.domain(host,id).orElseThrow().layered()
                 ? estimate.forComponent(host, id, key) : 0;
@@ -193,8 +193,9 @@ public final class ModuleGhostDomains {
         }
         var entry = GhostComponentDomains.root(host, id);
         var key = GhostModuleComposition.dominantDomain(host,id).orElse(id);
-        double strength = GhostComponentDomains.domainStrength(entry, key);
+        double base = GhostComponentDomains.base(host, entry, key);
         int stacks = GhostComponentDomains.layers(entry, key);
+        double strength = GhostDomainGrowth.stackedStrength(base, stacks);
         if (existing != null) {
             if (entry.customDataKeys("domainLayer").getInt("domainLayer") > stacks)
                 GhostComponentDomains.setLayers(host,id,stacks);
@@ -213,7 +214,7 @@ public final class ModuleGhostDomains {
         }
         if (viable != stacks) {
             stacks = viable;
-            strength = GhostDomainGrowth.stackedStrength(GhostComponentDomains.strength(entry, key), stacks);
+            strength = GhostDomainGrowth.stackedStrength(base, stacks);
         }
         var definition = resolved;
         var data = state(host,id,definition);

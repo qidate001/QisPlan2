@@ -61,7 +61,13 @@ public final class GhostHostProperties {
         if (entry.dormant()) return 0;
         // 不可变方块没有运行中的复苏实例。
         if (!host.allowsAbilityRevivalStimulation()) return entry.intensity();
-        double strength = module.actualStrength(entry.intensity(), GhostRevival.of(entry));
+        return actualStrength(module, entry.intensity(), GhostRevival.of(entry));
+    }
+
+    /** 融合组成共享主实例进度，但使用自己的本质强度和复苏曲线。 */
+    public static double actualStrength(GhostModule module, double essence, GhostRevival revival) {
+        if (revival.dormant()) return 0;
+        double strength = module.actualStrength(essence, revival);
         return Double.isFinite(strength) ? Math.max(0, strength) : 0;
     }
 }

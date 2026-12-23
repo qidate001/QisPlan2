@@ -127,7 +127,7 @@ public final class GhostEyeModule implements GhostModule {
 
     static final GhostStrengthEstimate STACKED = new GhostStrengthEstimate(values ->
             values.revival().atPercent(12) ? GhostDomainGrowth.stackedStrength(
-                    values.componentEssence(), eyes(values.revival())) : 0);
+                    values.componentActual(), eyes(values.revival())) : 0);
 
     @Override public GhostStrengthEstimate domainEstimate(GhostDomainShortcut shortcut) {
         return switch (shortcut) {

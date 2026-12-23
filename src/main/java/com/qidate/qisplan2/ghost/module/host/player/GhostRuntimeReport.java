@@ -201,9 +201,9 @@ public final class GhostRuntimeReport {
         }
         var children = GhostModuleComponents.read(entry);
         if (!children.isEmpty()) {
-            add(false, DETAIL, "base", module(id), number(GhostComponentDomains.strength(entry, id)));
+            add(false, DETAIL, "base", module(id), number(GhostComponentDomains.essence(entry, id)), number(GhostComponentDomains.strength(entry, id)));
             for (var child : children) {
-                add(false, DETAIL, "base", module(child), number(GhostComponentDomains.strength(entry, child)));
+                add(false, DETAIL, "base", module(child), number(GhostComponentDomains.essence(entry, child)), number(GhostComponentDomains.strength(entry, child)));
                 showState(GhostModuleComponents.project(entry, child));
             }
         }

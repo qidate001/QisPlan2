@@ -107,7 +107,7 @@
   "hud.qisplan2.debug.tier.basic": "基础",
   "hud.qisplan2.debug.tier.high": "高度",
   "hud.qisplan2.debug.tier.complete": "完全",
-  "hud.qisplan2.debug.base": "组成   %s   自身强度 %s",
+  "hud.qisplan2.debug.base": "组成   %s   本质 %s   实际 %s",
   "hud.qisplan2.debug.domain": "%s   /   主导 %s   %s",
   "hud.qisplan2.debug.suspended": "暂时收回",
   "hud.qisplan2.debug.closed": "已关闭",

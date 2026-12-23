@@ -107,7 +107,7 @@
   "hud.qisplan2.debug.tier.basic": "Basic",
   "hud.qisplan2.debug.tier.high": "High",
   "hud.qisplan2.debug.tier.complete": "Full",
-  "hud.qisplan2.debug.base": "Part   %s   Base %s",
+  "hud.qisplan2.debug.base": "Part   %s   Essence %s   Actual %s",
   "hud.qisplan2.debug.domain": "%s   /   Lead %s   %s",
   "hud.qisplan2.debug.suspended": "Suspended",
   "hud.qisplan2.debug.closed": "Closed",

@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.composition;
 import com.qidate.qisplan2.ghost.module.GhostRevival;
+import com.qidate.qisplan2.ghost.module.GhostHostProperties;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -29,7 +30,22 @@ public final class GhostComponentDomains {
         if(root==null)return null;
         return root.id().equals(id)&&GhostModuleComponents.read(root).isEmpty()?root:GhostModuleComponents.project(root,id);
     }
-    public static double strength(GhostModuleData.Entry root,ResourceLocation id){var entry=entry(root,id);return entry==null?0:entry.intensity();}
+    public static double essence(GhostModuleData.Entry root, ResourceLocation id) {
+        var component = entry(root, id);
+        return component == null ? 0 : component.intensity();
+    }
+
+    /** 先按组成的复苏曲线换算一次，再按空间层数放大。 */
+    public static double strength(GhostModuleData.Entry root, ResourceLocation id) {
+        var type = GhostModuleRegistry.get(id);
+        if (root == null || type == null) return 0;
+        return GhostHostProperties.actualStrength(type, essence(root,id), GhostRevival.of(root));
+    }
+
+    public static double base(GhostModuleHost host, GhostModuleData.Entry root, ResourceLocation id) {
+        if (root == null || root.dormant()) return 0;
+        return host.allowsAbilityRevivalStimulation() ? strength(root,id) : essence(root,id);
+    }
     /** 旧存档里非分层鬼域的 domainLayer 曾代表等级，不能据此放大强度。 */
     public static int unlockedLayers(GhostModuleData.Entry root, ResourceLocation id) {
         var type = GhostModuleRegistry.get(id);
@@ -52,8 +68,12 @@ public final class GhostComponentDomains {
         return GhostDomainGrowth.gradeFor(domainStrength(root, id));
     }
 
-    public static int grade(GhostModuleHost host,ResourceLocation id){return grade(root(host,id),definitionId(host,id));}
-    public static double domainStrength(GhostModuleHost host,ResourceLocation id){return domainStrength(root(host,id),definitionId(host,id));}
+    public static int grade(GhostModuleHost host,ResourceLocation id){return GhostDomainGrowth.gradeFor(domainStrength(host,id));}
+    public static double domainStrength(GhostModuleHost host,ResourceLocation id) {
+        var root = root(host,id);
+        var key = definitionId(host,id);
+        return GhostDomainGrowth.stackedStrength(base(host,root,key), layers(root,key));
+    }
 
     /** 共享空间的三个展示值来自同一份主实例快照，避免混用融合总强度与组成强度。 */
     public record Stats(double strength, int layers) {
