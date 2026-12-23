@@ -8,7 +8,7 @@ public final class AbilityWheelCursor {
     public static final double STEP = Math.PI * 2 / AbilityWheelSlots.SIZE;
     public static final double INNER = .58, EDGE = 1.40, OUTER = 1.76;
     private static final int FAN_LIMIT = 9;
-    private static final long HOVER_NS = 185_000_000L;
+    public static final long HOVER_NS = 185_000_000L;
     // 从十二点顺时针数，只在打开轮盘时把淡出交界放到右下方。
     private static final int SEAM = 4;
     private final List<Entry> slots;

@@ -159,25 +159,29 @@ public final class AbilityWheelTest {
         check(wheel.target()==null && wheel.spiral() && wheel.first()==before, "回中心取消但保留螺旋位置");
         wheel = new AbilityWheelCursor(slots,catalog);
         wheel.move(0,-1,0);
-        check(wheel.reveal(99_999_999)==0 && wheel.reveal(101_000_000)>0, "停留不足时不显示外圈");
-        wheel.move(0,-1.6,90_000_000);
-        wheel.move(0,-1.6,500_000_000);
-        check(wheel.secondary()<0 && wheel.target()==catalog.getFirst() && wheel.reveal(500_000_000)==0,
+        long delay = AbilityWheelCursor.HOVER_NS;
+        check(wheel.reveal(delay-1)==0 && wheel.reveal(delay+1)>0, "外圈应在停留门槛之后开始展开");
+        wheel.move(0,-1.6,delay/2);
+        long later = delay + 200_000_000L;
+        wheel.move(0,-1.6,later);
+        check(wheel.secondary()<0 && wheel.target()==catalog.getFirst() && wheel.reveal(later)==0,
                 "快速甩出后停在外圈不会误选");
-        wheel.move(0,-1,510_000_000);
-        wheel.move(1,0.25,740_000_000);
-        check(wheel.reveal(800_000_000)==0 && wheel.reveal(1_120_000_000)==1, "切换主槽重新计时");
+        wheel.move(0,-1,later+1);
+        long switched = later + 1 + delay;
+        wheel.move(1,0.25,switched);
+        long opened = switched + delay + 200_000_000L;
+        check(wheel.reveal(switched+delay/2)==0 && wheel.reveal(opened)==1, "切换主槽重新计时");
         int anchor = wheel.selected();
         check(wheel.count()==9 && wheel.total()==11, "外圈排除自身并限制可见数量");
         for (int i=0; i<wheel.count(); i++) {
             double a = wheel.fanAngle(i);
-            wheel.move(1.5*Math.cos(a),1.5*Math.sin(a),1_130_000_000L+i);
+            wheel.move(1.5*Math.cos(a),1.5*Math.sin(a),opened+i);
             check(wheel.selected()==anchor && wheel.secondary()==i && wheel.target()!=slots.get(anchor),
                     "外圈移动保留父槽并选中对应技能");
         }
-        wheel.scroll(2,1_140_000_000);
+        wheel.scroll(2,opened+10);
         check(wheel.target()==catalog.getLast(), "外圈滚动可达最后一项");
-        wheel.move(0,2,1_150_000_000);
+        wheel.move(0,2,opened+20);
         check(wheel.target()==catalog.get(5), "移出外沿仍按方向选择");
         wheel = new AbilityWheelCursor(slots,catalog);
         wheel.move(0,-3,64);
@@ -197,9 +201,9 @@ public final class AbilityWheelTest {
                 .map(AbilityWheelSlots.Key::of).toList()).resolve(mixed), mixed);
         single.move(0,-1,68);
         check(single.total()==1 && single.sibling(0)==mixed.getLast(), "同模块外圈不得混入其他模块");
-        single.move(0,-1.5,400_000_000);
+        single.move(0,-1.5,opened);
         check(single.target()==mixed.getLast(), "单项外圈居中");
-        single.move(0,1,410_000_000);
+        single.move(0,1,opened+1);
         check(single.target()==null && single.total()==0, "空槽不可释放");
     }
 

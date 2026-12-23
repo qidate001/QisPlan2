@@ -318,9 +318,7 @@ public final class GhostModuleContainer {
      * 用已有条目恢复容器。
      * 重复 ID 只保留最后出现的条目。
      */
-    public void loadEntries(
-            List<GhostModuleData.Entry> entries
-    ) {
+    public void loadEntries(List<GhostModuleData.Entry> entries) {
         modules.clear();
 
         for (GhostModuleData.Entry entry : entries) {
