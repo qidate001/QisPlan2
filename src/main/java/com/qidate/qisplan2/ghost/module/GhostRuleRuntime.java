@@ -88,7 +88,7 @@ public final class GhostRuleRuntime {
             }
 
             var revival = GhostRevival.of(host, entry.id());
-            if (revival.dormant() || !rule.unlocked(revival) || !rule.matches(event)) {
+            if (!revival.allows(host,entry.id()) || !rule.unlocked(revival) || !rule.matches(event)) {
                 continue;
             }
 
@@ -108,7 +108,8 @@ public final class GhostRuleRuntime {
 
             // canTrigger 也可能改变模块状态。
             if (!host.hasModule(entry.id()) || !canRunRules(host, entry.id())) break;
-            if (rule.unlocked(GhostRevival.of(host,entry.id()))) rule.onTrigger(context, event);
+            revival = GhostRevival.of(host,entry.id());
+            if (revival.allows(host,entry.id()) && rule.unlocked(revival)) rule.onTrigger(context, event);
         }
     }
 

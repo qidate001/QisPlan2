@@ -26,7 +26,7 @@ public final class GhostAbilityCatalog {
             var revival = GhostRevival.of(host, entry.id());
             if (revival.dormant()) continue;
             for (var ability : GhostAbilityDefinitions.abilities(host,module))
-                if (ability.isPublicSkill() && ability.unlocked(revival)) result.add(new Entry(entry.id(), ability));
+                if (ability.isPublicSkill() && GhostAbilityDefinitions.unlocked(host, entry.id(), ability, revival)) result.add(new Entry(entry.id(), ability));
         }
         return List.copyOf(result);
     }

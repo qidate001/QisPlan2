@@ -7,7 +7,7 @@ import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
-import com.qidate.qisplan2.ghost.module.GhostModule;
+import com.qidate.qisplan2.ghost.module.ImmediateGhostModule;
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.ghost.module.GhostRule;
 import com.qidate.qisplan2.ghost.module.GhostRuleContext;
@@ -27,7 +27,7 @@ import net.minecraft.resources.ResourceLocation;
  * 鬼烛的完整定义：点燃规则、屏蔽/吸引能力、暴露媒介。
  * 模块不读取物品、玩家或实体。相同状态与环境能力必定得到相同的执行结果。
  */
-public abstract class GhostCandleModule implements GhostModule {
+public abstract class GhostCandleModule implements ImmediateGhostModule {
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
     @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)); }
 

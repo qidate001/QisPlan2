@@ -93,6 +93,7 @@
   "hud.qisplan2.debug.deadlocked": "死机",
   "hud.qisplan2.debug.sleeping": "沉睡",
   "hud.qisplan2.debug.dormant": "休眠期",
+  "hud.qisplan2.debug.unlock_at": "本模块基础解锁门槛 %s%%（复苏值 %s）",
   "hud.qisplan2.debug.unlocked_layers": "当前可展开层数上限 %s",
   "screen.qisplan2.possession.dormant": "休眠",
   "hud.qisplan2.debug.awake": "清醒",

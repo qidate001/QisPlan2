@@ -128,7 +128,7 @@ public final class SuppressionSleepTest {
         attack.time=30; check(GhostConflictDiagnostics.snapshot(attack).isEmpty(), "到期但尚未清理NBT的关系不能继续显示");
         check(attack.suppression(ID).canAct(), "到期立即解除，不累加第二段一秒");
         check(new GhostSuppression(GhostSuppression.Kind.NORMAL,0).level(0)==GhostSuppression.Level.NONE, "零对零不能形成完全压制");
-        var weak = new Host(); GhostModuleCombatState.suppressForOneSecond(weak,50);
+        var weak = new Host(); weak.setRevival(ID,5); GhostModuleCombatState.suppressForOneSecond(weak,50);
         check(weak.suppression(ID).canAct(), "弱袭击不能绕过强度阈值强制停滞");
         GhostModuleCombatState.sleep(weak,weak.entry(),1200);
         int before=effects; GhostModuleRuntime.dispatch(weak,new Violation());

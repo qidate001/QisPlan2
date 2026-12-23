@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.sound;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.core.ModTags;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -628,7 +629,7 @@ public final class GhostSoundManager {
         var host = source.host();
         var module = GhostModuleRegistry.get(source.moduleId());
         var entry = host.getModules().stream().filter(e -> e.id().equals(source.moduleId())).findFirst().orElse(null);
-        return module != null && entry != null && !entry.dormant() && (!entry.sleeping() || host.controlsIntrinsicModules()) && host.carriesModule(entry.id())
+        return module != null && entry != null && GhostRevival.of(host,entry.id()).allows(host,entry.id()) && (!entry.sleeping() || host.controlsIntrinsicModules()) && host.carriesModule(entry.id())
                 && host.moduleEnvironment(entry.id()).exposed()
                 && host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules())
                 && module.soundEnabled(entry, host.allowsAutomaticAbilities());

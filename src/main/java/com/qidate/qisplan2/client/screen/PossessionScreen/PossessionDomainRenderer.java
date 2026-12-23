@@ -195,7 +195,14 @@ public final class PossessionDomainRenderer {
         g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(rowNames[row],224),353,79,0xffe5eeee);
         directoryName.render(g,(int)mx,(int)my,partial);
         int i=0;
-        for(var id:directory.actions(new GhostModuleContext(new PlayerGhostModuleHost(mc.player),selected).getData())){
+        var host = new PlayerGhostModuleHost(mc.player);
+        var context = new GhostModuleContext(host,selected);
+        var progress = context.progress();
+        var available = GhostAbilityDefinitions.abilities(host,GhostModuleRegistry.get(selected)).stream()
+                .filter(a -> GhostAbilityDefinitions.unlocked(host,selected,a,progress))
+                .map(GhostAbility::getId).collect(java.util.stream.Collectors.toSet());
+        for(var id:directory.actions(context.getData())){
+            if(!available.contains(id))continue;
             boolean confirm=id.equals(pending);
             Component label=confirm?text("confirm"):Component.translatable("ability."+id.getNamespace()+"."+id.getPath().replace('/','.'));
             button(g,236+(i%2)*119,130+(i/2)*34,114,27,label,confirm,()->{
@@ -205,7 +212,7 @@ public final class PossessionDomainRenderer {
             });
             i++;
         }
-        if(i<8 && panel.common().containsKey("toggle"))
+        if(i<8 && panel.common().containsKey("toggle") && available.contains(panel.common().get("toggle")))
             button(g,236+(i%2)*119,130+(i/2)*34,114,27,text("toggle"),false,()->send("common","toggle",0,"",""));
         if(pending!=null)g.drawCenteredString(mc.font,text("confirm_tip"),354,279,0xffffae77);
         else if(GhostDomainPanelNetwork.notice(selected)!=null){
@@ -221,7 +228,7 @@ public final class PossessionDomainRenderer {
         var context=new GhostModuleContext(new PlayerGhostModuleHost(mc.player),selected);
         var revival = context.progress();
         var available = GhostAbilityDefinitions.abilities(context.host(),GhostModuleRegistry.get(selected)).stream()
-                .filter(a -> !revival.dormant() && a.unlocked(revival)).map(GhostAbility::getId).collect(java.util.stream.Collectors.toSet());
+                .filter(a -> GhostAbilityDefinitions.unlocked(context.host(),selected,a,revival)).map(GhostAbility::getId).collect(java.util.stream.Collectors.toSet());
         if(panel.controls().isEmpty()){g.drawCenteredString(mc.font,text("no_controls"),245,160,0xff91a3af);return;}
         for(int i=0;i<panel.controls().size();i++){
             final int index=i;var control=panel.controls().get(i);int x=20+(int)(control.x()*450),y=63+(int)(control.y()*225);
@@ -247,7 +254,7 @@ public final class PossessionDomainRenderer {
         var host = new PlayerGhostModuleHost(mc.player);
         var progress = new GhostModuleContext(host,selected).progress();
         var abilities = GhostAbilityDefinitions.abilities(host,module).stream()
-                .filter(a -> !progress.dormant() && a.unlocked(progress)).toList();
+                .filter(a -> GhostAbilityDefinitions.unlocked(host,selected,a,progress)).toList();
         String[] common={"toggle","stack","unstack","self_up","self_down"};
         for(int i=0;i<common.length;i++){
             String key=common[i];if(abilities.stream().noneMatch(a -> a.getId().equals(panel.common().get(key))))continue;

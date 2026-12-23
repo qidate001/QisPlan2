@@ -119,5 +119,5 @@ public final class EventSubscriptionTest {
         System.out.println("Indexed event subscription, inheritance, deduplication, cache and removal checks passed");
     }
     /** 创建独立的测试实例状态，不共享可变 customData。 */
-    private static GhostModuleData.Entry entry(ResourceLocation id){return new GhostModuleData.Entry(id,10,0,false,false,new CompoundTag());}
+    private static GhostModuleData.Entry entry(ResourceLocation id){return new GhostModuleData.Entry(id,10,5,false,false,new CompoundTag());}
 }

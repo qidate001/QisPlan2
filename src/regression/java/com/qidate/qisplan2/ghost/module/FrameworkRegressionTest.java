@@ -190,9 +190,9 @@ public List<GhostMedium> media(GhostAbilityContext context) { return List.of(new
         CompoundTag permanent = timed.copy();
         permanent.getCompound("qisplan2:combat").putBoolean("permanentStun", true);
         for (var entry : List.of(
-                new GhostModuleData.Entry(ID, 10, 0, false, true, new CompoundTag()),
-                new GhostModuleData.Entry(ID, 10, 0, true, false, timed),
-                new GhostModuleData.Entry(ID, 10, 0, false, true, permanent))) {
+                new GhostModuleData.Entry(ID, 10, 5, false, true, new CompoundTag()),
+                new GhostModuleData.Entry(ID, 10, 5, true, false, timed),
+                new GhostModuleData.Entry(ID, 10, 5, false, true, permanent))) {
             host.entries = List.of(entry);
             int before = effects;
             var active = new GhostAbilityContext(host, ID, ID, GhostAbilityContext.Source.POSSESSION, null);
@@ -213,10 +213,10 @@ public List<GhostMedium> media(GhostAbilityContext context) { return List.of(new
             deferred.run();
             check(effects == before + 1, "卸载模块必须取消延迟能力");
         }
-        host.entries = List.of(new GhostModuleData.Entry(ID, 10));
+        host.entries = List.of(new GhostModuleData.Entry(ID, 10, 5));
         GhostModuleRuntime.dispatch(host, new ModuleTickEvent());
         check(rules == 1, "正常模块应触发规则");
-        var deadlocked = new GhostModuleData.Entry(ID, 10, 0, false, true, new CompoundTag());
+        var deadlocked = new GhostModuleData.Entry(ID, 10, 5, false, true, new CompoundTag());
         check(PlayerGhostData.view(deadlocked).state().isAnyStun(), "界面必须显示模块死机");
         System.out.println("Framework invocation and media regression checks passed");
     }

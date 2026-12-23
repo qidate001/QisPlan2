@@ -29,6 +29,7 @@ import com.qidate.qisplan2.ghost.module.host.GhostConflictDiagnostics;
 import com.qidate.qisplan2.ghost.module.host.GhostPersistentSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.bearing.GhostModuleForm;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import net.minecraft.network.chat.HoverEvent;
@@ -1023,7 +1024,8 @@ public final class GhostCommands {
             }
             source.sendSuccess(() -> moduleText("states", moduleBoolean(entry.sleeping()),
                     moduleBoolean(entry.deadlocked()), GhostModuleCombatState.sleepTicks(entry),
-                    moduleBoolean(carried && GhostModuleCombatState.available(entry) && host.suppression(entry.id()).canRunRules())), false);
+                    moduleBoolean(carried && GhostRevival.of(host,entry.id()).allows(host,entry.id())
+                            && GhostModuleCombatState.available(entry) && host.suppression(entry.id()).canRunRules())), false);
             source.sendSuccess(() -> moduleText("custom_data", entry.customData().getAllKeys().size())
                     .withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                             Component.literal(entry.customData().toString())))), false);

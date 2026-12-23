@@ -16,6 +16,11 @@ import java.util.function.Supplier;
 /** 实体与通用规则调度器之间的薄适配层，不实现厉鬼行为或强度竞争算法。 */
 public final class ModuleScheduledGoal extends Goal {
     private final GhostRuleExecution execution;
+
+    private static boolean taskUnlocked(GhostModuleHost host, ResourceLocation module, GhostRuleTask task) {
+        var revival = GhostRevival.of(host,module);
+        return revival.allows(host,module) && task.unlocked(revival);
+    }
     /** 把实体状态转换为通用事实；模块任务不会取得来源实体。 */
     public ModuleScheduledGoal(ModularGhostEntity host, GhostModuleHost logical, ResourceLocation module, int order,
             GhostRuleTask task, Supplier<List<ModuleScheduledGoal>> peers) {
@@ -28,7 +33,7 @@ public final class ModuleScheduledGoal extends Goal {
         execution=new GhostRuleExecution(schedulingId,order,task,
                 () -> host.isAlive() && !host.isSupernaturallyStunned()
                         && logical.carriesModule(module) && logical.suppression(module).canAct()
-                        && logical.suppression(module).canRunRules() && task.unlocked(GhostRevival.of(logical,module))
+                        && logical.suppression(module).canRunRules() && taskUnlocked(logical,module,task)
                         && logical.getModules().stream().anyMatch(e -> e.id().equals(module) && GhostModuleCombatState.available(e)),
                 () -> logical.getModules().stream().filter(e -> e.id().equals(module)).mapToDouble(e -> e.intensity()).findFirst().orElse(0),
                 () -> host.level().getGameTime(),

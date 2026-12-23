@@ -276,7 +276,9 @@ public final class ModuleCompositionTest {
         check(context.revival()==0 && host.getModuleCustomData(PARENT).getDouble(GhostModuleOperations.REVIVAL_RESERVE)==0,"one shared reserve");
         context.setRevival(90);check(host.entries.get(PARENT).revival()==90,"revival routed to primary");
         context.addRevival(2);check(host.entries.get(PARENT).revival()==92,"primary revival maximum used");
-        host.setRevival(PARENT,0);
+        host.setRevival(PARENT,4.99);
+        check(GhostAbilityCatalog.all(host).isEmpty(),"inherited ability locked below 5% of the shared maximum");
+        host.setRevival(PARENT,5);
         var skills=GhostAbilityCatalog.all(host);check(skills.size()==1,"private ability remains private");
         var call=new GhostAbilityContext(host,PARENT,skills.getFirst().ability().getId(),GhostAbilityContext.Source.POSSESSION,null);
         medium=false;check(!GhostAbilityExecutor.tryExecuteWithResult(call),"media enforced");medium=true;
@@ -284,7 +286,7 @@ public final class ModuleCompositionTest {
         host.suppression=GhostSuppressionState.EXTERNAL_COMPLETE;GhostAbilityActions.tick(GhostAbilityHostAccess.scope(view));
         check(effects==0&&GhostAbilityActions.occupied(host),"complete suppression blocks composed behavior");
         host.suppression=GhostSuppressionState.NONE;GhostAbilityActions.tick(GhostAbilityHostAccess.scope(view));
-        check(effects==1&&host.entries.get(PARENT).revival()==2&&view.entry().revival()==2,"single revival bill");
+        check(effects==1&&host.entries.get(PARENT).revival()==7&&view.entry().revival()==7,"single revival bill");
         view.setDeadlocked(CHILD,true);check(host.entries.get(PARENT).deadlocked(),"deadlock applies to entire ghost");
         GhostModuleRuntime.dispatch(host,new Fact());check(rules==0,"primary deadlock blocks composed rules");
         view.setDeadlocked(CHILD,false);GhostModuleRuntime.dispatch(host,new Fact());check(rules==1,"composed rule active once");

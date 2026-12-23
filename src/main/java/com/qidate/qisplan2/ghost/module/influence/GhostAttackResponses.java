@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.influence;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -21,7 +22,7 @@ public final class GhostAttackResponses {
         var responses = new ArrayList<Response>();
         for (var original : hosts) for(var host:GhostModuleComposition.hosts(original)) {
             for (var entry : List.copyOf(host.getModules())) {
-                if (entry.dormant() || !host.carriesModule(entry.id())) continue;
+                if (!GhostRevival.of(host,entry.id()).allows(host,entry.id()) || !host.carriesModule(entry.id())) continue;
                 var definition = GhostModuleRegistry.get(entry.id());
                 if (definition == null) continue;
                 for (var response : definition.getAttackResponses()) {

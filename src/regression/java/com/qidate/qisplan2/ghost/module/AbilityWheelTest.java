@@ -13,6 +13,9 @@ import com.qidate.qisplan2.ghost.module.implementation.GhostPianoModule;
 import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostStoneBricksModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostShroudModule;
+import com.qidate.qisplan2.ghost.module.implementation.CoffinNailModule;
+import com.qidate.qisplan2.ghost.module.implementation.GhostBookModule;
+import com.qidate.qisplan2.ghost.module.implementation.porcelain.GhostPorcelainModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostCarpetModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostGrassModule;
 import com.qidate.qisplan2.ghost.module.implementation.UntouchableGhostModule;
@@ -49,7 +52,7 @@ public final class AbilityWheelTest {
     private static class Host implements GhostModuleHost {
         /** 故意使用死机模块，确保主动渠道仍可使用。 */
         public List<GhostModuleData.Entry> getModules() {
-            return List.of(new GhostModuleData.Entry(ID, 30, 0, true, false, new CompoundTag()));
+            return List.of(new GhostModuleData.Entry(ID, 30, 5, true, false, new CompoundTag()));
         }
         /** 不提供任何玩家类型，证明主动能力定义只依赖抽象世界端口。 */
         public GhostWorldAccess moduleWorld(ResourceLocation id) {
@@ -66,6 +69,7 @@ public final class AbilityWheelTest {
     /** 覆盖一到十个槽位的方向、取消区和十项截取，以及执行期媒介。 */
     public static void run() {
         verifyDefinitions();
+        verifyUnlocks();
         verifyDomainShortcuts();
         for (int count = 1; count <= 10; count++) {
             for (int index = 0; index < count; index++) {
@@ -162,7 +166,8 @@ public final class AbilityWheelTest {
             public boolean teleportToAim() { teleports++; return true; }
         };
         var host = new Host() {
-            public List<GhostModuleData.Entry> getModules() { return List.of(new GhostModuleData.Entry(painting.getId(), 50)); }
+            double progress = 4.99;
+            public List<GhostModuleData.Entry> getModules() { return List.of(new GhostModuleData.Entry(painting.getId(), 50, progress)); }
             public GhostWorldAccess moduleWorld(ResourceLocation id) {
                 return (GhostWorldAccess) Proxy.newProxyInstance(GhostWorldAccess.class.getClassLoader(),
                         new Class<?>[]{GhostWorldAccess.class}, (proxy, method, args) -> switch (method.getName()) {
@@ -181,9 +186,31 @@ public final class AbilityWheelTest {
         check(!GhostAbilityExecutor.tryExecuteWithResult(call) && domain.teleports == 0, "鬼域未开不能化虹");
         var toggle = new GhostAbilityContext(host, painting.getId(), panel.common().get("toggle"),
                 GhostAbilityContext.Source.POSSESSION, null);
+        check(GhostAbilityCatalog.all(host).isEmpty() && !GhostAbilityExecutor.tryExecuteWithResult(toggle)
+                && !domain.open, "鬼画低于 5% 时轮盘和直接调用均锁定");
+        host.progress = 5;
+        check(!GhostAbilityCatalog.all(host).isEmpty(), "达到 5% 时轮盘显示能力");
         check(GhostAbilityExecutor.tryExecuteWithResult(toggle) && domain.open, "通用技能应能开启关闭中的鬼画");
         check(GhostAbilityExecutor.tryExecuteWithResult(call) && domain.teleports == 1, "鬼画通过通用技能化虹一次");
         check(GhostAbilityExecutor.tryExecuteWithResult(toggle) && !domain.open, "通用技能应能关闭展开中的鬼画");
+    }
+
+    private static void verifyUnlocks() {
+        var zero = new GhostRevival(0, 100);
+        var dormant = new GhostRevival(-0.001, 100);
+        for (GhostModule module : List.of(new GhostShroudModule(), new WhiteGhostCandleModule(),
+                new RedGhostCandleModule(), new GhostStoneBricksModule(), new GhostBookModule(),
+                new CoffinNailModule(), new GhostPorcelainModule())) {
+            check(module.unlockPercent() == 0 && module.actualStrength(30, zero) == 1,
+                    "零复苏应可分配目标 " + module.getId());
+            check(module.actualStrength(.5, zero) == .5 && module.actualStrength(30, dormant) == 0,
+                    "起步强度不得突破本质强度或休眠限制 " + module.getId());
+        }
+        var mist = new GhostMistModule();
+        check(mist.unlockedDomainLayers(new GhostRevival(9.99, 200)) == 0
+                && mist.unlockedDomainLayers(new GhostRevival(10, 200)) == 1, "按复苏上限的 5% 解锁");
+        check(!new GhostRevival(Math.nextDown(5.0), 100).atPercent(5)
+                && !new GhostRevival(-1e-14, 100).atPercent(0), "未达到门槛时必须保持锁定");
     }
 
     /** 检查正式模块能力 ID 唯一、主动声明有效，中英文语言资源完整。 */

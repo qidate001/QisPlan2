@@ -11,7 +11,7 @@ import com.qidate.qisplan2.ghost.bearing.GhostModuleForm;
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
 import com.qidate.qisplan2.ghost.corrosion.GhostCorrosion;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
-import com.qidate.qisplan2.ghost.module.GhostModule;
+import com.qidate.qisplan2.ghost.module.ImmediateGhostModule;
 import com.qidate.qisplan2.ghost.module.GhostRule;
 import com.qidate.qisplan2.ghost.module.GhostRuleContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
@@ -28,7 +28,7 @@ import net.minecraft.resources.ResourceLocation;
  * 完整鬼寿衣：覆盖媒介成立时，以永久最大生命损失抵挡来袭，并持续侵蚀当前生命。
  * 模块只处理语义事实、强度与计时，覆盖关系和生命操作均由接口解释。
  */
-public final class GhostShroudModule implements GhostModule {
+public final class GhostShroudModule implements ImmediateGhostModule {
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
     @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN)).withCorrosion(GhostCorrosion.builder().add(SpiritualPart.SKIN, 60).build())); }
 

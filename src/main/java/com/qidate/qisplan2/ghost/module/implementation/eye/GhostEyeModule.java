@@ -115,6 +115,9 @@ public final class GhostEyeModule implements GhostModule {
         return 100.0D;
     }
 
+    /** 第一颗眼先解锁，开域仍需第六颗。 */
+    @Override public double unlockPercent() { return 2; }
+
     public static int eyes(GhostRevival revival) {
         if (revival.atPercent(99)) return 10;
         for (int n = 9; n > 0; n--) if (revival.atPercent(n * 2)) return n;

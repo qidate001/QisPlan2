@@ -8,7 +8,7 @@ import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.death.ModDamageTypes;
-import com.qidate.qisplan2.ghost.module.GhostModule;
+import com.qidate.qisplan2.ghost.module.ImmediateGhostModule;
 import com.qidate.qisplan2.ghost.module.GhostRule;
 import com.qidate.qisplan2.ghost.module.GhostRuleContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
@@ -29,7 +29,7 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 完整的鬼石砖模块：方块、物品或实体即将被摧毁时反击破坏者。
  * 只有灵异反击实际成功，才取消当前这一次摧毁；裁决失败或攻击被抵挡不会保护宿主。
  */
-public final class GhostStoneBricksModule implements GhostModule {
+public final class GhostStoneBricksModule implements ImmediateGhostModule {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks");
     private static final ResourceLocation RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks/destruction_rule");
     private static final ResourceLocation RETALIATION = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks/retaliation");

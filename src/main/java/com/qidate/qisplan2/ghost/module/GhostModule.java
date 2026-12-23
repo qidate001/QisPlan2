@@ -2,38 +2,30 @@ package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainGrowth;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainSkill;
-
 import com.qidate.qisplan2.ghost.module.process.GhostProcessInterceptor;
-import com.qidate.qisplan2.ghost.curse.CurseType;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
-
-import java.util.Set;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainPanel;
-
 import com.qidate.qisplan2.ghost.module.influence.GhostAttackResponse;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
-
-import com.qidate.qisplan2.ghost.bearing.GhostModuleForm;
-
-import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
 import com.qidate.qisplan2.ghost.module.environment.GhostEnvironmentalEffect;
 import com.qidate.qisplan2.ghost.module.environment.GhostBodyEffects;
-import com.qidate.qisplan2.ghost.corrosion.GhostCorrosion;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
 import com.qidate.qisplan2.ghost.module.ability.GhostStrengthEstimate;
 import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
-import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.sound.GhostSoundDefinition;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.possession.classification.GhostClassification;
 import com.qidate.qisplan2.ghost.possession.classification.GhostTag;
+import com.qidate.qisplan2.ghost.curse.CurseType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.Component;
+
+import java.util.Set;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 /**
  * 灵异模块定义。
@@ -235,6 +227,9 @@ public interface GhostModule {
         return getInitialData().intensity();
     }
 
+    /** 本组成的规则与能力共用的最低复苏百分比，技能可以另设更高门槛。 */
+    default double unlockPercent() { return 5; }
+
     /** 默认实际强度与复苏进度成正比，可按模块重写。 */
     default double actualStrength(double essence, GhostRevival revival) {
         return essence * revival.fraction();
@@ -250,7 +245,7 @@ public interface GhostModule {
 
     /** 返回当前可用层数，0 表示尚未解锁开域。 */
     default int unlockedDomainLayers(GhostRevival revival) {
-        return revival.dormant() ? 0 : domainDefinition().map(d -> d.layered() ? GhostDomainGrowth.MAX_STACKS : 1).orElse(0);
+        return !revival.atPercent(unlockPercent()) ? 0 : domainDefinition().map(d -> d.layered() ? GhostDomainGrowth.MAX_STACKS : 1).orElse(0);
     }
 
     /**
@@ -258,15 +253,7 @@ public interface GhostModule {
      *
      * 默认使用语言文件。
      */
-    default Component displayName() {
-
-        return Component.translatable(
-                "module."
-                        + id().getNamespace()
-                        + "."
-                        + id().getPath()
-        );
-    }
+    default Component displayName() {return Component.translatable("module." + id().getNamespace() + "." + id().getPath());}
 
     /**
      * 灵异卡片的大图标。

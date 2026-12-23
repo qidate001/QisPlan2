@@ -15,7 +15,7 @@ public final class RuleLifecycleTest {
     private record Begin() implements GhostEvent {}
     private record Finish() implements GhostEvent {}
     private static final class Host implements GhostModuleHost,GhostModuleCustomDataModifier {
-        private GhostModuleData.Entry entry=new GhostModuleData.Entry(ID,10);
+        private GhostModuleData.Entry entry=new GhostModuleData.Entry(ID,10,5);
         public List<GhostModuleData.Entry> getModules(){return List.of(entry);}
         public CompoundTag getModuleCustomData(ResourceLocation id){return entry.customData();}
         public boolean setModuleCustomData(ResourceLocation id,CompoundTag data){entry=entry.withCustomData(data);return true;}
@@ -53,7 +53,7 @@ public final class RuleLifecycleTest {
         Host restored=new Host();restored.entry=restored.entry.withCustomData(saved);
         GhostModuleRuntime.dispatch(restored,new Finish());
         check(rule.state(new GhostRuleContext(restored,ID,ID)).equals("done"),"different entry resumes saved state");
-        first.entry=new GhostModuleData.Entry(ID,10,0,false,true,saved);
+        first.entry=new GhostModuleData.Entry(ID,10,5,false,true,saved);
         GhostModuleRuntime.dispatch(first,new Finish());
         check(rule.state(new GhostRuleContext(first,ID,ID)).equals("waiting"),"deadlock blocks state advancement");
         long[] time={0};boolean[] available={true};double[] power={10,30};

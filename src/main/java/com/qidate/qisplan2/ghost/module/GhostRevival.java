@@ -26,6 +26,13 @@ public record GhostRevival(double value, double maximum) {
         return root == null ? new GhostRevival(-1, 100) : of(root);
     }
 
+    /** 按能力或规则的声明方检查。不可变宿主没有复苏时钟，负值仍强制休眠。 */
+    public boolean allows(GhostModuleHost host, ResourceLocation owner) {
+        var module = GhostModuleRegistry.get(owner);
+        return module != null && !dormant()
+                && (!host.allowsAbilityRevivalStimulation() || atPercent(module.unlockPercent()));
+    }
+
     public boolean dormant() { return value < 0; }
     public double fraction() { return Math.max(0, value) / maximum; }
     public boolean atPercent(double percent) { return value >= maximum * percent / 100; }

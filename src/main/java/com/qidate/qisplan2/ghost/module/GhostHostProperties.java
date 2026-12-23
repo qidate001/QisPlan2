@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
-import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
 import com.qidate.qisplan2.ghost.corrosion.CorrosionMatrix;
 import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
@@ -54,10 +54,11 @@ public final class GhostHostProperties {
     }
     /** 统一从模块复苏单位换算发挥比例，不经过旧驭鬼 DTO，也不按宿主身份分支。 */
     public static double effectiveStrength(GhostModuleHost host,ResourceLocation id) {
-        if(host instanceof GhostCompositionView view)
-            return view.hasModule(id)?effectiveStrength(view.parent(),view.rootId()):0;
-        var module=GhostModuleRegistry.get(id);if(module==null||!host.carriesModule(id))return 0;
-        var entry=host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);if(entry==null)return 0;
+        var module=GhostModuleRegistry.get(id);
+        if (module == null || !host.carriesModule(id)) return 0;
+        // 普通融合能力仍以主实例总强度为基数，使用声明方的复苏曲线。
+        var entry=GhostComponentDomains.root(host,id);
+        if (entry == null) return 0;
         if (entry.dormant()) return 0;
         // 不可变方块没有运行中的复苏实例。
         if (!host.allowsAbilityRevivalStimulation()) return entry.intensity();

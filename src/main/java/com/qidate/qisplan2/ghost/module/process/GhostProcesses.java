@@ -48,7 +48,7 @@ public final class GhostProcesses {
                                 ||!host.carriesModule(entry.id())||!GhostAbilityHostAccess.alive(host))return;
                         var current=new GhostModuleContext(host,entry.id());
                         if(!event.target().identity().equals(declaration.target(current))
-                                ||!GhostModuleCombatState.available(current.getData())
+                                ||!current.progress().allows(host,entry.id()) ||!GhostModuleCombatState.available(current.getData())
                                 ||!host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules()))return;
                         declaration.affect(current,event);
                     });
@@ -85,7 +85,8 @@ public final class GhostProcesses {
             if(host instanceof BlockEntity block && (block.isRemoved() || block.getLevel()==null || !block.getLevel().hasChunkAt(block.getBlockPos())))continue;
             if(host instanceof GhostItemModuleHost item && (item.stack().isEmpty() || item.carrier()==null || !item.carrier().isAlive()))continue;
             var context=new GhostModuleContext(host,binding.module());
-            if(!process.target().equals(binding.declaration().target(context)) || !GhostModuleCombatState.available(context.getData()))continue;
+            if(!process.target().equals(binding.declaration().target(context))
+                    || !context.progress().allows(host,binding.module()) || !GhostModuleCombatState.available(context.getData()))continue;
             // 介入可能查询压制；阻止同一订阅在重入中再次消费自身力量。
             if(ACTIVE.get().contains(binding))continue;
             ACTIVE.get().add(binding);

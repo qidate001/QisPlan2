@@ -5,7 +5,7 @@ import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import java.util.Set;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
-import com.qidate.qisplan2.ghost.module.GhostModule;
+import com.qidate.qisplan2.ghost.module.ImmediateGhostModule;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
@@ -18,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 
 /** 完整棺材钉模块：插入能力建立附着关系，插入媒介持续成立便产生无解压制。 */
-public final class CoffinNailModule implements GhostModule {
+public final class CoffinNailModule implements ImmediateGhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:coffin_nail");
     public static final ResourceLocation EMBED = ResourceLocation.parse("qisplan2:coffin_nail/embed");
     /** 立体外观独立于背包物品模型。 */

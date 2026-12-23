@@ -168,7 +168,7 @@ public record GhostAbilityContext(
     boolean unlocked(GhostAbility ability) {
         if (ability == null) return false;
         var revival = GhostRevival.of(host, moduleId);
-        return !revival.dormant() && ability.unlocked(revival);
+        return GhostAbilityDefinitions.unlocked(host, moduleId, ability, revival);
     }
 
     public boolean isModuleAvailable() { return isModuleAvailable(findAbility()); }

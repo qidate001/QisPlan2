@@ -109,6 +109,10 @@ flowchart TD
 
 `RULE`、`BEHAVIOR` 要求模块满足 `GhostModuleCombatState.available()`；承载失败、沉睡、死机等会使其不可用。
 
+模块通过 `GhostModule.unlockPercent()` 声明能力和规则共用的最低复苏百分比，默认为 5%。例如上限为 200 时，复苏值到 10 即可解锁。融合后各组成读取主实例的同一份进度，分别检查声明方门槛。鬼眼 2% 解锁第一颗眼，12% 才能开域。
+
+鬼寿衣、红白鬼烛、鬼石砖、鬼书、棺材钉和鬼瓷实现 `ImmediateGhostModule`，复苏值达到 0 即可使用。为保证零点时也能分配目标，这些模块的起步强度为 1，且不超过本质强度。不可变的静态方块没有复苏时钟，保留原本的可用状态。
+
 主动和持续调用必须通过复苏门槛。休眠期所有能力均锁定。复苏值非负时，沉睡和裁决死机阻止规则，驭鬼者仍可使用已解锁的主动能力。媒介和压制继续单独判定。
 
 在能力上覆写 `unlocked(GhostRevival revival)` 即可按表达式解锁。使用 `DefinedGhostAbility` 时可以链式调用 `.withUnlock(r -> r.value() >= 12)`。若上限会变化且希望使用百分比，可写 `.withUnlock(r -> r.atPercent(12))`。执行器会在行为推进、结果提交前复核。

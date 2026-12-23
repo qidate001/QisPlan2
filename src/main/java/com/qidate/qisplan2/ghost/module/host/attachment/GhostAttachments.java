@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host.attachment;
+import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.core.ModItems;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
@@ -151,7 +152,7 @@ public final class GhostAttachments {
             var host = new AttachedGhostHost(stack);
             for (var entry : host.getModules()) {
                 var definition = GhostModuleRegistry.get(entry.id());
-                if (definition != null && !entry.dormant() && host.carriesModule(entry.id())) {
+                if (definition != null && GhostRevival.of(host,entry.id()).allows(host,entry.id()) && host.carriesModule(entry.id())) {
                     for (var relation : definition.getSuppressions(new GhostModuleContext(host, entry.id()))) {
                         snapshot.relations.add(relation);
                         snapshot.sources.add(new SuppressionSource(record.get().instance(), stack.getHoverName(), entry.id(), relation));

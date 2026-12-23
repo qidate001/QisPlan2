@@ -13,7 +13,7 @@ import java.util.*;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
 
 /** 完整鬼瓷：认证一名目标并介入其灵异过程。定义不读取实体、物品或方块宿主。 */
-public final class GhostPorcelainModule implements GhostModule {
+public final class GhostPorcelainModule implements ImmediateGhostModule {
     public static final ResourceLocation ID=ResourceLocation.parse("qisplan2:ghost_porcelain");
     public static final ResourceLocation CERTIFY=ResourceLocation.parse("qisplan2:ghost_porcelain/certify");
     private static final ResourceLocation SUBSTITUTE=ResourceLocation.parse("qisplan2:ghost_porcelain/substitute");

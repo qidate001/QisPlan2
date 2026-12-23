@@ -5,6 +5,7 @@ import com.qidate.qisplan2.ghost.domain.*;
 import com.qidate.qisplan2.ghost.isolation.GhostIsolationSystem;
 import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.ghost.module.*;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityDefinitions;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
 import com.qidate.qisplan2.ghost.module.ability.GhostStrengthEstimate;
 import com.qidate.qisplan2.ghost.module.composition.*;
@@ -179,12 +180,15 @@ public final class GhostRuntimeReport {
         if (entry.sleeping() || combat.getDouble("pressureProgress") > 0)
             add(false, ALERT, "sleep", number(combat.getDouble("pressureProgress")), GhostModuleCombatState.sleepTicks(entry));
         var progress = GhostRevival.of(entry);
+        boolean unlocked = progress.allows(host,id);
+        if (type != null && !unlocked)
+            add(false, DETAIL, "unlock_at", number(type.unlockPercent()), number(progress.maximum() * type.unlockPercent() / 100));
         var owner = GhostModuleComposition.dominantDomain(entry,id).orElse(null);
         if (owner != null && GhostModuleRegistry.get(owner).domainDefinition().orElseThrow().layered())
             add(false, VALUE, "unlocked_layers", GhostComponentDomains.unlockedLayers(entry,owner));
         var sample = monitor.get(id);
         if (type != null) for (var ability : GhostModuleComposition.abilities(host, type)) {
-            if (ability.strengthEstimate() == null || progress.dormant() || !ability.unlocked(progress)) continue;
+            if (ability.strengthEstimate() == null || !GhostAbilityDefinitions.unlocked(host,id,ability,progress)) continue;
             double estimate = GhostStrengthEstimate.forAbility(host, id, ability);
             boolean permitted = sample != null && sample.result().canUseAbility(true, estimate);
             add(false, sample == null || permitted ? DETAIL : ALERT, "estimate",
@@ -197,7 +201,7 @@ public final class GhostRuntimeReport {
                     tier(result.external()), tier(result.internal()));
             for (var blocker : sample.blockers())
                 add(false, VALUE, "blocker", name("curse", blocker.type()), number(blocker.strength()));
-            add(false, DETAIL, "permissions", mark(result.canAct()), mark(GhostModuleCombatState.available(entry) && result.canRunRules()), mark(!entry.dormant() && result.canUseAbility(true)));
+            add(false, DETAIL, "permissions", mark(result.canAct()), mark(unlocked && GhostModuleCombatState.available(entry) && result.canRunRules()), mark(unlocked && result.canUseAbility(true)));
         }
         var children = GhostModuleComponents.read(entry);
         if (!children.isEmpty()) {

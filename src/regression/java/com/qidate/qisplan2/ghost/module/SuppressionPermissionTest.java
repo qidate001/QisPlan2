@@ -26,7 +26,7 @@ public final class SuppressionPermissionTest {
         GhostSuppressionState suppression = GhostSuppressionState.NONE;
         Host(ResourceLocation id) { this.id = id; }
         public List<GhostModuleData.Entry> getModules() {
-            return List.of(new GhostModuleData.Entry(id, 100, 0, false, deadlocked, new CompoundTag()));
+            return List.of(new GhostModuleData.Entry(id, 100, 5, false, deadlocked, new CompoundTag()));
         }
         public boolean allowsAbilityRevivalStimulation() { return false; }
         public boolean controlsIntrinsicModules() { return controlled; }

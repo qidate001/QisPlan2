@@ -3,7 +3,7 @@ package com.qidate.qisplan2.ghost.module.implementation;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
-import com.qidate.qisplan2.ghost.module.GhostModule;
+import com.qidate.qisplan2.ghost.module.ImmediateGhostModule;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.ability.*;
@@ -14,7 +14,7 @@ import net.minecraft.world.entity.LivingEntity;
 import java.util.List;
 
 /** 完整鬼书：保留既有问答功能，使用事实与主动技能共用同一个阅览能力。 */
-public final class GhostBookModule implements GhostModule {
+public final class GhostBookModule implements ImmediateGhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_book");
     public static final ResourceLocation READ = ResourceLocation.parse("qisplan2:ghost_book/read");
     /** 返回鬼书身份；不附加旧版不存在的杀人规则。 */
