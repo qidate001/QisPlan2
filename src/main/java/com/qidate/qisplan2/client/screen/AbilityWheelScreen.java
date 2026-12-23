@@ -24,12 +24,13 @@ public final class AbilityWheelScreen extends Screen {
     @Override protected void init() {
         var catalog = minecraft.player == null ? List.<Entry>of()
                 : GhostAbilityCatalog.wheel(new PlayerGhostModuleHost(minecraft.player));
-        entries = AbilityWheelPreferences.current(catalog).spiral(catalog);
+        entries = AbilityWheelPreferences.current(catalog).resolveForWheel(catalog);
         cursor = new AbilityWheelCursor(entries, catalog);
         empty = entries.stream().allMatch(java.util.Objects::isNull);
         hasDirectoryActions = entries.stream().filter(java.util.Objects::nonNull)
                 .map(e -> GhostModuleRegistry.get(e.moduleId())).anyMatch(m -> m != null && m.directory() != null);
-        radius = Math.min(135, Math.min(width, height - 28) / 3.56f);
+        // 主圈按窗口比例缩放，不再受固定像素上限限制。留出上下两端的二级扇面。
+        radius = Math.min(width, height - 24) / (2f * (float)AbilityWheelCursor.OUTER);
         opened = System.nanoTime();
         var window = minecraft.getWindow();
         GLFW.glfwSetCursorPos(window.getWindow(), window.getScreenWidth() / 2.0, window.getScreenHeight() / 2.0);
@@ -74,34 +75,23 @@ public final class AbilityWheelScreen extends Screen {
         sample();
         long now = System.nanoTime();
         float eased = 1 - (float)Math.pow(1 - Math.min(1, (now-opened)/145_000_000f), 3);
-        int cx = width/2;
         g.fill(0,0,width,height,0x49040810);
         g.pose().pushPose();
         g.pose().translate(width/2f, height/2f, 0);
-        AbilityWheelRenderer.draw(g, font, entries, cursor, radius * (.92f + .08f*eased), eased, now);
+        AbilityWheelRenderer.draw(g, font, entries, cursor, radius, eased, now);
         var target = cursor.target();
         float scale = Math.min(1.25f, radius / 89);
         g.pose().scale(scale,scale,1);
         if (target != null) {
             var module = GhostModuleRegistry.get(target.moduleId());
-            String counter = cursor.secondary() >= 0 ? (cursor.offset()+cursor.secondary()+1)+" / "+cursor.total()
-                    : (cursor.selected()+1)+" / "+entries.size();
-            g.drawCenteredString(font, counter, 0, -33, 0xffe8d4a0);
-            g.fill(-24,-21,24,-20,0x9bead69f);
+            if (module != null) g.drawCenteredString(font, module.displayName(), 0, -23, 0xffe2c890);
+            g.fill(-24,-10,24,-9,0x9bead69f);
             var lines = font.split(Component.translatable(target.ability().translationKey()), 104);
             for (int i=0; i<Math.min(3,lines.size()); i++)
-                g.drawCenteredString(font, lines.get(i), 0, -5 * Math.min(3,lines.size()) + 11*i, 0xfffff8e6);
-            if (module != null) g.drawCenteredString(font, module.displayName(), 0, 21, 0xffe2c890);
+                g.drawCenteredString(font, lines.get(i), 0, 8 - 5 * Math.min(3,lines.size()) + 11*i, 0xfffff8e6);
         } else {
             g.drawCenteredString(font, label(empty ? "empty" : "cancel"), 0,-4,0xfff2e6cc);
         }
-        g.pose().popPose();
-        var hint = label(cursor.total() > cursor.count() ? "more" : "hint");
-        float hintScale = Math.min(1, (width - 12f) / Math.max(1, font.width(hint)));
-        g.pose().pushPose();
-        g.pose().translate(cx, height-12, 0);
-        g.pose().scale(hintScale,hintScale,1);
-        g.drawCenteredString(font, hint, 0, 0, 0xffe1daca);
         g.pose().popPose();
     }
 }

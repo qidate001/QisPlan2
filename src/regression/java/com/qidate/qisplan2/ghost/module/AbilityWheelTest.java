@@ -21,6 +21,7 @@ import com.qidate.qisplan2.ghost.module.implementation.GhostGrassModule;
 import com.qidate.qisplan2.ghost.module.implementation.UntouchableGhostModule;
 import com.qidate.qisplan2.client.screen.AbilityWheelLayout;
 import com.qidate.qisplan2.client.screen.AbilityWheelCursor;
+import com.qidate.qisplan2.client.screen.AbilityWheelProfileTest;
 import com.qidate.qisplan2.client.screen.AbilityWheelSlots;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -100,6 +101,7 @@ public final class AbilityWheelTest {
         check(GhostAbilityCatalog.wheel(host).size() == 12, "轮盘应保留所有公开技能");
         verifySlots(GhostAbilityCatalog.all(host));
         verifySpiral(GhostAbilityCatalog.wheel(host));
+        AbilityWheelProfileTest.run(GhostAbilityCatalog.wheel(host));
         var first = GhostAbilityCatalog.wheel(host).getFirst();
         var call = new GhostAbilityContext(host, ID, first.ability().getId(), GhostAbilityContext.Source.POSSESSION, null);
         allowed = false;
@@ -116,55 +118,119 @@ public final class AbilityWheelTest {
     /** 主圈连续旋转与外圈独立导航。 */
     private static void verifySpiral(List<GhostAbilityCatalog.Entry> catalog) {
         var pins = new AbilityWheelSlots(catalog.stream().map(AbilityWheelSlots.Key::of).toList());
-        var slots = pins.spiral(catalog);
+        var slots = pins.resolve(catalog);
         check(slots.equals(catalog), "十槽后按声明顺序追加");
         pins.assign(0, AbilityWheelSlots.Key.of(catalog.get(11)));
-        check(pins.spiral(catalog).get(0) == catalog.get(11) && new HashSet<>(pins.spiral(catalog)).size()==12,
+        check(pins.resolve(catalog).get(0) == catalog.get(11) && new HashSet<>(pins.resolve(catalog)).size()==12,
                 "自定义首圈不能导致遗漏或重复");
         var wheel = new AbilityWheelCursor(slots,catalog);
+        check(wheel.spiral() && wheel.visibleCount()==10, "打开即显示螺旋，前景保留十个方向");
+        int initial = wheel.first();
+        check(wheel.spiralDistance(3)==-4.5 && wheel.spiralDistance(-6)==4.5, "交界位于右下方");
+        wheel.move(-Math.sin(AbilityWheelCursor.STEP), -Math.cos(AbilityWheelCursor.STEP), 0);
+        check(wheel.target()==catalog.getLast(), "从中心直接指向左上应命中末槽");
+        wheel.move(0,-1,0);
+        check(wheel.target()==catalog.getFirst(), "末槽顺时针回到首槽");
+        wheel.move(-Math.sin(AbilityWheelCursor.STEP), -Math.cos(AbilityWheelCursor.STEP), 0);
+        check(wheel.target()==catalog.getLast(), "首槽逆时针回到末槽");
+        wheel = new AbilityWheelCursor(slots,catalog);
+        wheel.move(0,-.579,0);
+        check(wheel.target()==null, "装饰圈内取消");
+        wheel.move(0,-.59,0);
+        check(wheel.target()==catalog.getFirst() && wheel.first()==initial, "装饰圈外按方向选中，首次悬停不换布局");
+        double startDistance = wheel.spiralDistance(0);
+        double quarter = AbilityWheelCursor.STEP / 4;
+        wheel.move(Math.sin(quarter), -Math.cos(quarter), 1);
+        check(Math.abs(wheel.spiralDistance(0)-startDistance-.25)<1e-8, "同一扇区内顺时针也会逐渐放大");
+        wheel.move(Math.sin(quarter*4), -Math.cos(quarter*4), 2);
+        check(wheel.first()==initial+1 && Math.abs(wheel.spiralDistance(0)-startDistance-1)<1e-8,
+                "淡出交界跟着指针走，原槽继续变大");
+        wheel.move(0,-1,3);
+        check(wheel.first()==initial && wheel.spiralDistance(0)==startDistance, "反向转动还原大小");
         for (int i=0; i<53; i++) {
             int step = i<=21 ? i : 42-i;
             double angle = step * AbilityWheelCursor.STEP;
             wheel.move(Math.sin(angle), -Math.cos(angle), i);
             check(wheel.target()==catalog.get(Math.floorMod(step,12)), "跨圈与反向选择 "+step);
         }
+        check(wheel.first()==initial-10, "反向转过一圈时交界同步转动");
+        int before = wheel.first();
         wheel.move(0,0,60);
-        check(wheel.target()==null, "中心取消");
-        wheel.move(1,0.25,61);
+        check(wheel.target()==null && wheel.spiral() && wheel.first()==before, "回中心取消但保留螺旋位置");
+        wheel = new AbilityWheelCursor(slots,catalog);
+        wheel.move(0,-1,0);
+        check(wheel.reveal(99_999_999)==0 && wheel.reveal(101_000_000)>0, "停留不足时不显示外圈");
+        wheel.move(0,-1.6,90_000_000);
+        wheel.move(0,-1.6,500_000_000);
+        check(wheel.secondary()<0 && wheel.target()==catalog.getFirst() && wheel.reveal(500_000_000)==0,
+                "快速甩出后停在外圈不会误选");
+        wheel.move(0,-1,510_000_000);
+        wheel.move(1,0.25,740_000_000);
+        check(wheel.reveal(800_000_000)==0 && wheel.reveal(1_120_000_000)==1, "切换主槽重新计时");
         int anchor = wheel.selected();
         check(wheel.count()==9 && wheel.total()==11, "外圈排除自身并限制可见数量");
         for (int i=0; i<wheel.count(); i++) {
             double a = wheel.fanAngle(i);
-            wheel.move(1.5*Math.cos(a),1.5*Math.sin(a),62);
+            wheel.move(1.5*Math.cos(a),1.5*Math.sin(a),1_130_000_000L+i);
             check(wheel.selected()==anchor && wheel.secondary()==i && wheel.target()!=slots.get(anchor),
                     "外圈移动保留父槽并选中对应技能");
         }
-        wheel.scroll(2,63);
+        wheel.scroll(2,1_140_000_000);
         check(wheel.target()==catalog.getLast(), "外圈滚动可达最后一项");
-        wheel.move(0,2,64);
-        check(wheel.target()==null, "圆环外取消");
+        wheel.move(0,2,1_150_000_000);
+        check(wheel.target()==catalog.get(5), "移出外沿仍按方向选择");
+        wheel = new AbilityWheelCursor(slots,catalog);
+        wheel.move(0,-3,64);
+        check(wheel.target()==catalog.getFirst(), "快速甩向远处保持主槽");
+        wheel.move(0,-3,65);
+        check(wheel.target()==catalog.getFirst(), "重复采样不得误入二级扇面");
         wheel.move(0,-1,65);
         wheel.scroll(-1,66);
         check(wheel.target()==catalog.getLast() && wheel.direction()==0, "滚轮反转保持焦点");
-        wheel.scroll(1,67);
+        check(wheel.scrollTravel(66)==-1 && wheel.scrollTravel(75_000_066)<0
+                && wheel.scrollTravel(150_000_066)==0, "滚轮切换有连续角度过渡");
+        wheel.scroll(1,150_000_067);
         check(wheel.target()==catalog.getFirst(), "滚轮前进还原");
         var other = new GhostAbilityCatalog.Entry(GhostEyeModule.ID, catalog.get(2).ability());
         var mixed = List.of(catalog.get(0), other, catalog.get(1));
         var single = new AbilityWheelCursor(new AbilityWheelSlots(mixed.stream()
-                .map(AbilityWheelSlots.Key::of).toList()).spiral(mixed), mixed);
+                .map(AbilityWheelSlots.Key::of).toList()).resolve(mixed), mixed);
         single.move(0,-1,68);
         check(single.total()==1 && single.sibling(0)==mixed.getLast(), "同模块外圈不得混入其他模块");
-        single.move(0,-1.5,69);
+        single.move(0,-1.5,400_000_000);
         check(single.target()==mixed.getLast(), "单项外圈居中");
-        single.move(0,1,70);
+        single.move(0,1,410_000_000);
         check(single.target()==null && single.total()==0, "空槽不可释放");
     }
 
-    /** 验证编辑器使用的固定槽位模型，交换、清空、缺失与恢复均不重排。 */
+    /** 跨圈交换、清空、缺失与恢复。 */
     private static void verifySlots(List<GhostAbilityCatalog.Entry> entries) {
         var keys = entries.stream().map(AbilityWheelSlots.Key::of).toList();
         var slots = new AbilityWheelSlots(keys);
-        check(slots.snapshot().size() == 10, "配置必须截断到十槽");
+        check(slots.snapshot().size() == 12 && slots.pages() == 2, "完整目录应保留第二圈");
+        var migrated = new AbilityWheelSlots(keys.subList(0, 10));
+        migrated.include(entries);
+        check(migrated.snapshot().equals(keys), "旧十槽布局追加新技能");
+        migrated.assign(11,keys.get(10));
+        migrated.assign(1,keys.get(10));
+        migrated.clear(10);
+        migrated.include(entries);
+        check(migrated.get(1).equals(keys.get(10)) && migrated.get(11).equals(keys.get(1))
+                && migrated.get(10)==null, "第二圈排序、跨圈交换和移除后刷新");
+        migrated.assign(19,keys.get(11));
+        check(migrated.resolve(entries).get(19)==entries.get(11), "末圈空位支持放置");
+        migrated.clear(3);
+        var compact = migrated.resolveForWheel(entries);
+        check(compact.size()==12 && compact.get(3)==null && compact.get(10)==entries.get(1)
+                && compact.get(11)==entries.get(11), "首圈保留快捷键空位，后续圈跳过所有空位并保持顺序");
+        var cursor = new AbilityWheelCursor(compact,entries);
+        cursor.move(0,-1,0);
+        cursor.scroll(-1,1);
+        check(cursor.target()==entries.get(11), "逆向跨圈直接选中末技能");
+        migrated.clear(11);
+        var locked = migrated.resolveForWheel(entries.subList(0,11));
+        check(locked.size()==10 && !new AbilityWheelCursor(locked,entries).spiral(), "后续圈全部为空或未解锁时只显示首圈");
+        check(migrated.resolve(entries).get(19)==entries.get(11), "实战跳过空槽不改变配置和重新解锁的位置");
         slots.assign(0, keys.get(1));
         check(slots.snapshot().get(1).equals(keys.get(0)), "已有能力应交换槽位");
         slots.assign(0, keys.get(11));
@@ -183,7 +249,7 @@ public final class AbilityWheelTest {
         var duplicate = new AbilityWheelSlots(List.of(keys.get(0), keys.get(0), keys.get(2)));
         check(duplicate.snapshot().get(1) == null && duplicate.snapshot().get(2).equals(keys.get(2)), "重复项不挤占后续槽位");
         var before = slots.snapshot();
-        slots.assign(-1, keys.get(0)); slots.clear(10);
+        slots.assign(-1, keys.get(0)); slots.clear(20);
         check(before.equals(slots.snapshot()), "无效槽位不能修改配置");
     }
 

@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 总面板：左侧按完整厉鬼分组，右侧编辑真实轮盘使用的十槽布局。 */
+/** 总面板：左侧按完整厉鬼分组，右侧逐圈编辑完整布局。 */
 public final class PossessionAbilityRenderer {
     private static final int LEFT = 12, TOP = 48, WIDTH = 274, HEIGHT = 224;
     private static final int CX = 442, CY = 159;
@@ -26,6 +26,7 @@ public final class PossessionAbilityRenderer {
     private AbilityWheelSlots.Key dragged;
     private int sourceSlot = -1;
     private int contentHeight;
+    private int page;
     private String message = "screen.qisplan2.possession.layout_hint";
 
     /** 技能卡的命中框使用面板局部坐标，与缩放无关。 */
@@ -38,6 +39,7 @@ public final class PossessionAbilityRenderer {
     private void refresh() {
         var player = Minecraft.getInstance().player;
         available = player == null ? List.of() : GhostAbilityCatalog.all(new PlayerGhostModuleHost(player));
+        layout.include(available);
     }
 
     /** 绘制列表、共用轮盘预览和浮动拖拽卡片。 */
@@ -47,7 +49,11 @@ public final class PossessionAbilityRenderer {
         var font = mc.font;
         g.fill(8, 30, 298, 279, 0x70222c37);
         g.drawString(font, text("abilities"), 14, 34, 0xcde5e8);
-        g.drawCenteredString(font, text("preview"), CX, 34, 0xcde5e8);
+        var title = text("preview").copy().append("  " + (page + 1) + " / " + layout.pages());
+        g.drawCenteredString(font, title, CX, 34, 0xcde5e8);
+        pageButton(g, 313, "<", page > 0, mx, my);
+        pageButton(g, 545, ">", page + 1 < layout.pages(), mx, my);
+        var assignedKeys = new java.util.HashSet<>(layout.snapshot());
         chips.clear();
         g.enableScissor((int)(panelX + LEFT * scale), (int)(panelY + TOP * scale),
                 (int)(panelX + (LEFT + WIDTH) * scale), (int)(panelY + (TOP + HEIGHT) * scale));
@@ -70,7 +76,7 @@ public final class PossessionAbilityRenderer {
                 int x = LEFT + (i % 2) * 136;
                 int chipY = TOP + offset + (i / 2) * 35 - (int)scrollbar.getScroll();
                 var entry = abilities.get(i);
-                boolean assigned = layout.snapshot().contains(AbilityWheelSlots.Key.of(entry));
+                boolean assigned = assignedKeys.contains(AbilityWheelSlots.Key.of(entry));
                 boolean hover = inside(mx, my, x, chipY, 131, 31) && inside(mx, my, LEFT, TOP, WIDTH, HEIGHT);
                 g.fill(x, chipY, x + 131, chipY + 31, hover ? 0xff315560 : assigned ? 0xff263e46 : 0xff1c2833);
                 g.blit(entry.ability().iconTexture(), x + 5, chipY + 6, 0, 0, 18, 18, 18, 18);
@@ -90,9 +96,9 @@ public final class PossessionAbilityRenderer {
         var resolved = layout.resolve(available);
         g.pose().pushPose();
         g.pose().translate(CX, CY, 0);
-        AbilityWheelRenderer.draw(g, font, resolved, INNER, OUTER, selected, 1);
+        AbilityWheelRenderer.draw(g, font, resolved, INNER, OUTER, selected, page * AbilityWheelSlots.SIZE);
         Component center = text(dragged != null ? (sourceSlot >= 0 ? "drop_remove" : "drag_to_slot") : "drag_to_slot");
-        if (dragged == null && selected >= 0 && resolved.get(selected) != null)
+        if (dragged == null && selected >= 0 && selected < resolved.size() && resolved.get(selected) != null)
             center = Component.translatable(resolved.get(selected).ability().translationKey());
         var lines = font.split(center, 79);
         for (int i = 0; i < Math.min(4, lines.size()); i++)
@@ -124,22 +130,34 @@ public final class PossessionAbilityRenderer {
     private static boolean inside(double x, double y, int left, int top, int width, int height) {
         return x >= left && x < left + width && y >= top && y < top + height;
     }
-    /** 与实战轮盘使用相同的十扇区方向。 */
-    private int slot(double x, double y) { return AbilityWheelLayout.index(x - CX, y - CY, INNER, OUTER, AbilityWheelSlots.SIZE); }
+    private static void pageButton(GuiGraphics g, int x, String arrow, boolean enabled, double mx, double my) {
+        boolean hover = enabled && inside(mx, my, x, 30, 26, 16);
+        g.fill(x, 30, x + 26, 46, hover ? 0xff45606a : 0xff222c37);
+        g.drawCenteredString(Minecraft.getInstance().font, arrow, x + 13, 34, enabled ? 0xffffe2a2 : 0xff59616c);
+    }
+
+    /** 拖动源和放置目标都使用绝对槽号，翻圈不会改变已抓取的槽。 */
+    private int slot(double x, double y) {
+        int local = AbilityWheelLayout.index(x - CX, y - CY, INNER, OUTER, AbilityWheelSlots.SIZE);
+        return local < 0 ? -1 : page * AbilityWheelSlots.SIZE + local;
+    }
     /** 选择拖动源；右键直接清空，左键在松开时才提交变更。 */
     public boolean mouseClicked(double x, double y, int button) {
         refresh();
         int index = slot(x, y);
         if (button == 1 && index >= 0) { layout.clear(index); save(); return true; }
         if (button != 0) return false;
+        if (inside(x, y, 313, 30, 26, 16)) { page = Math.max(0, page - 1); return true; }
+        if (inside(x, y, 545, 30, 26, 16)) { page = Math.min(layout.pages() - 1, page + 1); return true; }
         if (inside(x, y, 12, 288, 92, 21)) {
-            layout = new AbilityWheelSlots(available.stream().limit(AbilityWheelSlots.SIZE).map(AbilityWheelSlots.Key::of).toList());
+            page = 0;
+            layout = new AbilityWheelSlots(available.stream().map(AbilityWheelSlots.Key::of).toList());
             save(); return true;
         }
         if (inside(x, y, 112, 288, 92, 21)) { save(); return true; }
         if (scrollbar.mouseClicked(x, y, contentHeight)) return true;
         if (index >= 0) {
-            dragged = layout.snapshot().get(index); sourceSlot = index; return true;
+            dragged = layout.get(index); sourceSlot = index; return true;
         }
         if (inside(x, y, LEFT, TOP, WIDTH, HEIGHT)) for (var chip : chips) {
             if (inside(x, y, chip.x(), chip.y(), 131, 31)) {
@@ -164,8 +182,12 @@ public final class PossessionAbilityRenderer {
         }
         cancelDrag(); return true;
     }
-    /** 滚轮仅影响左侧技能列表。 */
+    /** 左侧滚动列表，右侧支持拖拽中跨圈交换。 */
     public boolean mouseScrolled(double x, double y, double amount) {
+        if (inside(x, y, 302, 30, 280, 249) && amount != 0) {
+            page = Math.clamp(page - (int)Math.signum(amount), 0, layout.pages() - 1);
+            return true;
+        }
         return inside(x, y, LEFT, TOP, WIDTH + 10, HEIGHT) && scrollbar.scroll(amount, contentHeight);
     }
     /** 切页或关闭时丢弃未完成的拖动，不误改配置。 */

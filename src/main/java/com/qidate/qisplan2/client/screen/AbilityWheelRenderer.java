@@ -18,38 +18,43 @@ public final class AbilityWheelRenderer {
                         boolean lit, float alpha, int number) {}
 
     public static void draw(GuiGraphics g, Font font, List<Entry> entries,
-                            float inner, float outer, int selected, float opacity) {
+                            float inner, float outer, int selected, int first) {
         var tiles = new ArrayList<Tile>();
-        for (int i = 0; i < entries.size(); i++)
-            tiles.add(new Tile(entries.get(i), -Math.PI/2 + i * AbilityWheelCursor.STEP,
-                    (inner + outer)/2, (outer - inner)/2, AbilityWheelCursor.STEP - .04, i == selected, opacity, i+1));
+        for (int i = 0; i < AbilityWheelSlots.SIZE; i++) {
+            int index = first + i;
+            tiles.add(new Tile(index < entries.size() ? entries.get(index) : null, -Math.PI/2 + i * AbilityWheelCursor.STEP,
+                    (inner + outer)/2, (outer - inner)/2, AbilityWheelCursor.STEP - .04, index == selected, 1, index+1));
+        }
         paint(g, font, tiles, true, 0);
     }
 
     public static void draw(GuiGraphics g, Font font, List<Entry> entries, AbilityWheelCursor cursor,
                             float radius, float opacity, long now) {
         var tiles = new ArrayList<Tile>(24);
-        boolean spiral = entries.size() > AbilityWheelSlots.SIZE && cursor.selected() >= 0;
-        int last = spiral ? 6 : entries.size() - 1;
-        for (int d = spiral ? -6 : 0; d <= last; d++) {
-            int index = spiral ? cursor.slot(d) : d;
-            double angle = (spiral ? cursor.angle() : -Math.PI/2) + d * AbilityWheelCursor.STEP;
-            double distance = spiral ? d - cursor.phase() : 0;
-            double fade = Math.clamp(6.25 - Math.abs(distance), 0, 1);
-            if (fade == 0) continue;
-            boolean active = spiral ? d == 0 : index == cursor.selected();
-            // 在焦点附近压平螺距，鼠标越过槽边界时两侧的卡片平滑衔接。
-            double shift = Math.copySign(Math.max(0, Math.abs(distance) - .5), distance);
-            double r = 1 + shift * .059;
-            float alpha = (float)(opacity * fade * (1 - Math.abs(shift) * .10));
-            tiles.add(new Tile(entries.get(index), angle, radius * r, radius * (active ? .265 : .229 * r),
-                    AbilityWheelCursor.STEP - .038, active, alpha, index + 1));
+        int count = cursor.visibleCount();
+        int extra = Math.min(3, entries.size() - count);
+        double travel = cursor.scrollTravel(now);
+        // 末端从前景牌面下露出。背层只画牌面，不让同一方向出现两行重叠的文字。
+        for (int d = -(extra / 2); d < count + (extra + 1) / 2; d++) {
+            boolean behind = d < 0 || d >= count;
+            int position = cursor.first() + d;
+            int index = cursor.indexAt(position);
+            if (behind && entries.get(index) == null) continue;
+            double distance = Math.clamp(cursor.spiralDistance(position) - travel, -6, 6);
+            double angle = -Math.PI / 2 + (position + travel) * AbilityWheelCursor.STEP;
+            double r = 1 + .032 * distance;
+            float fade = (float)Math.clamp((Math.abs(distance) - 1.5) / 3, 0, 1);
+            float alpha = opacity * (behind ? .19f : index == cursor.selected() ? 1 : 1 - .57f * fade * fade);
+            var tile = new Tile(entries.get(index), angle, radius * r, radius * (.272 + distance * .010),
+                    AbilityWheelCursor.STEP - .022, !behind && index == cursor.selected(), alpha, behind ? -1 : index + 1);
+            if (behind) tiles.add(0, tile);
+            else tiles.add(tile);
         }
         float reveal = cursor.secondary() >= 0 ? 1 : cursor.reveal(now);
-        for (int i = 0; i < cursor.count(); i++) {
+        for (int i = 0; reveal > 0 && i < cursor.count(); i++) {
             boolean active = i == cursor.secondary();
-            tiles.add(new Tile(cursor.sibling(i), cursor.fanAngle(i), radius * (1.48 + .045 * reveal),
-                    radius * (active ? .215 : .19) * reveal, cursor.pitch() - .023, active, opacity * reveal, 0));
+            tiles.add(new Tile(cursor.sibling(i), cursor.fanAngle(i), radius * (1.51 + .045 * reveal),
+                    radius * .19 * reveal, cursor.pitch() - .023, active, opacity * reveal, 0));
         }
         paint(g, font, tiles, false, radius);
     }
@@ -67,7 +72,7 @@ public final class AbilityWheelRenderer {
             for (var tile : tiles) if (tile.alpha > .04f) mesh.card(tile);
             var data = buffer.build();
             if (data != null) BufferUploader.drawWithShader(data);
-            for (var tile : tiles) if (tile.alpha > .04f) icon(g, font, tile, edit);
+            for (var tile : tiles) if (tile.number >= 0 && tile.alpha > .04f) icon(g, font, tile, edit);
             g.flush();
         } finally {
             RenderSystem.setShaderColor(1,1,1,1);
@@ -82,9 +87,9 @@ public final class AbilityWheelRenderer {
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         if (tile.entry != null) {
-            float size = (float)(space * (edit ? .49 : tile.number == 0 ? .71 : .60));
+            float size = (float)(space * (edit ? .49 : .54));
             g.pose().pushPose();
-            g.pose().translate(0, edit ? -7 : tile.number == 0 ? 0 : -space * .09, 0);
+            g.pose().translate(0, edit ? -7 : -space * .145, 0);
             g.pose().scale(size / 32, size / 32, 1);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
@@ -93,18 +98,19 @@ public final class AbilityWheelRenderer {
             RenderSystem.setShaderColor(1,1,1,1);
             g.pose().popPose();
         }
-        if (edit) {
-            g.pose().scale(.68f,.68f,1);
-            var lines = font.split(Component.translatable(tile.entry == null
-                    ? "screen.qisplan2.possession.empty_slot" : tile.entry.ability().translationKey()), 60);
-            for (int i = 0; i < Math.min(2, lines.size()); i++)
-                g.drawCenteredString(font, lines.get(i), 0, (tile.entry == null ? -4 : 9) + i*10, 0xffeee5cb);
-        } else if (tile.number > 0) {
-            float scale = (float)Math.clamp(space / 48, .48, .84);
-            g.pose().translate(0, tile.entry == null ? 0 : space * .302, 0);
-            g.pose().scale(scale, scale, 1);
-            g.drawCenteredString(font, Integer.toString(tile.number), 0, -4,
-                    tint(tile.lit ? 0xfff1c3 : 0xd5d2ca, tile.alpha * (tile.entry == null ? .5f : 1)));
+        if (tile.entry != null || edit || tile.number > 0) {
+            var label = Component.translatable(tile.entry == null
+                    ? "screen.qisplan2.possession.empty_slot" : tile.entry.ability().translationKey());
+            float scale = edit ? .68f : (float)Math.clamp(space / 66, .41, .96);
+            int maxWidth = edit ? 60 : (int)(space * .95 / scale);
+            var lines = font.split(label, maxWidth);
+            int rows = Math.min(2, lines.size());
+            double yLabel = tile.entry == null ? 0 : edit ? 12 : space * .278;
+            g.pose().translate(0, yLabel, 0);
+            g.pose().scale(scale,scale,1);
+            for (int i = 0; i < rows; i++)
+                g.drawCenteredString(font, lines.get(i), 0, i * 10 - rows * 5,
+                        tint(tile.lit ? 0xffffcf : 0xf0ebe1, tile.alpha * (tile.entry == null ? .6f : 1)));
         }
         g.pose().popPose();
     }
@@ -124,7 +130,7 @@ public final class AbilityWheelRenderer {
                 double a = i * Math.PI / 50, b = (i+1) * Math.PI / 50;
                 strip(a,b,0,radius*.63,0xb609090e,0x0009090e);
                 if (i%10 != 4 && i%10 != 5)
-                    strip(a,b,radius*.58,radius*.58+.42,0x42ffdfa0,0x42ffdfa0);
+                    strip(a,b,radius*AbilityWheelCursor.INNER,radius*AbilityWheelCursor.INNER+.42,0x42ffdfa0,0x42ffdfa0);
                 double tick = (i%10 == 5 ? .535 : .575);
                 strip(a-.004,a+.004,radius*tick,radius*.598,0x65efd196,0xcafde7ac);
             }

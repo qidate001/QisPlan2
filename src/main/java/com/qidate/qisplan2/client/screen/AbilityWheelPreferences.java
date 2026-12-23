@@ -2,6 +2,7 @@ package com.qidate.qisplan2.client.screen;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -40,7 +41,7 @@ public final class AbilityWheelPreferences {
         }
     }
 
-    /** 尚未配置时使用目录前十项；保存过的空槽不自动补满。 */
+    /** 尚未配置时使用全部公开能力；保存过的空槽不自动补满。 */
     public static AbilityWheelSlots current() {
         var player = Minecraft.getInstance().player;
         return current(player == null ? List.of() : GhostAbilityCatalog.wheel(new PlayerGhostModuleHost(player)));
@@ -51,22 +52,53 @@ public final class AbilityWheelPreferences {
         var player = Minecraft.getInstance().player;
         if (player == null) return new AbilityWheelSlots(List.of());
         String id = player.getUUID().toString();
-        if (!profiles.has(id)) return new AbilityWheelSlots(catalog
-                .stream().limit(AbilityWheelSlots.SIZE).map(AbilityWheelSlots.Key::of).toList());
-        var keys = new ArrayList<AbilityWheelSlots.Key>();
+        var layout = new AbilityWheelSlots(List.of());
         try {
-            for (var element : profiles.getAsJsonArray(id)) {
-                if (keys.size() == AbilityWheelSlots.SIZE) break;
-                AbilityWheelSlots.Key key = null;
-                try {
-                    var object = element.getAsJsonObject();
-                    key = AbilityWheelSlots.Key.restore(ResourceLocation.parse(object.get("module").getAsString()),
-                            ResourceLocation.parse(object.get("ability").getAsString()));
-                } catch (RuntimeException ignored) { /* 无效项只使当前槽失效，不移动其他技能。 */ }
-                keys.add(key);
-            }
+            if (profiles.has(id)) layout = decode(profiles.get(id));
         } catch (RuntimeException error) { QisPlan2.LOGGER.warn("Invalid wheel profile", error); }
-        return new AbilityWheelSlots(keys);
+        layout.include(catalog);
+        return layout;
+    }
+
+    /** 旧版本直接保存十槽数组。新版本同时记住主动移除的技能，避免刷新时重新追加。 */
+    static AbilityWheelSlots decode(JsonElement profile) {
+        if (profile.isJsonArray()) return new AbilityWheelSlots(readKeys(profile.getAsJsonArray()));
+        var data = profile.getAsJsonObject();
+        return new AbilityWheelSlots(readKeys(data.getAsJsonArray("slots")), readKeys(data.getAsJsonArray("hidden")));
+    }
+
+    private static List<AbilityWheelSlots.Key> readKeys(JsonArray array) {
+        var keys = new ArrayList<AbilityWheelSlots.Key>();
+        if (array == null) return keys;
+        for (var element : array) {
+            AbilityWheelSlots.Key key = null;
+            if (element.isJsonObject()) try {
+                var object = element.getAsJsonObject();
+                key = AbilityWheelSlots.Key.restore(ResourceLocation.parse(object.get("module").getAsString()),
+                        ResourceLocation.parse(object.get("ability").getAsString()));
+            } catch (RuntimeException ignored) { /* 无效项只使当前槽失效。 */ }
+            keys.add(key);
+        }
+        return keys;
+    }
+
+    static JsonObject encode(AbilityWheelSlots layout) {
+        var profile = new JsonObject();
+        profile.add("slots", writeKeys(layout.snapshot()));
+        profile.add("hidden", writeKeys(layout.hidden()));
+        return profile;
+    }
+
+    private static JsonArray writeKeys(List<AbilityWheelSlots.Key> keys) {
+        var array = new JsonArray();
+        for (var key : keys) {
+            if (key == null) { array.add(JsonNull.INSTANCE); continue; }
+            var object = new JsonObject();
+            object.addProperty("module", key.module().toString());
+            object.addProperty("ability", key.ability().toString());
+            array.add(object);
+        }
+        return array;
     }
 
     /** 原子保存；磁盘写入失败时返回失败，界面明确提示。 */
@@ -74,16 +106,8 @@ public final class AbilityWheelPreferences {
         load();
         var player = Minecraft.getInstance().player;
         if (player == null) return false;
-        var array = new JsonArray();
-        for (var key : layout.snapshot()) {
-            if (key == null) { array.add(JsonNull.INSTANCE); continue; }
-            var object = new JsonObject();
-            object.addProperty("module", key.module().toString());
-            object.addProperty("ability", key.ability().toString());
-            array.add(object);
-        }
         var next = profiles.deepCopy();
-        next.add(player.getUUID().toString(), array);
+        next.add(player.getUUID().toString(), encode(layout));
         try {
             Files.createDirectories(path().getParent());
             Path temporary = path().resolveSibling(path().getFileName() + ".tmp");
