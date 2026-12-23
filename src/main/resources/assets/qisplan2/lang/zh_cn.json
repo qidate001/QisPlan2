@@ -445,7 +445,7 @@
   "screen.qisplan2.possession.supernatural": "灵异配平",
   "screen.qisplan2.possession.ability_page": "能力轮盘",
   "screen.qisplan2.possession.abilities": "厉鬼与能力",
-  "screen.qisplan2.possession.preview": "技能轮盘预览",
+  "screen.qisplan2.possession.preview": "首圈快捷槽",
   "screen.qisplan2.possession.no_abilities": "暂无可用技能",
   "screen.qisplan2.possession.no_ghosts": "尚未驾驭厉鬼",
   "screen.qisplan2.possession.empty_slot": "空槽",
@@ -471,7 +471,8 @@
   "hud.qisplan2.ability_wheel.title": "厉鬼能力",
   "hud.qisplan2.ability_wheel.empty": "暂无主动能力",
   "hud.qisplan2.ability_wheel.cancel": "选择能力",
-  "hud.qisplan2.ability_wheel.hint": "松开按键 / 左键释放 · 中心 / Esc 取消",
+  "hud.qisplan2.ability_wheel.hint": "沿环转动 · 向外选同模块技能 · 松键释放 · 回中心取消",
+  "hud.qisplan2.ability_wheel.more": "外圈滚轮查看更多 · 松键释放 · 回中心取消",
   "hud.qisplan2.ability_wheel.unavailable": "§7当前不满足能力媒介，或没有有效目标。",
 
   "corrosion.qisplan2.global": "全方位",

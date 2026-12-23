@@ -133,7 +133,7 @@ public final class PossessionAbilityRenderer {
         if (button == 1 && index >= 0) { layout.clear(index); save(); return true; }
         if (button != 0) return false;
         if (inside(x, y, 12, 288, 92, 21)) {
-            layout = new AbilityWheelSlots(available.stream().limit(10).map(AbilityWheelSlots.Key::of).toList());
+            layout = new AbilityWheelSlots(available.stream().limit(AbilityWheelSlots.SIZE).map(AbilityWheelSlots.Key::of).toList());
             save(); return true;
         }
         if (inside(x, y, 112, 288, 92, 21)) { save(); return true; }

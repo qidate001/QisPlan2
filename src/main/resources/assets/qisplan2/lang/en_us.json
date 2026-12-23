@@ -447,7 +447,7 @@
   "screen.qisplan2.possession.supernatural": "Suppression",
   "screen.qisplan2.possession.ability_page": "Ability Wheel",
   "screen.qisplan2.possession.abilities": "Ghosts and abilities",
-  "screen.qisplan2.possession.preview": "Ability wheel preview",
+  "screen.qisplan2.possession.preview": "First turn shortcuts",
   "screen.qisplan2.possession.no_abilities": "No available abilities",
   "screen.qisplan2.possession.no_ghosts": "No possessed ghosts",
   "screen.qisplan2.possession.empty_slot": "Empty",
@@ -473,7 +473,8 @@
   "hud.qisplan2.ability_wheel.title": "Ghost Abilities",
   "hud.qisplan2.ability_wheel.empty": "No active abilities",
   "hud.qisplan2.ability_wheel.cancel": "Select an ability",
-  "hud.qisplan2.ability_wheel.hint": "Release key / LMB to cast · Center / Esc to cancel",
+  "hud.qisplan2.ability_wheel.hint": "Rotate · Move out for related skills · Release to cast · Center to cancel",
+  "hud.qisplan2.ability_wheel.more": "Scroll for more · Release to cast · Center to cancel",
   "hud.qisplan2.ability_wheel.unavailable": "§7Requirements not met, or no valid target.",
 
   "corrosion.qisplan2.global": "Overall",

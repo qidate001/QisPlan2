@@ -42,11 +42,16 @@ public final class AbilityWheelPreferences {
 
     /** 尚未配置时使用目录前十项；保存过的空槽不自动补满。 */
     public static AbilityWheelSlots current() {
+        var player = Minecraft.getInstance().player;
+        return current(player == null ? List.of() : GhostAbilityCatalog.wheel(new PlayerGhostModuleHost(player)));
+    }
+
+    public static AbilityWheelSlots current(List<GhostAbilityCatalog.Entry> catalog) {
         load();
         var player = Minecraft.getInstance().player;
         if (player == null) return new AbilityWheelSlots(List.of());
         String id = player.getUUID().toString();
-        if (!profiles.has(id)) return new AbilityWheelSlots(GhostAbilityCatalog.all(new PlayerGhostModuleHost(player))
+        if (!profiles.has(id)) return new AbilityWheelSlots(catalog
                 .stream().limit(AbilityWheelSlots.SIZE).map(AbilityWheelSlots.Key::of).toList());
         var keys = new ArrayList<AbilityWheelSlots.Key>();
         try {

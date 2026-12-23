@@ -20,6 +20,7 @@ import com.qidate.qisplan2.ghost.module.implementation.GhostCarpetModule;
 import com.qidate.qisplan2.ghost.module.implementation.GhostGrassModule;
 import com.qidate.qisplan2.ghost.module.implementation.UntouchableGhostModule;
 import com.qidate.qisplan2.client.screen.AbilityWheelLayout;
+import com.qidate.qisplan2.client.screen.AbilityWheelCursor;
 import com.qidate.qisplan2.client.screen.AbilityWheelSlots;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -66,7 +67,7 @@ public final class AbilityWheelTest {
     }
     /** 执行一个断言并提供可定位的失败原因。 */
     private static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
-    /** 覆盖一到十个槽位的方向、取消区和十项截取，以及执行期媒介。 */
+    /** 覆盖一到十个槽位的方向、取消区和多圈切换，以及执行期媒介。 */
     public static void run() {
         verifyDefinitions();
         verifyUnlocks();
@@ -96,8 +97,9 @@ public final class AbilityWheelTest {
         });
         var host = new Host();
         check(GhostAbilityCatalog.all(host).size() == 12, "列出全部模块声明能力且死机不隐藏技能");
-        check(GhostAbilityCatalog.wheel(host).size() == 10, "轮盘只显示前十项");
+        check(GhostAbilityCatalog.wheel(host).size() == 12, "轮盘应保留所有公开技能");
         verifySlots(GhostAbilityCatalog.all(host));
+        verifySpiral(GhostAbilityCatalog.wheel(host));
         var first = GhostAbilityCatalog.wheel(host).getFirst();
         var call = new GhostAbilityContext(host, ID, first.ability().getId(), GhostAbilityContext.Source.POSSESSION, null);
         allowed = false;
@@ -111,7 +113,54 @@ public final class AbilityWheelTest {
         check(effects == 1, "实际执行前必须重新校验媒介");
         System.out.println("Ability catalog, media and wheel geometry regression checks passed");
     }
-    /** 验证编辑器使用的固定槽位模型：交换、清空、缺失与恢复均不重排。 */
+    /** 主圈连续旋转与外圈独立导航。 */
+    private static void verifySpiral(List<GhostAbilityCatalog.Entry> catalog) {
+        var pins = new AbilityWheelSlots(catalog.stream().map(AbilityWheelSlots.Key::of).toList());
+        var slots = pins.spiral(catalog);
+        check(slots.equals(catalog), "十槽后按声明顺序追加");
+        pins.assign(0, AbilityWheelSlots.Key.of(catalog.get(11)));
+        check(pins.spiral(catalog).get(0) == catalog.get(11) && new HashSet<>(pins.spiral(catalog)).size()==12,
+                "自定义首圈不能导致遗漏或重复");
+        var wheel = new AbilityWheelCursor(slots,catalog);
+        for (int i=0; i<53; i++) {
+            int step = i<=21 ? i : 42-i;
+            double angle = step * AbilityWheelCursor.STEP;
+            wheel.move(Math.sin(angle), -Math.cos(angle), i);
+            check(wheel.target()==catalog.get(Math.floorMod(step,12)), "跨圈与反向选择 "+step);
+        }
+        wheel.move(0,0,60);
+        check(wheel.target()==null, "中心取消");
+        wheel.move(1,0.25,61);
+        int anchor = wheel.selected();
+        check(wheel.count()==9 && wheel.total()==11, "外圈排除自身并限制可见数量");
+        for (int i=0; i<wheel.count(); i++) {
+            double a = wheel.fanAngle(i);
+            wheel.move(1.5*Math.cos(a),1.5*Math.sin(a),62);
+            check(wheel.selected()==anchor && wheel.secondary()==i && wheel.target()!=slots.get(anchor),
+                    "外圈移动保留父槽并选中对应技能");
+        }
+        wheel.scroll(2,63);
+        check(wheel.target()==catalog.getLast(), "外圈滚动可达最后一项");
+        wheel.move(0,2,64);
+        check(wheel.target()==null, "圆环外取消");
+        wheel.move(0,-1,65);
+        wheel.scroll(-1,66);
+        check(wheel.target()==catalog.getLast() && wheel.direction()==0, "滚轮反转保持焦点");
+        wheel.scroll(1,67);
+        check(wheel.target()==catalog.getFirst(), "滚轮前进还原");
+        var other = new GhostAbilityCatalog.Entry(GhostEyeModule.ID, catalog.get(2).ability());
+        var mixed = List.of(catalog.get(0), other, catalog.get(1));
+        var single = new AbilityWheelCursor(new AbilityWheelSlots(mixed.stream()
+                .map(AbilityWheelSlots.Key::of).toList()).spiral(mixed), mixed);
+        single.move(0,-1,68);
+        check(single.total()==1 && single.sibling(0)==mixed.getLast(), "同模块外圈不得混入其他模块");
+        single.move(0,-1.5,69);
+        check(single.target()==mixed.getLast(), "单项外圈居中");
+        single.move(0,1,70);
+        check(single.target()==null && single.total()==0, "空槽不可释放");
+    }
+
+    /** 验证编辑器使用的固定槽位模型，交换、清空、缺失与恢复均不重排。 */
     private static void verifySlots(List<GhostAbilityCatalog.Entry> entries) {
         var keys = entries.stream().map(AbilityWheelSlots.Key::of).toList();
         var slots = new AbilityWheelSlots(keys);

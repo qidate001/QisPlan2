@@ -47,6 +47,15 @@ public final class AbilityWheelSlots {
     }
     /** 清空指定槽位，不移动其余槽位。 */
     public void clear(int slot) { if (slot >= 0 && slot < SIZE) slots.set(slot, null); }
+    /** 首圈保留快捷键与空位。目录超过一圈时，未固定技能按声明顺序接在后面。 */
+    public List<GhostAbilityCatalog.Entry> spiral(List<GhostAbilityCatalog.Entry> catalog) {
+        var pins = resolve(catalog);
+        if (catalog.size() <= SIZE) return pins;
+        var result = new ArrayList<>(pins);
+        for (var entry : catalog) if (!slots.contains(Key.of(entry))) result.add(entry);
+        return Collections.unmodifiableList(result);
+    }
+
     /** 只解析当前真正拥有的能力；丢失的能力保留配置，但不可释放。 */
     public List<GhostAbilityCatalog.Entry> resolve(List<GhostAbilityCatalog.Entry> available) {
         var result = new ArrayList<GhostAbilityCatalog.Entry>();
