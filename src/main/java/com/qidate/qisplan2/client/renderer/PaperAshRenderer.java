@@ -20,7 +20,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import java.util.*;
 
-/** 纸灰和天气共用渲染时机，双面纸片只读场景深度，同一帧所有鬼画共用一个批次。 */
+/** 纸灰和天气共用渲染时机，双面纸灰沿用原版雨雪的深度规则，同一帧所有鬼画共用一个批次。 */
 public final class PaperAshRenderer {
     private static final ResourceLocation ASH=ResourceLocation.fromNamespaceAndPath(QisPlan2.MODID,"textures/particle/paper_ash.png");
     private static final Set<ResourceLocation> PERMANENT=new HashSet<>();
@@ -117,7 +117,9 @@ public final class PaperAshRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
+        // 极佳画质按天气层深度与地形合成。缺少深度时，纸灰只会在天空前可见。
+        // 其他画质直接绘制到主目标，只读场景深度，避免遮挡后续绘制。
+        RenderSystem.depthMask(Minecraft.useShaderTransparency());
         RenderSystem.disableCull();
         try{
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
@@ -125,7 +127,6 @@ public final class PaperAshRenderer {
             BufferUploader.drawWithShader(mesh);
         }finally{
             RenderSystem.enableCull();
-            RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
         }
     }

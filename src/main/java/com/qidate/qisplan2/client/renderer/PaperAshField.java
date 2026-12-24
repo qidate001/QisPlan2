@@ -4,8 +4,8 @@ import net.minecraft.util.Mth;
 
 /** 可重复查询的三维纸灰场。只用世界列、纵向序号和时间确定轨迹，不保留粒子实体。 */
 public final class PaperAshField {
-    // 每列的平均垂直间隔。两种画质都比原来少约 22% 的灰屑。
-    private static final double STEP=1.6;
+    // 每列的平均垂直间隔（格）。轻量模式再按固定种子抽取一半。
+    private static final double STEP=3.2;
     private PaperAshField(){}
 
     /** 种子决定大小、颜色及翻转相位，渲染器只消费最终世界坐标。 */

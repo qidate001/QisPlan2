@@ -103,7 +103,9 @@ public final class DomainEffectExtensionTest {
             check(next!=null && next.y<pos.y && next.distanceTo(pos)<.02,"跨时刻纸灰跳变");
             checked++;
         }
-        check(checked>300,"纸灰密度过低");
+        // 同一采样球在间隔 1.6 格时分别有 443 / 4544 片，目标是减半。
+        double baseline=lite?443:4544;
+        check(checked>baseline*.43 && checked<baseline*.57,"纸灰密度偏离目标："+checked);
         System.out.println("Paper motion passed: lite="+lite+" stable flakes="+checked);
     }
 
