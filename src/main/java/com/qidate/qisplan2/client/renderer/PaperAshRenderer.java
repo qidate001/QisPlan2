@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.client.renderer;
+import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.domain.GhostDomainConflict;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -21,6 +22,7 @@ import java.util.*;
 
 /** 纸灰和天气共用渲染时机，双面纸片只读场景深度，同一帧所有鬼画共用一个批次。 */
 public final class PaperAshRenderer {
+    private static final ResourceLocation ASH=ResourceLocation.fromNamespaceAndPath(QisPlan2.MODID,"textures/particle/paper_ash.png");
     private static final Set<ResourceLocation> PERMANENT=new HashSet<>();
     private PaperAshRenderer(){}
 
@@ -91,7 +93,7 @@ public final class PaperAshRenderer {
         double time=(level.getGameTime()+(double)event.getPartialTick().getGameTimeDeltaPartialTick(false))*.05;
         var look=camera.getLookVector();
         var pose=event.getPoseStack().last().pose();
-        var buffer=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+        var buffer=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
         PaperAshField.sample(pos.x,pos.y,pos.z,time,radius,lite,(seed,x,y,z,t)->{
             double dx=x-pos.x,dy=y-pos.y,dz=z-pos.z;
             if(dx*look.x()+dy*look.y()+dz*look.z()<-.2)return;
@@ -118,7 +120,8 @@ public final class PaperAshRenderer {
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
         try{
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0,ASH);
             BufferUploader.drawWithShader(mesh);
         }finally{
             RenderSystem.enableCull();
@@ -129,16 +132,24 @@ public final class PaperAshRenderer {
 
     /** 两根正交轴定义纸张的倾角和翻转，世界朝向从种子与时间推算，不随镜头转向。 */
     private static void draw(BufferBuilder buffer,Matrix4f pose,long seed,float x,float y,float z,double time,float alpha){
-        float angle=(float)((time*.84)%(Math.PI*2))+((seed>>>40)&255)*.024543693F;
-        float tilt=(float)((time*1.37)%(Math.PI*2))+((seed>>>24)&255)*.024543693F;
-        float size=.045F+.067F*((seed>>>48)&255)/255F;
+        // 同一片灰的缺口、灰度和翻动速度固定。缓慢偏航，随气流轻摆。
+        float phase=((seed>>>40)&255)*.024543693F;
+        float speed=.35F+.42F*((seed>>>56)&127)/127F;
+        float drift=(float)((time*speed)%(Math.PI*2));
+        float angle=phase+((seed&256)==0?drift:-drift);
+        float tilt=((seed>>>24)&255)*.024543693F+.84F*Mth.sin(drift+phase)
+                +.16F*Mth.sin(3*drift-phase);
+        float size=.048F+.065F*((seed>>>48)&255)/255F;
+        float width=size*(.54F+.30F*((seed>>>12)&15)/15F);
         float u=Mth.cos(angle),v=Mth.sin(angle);
         float ax=u*size,az=v*size;
-        float bx=-v*size*.65F*Mth.cos(tilt),by=size*.65F*Mth.sin(tilt),bz=u*size*.65F*Mth.cos(tilt);
-        float c=.075F+.90F*((seed>>>55)&255)/255F;
-        buffer.addVertex(pose,x-ax-bx,y-by,z-az-bz).setColor(c,c,c,alpha);
-        buffer.addVertex(pose,x+ax-bx,y-by,z+az-bz).setColor(c,c,c,alpha);
-        buffer.addVertex(pose,x+ax+bx,y+by,z+az+bz).setColor(c,c,c,alpha);
-        buffer.addVertex(pose,x-ax+bx,y+by,z-az+bz).setColor(c,c,c,alpha);
+        float bx=-v*width*Mth.cos(tilt),by=width*Mth.sin(tilt),bz=u*width*Mth.cos(tilt);
+        float c=.47F+.35F*((seed>>>4)&255)/255F;
+        // 4×4 焦纸残片共用一张纹理，保留一圈透明边以免线性过滤串色。
+        float s=(seed&3)*.25F,t=((seed>>>2)&3)*.25F;
+        buffer.addVertex(pose,x-ax-bx,y-by,z-az-bz).setUv(s,t).setColor(c,c,c,alpha);
+        buffer.addVertex(pose,x+ax-bx,y-by,z+az-bz).setUv(s+.25F,t).setColor(c,c,c,alpha);
+        buffer.addVertex(pose,x+ax+bx,y+by,z+az+bz).setUv(s+.25F,t+.25F).setColor(c,c,c,alpha);
+        buffer.addVertex(pose,x-ax+bx,y+by,z-az+bz).setUv(s,t+.25F).setColor(c,c,c,alpha);
     }
 }
