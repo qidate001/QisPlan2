@@ -2,7 +2,6 @@ package com.qidate.qisplan2.item;
 import com.qidate.qisplan2.core.ModDataComponents;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
-import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 
 import com.qidate.qisplan2.core.ModEntities;
 import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
@@ -63,7 +62,7 @@ public class GhostPaintingItem extends GhostModuleItem {
      * ========================================
      */
 
-    /** 制作、收回的画也能换幅，只调整画框方向，保留绑定、进出口和模块数据。 */
+    /** 制作、收回的画也能换幅，只调整画框方向，保留绑定和模块数据。 */
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         if(!player.isShiftKeyDown())return super.use(level,player,hand);
         var stack=player.getItemInHand(hand);
@@ -148,7 +147,6 @@ public class GhostPaintingItem extends GhostModuleItem {
         var painting = new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(), level);
         painting.place(center, face, context.getItemInHand());
         if(!level.addFreshEntity(painting))return InteractionResult.FAIL;
-        PaintingService.registerExit(level,painting);
 
         /*
          * 消耗物品。
@@ -448,10 +446,7 @@ public class GhostPaintingItem extends GhostModuleItem {
             if(!entry.id().equals(GhostPaintingModule.ID))continue;
             if(!entry.hasCustomKey(GhostPaintingModule.WORLD))
                 tooltip.add(Component.translatable("tooltip.qisplan2.painting_source"));
-            String key=entry.customData().getString(GhostPaintingModule.WORLD);
-            if(key.isEmpty())key="core";
-            boolean exit=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getBoolean(PaintingService.EXIT);
-            tooltip.add(Component.translatable("ability.qisplan2.ghost_painting."+(exit?"exit":"entrance")).append(" · "+key));
+            tooltip.add(Component.translatable("item.qisplan2.ghost_painting.bound",GhostPaintingModule.boundWorld(entry)));
         }
 
         tooltip.add(Component.translatable("tooltip.qisplan2.ghost_painting.switch"));

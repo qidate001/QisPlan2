@@ -91,8 +91,8 @@ public class ModCreativeTabs {
                     .displayItems((parameters,output) -> {
                         for(var row:GhostPaintingVariants.gallery()) {
                             boolean source=row.key().equals("core");
-                            output.accept(PaintingService.item(row.key(),false,false,source));
-                            output.accept(PaintingService.item(row.key(),false,true,source));
+                            output.accept(PaintingService.item(row.key(),0,false,source));
+                            output.accept(PaintingService.item(row.key(),0,true,source));
                         }
                     }).build());
 

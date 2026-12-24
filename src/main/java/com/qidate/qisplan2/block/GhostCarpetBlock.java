@@ -3,6 +3,9 @@ package com.qidate.qisplan2.block;
 import net.minecraft.core.BlockPos;
 import java.util.List;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingCapture;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.implementation.GhostCarpetModule;
 import net.minecraft.core.Direction;
@@ -221,6 +224,11 @@ public class GhostCarpetBlock extends Block
     /**
      * 检查鬼地毯下方是否有支撑。
      */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        checkFall(level, pos, state);
+    }
+
     private void checkFall(
             Level level,
             BlockPos pos,
@@ -233,6 +241,11 @@ public class GhostCarpetBlock extends Block
         BlockPos below = pos.below();
 
         if (canFallThrough(level, below)) {
+            // 入画自上而下搬运，地板可能要等若干 tick 才能到位。
+            if (level instanceof ServerLevel server && PaintingCapture.awaitingSupport(server, pos)) {
+                level.scheduleTick(pos, this, 2);
+                return;
+            }
 
             FallingBlockEntity.fall(
                     level,

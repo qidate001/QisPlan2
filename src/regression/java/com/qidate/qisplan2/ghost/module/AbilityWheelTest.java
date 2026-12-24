@@ -250,6 +250,16 @@ public final class AbilityWheelTest {
         var prefix = ResourceLocation.parse("qisplan2:inherited/qisplan2/ghost_eye/qisplan2/ghost_eye");
         var inherited = AbilityWheelSlots.Key.restore(GhostFireModule.ID, prefix.withSuffix("/domain_down"));
         check(inherited.module().equals(GhostFireModule.ID) && inherited.ability().equals(prefix.withSuffix("/unstack")), "融合轮盘保留来源路径");
+        var painting = GhostPaintingModule.ID;
+        for (var old : List.of("/enter", "/leave")) {
+            var mapped = AbilityWheelSlots.Key.restore(painting, painting.withSuffix(old));
+            check(mapped.ability().equals(painting.withSuffix("/travel")), "旧进出槽位合并为穿行");
+        }
+        var fused = ResourceLocation.parse("qisplan2:inherited/qisplan2/ghost_painting/qisplan2/ghost_painting");
+        for (var old : List.of("/entrance", "/exit")) {
+            var mapped = AbilityWheelSlots.Key.restore(GhostFireModule.ID, fused.withSuffix(old));
+            check(mapped.ability().equals(fused.withSuffix("/produce")), "融合后旧制画槽位保留来源");
+        }
         var duplicate = new AbilityWheelSlots(List.of(keys.get(0), keys.get(0), keys.get(2)));
         check(duplicate.snapshot().get(1) == null && duplicate.snapshot().get(2).equals(keys.get(2)), "重复项不挤占后续槽位");
         var before = slots.snapshot();

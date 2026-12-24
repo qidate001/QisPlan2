@@ -20,6 +20,14 @@ public final class AbilityWheelSlots {
             String path = ability.getPath();
             int start = path.lastIndexOf('/') + 1;
             if (start == 0 || !ability.getNamespace().equals("qisplan2")) return new Key(module, ability);
+            String prefix = path.substring(0, start);
+            if (prefix.equals("ghost_painting/") || prefix.endsWith("/ghost_painting/")) {
+                return switch (path.substring(start)) {
+                    case "enter", "leave" -> new Key(module, ability.withPath(prefix + "travel"));
+                    case "entrance", "exit" -> new Key(module, ability.withPath(prefix + "produce"));
+                    default -> new Key(module, ability);
+                };
+            }
             return switch (path.substring(start)) {
                 case "domain_up" -> new Key(module, ability.withPath(path.substring(0, start) + "stack"));
                 case "domain_down" -> new Key(module, ability.withPath(path.substring(0, start) + "unstack"));

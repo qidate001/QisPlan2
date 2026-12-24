@@ -55,6 +55,7 @@ public final class PaintingCapture {
     UUID entrance;
     long index,blocks;
     int y,skippedBlocks;
+    double revival;
     boolean layerPlaced;
     final Set<UUID> rejected=new HashSet<>();
     // 运行时票据不写存档，读档后按断点重新申请。
@@ -111,8 +112,22 @@ public final class PaintingCapture {
         this.y=high;
     }
 
+    /** 搬运期间，下落方块要等自身与支撑层都完成校验。 */
+    public static boolean awaitingSupport(ServerLevel target,BlockPos pos){
+        if(!target.dimension().equals(ModDimensions.PARTITION_DIMENSION))return false;
+        var job=PaintingWorlds.get(target.getServer()).capture();
+        return job!=null && job.awaitingSupport(pos);
+    }
+
+    boolean awaitingSupport(BlockPos pos){
+        var sourcePos=pos.subtract(offset);
+        // 最底层也要先完成当前层的写入，再允许无支撑的方块下落。
+        return index<area.count() && sourcePos.getY()>=low && sourcePos.getY()<=high
+                && sourcePos.getY()-1<=y && area.chunk(index).equals(new ChunkPos(sourcePos));
+    }
+
     /** 确认时只冻结空间裁决和分区，不扫描远处地形。 */
-    static Capture run(ServerLevel level,GhostDomain domain,String name){
+    static Capture run(ServerLevel level,GhostDomain domain,String name,double revival){
         if(domain==null || !level.dimension().equals(domain.getDimension()))return Capture.CLOSED;
         if(!name.isBlank() && !PaintingWorlds.validName(name))return Capture.NAME;
         var server=level.getServer();
@@ -148,6 +163,7 @@ public final class PaintingCapture {
         if(level==target && Math.abs(world.spawn().getX()-center.getX())<=2*r
                 && Math.abs(world.spawn().getZ()-center.getZ())<=2*r)return Capture.PARTITION;
         var job=new PaintingCapture(level.dimension(),area,world,exitPos,low,high);
+        job.revival=revival;
         book.capture(job);
         job.notify(server,false,"start",world.name(),r);
         return Capture.SUCCESS;
@@ -164,8 +180,8 @@ public final class PaintingCapture {
 
     /** 断点与画册一起保存。真正开始写地形前先公开两端，部分完成的画也有来路。 */
     private void open(ServerLevel level,ServerLevel target,PaintingWorlds book){
-        var outer=PaintingService.frame(level,area.center().above(),Direction.SOUTH,world.key(),false);
-        var inner=PaintingService.frame(target,exitPos.offset(offset),Direction.SOUTH,world.key(),true);
+        var outer=PaintingService.frame(level,area.center().above(),Direction.SOUTH,world.key(),revival);
+        var inner=PaintingService.frame(target,exitPos.offset(offset),Direction.SOUTH,world.key(),revival);
         try{
             if(!target.addFreshEntity(inner) || !level.addFreshEntity(outer))throw new IllegalStateException("Portal unavailable");
         }catch(RuntimeException ex){
@@ -399,7 +415,7 @@ public final class PaintingCapture {
         for(var cell:cells){
             var pos=cell.pos.offset(offset);
             write(level,chunk,pos,cell.state,cell.data!=null);
-            if(chunk.getBlockState(pos)!=cell.state)throw new IllegalStateException("Cannot restore "+pos);
+            if(chunk.getBlockState(pos)!=cell.state)throw new IllegalStateException("Cannot restore "+pos+" expected "+cell.state+" found "+chunk.getBlockState(pos));
         }
         for(var cell:cells)if(cell.data!=null){
             var pos=cell.pos.offset(offset);
@@ -434,6 +450,7 @@ public final class PaintingCapture {
         if(entrance!=null)tag.putUUID("entrance",entrance);
         tag.putInt("low",low);
         tag.putInt("high",high);
+        tag.putDouble("revival",revival);
         tag.putInt("y",y);
         tag.putBoolean("layerPlaced",layerPlaced);
         tag.putLong("index",index);
@@ -452,6 +469,7 @@ public final class PaintingCapture {
                 PaintingFootprint.load(tag.getList("area",Tag.TAG_COMPOUND)),world,BlockPos.of(tag.getLong("exitPos")),
                 tag.getInt("low"),tag.getInt("high"));
         if(tag.hasUUID("entrance"))job.entrance=tag.getUUID("entrance");
+        job.revival=tag.getDouble("revival");
         job.y=tag.getInt("y");
         job.layerPlaced=tag.getBoolean("layerPlaced");
         job.index=tag.getLong("index");

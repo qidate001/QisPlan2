@@ -33,7 +33,6 @@ import java.util.function.Supplier;
 /** 环境端口的物理实现。只有这一层解析锚点、画框朝向、背包与维度。 */
 public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Supplier<GhostDomain> domain) implements PaintingAccess {
     private static final String ROUTES="QisPaintingRoutes";
-    public static final String EXIT="PaintingExit";
     private PaintingWorlds catalog(){return PaintingWorlds.get(level.getServer());}
     @Override public List<GhostDirectory.Row> worlds(){return catalog().rows();}
     @Override public boolean rename(String key,String name){
@@ -43,35 +42,33 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
     }
 
     /** 生成的门户是衍生载体。核心门票也不会复制出一个可驾驭的源头。 */
-    public static ItemStack item(String key,boolean exit){
-        return item(key,exit,true,false);
+    public static ItemStack item(String key,double revival){
+        return item(key,revival,true,false);
     }
 
-    public static ItemStack item(String key,boolean exit,boolean vertical,boolean source){
+    public static ItemStack item(String key,double revival,boolean vertical,boolean source){
         if(source && !"core".equals(key))throw new IllegalArgumentException("Only the original leads to the core");
 
         var stack=new ItemStack(ModItems.GHOST_PAINTING.get());
-        var entry=source?new GhostModuleData.Entry(GhostPaintingModule.ID,GhostPaintingModule.INITIAL_INTENSITY):GhostPaintingModule.ticket(key);
+        var entry=source?new GhostModuleData.Entry(GhostPaintingModule.ID,GhostPaintingModule.INITIAL_INTENSITY):GhostPaintingModule.ticket(key,revival);
         stack.set(ModDataComponents.GHOST_MODULES.get(),List.of(entry));
         CustomData.update(DataComponents.CUSTOM_DATA,stack,tag->{
-            tag.putBoolean(EXIT,exit);
             tag.putString(GhostPaintingVariants.TAG,GhostPaintingVariants.id(key,vertical).toString());
         });
         return stack;
     }
 
-    public static GhostPaintingEntity frame(ServerLevel level,BlockPos pos,Direction facing,String key,boolean exit){
+    public static GhostPaintingEntity frame(ServerLevel level,BlockPos pos,Direction facing,String key,double revival){
         var frame=new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(),level);
-        frame.place(pos,facing,item(key,exit));
+        frame.place(pos,facing,item(key,revival));
         return frame;
     }
     /** 手动放置与自动生成走同一登记路径，只接受真正位于目标世界内的出口。 */
     public static void registerExit(ServerLevel level,GhostPaintingEntity frame){
-        if(!frame.isExit())return;
         var book=PaintingWorlds.get(level.getServer());
         for(var entry:frame.getModules()){
             if(!entry.id().equals(GhostPaintingModule.ID))continue;
-            String key=entry.customData().getString(GhostPaintingModule.WORLD);
+            String key=GhostPaintingModule.boundWorld(entry);
             var world=book.find(key);
             if(world!=null && world.contains(level,frame.blockPosition()))
                 book.mark(key,new PaintingWorlds.Exit(frame.getUUID(),frame.blockPosition(),frame.getFacing()));
@@ -82,8 +79,8 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         if(anchor instanceof Player player)return player.getInventory().add(stack);
         return level.addFreshEntity(new ItemEntity(level,origin.x,origin.y,origin.z,stack));
     }
-    @Override public boolean produce(String key,boolean exit){
-        return catalog().find(key)!=null && give(item(key,exit));
+    @Override public boolean produce(String key,double revival){
+        return catalog().find(key)!=null && give(item(key,revival));
     }
     /** 仅命中准星方向最近的可见画框。背包满时保留实体，绝不丢弃其模块数据。 */
     @Override public boolean collect(){
@@ -103,25 +100,25 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         else for(var stack:GhostAttachments.detachAll(best))best.spawnAtLocation(stack);
         best.discard();return true;
     }
-    @Override public boolean useFrame(LivingEntity visitor,String key){
+    @Override public boolean useFrame(LivingEntity visitor,String key,double revival){
         if(!(anchor instanceof GhostPaintingEntity frame) || visitor.level()!=level || visitor.distanceToSqr(frame)>100)return false;
-        return cross(visitor,key,frame.isExit(),frame);
+        return cross(visitor,key,revival,frame);
     }
-    @Override public boolean travel(String key,boolean leave){
-        return anchor instanceof LivingEntity visitor && cross(visitor,key,leave,null);
+    @Override public boolean travel(String key,double revival){
+        return anchor instanceof LivingEntity visitor && cross(visitor,key,revival,null);
     }
     /** 每个实体按目标世界保存入口快照。回程优先定位原画框，画框被收走时使用原坐标。 */
-    private boolean cross(LivingEntity visitor,String key,boolean leave,GhostPaintingEntity frame){
+    private boolean cross(LivingEntity visitor,String key,double revival,GhostPaintingEntity frame){
         var book=catalog();
         var world=book.find(key);
         if(world==null || !visitor.isAlive() || visitor.isPassenger() || visitor.isVehicle())return false;
-        boolean inside=world.contains(level,visitor.blockPosition());
-        if(inside!=leave)return false;
-        return transition(visitor,()->crossWorld(visitor,key,leave,frame,book,world))!=null;
+        // 画框以自身所在分区判定方向，主动穿行以使用者所在分区判定。
+        boolean leave=world.contains(level,frame==null?visitor.blockPosition():frame.blockPosition());
+        return transition(visitor,()->crossWorld(visitor,key,leave,frame,book,world,revival))!=null;
     }
 
     /** 在查询落脚点之前开始转场，覆盖目标区块生成时间。 */
-    private Entity crossWorld(LivingEntity visitor,String key,boolean leave,GhostPaintingEntity frame,PaintingWorlds book,World world){
+    private Entity crossWorld(LivingEntity visitor,String key,boolean leave,GhostPaintingEntity frame,PaintingWorlds book,World world,double revival){
         var routes=visitor.getPersistentData().getCompound(ROUTES).copy();
         ServerLevel destination;
         BlockPos arrival;
@@ -149,7 +146,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
             routes.remove(key);
         }else{
             destination=world.level(level.getServer());
-            if(destination==null || !ensureExit(book,world,destination))return null;
+            if(destination==null || !ensureExit(book,world,destination,revival))return null;
             var exit=book.exit(key);
             arrival=exit.pos();
             outward=exit.facing();
@@ -244,18 +241,18 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
                 && level.setBlockAndUpdate(pos.below(),Blocks.SMOOTH_STONE.defaultBlockState()))return pos;
         return null;
     }
-    static boolean ensureExit(PaintingWorlds book,World world,ServerLevel destination){
+    static boolean ensureExit(PaintingWorlds book,World world,ServerLevel destination,double revival){
         if(book.exit(world.key())!=null)return true;
         BlockPos center=world.spawn();
         if(world.key().equals("core")){
             for(var pos:BlockPos.betweenClosed(center.offset(-6,-1,-6),center.offset(6,-1,6)))
                 if(destination.isEmptyBlock(pos))destination.setBlock(pos,Blocks.DEEPSLATE_TILES.defaultBlockState(),2);
         }
-        var exit=frame(destination,center.offset(0,1,-3),Direction.SOUTH,world.key(),true);
+        var exit=frame(destination,center.offset(0,1,-3),Direction.SOUTH,world.key(),revival);
         if(!destination.addFreshEntity(exit))return false;
-        registerExit(destination,exit);return book.exit(world.key())!=null;
+        return book.exit(world.key())!=null;
     }
-    @Override public Capture capture(String name){
-        return PaintingCapture.run(level,domain.get(),name);
+    @Override public Capture capture(String name,double revival){
+        return PaintingCapture.run(level,domain.get(),name,revival);
     }
 }

@@ -46,7 +46,7 @@ public final class GhostPaintingEntity extends ModularGhostEntity {
     private static final String STACK = "PaintingStack";
     private ResourceLocation cachedId;
     private GhostPaintingVariant cachedVariant;
-    // 只保留名称、进出口标志等物品组件。活跃模块只存在于父类容器中。
+    // 只保留名称、画幅等物品组件。活跃模块只存在于父类容器中。
     private ItemStack shell = ItemStack.EMPTY;
 
     public GhostPaintingEntity(EntityType<? extends GhostPaintingEntity> type, Level level) {
@@ -69,6 +69,8 @@ public final class GhostPaintingEntity extends ModularGhostEntity {
     private static ItemStack withoutModules(ItemStack stack) {
         var copy = stack.copyWithCount(1);
         copy.remove(ModDataComponents.GHOST_MODULES.get());
+        // 旧画框的方向标志已由实际位置取代。
+        CustomData.update(DataComponents.CUSTOM_DATA, copy, tag -> tag.remove("PaintingExit"));
         return copy;
     }
 
@@ -81,15 +83,10 @@ public final class GhostPaintingEntity extends ModularGhostEntity {
         return stack;
     }
 
-    public boolean isExit() {
-        return !shell.isEmpty() && shell.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-                .copyTag().getBoolean(PaintingService.EXIT);
-    }
-
     @Override protected void onModuleBindingsChanged() {
         if (level().isClientSide()) return;
         setPaintingId(GhostPaintingVariants.of(getModules(), getPaintingId()));
-        if (isAddedToLevel() && isExit() && level() instanceof ServerLevel server) {
+        if (isAddedToLevel() && level() instanceof ServerLevel server) {
             PaintingWorlds.get(server.getServer()).forget(getUUID());
             PaintingService.registerExit(server, this);
         }
@@ -110,7 +107,7 @@ public final class GhostPaintingEntity extends ModularGhostEntity {
     }
 
     @Override public void remove(RemovalReason reason) {
-        if (reason.shouldDestroy() && level() instanceof ServerLevel server && isExit())
+        if (reason.shouldDestroy() && level() instanceof ServerLevel server)
             PaintingWorlds.get(server.getServer()).forget(getUUID());
         super.remove(reason);
     }
@@ -204,7 +201,7 @@ public final class GhostPaintingEntity extends ModularGhostEntity {
         var stack = tag.contains(STACK) ? GhostAttachedItemSnapshot.restore(tag.getCompound(STACK), registryAccess()) : ItemStack.EMPTY;
         shell = stack.isEmpty() ? ItemStack.EMPTY : withoutModules(stack);
         if (!tag.contains(NBT_GHOST_MODULES, Tag.TAG_LIST)) {
-            // 旧 HangingEntity 的模块随物品快照保存。更早的无快照画框按原画面恢复为衍生入口。
+            // 旧 HangingEntity 的模块随物品快照保存。更早的无快照画框按原画面恢复为衍生画。
             if (!stack.isEmpty()) restoreModuleSnapshot(GhostItemData.getModules(stack));
             else {
                 String key = previous.getPath().matches("(core|city|w_[0-9]+)_(horizontal|vertical)")

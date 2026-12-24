@@ -56,8 +56,7 @@ public final class GhostPaintingVariants {
     public static ResourceLocation of(List<GhostModuleData.Entry> modules, ResourceLocation previous) {
         for(var entry : modules) {
             if(!entry.id().equals(GhostPaintingModule.ID)) continue;
-            String key = entry.customDataKeys(GhostPaintingModule.WORLD).getString(GhostPaintingModule.WORLD);
-            if(key.isEmpty()) key = "core";
+            String key = GhostPaintingModule.boundWorld(entry);
             if(key.matches("[a-z0-9_-]{1,48}")) return id(key,vertical(previous));
         }
         return id("city",vertical(previous));

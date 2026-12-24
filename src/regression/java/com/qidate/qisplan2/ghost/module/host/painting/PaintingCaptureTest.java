@@ -134,6 +134,13 @@ public final class PaintingCaptureTest {
         var book=new PaintingWorlds();
         book.publish(world);
         var job=new PaintingCapture(Level.OVERWORLD,area,world,area.center().above(),-64,319);
+        job.revival=37.25;
+        job.y=area.center().getY();
+        check(job.awaitingSupport(world.spawn()) && !job.awaitingSupport(world.spawn().east(16)),"只等待当前区块的支撑");
+        job.y--;
+        check(job.awaitingSupport(world.spawn()),"支撑层尚未完成时不能下落");
+        job.y--;
+        check(!job.awaitingSupport(world.spawn()),"搬完支撑层后恢复重力");
         job.entrance=UUID.randomUUID();
         job.index=555;
         job.y=80;
@@ -145,7 +152,7 @@ public final class PaintingCaptureTest {
         var reloaded=PaintingWorlds.load(saved,null);
         var resumed=reloaded.capture();
         check(reloaded.find("w_0").equals(world) && resumed.world.equals(world)
-                && resumed.index==555 && resumed.y==80 && resumed.layerPlaced && resumed.blocks==job.blocks
+                && resumed.revival==job.revival && resumed.index==555 && resumed.y==80 && resumed.layerPlaced && resumed.blocks==job.blocks
                 && job.entrance.equals(resumed.entrance) && resumed.rejected.equals(job.rejected),"断点丢失");
         check(!resumed.area.owns(inside.center()) && !resumed.area.owns(new Vec3(-11,64,-3))
                 && resumed.area.owns(center),"入画没有保留隔绝或嵌套裁剪");

@@ -33,10 +33,11 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
             if(data.getString(WORLD).isBlank())data.putString(WORLD, "city");
         });
     }
-    public static GhostModuleData.Entry ticket(String key){
+    public static GhostModuleData.Entry ticket(String key){return ticket(key,0);}
+    public static GhostModuleData.Entry ticket(String key,double revival){
         var data=new CompoundTag();
         data.putString(WORLD,key);
-        return new GhostModuleData.Entry(ID,DERIVATIVE_INTENSITY,0,data);
+        return new GhostModuleData.Entry(ID,DERIVATIVE_INTENSITY,revival,data);
     }
     private boolean source(GhostModuleData.Entry entry){return form.existence().isSource(entry);}
     private static ResourceLocation action(String name){return ID.withSuffix("/"+name);}
@@ -53,8 +54,11 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     }
     /** 老画与没有指定数据的衍生实例默认归属人间都市。 */
     private String bound(GhostModuleContext context){
-        if(source(context.getData()))return "core";
-        var key=context.getData().customDataKeys(WORLD).getString(WORLD);
+        return boundWorld(context.getData());
+    }
+    public static String boundWorld(GhostModuleData.Entry entry){
+        if(!entry.hasCustomKey(WORLD))return "core";
+        var key=entry.customDataKeys(WORLD).getString(WORLD);
         return key.isEmpty() ? "city" : key;
     }
     @Override public List<Row> rows(GhostModuleContext context){
@@ -68,8 +72,8 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     @Override public boolean needsInput(ResourceLocation id){return confirm(id)||id.equals(action("rename"));}
     @Override public boolean confirm(ResourceLocation id){return id.equals(action("capture"));}
     @Override public List<ResourceLocation> actions(GhostModuleData.Entry entry){
-        return (source(entry)?List.of("enter","leave","rename","entrance","exit","collect","capture")
-                :List.of("enter","leave","rename","entrance","exit","collect")).stream().map(GhostPaintingModule::action).toList();
+        return (source(entry)?List.of("travel","rename","produce","collect","capture")
+                :List.of("travel","rename","produce","collect")).stream().map(GhostPaintingModule::action).toList();
     }
 
     /** 画面被使用时，只有具有通行媒介的实例会执行穿越。 */
@@ -120,15 +124,17 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
             String key=input.key();
             if(service==null)return false;
             if(id.equals(action("collect")))return service.collect();
+            // 融合时取主实例的复苏比例，衍生画只在生成时继承一次。
+            double revival=ctx.progress().fraction()*getMaxRevival();
             if(id.equals(action("capture")) && source(ctx.getData()) && c.parameters() instanceof Input){
-                var result=service.capture(input.text());
+                var result=service.capture(input.text(),revival);
                 return result==PaintingAccess.Capture.SUCCESS || input.fail("screen.qisplan2.domain.capture."+result.name().toLowerCase(Locale.ROOT));
             }
-            if(c.event() instanceof GhostUseEvent use && !isPublicSkill())return service.useFrame(use.user(),bound(ctx));
+            if(c.event() instanceof GhostUseEvent use && !isPublicSkill())return service.useFrame(use.user(),bound(ctx),revival);
             if(!source(ctx.getData()) && (!key.equals(bound(ctx)) || key.equals("core")))return false;
             if(id.equals(action("rename")))return service.rename(key,input.text());
-            if(id.equals(action("entrance")) || id.equals(action("exit")))return service.produce(key,id.equals(action("exit")));
-            return service.travel(key,id.equals(action("leave")));
+            if(id.equals(action("produce")))return service.produce(key,revival);
+            return id.equals(action("travel")) && service.travel(key,revival);
         }
     }
 }

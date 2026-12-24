@@ -45,7 +45,13 @@ public final class DomainEffectExtensionTest {
         var painting=new GhostPaintingModule(server->List.of());
         var existence=painting.form().existence();
         var root=new GhostModuleData.Entry(painting.getId(),50);
-        var copy=GhostPaintingModule.ticket("city");
+        var copy=GhostPaintingModule.ticket("city",37.25);
+        check(copy.revival()==37.25 && GhostPaintingModule.boundWorld(copy).equals("city")
+                && GhostPaintingModule.boundWorld(root).equals("core"),"衍生画继承复苏度并独立绑定目标");
+        var actions=painting.actions(copy);
+        check(actions.size()==4 && actions.contains(painting.getId().withSuffix("/travel"))
+                && actions.contains(painting.getId().withSuffix("/produce"))
+                && painting.actions(root).size()==5 && painting.actions(root).containsAll(actions),"穿行与制作均不区分进出");
         check(root.id().equals(copy.id()) && existence.replaces(copy,root)
                 && !existence.replaces(root,copy) && !existence.replaces(copy,copy),"同一厉鬼按存在区分源头与衍生");
         check(existence.powerFor(copy)==1000 && Double.isInfinite(existence.powerFor(root)),"实例独立计算力量");
