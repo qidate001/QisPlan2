@@ -6,6 +6,7 @@ import com.qidate.qisplan2.ghost.module.domain.GhostDirectory.Row;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -19,17 +20,19 @@ public final class GhostPaintingVariants {
     private GhostPaintingVariants() {}
     public static final String TAG = "PaintingVariant";
     public static final ResourceLocation LANDSCAPE = id("city",false);
-    public static final List<Row> DEFAULTS = List.of(new Row("core","鬼画核心"),new Row("city","人间都市"));
+    public static String presetName(String key) { return Row.translated("painting.qisplan2." + key); }
+    public static final List<Row> DEFAULTS = List.of(new Row("core",presetName("core")),new Row("city",presetName("city")));
     private static List<Row> gallery = DEFAULTS;
     public static List<Row> gallery() { return gallery; }
-    private static Map<String,String> names = Map.of("core","鬼画核心","city","人间都市");
+    private static Map<String,String> names = Map.of();
+    static { gallery(DEFAULTS); }
     public static void gallery(List<Row> rows) {
         var index=new LinkedHashMap<String,String>();
         for(var row:rows)if(row.key().matches("[a-z0-9_-]{1,48}"))index.put(row.key(),row.name());
         names=Map.copyOf(index);
         gallery=index.entrySet().stream().map(e->new Row(e.getKey(),e.getValue())).toList();
     }
-    public static String name(String key) { return names.getOrDefault(key,key); }
+    public static Component name(String key) { return Row.label(names.getOrDefault(key,key)); }
     public static String world(ResourceLocation id) {
         String path=id.getPath();
         return path.substring(0,path.lastIndexOf('_'));

@@ -430,7 +430,7 @@ public class GhostPaintingItem extends GhostModuleItem {
 
     @Override public Component getName(ItemStack stack) {
         var variant = GhostPaintingVariants.of(stack);
-        String name = GhostPaintingVariants.name(GhostPaintingVariants.world(variant));
+        Component name = GhostPaintingVariants.name(GhostPaintingVariants.world(variant));
         return Component.translatable("item.qisplan2.ghost_painting.named",name,
                 Component.translatable("tooltip.qisplan2.ghost_painting."+(GhostPaintingVariants.vertical(variant)?"vertical":"horizontal")));
     }

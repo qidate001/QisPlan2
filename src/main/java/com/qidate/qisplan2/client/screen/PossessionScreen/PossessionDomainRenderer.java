@@ -181,7 +181,7 @@ public final class PossessionDomainRenderer {
         button(g,161,60,55,18,text("refresh"),false,()->send("directory","",pageIndex,"",""));
         for(int i=0;i<rowKeys.length;i++){
             String key=rowKeys[i],name=rowNames[i];
-            button(g,16,83+i*26,200,23,Component.literal(name),key.equals(rowKey),()->{
+            button(g,16,83+i*26,200,23,GhostDirectory.Row.label(name),key.equals(rowKey),()->{
                 rowKey=key;directoryName.setValue("");pending=null;GhostDomainPanelNetwork.clearNotice();
             });
         }
@@ -192,7 +192,7 @@ public final class PossessionDomainRenderer {
         int row=List.of(rowKeys).indexOf(rowKey);
         // 用较淡的小字单独显示稳定编号，不挤占列表和标题的名称宽度。
         g.drawString(mc.font,mc.font.plainSubstrByWidth(rowKey,230),233,63,0xff80949f,false);
-        g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(rowNames[row],224),353,79,0xffe5eeee);
+        g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(GhostDirectory.Row.label(rowNames[row]).getString(),224),353,79,0xffe5eeee);
         directoryName.render(g,(int)mx,(int)my,partial);
         int i=0;
         var host = new PlayerGhostModuleHost(mc.player);

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.command;
+import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -70,7 +71,7 @@ public final class GhostCommands {
             if(module!=null && module.form().existence().derivatives()!=null){
                 builder.suggest("source");
                 for(var row:module.form().existence().derivatives().choices().apply(context.getSource().getServer()))
-                    builder.suggest(row.key(),Component.literal(row.name()));
+                    builder.suggest(row.key(),GhostDirectory.Row.label(row.name()));
             }
             return builder.buildFuture();
         });

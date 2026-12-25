@@ -32,6 +32,22 @@ public final class DomainEffectExtensionTest {
     /** 使用无渲染适配器验证组合、参数分发和模块身份，同时检查删除后的命令树。 */
     private static void paintingWorlds(){
         var book=new PaintingWorlds();
+        var legacy=book.save(new CompoundTag(),null);
+        legacy.remove("localizedPresets");
+        for(var raw:legacy.getList("worlds",net.minecraft.nbt.Tag.TAG_COMPOUND)){
+            var entry=(CompoundTag)raw;
+            entry.putString("name",entry.getString("key").equals("core")?"鬼画核心":"人间都市");
+        }
+        var migrated=PaintingWorlds.load(legacy,null);
+        check(migrated.rows().equals(com.qidate.qisplan2.entity.painting.GhostPaintingVariants.DEFAULTS),
+                "旧默认画名与客户端预设一致");
+        for(var row:migrated.rows())
+            check(GhostDirectory.Row.label(row.name()).equals(net.minecraft.network.chat.Component.translatable("painting.qisplan2."+row.key())),
+                    "预设画名随客户端语言变化");
+        check(migrated.rename("city","人间都市") && migrated.rename("core","painting.qisplan2.city"),"预设允许改名");
+        for(var row:PaintingWorlds.load(migrated.save(new CompoundTag(),null),null).rows())
+            check(GhostDirectory.Row.label(row.name()).getString().equals(row.key().equals("city")?"人间都市":"painting.qisplan2.city"),
+                    "自定义名称即使与旧默认名或语言键相同也保持原文");
         var pos=new BlockPos(1600,65,1600);
         book.publish(new PaintingWorlds.World("w_0","旧画",0,pos));
         var exit=new PaintingWorlds.Exit(UUID.randomUUID(),pos,Direction.WEST);

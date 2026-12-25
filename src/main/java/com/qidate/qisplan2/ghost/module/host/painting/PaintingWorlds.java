@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
 import net.minecraft.core.Direction;
+import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 
 import com.qidate.qisplan2.core.ModDimensions;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
@@ -33,6 +34,8 @@ public final class PaintingWorlds extends SavedData {
     void capture(PaintingCapture job){capture=job;setDirty();}
 
     public record World(String key,String name,long region,BlockPos spawn,int span){
+        /** 预设画名留空表示沿用语言包，改名后只保存玩家输入的原文。 */
+        String label() { return name.isEmpty() && region < 0 ? GhostPaintingVariants.presetName(key) : name; }
         public World(String key,String name,long region,BlockPos spawn){this(key,name,region,spawn,1);}
         public ServerLevel level(MinecraftServer server){
             return server.getLevel(switch(key){
@@ -62,8 +65,8 @@ public final class PaintingWorlds extends SavedData {
     }
 
     public PaintingWorlds(){
-        entries.put("core",new World("core","鬼画核心",-1,new BlockPos(0,65,0)));
-        entries.put("city",new World("city","人间都市",-1,new BlockPos(4,64,4)));
+        entries.put("core",new World("core","",-1,new BlockPos(0,65,0)));
+        entries.put("city",new World("city","",-1,new BlockPos(4,64,4)));
     }
     public static PaintingWorlds get(MinecraftServer server){
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -72,16 +75,16 @@ public final class PaintingWorlds extends SavedData {
     public World find(String key){return entries.get(key);}
     /** 仅在玩家穿画成功后查询一次。回程也可能落在另一幅画的分区内。 */
     String nameAt(ServerLevel level,BlockPos pos){
-        if(level.dimension()==ModDimensions.PAINTING_CORE)return entries.get("core").name();
-        if(level.dimension()==ModDimensions.MORTAL_CITY)return entries.get("city").name();
+        if(level.dimension()==ModDimensions.PAINTING_CORE)return entries.get("core").label();
+        if(level.dimension()==ModDimensions.MORTAL_CITY)return entries.get("city").label();
         if(level.dimension()==ModDimensions.PARTITION_DIMENSION){
-            for(var world:entries.values())if(world.contains(level,pos))return world.name();
+            for(var world:entries.values())if(world.contains(level,pos))return world.label();
         }
         return "";
     }
 
     public List<GhostDirectory.Row> rows(){
-        return entries.values().stream().map(w->new GhostDirectory.Row(w.key(),w.name())).toList();
+        return entries.values().stream().map(w->new GhostDirectory.Row(w.key(),w.label())).toList();
     }
     public static boolean validName(String name){
         return !name.isBlank() && name.length()<=32 && name.chars().noneMatch(c->Character.isISOControl(c)||c==167);
@@ -128,6 +131,7 @@ public final class PaintingWorlds extends SavedData {
             }
             list.add(entry);
         }
+        tag.putBoolean("localizedPresets",true);
         tag.put("worlds",list);
         if(capture!=null)tag.put("capture",capture.save());
         return tag;
@@ -138,7 +142,11 @@ public final class PaintingWorlds extends SavedData {
             var entry=(CompoundTag)raw;
             String key=entry.getString("key");
             if(entry.getBoolean("developing"))data.unfinished.add(key);
-            data.entries.put(key,new World(key,entry.getString("name"),entry.getLong("region"),BlockPos.of(entry.getLong("spawn")),Math.max(1,entry.getInt("span"))));
+            String name=entry.getString("name");
+            // 旧存档没有区分预设名和手动改名，仅迁移对应编号的旧默认值。
+            if (!tag.getBoolean("localizedPresets") && (("core".equals(key) && "鬼画核心".equals(name))
+                    || ("city".equals(key) && "人间都市".equals(name)))) name="";
+            data.entries.put(key,new World(key,name,entry.getLong("region"),BlockPos.of(entry.getLong("spawn")),Math.max(1,entry.getInt("span"))));
             if(entry.hasUUID("exit"))data.mark(key,new Exit(entry.getUUID("exit"),
                     BlockPos.of(entry.getLong("pos")),Direction.from2DDataValue(entry.getInt("face"))));
         }

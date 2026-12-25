@@ -70,7 +70,6 @@
   "hud.qisplan2.debug.curses": "诅咒   /   %s",
   "hud.qisplan2.debug.curse": "%s   %s   强度 %s   剩余 %s",
   "hud.qisplan2.debug.pending": "待判定",
-  "hud.qisplan2.debug.dormant": "沉寂",
   "hud.qisplan2.debug.allocation": "配平   %s → %s   已分配 %s",
   "hud.qisplan2.debug.relations": "压制关系   /   抵挡前 %s 条",
   "hud.qisplan2.debug.internal": "体内",
@@ -195,6 +194,10 @@
   "item.qisplan2.modular_ghost_spawn_egg": "§4通用模块化厉鬼刷怪蛋",
   "item.qisplan2.modular_ghost_spawn_egg.module": "§4%s刷怪蛋",
   "item.qisplan2.modular_ghost_spawn_egg.loaded_module": "装载的厉鬼：%s",
+
+  "painting.qisplan2.core": "鬼画核心",
+  "painting.qisplan2.city": "人间都市",
+  "painting.qisplan2.the_hanged_heaven": "倒吊的天堂",
 
   "tooltip.qisplan2.ghost_painting.switch": "潜行时对空右键切换横幅或竖幅",
   "tooltip.qisplan2.ghost_painting.horizontal": "横幅",

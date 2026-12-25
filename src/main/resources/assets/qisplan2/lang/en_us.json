@@ -198,6 +198,10 @@
   "item.qisplan2.modular_ghost_spawn_egg.module": "§4%s Spawn Egg",
   "item.qisplan2.modular_ghost_spawn_egg.loaded_ghost": "Loaded Ghost: %s",
 
+  "painting.qisplan2.core": "Ghost Painting Core",
+  "painting.qisplan2.city": "The Mortal City",
+  "painting.qisplan2.the_hanged_heaven": "The Hanged Heaven",
+
   "tooltip.qisplan2.ghost_painting.switch": "Sneak and use in the air to switch orientation",
   "tooltip.qisplan2.ghost_painting.horizontal": "Landscape",
   "tooltip.qisplan2.ghost_painting.vertical": "Portrait",

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.client.renderer;
+import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -70,7 +71,7 @@ public final class PaintingTransition {
                 // 同维度切画时原版不会切换屏幕。
                 if(panel(mc.screen))mc.setScreen(null);
                 if(journey!=null)journey.arrived=Util.getMillis();
-                PaintingTitle.queue(packet.name());
+                PaintingTitle.queue(GhostDirectory.Row.label(packet.name()).getString());
             }
             case CANCEL -> {reset();PaintingTitle.clear();}
         }
