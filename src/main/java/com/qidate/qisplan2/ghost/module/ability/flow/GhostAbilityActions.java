@@ -8,6 +8,16 @@ public final class GhostAbilityActions {
     private record Running(Object scope,Object owner,boolean body,GhostAbilityFlow.Session<?> session) {}
     private static final List<Running> ACTIVE=new ArrayList<>();
     private GhostAbilityActions(){}
+    /** 只有调度器能取回原始身份，用于共享占用和按服务器推进。 */
+    private static final class Key {
+        private final Object value;
+        private Key(Object value){this.value=value;}
+        @Override public int hashCode(){return Objects.hashCode(value);}
+        @Override public boolean equals(Object other){return other instanceof Key key && Objects.equals(value,key.value);}
+    }
+    public static Object opaqueKey(Object value){return new Key(value);}
+    private static Object unwrap(Object value){return value instanceof Key key?key.value:value;}
+
     /** 同一宿主的占用能力互斥；不占身体的能力可以并行。 */
     public static boolean occupied(Object owner){return ACTIVE.stream().anyMatch(a->a.owner.equals(owner)&&a.body&&!a.session.closed());}
     /** 返回只读当前会话，供统一诊断与干扰入口使用。 */
@@ -39,6 +49,8 @@ public final class GhostAbilityActions {
     /** 压制许可只暂停已开始的行为，不释放身体或重新收取启动代价。 */
     public static <C> boolean start(Object scope,Object owner,GhostAbilityFlow<C> flow,C context,
             BooleanSupplier valid,BooleanSupplier resultValid,BooleanSupplier suppressed,Consumer<Boolean> completion,boolean requireSuccess){
+        owner=unwrap(owner);
+        scope=unwrap(scope);
         if (flow.behavior().occupiesBody()&&occupied(owner))return false;
         var session = new GhostAbilityFlow.Session<>(flow,context,valid,resultValid,suppressed,completion);
         session.scope(scope);

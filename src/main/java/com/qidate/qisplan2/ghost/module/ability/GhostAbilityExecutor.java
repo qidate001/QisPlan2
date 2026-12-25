@@ -92,7 +92,7 @@ public final class GhostAbilityExecutor {
 
 
         if (context.source() == GhostAbilityContext.Source.POSSESSION && !ability.isPublicSkill()) return false;
-        if (!ability.canExecute(context)) {
+        if ((ability.domainBound() && !context.getModuleContext().world().domain().exists()) || !ability.canExecute(context)) {
             return false;
         }
 
@@ -140,10 +140,12 @@ public final class GhostAbilityExecutor {
         return GhostAbilityActions.start(GhostAbilityHostAccess.scope(context.host()),
                 GhostAbilityHostAccess.owner(context.host()),flow,runningContext,
                 () -> context.host().carriesModule(context.moduleId()) && GhostAbilityHostAccess.alive(context.host())
+                        && (!ability.domainBound() || context.getModuleContext().world().domain().exists())
                         && (context.isActionSuppressed() ? context.unlocked(context.findAbility()) : (context.isModuleAvailable()
                         && GhostAbilityDefinitions.media(module,context).stream().allMatch(m->m.allows(context))
                         && GhostPower.canSpend(context.getModuleContext(),powerCost))),
-                () -> context.isModuleAvailable() && GhostAbilityHostAccess.alive(context.host()),
+                () -> context.isModuleAvailable() && GhostAbilityHostAccess.alive(context.host())
+                        && (!ability.domainBound() || context.getModuleContext().world().domain().exists()),
                 context::isActionSuppressed,
                 success -> {
                     if (success && timing == GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS) applyStimulation(context,stimulation);

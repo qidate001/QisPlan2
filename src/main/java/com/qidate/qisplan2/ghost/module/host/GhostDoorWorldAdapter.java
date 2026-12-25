@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host;
+import com.qidate.qisplan2.ghost.module.GhostModuleHosts;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
 import com.qidate.qisplan2.block.entity.GhostDoorPlateBlockEntity;
@@ -89,6 +90,7 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
     public boolean close(BlockPos pos) {
         var door = normalize(pos); if (!open(door)) return false;
         var state = level().getBlockState(door);
+        if(!GhostTransformations.allows(GhostModuleHosts.strength(host,module),level(),door,state))return false;
         ((DoorBlock)state.getBlock()).setOpen(null, level(), state, door, false); return true;
     }
     /** 扫描沿门法线前后各一格的门宽区域，而不是整个三乘三区域。 */
@@ -166,8 +168,9 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
         return List.copyOf(result.values());
     }
     /** 传送前重查目的门；关闭门不能被旧快照误当成正常出口。 */
-    public boolean travel(LivingEntity target, Destination destination, boolean voidTravel) {
+    public boolean travel(LivingEntity target, Destination destination, boolean voidTravel,double intensity) {
         if (level() == null || target == null || !target.isAlive() || target.level() != level()) return false;
+        if(!GhostTransformations.allowsMovement(intensity, GhostTransformations.movementOwner(host), target))return false;
         var world = level().getServer().getLevel(destination.dimension()); if (world == null) return false;
         var state = world.getBlockState(destination.pos());
         if (!(state.getBlock() instanceof DoorBlock) || state.getValue(DoorBlock.OPEN) == voidTravel) return false;

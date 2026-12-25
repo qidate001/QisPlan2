@@ -17,7 +17,7 @@ public final class BlockSpreadWorldAdapter {
      * 根据注册标识解析要蔓延的方块，使用其默认状态放置。
      * 未注册方块或空气不产生效果；返回实际成功放置的数量。
      */
-    public static int spread(ServerLevel level, BlockPos origin, BlockSpreadSpec spec) {
+    public static int spread(ServerLevel level, BlockPos origin, BlockSpreadSpec spec,double intensity) {
         if (!BuiltInRegistries.BLOCK.containsKey(spec.block())) return 0;
         var block = BuiltInRegistries.BLOCK.get(spec.block());
         var state = block.defaultBlockState();
@@ -39,7 +39,7 @@ public final class BlockSpreadWorldAdapter {
                 if (existing.is(block)) return false;
                 boolean replaceable = spec.replacement() == BlockSpreadSpec.Replacement.AIR_ONLY
                         ? existing.isAir() : existing.canBeReplaced();
-                if (!replaceable) return false;
+                if (!replaceable || !GhostTransformations.allows(intensity,level,pos,existing)) return false;
                 if (spec.requireSupport() && (!available(pos.below())
                         || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)))
                     return false;

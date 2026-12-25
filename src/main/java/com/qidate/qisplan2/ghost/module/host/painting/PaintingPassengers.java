@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
 
+import com.qidate.qisplan2.ghost.module.host.GhostTransformations;
+
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.domain.GhostDomainBoundary;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,7 +35,8 @@ final class PaintingPassengers {
             if(processed>0 && (processed>=16 || System.nanoTime()>=deadline))return false;
             if(!root.isAlive() || root.level()!=level || root.isPassenger())continue;
             if(root.isVehicle())moveGroup(job,level,target,root);
-            else moveOne(job,level,target,root);
+            else if(GhostTransformations.allowsMovement(job.area.main().strength(),job.movementOwner,root))moveOne(job,level,target,root);
+            else leaveBehind(job,root);
             processed++;
         }
         return true;
@@ -42,6 +45,11 @@ final class PaintingPassengers {
     private static void moveGroup(PaintingCapture job,ServerLevel level,ServerLevel target,Entity root){
         var group=root.getSelfAndPassengers().toList();
         for(var member:group){
+            // 在解除骑乘前检查整条链，避免强宿主被载具间接带走。
+            if(!GhostTransformations.allowsMovement(job.area.main().strength(),job.movementOwner,member)){
+                leaveBehind(job,root);
+                return;
+            }
             if(!job.area.owns(member.position()) || job.rejected.contains(member.getUUID())){
                 reject(job,root,"riders across boundary");
                 return;
@@ -82,10 +90,16 @@ final class PaintingPassengers {
 
     /** 尊重其他域或模组的拒绝。原实体留在现实，避免整幅画倒退或反复尝试同一 UUID。 */
     private static void reject(PaintingCapture job,Entity entity,String reason){
-        if(!job.rejected.add(entity.getUUID()))return;
+        if(job.rejected.contains(entity.getUUID()))return;
+        leaveBehind(job,entity);
         if(job.rejected.size()<=8)QisPlan2.LOGGER.warn("Painting {} skipped {} {} at {} ({})",
                 job.world.key(),BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),entity.getUUID(),entity.position(),reason);
-        if(entity instanceof LivingEntity && entity.isAlive() && entity.level() instanceof ServerLevel level){
+    }
+
+    /** 强度抵抗是正常结果，不计作传送错误。记录 UUID，防止分批处理时重复尝试。 */
+    private static void leaveBehind(PaintingCapture job,Entity entity){
+        job.rejected.add(entity.getUUID());
+        if((entity instanceof LivingEntity || entity.isVehicle()) && entity.isAlive() && entity.level() instanceof ServerLevel level){
             var floor=entity.blockPosition().below();
             if(level.isEmptyBlock(floor))level.setBlock(floor,Blocks.SMOOTH_STONE.defaultBlockState(),2);
         }

@@ -25,15 +25,21 @@ import java.util.Objects;
  *
  * 未绑定执行会话的上下文，其检查点调用不会产生效果。
  */
-public record GhostAbilityContext(
-        GhostModuleHost host,
-        ResourceLocation moduleId,
-        ResourceLocation abilityId,
-        Source source,
-        GhostEvent event,
-        Runnable stimulationCheckpoint,
-        GhostAbilityParameters parameters
-) {
+public final class GhostAbilityContext {
+    private final GhostModuleHost host;
+    private final ResourceLocation moduleId;
+    private final ResourceLocation abilityId;
+    private final Source source;
+    private final GhostEvent event;
+    private final Runnable stimulationCheckpoint;
+    private final GhostAbilityParameters parameters;
+
+    GhostModuleHost host() { return host; }
+    public ResourceLocation moduleId() { return moduleId; }
+    public ResourceLocation abilityId() { return abilityId; }
+    public Source source() { return source; }
+    public GhostEvent event() { return event; }
+    public GhostAbilityParameters parameters() { return parameters; }
 
     /** 读取指定目标本次效果的最终强度；未处于裁决回调时使用调用方提供的原始值。 */
     public double resolvedIntensity(UUID target, double original) {
@@ -90,7 +96,20 @@ public record GhostAbilityContext(
         this(host, moduleId, abilityId, source, event, checkpoint, null);
     }
 
-    public GhostAbilityContext {
+    public GhostAbilityContext(GhostModuleHost host,
+            ResourceLocation moduleId,
+            ResourceLocation abilityId,
+            Source source,
+            GhostEvent event,
+            Runnable stimulationCheckpoint,
+            GhostAbilityParameters parameters) {
+        this.host = host;
+        this.moduleId = moduleId;
+        this.abilityId = abilityId;
+        this.source = source;
+        this.event = event;
+        this.stimulationCheckpoint = stimulationCheckpoint;
+        this.parameters = parameters;
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(moduleId, "moduleId");
         Objects.requireNonNull(abilityId, "abilityId");

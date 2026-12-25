@@ -181,7 +181,7 @@ public final class KnockingGhostModule implements GhostModule {
                     var state = c.getModuleContext().getCustomData();
                     state.putLong("lastDirectUse", world.gameTime());
                     c.getModuleContext().setCustomData(state);
-                    resolvedTarget.breakOrdinaryDoor();
+                    resolvedTarget.breakOrdinaryDoor(resolvedIntensity);
                 }
 
                 return knocked;

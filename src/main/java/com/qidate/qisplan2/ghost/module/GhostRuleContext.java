@@ -19,12 +19,15 @@ import java.util.UUID;
  * 创建不绑定灵异裁决会话的规则上下文。
  * 委托完整构造流程校验模块和规则标识，直接提交影响前仍需有效裁决会话。
  */
-public record GhostRuleContext(
-        GhostModuleHost host,
-        ResourceLocation moduleId,
-        ResourceLocation ruleId,
-        GhostInfluenceSession influenceSession
-) {
+public final class GhostRuleContext {
+    private final GhostModuleHost host;
+    private final ResourceLocation moduleId;
+    private final ResourceLocation ruleId;
+    private final GhostInfluenceSession influenceSession;
+
+    GhostModuleHost host() { return host; }
+    public ResourceLocation moduleId() { return moduleId; }
+    public ResourceLocation ruleId() { return ruleId; }
 
     /**
      * 创建不绑定灵异裁决会话的规则上下文。
@@ -38,7 +41,14 @@ public record GhostRuleContext(
         this(host, moduleId, ruleId, null);
     }
 
-    public GhostRuleContext {
+    public GhostRuleContext(GhostModuleHost host,
+            ResourceLocation moduleId,
+            ResourceLocation ruleId,
+            GhostInfluenceSession influenceSession) {
+        this.host = host;
+        this.moduleId = moduleId;
+        this.ruleId = ruleId;
+        this.influenceSession = influenceSession;
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(moduleId, "moduleId");
         Objects.requireNonNull(ruleId, "ruleId");
@@ -98,6 +108,12 @@ public record GhostRuleContext(
         }
 
         return influenceSession.getSourceId(host, moduleId);
+    }
+
+    /** 将目标的持续影响加入本次会话，不公开来源载体或会话。 */
+    public int collectCurses(UUID target,net.minecraft.server.MinecraftServer server) {
+        return hasInfluenceSession()
+                ? GhostInfluenceCollector.collectCurses(influenceSession,host,moduleId,ruleId,target,server) : 0;
     }
 
 

@@ -37,6 +37,7 @@ import net.minecraft.sounds.SoundEvent;
 import java.util.List;
 import java.util.function.Predicate;
 import com.qidate.qisplan2.ghost.module.environment.GhostDoorAccess;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
 
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -100,7 +101,8 @@ public final class GhostWorldAdapters {
                 var physical=GhostCompositionView.physical(host);
                 var anchor=physical instanceof GhostItemModuleHost item?item.anchor():source();
                 return level() instanceof ServerLevel server
-                        ?new PaintingService(server,anchor,position(),()->ModuleGhostDomains.current(host,id)):null;
+                        ?new PaintingService(server,anchor,position(),()->ModuleGhostDomains.current(host,id),
+                                GhostTransformations.movementOwner(host)):null;
             }
             public GhostRevival revivalProgress() { return GhostRevival.of(host,id); }
             public void componentAbilitySucceeded(boolean tick) {
@@ -108,8 +110,8 @@ public final class GhostWorldAdapters {
                     new GhostModuleContext(host,id).addRevival(GhostAbilityStimulation.standardAmount(tick));
             }
             public boolean actionSuppressed(){return !host.suppression(id).canUseAbility(host.controlsIntrinsicModules());}
-            public Object actionOwner(){return GhostAbilityHostAccess.owner(host);}
-            public Object actionScope(){return GhostAbilityHostAccess.scope(host);}
+            public Object actionOwner(){return GhostAbilityActions.opaqueKey(GhostAbilityHostAccess.owner(host));}
+            public Object actionScope(){return GhostAbilityActions.opaqueKey(GhostAbilityHostAccess.scope(host));}
             public GhostEffectTarget interactionTarget(GhostAbilityContext context){return GhostEffectTargets.interaction(context);}
             public GhostEffectTarget effectTarget(LivingEntity target){return GhostEffectTargets.entity(host,id,target);}
             public GhostEffectTarget surfaceTarget(BlockPos position){return GhostEffectTargets.block(host,id,position);}
@@ -262,7 +264,8 @@ public final class GhostWorldAdapters {
             public boolean supernaturalDoor(BlockPos pos) { return level() != null && pos != null && KnockingGhostDoorSystem.isGhostDoor(level(), pos); }
 
             /** 普通方块操作经过原世界销毁入口。 */
-            public void destroyBlock(BlockPos pos) { if (level() instanceof ServerLevel server && pos != null) server.destroyBlock(pos, false); }
+            public void destroyBlock(BlockPos pos,double intensity) { if (level() instanceof ServerLevel server && pos != null && server.hasChunkAt(pos)
+                    && GhostTransformations.allows(intensity,server,pos,server.getBlockState(pos))) server.destroyBlock(pos, false); }
 
             /** 鬼域接口绑定当前模块，只提供基础读写操作。 */
             public GhostDomainAccess domain() { return GhostDomainAdapters.bind(host, id); }
@@ -358,9 +361,9 @@ public final class GhostWorldAdapters {
             public void contactAttackFeedback(LivingEntity target) { GhostCarpetWorldEffects.feedback(target); }
 
             /** 使用调用参数提供的世界位置和蔓延策略，不检查来源载体或具体模块种类。 */
-            public int spreadBlocks(LivingEntity anchor, BlockSpreadSpec spec) {
+            public int spreadBlocks(LivingEntity anchor, BlockSpreadSpec spec,double intensity) {
                 if (!(anchor.level() instanceof ServerLevel server)) return 0;
-                return BlockSpreadWorldAdapter.spread(server, anchor.blockPosition(), spec);
+                return BlockSpreadWorldAdapter.spread(server, anchor.blockPosition(), spec,intensity);
             }
 
             /**

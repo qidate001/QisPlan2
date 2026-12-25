@@ -225,10 +225,11 @@ public final class PossessionDomainRenderer {
     }
 
     private void renderControls(GuiGraphics g){
-        var context=new GhostModuleContext(new PlayerGhostModuleHost(mc.player),selected);
+        var playerHost=new PlayerGhostModuleHost(mc.player);
+        var context=new GhostModuleContext(playerHost,selected);
         var revival = context.progress();
-        var available = GhostAbilityDefinitions.abilities(context.host(),GhostModuleRegistry.get(selected)).stream()
-                .filter(a -> GhostAbilityDefinitions.unlocked(context.host(),selected,a,revival)).map(GhostAbility::getId).collect(java.util.stream.Collectors.toSet());
+        var available = GhostAbilityDefinitions.abilities(playerHost,GhostModuleRegistry.get(selected)).stream()
+                .filter(a -> GhostAbilityDefinitions.unlocked(playerHost,selected,a,revival)).map(GhostAbility::getId).collect(java.util.stream.Collectors.toSet());
         if(panel.controls().isEmpty()){g.drawCenteredString(mc.font,text("no_controls"),245,160,0xff91a3af);return;}
         for(int i=0;i<panel.controls().size();i++){
             final int index=i;var control=panel.controls().get(i);int x=20+(int)(control.x()*450),y=63+(int)(control.y()*225);

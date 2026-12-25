@@ -12,13 +12,25 @@ import net.minecraft.resources.ResourceLocation;
 public record DefinedGhostAbility(ResourceLocation getId,ResourceLocation iconTexture,
         Predicate<GhostAbilityContext> requirement,GhostAbilityFlow<GhostAbilityContext> flow,
         GhostDomainShortcut domainShortcut,List<GhostMedium> media,GhostStrengthEstimate strengthEstimate,
-        Predicate<GhostRevival> unlock) implements GhostAbility {
+        Predicate<GhostRevival> unlock, boolean domainBound) implements GhostAbility {
+    public DefinedGhostAbility(ResourceLocation id, ResourceLocation icon, Predicate<GhostAbilityContext> requirement,
+            GhostAbilityFlow<GhostAbilityContext> flow, GhostDomainShortcut shortcut, List<GhostMedium> media,
+            GhostStrengthEstimate estimate, Predicate<GhostRevival> unlock) {
+        this(id, icon, requirement, flow, shortcut, media, estimate, unlock, false);
+    }
+    /** 保留行为、选取和结果，由框架替换强度来源并检查鬼域生命周期。 */
+    public DefinedGhostAbility boundToDomain() {
+        return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,strengthEstimate,unlock,true);
+    }
+    @Override public GhostAbilityFlow<GhostAbilityContext> flow() {
+        return domainBound ? GhostAbility.super.flow() : flow;
+    }
     public DefinedGhostAbility(ResourceLocation id, ResourceLocation icon, Predicate<GhostAbilityContext> requirement,
             GhostAbilityFlow<GhostAbilityContext> flow, GhostDomainShortcut shortcut, List<GhostMedium> media, GhostStrengthEstimate estimate) {
         this(id, icon, requirement, flow, shortcut, media, estimate, revival -> !revival.dormant());
     }
     public DefinedGhostAbility withUnlock(Predicate<GhostRevival> condition) {
-        return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,strengthEstimate,condition);
+        return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,strengthEstimate,condition,domainBound);
     }
     @Override public boolean unlocked(GhostRevival revival) { return unlock.test(revival); }
 
@@ -27,7 +39,7 @@ public record DefinedGhostAbility(ResourceLocation getId,ResourceLocation iconTe
         this(id,icon,requirement,flow,shortcut,media,null);
     }
     public DefinedGhostAbility withStrengthEstimate(GhostStrengthEstimate estimate) {
-        return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,estimate,unlock);
+        return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,estimate,unlock,domainBound);
     }
     public DefinedGhostAbility { media=List.copyOf(media);Objects.requireNonNull(flow); }
     /** 没有快捷键分类的完整三段能力。 */
@@ -37,7 +49,7 @@ public record DefinedGhostAbility(ResourceLocation getId,ResourceLocation iconTe
     public DefinedGhostAbility(ResourceLocation id,ResourceLocation icon,Predicate<GhostAbilityContext> requirement,
             GhostAbilityFlow<GhostAbilityContext> flow,GhostDomainShortcut shortcut){this(id,icon,requirement,flow,shortcut,List.of());}
     /** 媒介归本能力独有。 */
-    public DefinedGhostAbility withMedia(List<GhostMedium> media){return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,strengthEstimate,unlock);}
+    public DefinedGhostAbility withMedia(List<GhostMedium> media){return new DefinedGhostAbility(getId,iconTexture,requirement,flow,domainShortcut,media,strengthEstimate,unlock,domainBound);}
     @Override public List<GhostMedium> media(GhostAbilityContext context){return media;}
     @Override public boolean canExecute(GhostAbilityContext context){return requirement.test(context);}
     @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return flow.behavior();}

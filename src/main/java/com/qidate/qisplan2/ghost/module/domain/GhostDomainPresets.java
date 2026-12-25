@@ -36,6 +36,7 @@ return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(c
                 public ResourceLocation getId(){return layerId(module,value);}
                 /** 自动化不是轮盘中的直接技能。 */
                 public boolean isPublicSkill(){return false;}
+                public boolean domainBound(){return true;}
                 /** 仅接受可信目标，目标必须仍在本鬼域有效覆盖内，层数必须真实存在。 */
                 public boolean canExecute(GhostAbilityContext c){return c.parameters() instanceof GhostTargetParameters p
                         && c.getModuleContext().world().domain().contains(p.target())
@@ -44,7 +45,7 @@ return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(c
 
                 /** 实际层数不变时不写入数据，避免持续刷新网络状态。 */
                 public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
-return resolvedTarget.setDomainLayer(value);
+return resolvedTarget.setDomainLayer(value,resolvedIntensity);
             }
             });
         }

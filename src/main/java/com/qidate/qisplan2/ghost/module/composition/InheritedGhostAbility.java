@@ -34,5 +34,6 @@ public record InheritedGhostAbility(GhostCompositionView child,GhostAbility orig
     };}
     public List<GhostEffectTarget> targets(GhostAbilityContext c){var r=resolve(c);return r==null?List.of():original.targets(r);}
     public boolean result(GhostAbilityContext c,GhostEffectTarget target,double intensity){var r=resolve(c);return r!=null&&original.result(r,target,intensity);}
+    public boolean domainBound(){return original.domainBound();}
     public double resultIntensity(GhostAbilityContext c){var r=resolve(c);return r==null?0:original.resultIntensity(r);}
 }

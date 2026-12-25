@@ -58,6 +58,8 @@ public final class DomainEffectExtensionTest {
         check(painting.domainDefinition(copy).isEmpty() && painting.domainDefinition(root).isPresent()
                 && painting.getAbilities(copy).size()<painting.getAbilities(root).size(),"衍生鬼画无鬼域能力");
         var capture=painting.getId().withSuffix("/capture");
+        for (var ability : painting.getIntrinsicAbilities(root))
+            check(ability.domainBound() == ability.getId().equals(capture), "仅现实入画依附鬼域");
         check(painting.needsInput(capture) && painting.confirm(capture)
                 && painting.actions(root).contains(capture) && !painting.actions(copy).contains(capture),
                 "轮盘入画须跳转到源头目录确认");

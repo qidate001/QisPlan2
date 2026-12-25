@@ -9,6 +9,7 @@ import com.qidate.qisplan2.ghost.domain.GhostDomain;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
 import com.qidate.qisplan2.ghost.module.environment.PaintingAccess;
+import com.qidate.qisplan2.ghost.module.host.GhostTransformations;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds.World;
 import net.minecraft.core.*;
@@ -31,7 +32,21 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /** 环境端口的物理实现。只有这一层解析锚点、画框朝向、背包与维度。 */
-public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Supplier<GhostDomain> domain) implements PaintingAccess {
+public final class PaintingService implements PaintingAccess {
+    private final ServerLevel level;
+    private final Entity anchor;
+    private final Vec3 origin;
+    private final Supplier<GhostDomain> domain;
+    private final UUID movementOwner;
+
+    public PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Supplier<GhostDomain> domain, UUID movementOwner) {
+        this.movementOwner=movementOwner;
+        this.level=level;
+        this.anchor=anchor;
+        this.origin=origin;
+        this.domain=domain;
+    }
+
     private static final String ROUTES="QisPaintingRoutes";
     private PaintingWorlds catalog(){return PaintingWorlds.get(level.getServer());}
     @Override public List<GhostDirectory.Row> worlds(){return catalog().rows();}
@@ -83,7 +98,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         return catalog().find(key)!=null && give(item(key,revival));
     }
     /** 仅命中准星方向最近的可见画框。背包满时保留实体，绝不丢弃其模块数据。 */
-    @Override public boolean collect(){
+    @Override public boolean collect(double intensity){
         if(anchor==null)return false;
         Vec3 start=anchor.getEyePosition(),end=anchor.pick(8,1,false).getLocation();
         GhostPaintingEntity best=null;
@@ -94,7 +109,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
                 best=frame;distance=hit.get().distanceToSqr(start);
             }
         }
-        if(best==null || !give(best.toItem()))return false;
+        if(best==null || !GhostTransformations.allows(intensity,best) || !give(best.toItem()))return false;
         // 外来附着物不属于画本身，收画时单独返还。
         if(anchor instanceof Player player)GhostAttachments.recover(best,player);
         else for(var stack:GhostAttachments.detachAll(best))best.spawnAtLocation(stack);
@@ -252,7 +267,7 @@ public record PaintingService(ServerLevel level,Entity anchor,Vec3 origin,Suppli
         if(!destination.addFreshEntity(exit))return false;
         return book.exit(world.key())!=null;
     }
-    @Override public Capture capture(String name,double revival){
-        return PaintingCapture.run(level,domain.get(),name,revival);
+    @Override public Capture capture(String name,double revival,double intensity){
+        return PaintingCapture.run(level,domain.get(),name,revival,intensity,movementOwner);
     }
 }

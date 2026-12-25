@@ -3,6 +3,7 @@ package com.qidate.qisplan2.ghost.module.host;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
 import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
 import net.minecraft.resources.ResourceKey;
@@ -43,14 +44,14 @@ public final class GhostEffectTargets {
             public boolean hurt(ResourceKey<DamageType> type,float amount){return source.moduleWorld(module).hurt(target,type,amount);}
             public void contactFeedback(){source.moduleWorld(module).contactAttackFeedback(target);}
             public void feedback(SimpleParticleType particle,SoundEvent sound){source.moduleWorld(module).attackFeedback(target,particle,sound);}
-            public void spread(BlockSpreadSpec spec){source.moduleWorld(module).spreadBlocks(target,spec);}
+            public void spread(BlockSpreadSpec spec,double intensity){source.moduleWorld(module).spreadBlocks(target,spec,intensity);}
             public boolean openScreen(ResourceLocation screen){return source.moduleWorld(module).openScreen(screen,target);}
             public boolean openWorkstation(ResourceLocation workstation){return source.moduleWorld(module).workstations().open(workstation,target);}
-            public boolean setDomainLayer(int layer){return source.moduleWorld(module).domain().setTargetLayer(target,layer);}
-            public boolean changeDomainLayer(int delta){return setDomainLayer(GhostLayerHandler.getLayer(target)+delta);}
+            public boolean setDomainLayer(int layer,double intensity){return source.moduleWorld(module).domain().setTargetLayer(target,layer,intensity);}
+            public boolean changeDomainLayer(int delta,double intensity){return setDomainLayer(GhostLayerHandler.getLayer(target)+delta,intensity);}
             public boolean embed(){return source.moduleWorld(module).attachments().embed(target);}
             public boolean inscribe(){source.moduleWorld(module).inscribe(target);return true;}
-            public boolean travel(GhostDoorAccess.Destination destination,boolean voidRoute){return source.moduleWorld(module).doors().travel(target,destination,voidRoute);}
+            public boolean travel(GhostDoorAccess.Destination destination,boolean voidRoute,double intensity){return source.moduleWorld(module).doors().travel(target,destination,voidRoute,intensity);}
             public void doorCooldown(){source.moduleWorld(module).doors().cooldown(target);}
             public void clearDoorMark(){var state=source.moduleTargetState(module).read(target);state.remove("doorMarkExpires");source.moduleTargetState(module).write(target,state);}
             public List<Curse> curses(){return List.copyOf(CurseManager.getByTarget(target.getUUID()));}
@@ -81,7 +82,7 @@ public final class GhostEffectTargets {
                 var world=source.moduleWorld(module);if(!world.isDoor(pos))return false;
                 world.knock(pos,intensity,valid,heard);return true;
             }
-            public void breakOrdinaryDoor(){var world=source.moduleWorld(module);if(!world.supernaturalDoor(pos))world.destroyBlock(pos);}
+            public void breakOrdinaryDoor(double intensity){var world=source.moduleWorld(module);if(!world.supernaturalDoor(pos))world.destroyBlock(pos,intensity);}
         };
     }
     /** 输入如何确定认证对象只由交互适配器解释。 */
@@ -89,12 +90,13 @@ public final class GhostEffectTargets {
         LivingEntity target=null;
         if(context.event() instanceof GhostUseEvent use)target=use.target()!=null?use.target():use.user();
         else if(context.parameters() instanceof GhostInvocationParameters input)target=input.recipient();
-        return entity(context.host(),context.moduleId(),target);
+        return context.getModuleContext().world().effectTarget(target);
     }
     /** 力量承受目标：结果抵达该存在时才扣除力量，耗尽后按物理载体收尾。 */
     public static GhostEffectTarget powerRecipient(GhostModuleHost host,ResourceLocation module,boolean shatter){
         return new GhostEffectTarget(){
-            public Object identity(){return GhostAbilityHostAccess.owner(host);}
+            private final Object identity = GhostAbilityActions.opaqueKey(GhostAbilityHostAccess.owner(host));
+            public Object identity(){return identity;}
             public boolean available(){return host.hasModule(module)&&GhostAbilityHostAccess.alive(host);}
             public boolean receive(double intensity){
                 if(!available())return false;

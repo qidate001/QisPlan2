@@ -42,42 +42,23 @@ public final class GhostInfluenceCollector {
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(server, "server");
 
-        if (!context.hasInfluenceSession()) {
-            return 0;
-        }
-
-        int submitted = 0;
-
-        for (Curse curse : CurseManager.getByTarget(target)) {
-            if (!curse.isValid(server) || curse.status(server) != Curse.Status.RUNNING) {
-                continue;
-            }
-
-            if (!(curse instanceof GhostInfluenceProvider provider)) {
-                continue;
-            }
-
-            if (provider.attackResponse(() -> {}) != null) continue;
-            submitCurse(context.influenceSession(), context.host(), context.moduleId(), context.ruleId(),
-                    target, curse, provider, () -> CurseManager.remove(server, curse.getId()));
-
-            submitted++;
-        }
-
-        return submitted;
+        return context.collectCurses(target,server);
     }
 
     /**
      * 主动能力的诅咒收集入口。直接使用裁决会话，不要求存在或触发某条规则。
      */
-    public static void collectCurses(GhostInfluenceSession session, GhostModuleHost host,
+    public static int collectCurses(GhostInfluenceSession session, GhostModuleHost host,
             ResourceLocation moduleId, ResourceLocation abilityId, UUID target, MinecraftServer server) {
+        int submitted=0;
         for (Curse curse : CurseManager.getByTarget(target)) {
             if (!curse.isValid(server) || curse.status(server) != Curse.Status.RUNNING || !(curse instanceof GhostInfluenceProvider provider)) continue;
             if (provider.attackResponse(() -> {}) != null) continue;
             submitCurse(session, host, moduleId, abilityId, target, curse, provider,
                     () -> CurseManager.remove(server, curse.getId()));
+            submitted++;
         }
+        return submitted;
     }
     /** 保留保护的模块来源；其他模块的保护使用独立来源，不错误地使来袭模块死机。 */
     static void submitCurse(GhostInfluenceSession session, GhostModuleHost host,

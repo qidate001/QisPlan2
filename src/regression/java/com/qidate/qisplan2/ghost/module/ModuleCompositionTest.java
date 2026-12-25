@@ -15,6 +15,9 @@ import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 import com.qidate.qisplan2.ghost.module.host.entity.GhostModuleGoals;
 
 import com.qidate.qisplan2.ghost.module.ability.*;
+import com.qidate.qisplan2.ghost.module.environment.GhostDomainAccess;
+import com.qidate.qisplan2.ghost.module.environment.GhostWorldAccess;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceSession;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import com.qidate.qisplan2.ghost.module.composition.*;
@@ -42,7 +45,7 @@ public final class ModuleCompositionTest {
     private static boolean medium=true;
     private record Fact() implements GhostEvent {}
     /** 可变数据宿主允许精确模拟拒绝删除和压制，不需要 Minecraft 世界。 */
-    private static final class Host implements GhostModuleDataModifier,GhostModuleCustomDataModifier {
+    private static class Host implements GhostModuleDataModifier,GhostModuleCustomDataModifier {
         final Map<ResourceLocation,GhostModuleData.Entry> entries=new LinkedHashMap<>();
         GhostSuppressionState suppression=GhostSuppressionState.NONE;
         boolean rejectRemoval;
@@ -225,6 +228,55 @@ public final class ModuleCompositionTest {
         var encoded=GhostModuleData.Entry.CODEC.encodeStart(NbtOps.INSTANCE,entry).getOrThrow();
         check(entry.equals(GhostModuleData.Entry.CODEC.parse(NbtOps.INSTANCE,encoded).getOrThrow()),"normalized storage round trip");
     }
+    /** 校验宿主隔离、变革型影响门槛和两种强度来源。 */
+    private static void transformations() {
+        for (var type : List.of(GhostModuleContext.class, GhostRuleContext.class, GhostAbilityContext.class)) {
+            for (var method : type.getMethods())
+                check(!GhostModuleHost.class.isAssignableFrom(method.getReturnType()), "宿主不得从上下文泄露 " + method);
+        }
+        var target = new Host();
+        target.addModule(PARENT, 1600);
+        target.addModule(CHILD, 800);
+        target.setRevival(PARENT, 50);
+        target.setRevival(CHILD, 5); // 两个模块的复苏上限分别是 100 和 10
+        check(GhostHostProperties.totalActualStrength(target) == 1200, "按各自主实例的实际强度求和");
+        check(!GhostHostProperties.allowsTransformation(1000, target), "达到 1.2 倍即抵抗");
+        check(GhostHostProperties.allowsTransformation(1001, target), "低于阈值可操作");
+        target.setRevival(CHILD, -1);
+        check(GhostHostProperties.allowsTransformation(1000, target), "休眠模块不提供强度");
+        target.setRevival(CHILD, 5);
+        check(GhostModuleComponents.fuse(target, PARENT, CHILD), "融合测试宿主");
+        check(GhostHostProperties.totalActualStrength(target) == 1200, "融合组成只计一次");
+
+        var source = new Host() {
+            @Override public GhostWorldAccess moduleWorld(ResourceLocation id) {
+                return (GhostWorldAccess) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                        new Class<?>[]{GhostWorldAccess.class}, (proxy, method, args) -> {
+                            if (!method.getName().equals("domain")) throw new AssertionError(method);
+                            return new GhostDomainAccess() {
+                                public boolean exists() { return true; }
+                                public double intensity() { return 200; }
+                                public double activeStrength() { return 1000; }
+                            };
+                        });
+            }
+        };
+        var painting = new GhostPaintingModule(server -> List.of());
+        var id = painting.getId();
+        if (GhostModuleRegistry.get(id) == null) GhostModuleRegistry.register(painting);
+        source.addModule(id, 100);
+        source.setRevival(id, 50);
+        for (var ability : painting.getIntrinsicAbilities(source.entries.get(id))) {
+            var context = new GhostAbilityContext(source, id, ability.getId(), GhostAbilityContext.Source.POSSESSION, null);
+            var definition = new DefinedGhostAbility(ability.getId(), null, c -> true, ability(true).flow())
+                    .boundToDomain().withMedia(List.of()).withUnlock(r -> true);
+            check(definition.domainBound() && definition.flow().intensity().applyAsDouble(context) == 1000,
+                    "声明式能力保留鬼域依附，替换原有的强度来源");
+            double expected = ability.getId().equals(id.withSuffix("/capture")) ? 1000 : 50;
+            check(ability.resultIntensity(context) == expected, "鬼域依附和普通技能应使用各自的强度 " + ability.getId());
+        }
+    }
+
     /** 单实例状态、平铺融合、失败回滚和原始能力流水线共同验证。 */
     public static void run() {
         var root=Commands.literal("qisplan2");root.then(Commands.literal("module").then(Commands.literal("list")));
@@ -246,6 +298,7 @@ public final class ModuleCompositionTest {
                 public void onTrigger(GhostRuleContext c,GhostEvent e){rules++;}
             });}
         });
+        transformations();
         var direct = new Host();
         direct.addModule(PARENT, 10);
         direct.rejectRemoval = true;

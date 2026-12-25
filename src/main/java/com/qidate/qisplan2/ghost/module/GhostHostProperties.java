@@ -4,11 +4,13 @@ import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
 import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
 import com.qidate.qisplan2.ghost.corrosion.CorrosionMatrix;
 import net.minecraft.resources.ResourceLocation;
+import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import java.util.ArrayList;
 import java.util.List;
 
 /** 所有宿主共用的侵蚀、属性与强度计算。此处不读取任何玩家或实体类型。 */
 public final class GhostHostProperties {
+    private static final double TRANSFORMATION_RESISTANCE = 1.2;
     private GhostHostProperties() {}
     /** 只展开真实组成；GLOBAL 不虚构人形部位，万能宿主通过自身部位承载对应影响。 */
     public static CorrosionMatrix corrosion(GhostModuleHost host) {
@@ -52,14 +54,38 @@ public final class GhostHostProperties {
         }
         return Math.max(0,health);
     }
+    /** 只统计宿主实际承载的主实例。融合强度已并入主实例，不展开组成或携带物。 */
+    public static double totalActualStrength(GhostModuleHost host) {
+        var entries = host.getModules();
+        if (entries.isEmpty()) return 0;
+        var accepted = host.bearing().accepted();
+        double total = 0;
+        for (var entry : entries) {
+            if (!accepted.contains(entry.id())) continue;
+            var module = GhostModuleRegistry.get(entry.id());
+            if (module != null) total += effectiveStrength(host, module, entry);
+        }
+        return total;
+    }
+
+    /** 改变外部宿主实体或形态的结果统一受限，普通目标不产生灵异抗性。 */
+    public static boolean allowsTransformation(double intensity, GhostModuleHost target) {
+        if (!Double.isFinite(intensity) || intensity < 0) return false;
+        if (target == null) return true;
+        double resistance = totalActualStrength(target);
+        return resistance == 0 || resistance < intensity * TRANSFORMATION_RESISTANCE;
+    }
+
     /** 统一从模块复苏单位换算发挥比例，不经过旧驭鬼 DTO，也不按宿主身份分支。 */
     public static double effectiveStrength(GhostModuleHost host,ResourceLocation id) {
         var module=GhostModuleRegistry.get(id);
         if (module == null || !host.carriesModule(id)) return 0;
         // 普通融合能力仍以主实例总强度为基数，使用声明方的复苏曲线。
-        var entry=GhostComponentDomains.root(host,id);
-        if (entry == null) return 0;
-        if (entry.dormant()) return 0;
+        return effectiveStrength(host, module, GhostComponentDomains.root(host, id));
+    }
+
+    private static double effectiveStrength(GhostModuleHost host, GhostModule module, GhostModuleData.Entry entry) {
+        if (entry == null || entry.dormant()) return 0;
         // 不可变方块没有运行中的复苏实例。
         if (!host.allowsAbilityRevivalStimulation()) return entry.intensity();
         return actualStrength(module, entry.intensity(), GhostRevival.of(entry));

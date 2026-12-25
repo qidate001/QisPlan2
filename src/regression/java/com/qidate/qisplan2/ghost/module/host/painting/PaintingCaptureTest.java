@@ -101,12 +101,12 @@ public final class PaintingCaptureTest {
                 .inIsolation(null,List.of(new AABB(-12,63,-4,-10,67,-2)));
         var inside=new GhostDomainConflict.Node(UUID.randomUUID(),center.add(60,0,0),12,120,1);
         var result=GhostDomainConflict.solve(List.of(outside,inside));
-        var area=PaintingFootprint.freeze(result,id);
+        var area=PaintingFootprint.freeze(result,id,1234.5);
         var mist=new GhostDomainConflict.Node(id,center,80,800,1);
         var eye=new GhostDomainConflict.Node(UUID.randomUUID(),center.add(2,0,0),80,900,1);
         var conflict=GhostDomainConflict.solve(List.of(mist,eye));
         for (var owner : List.of(mist,eye)) {
-            var snapshot=PaintingFootprint.load(PaintingFootprint.freeze(conflict,owner.id()).save());
+            var snapshot=PaintingFootprint.load(PaintingFootprint.freeze(conflict,owner.id(),owner.strength()).save());
             for(int x : new int[]{0,40,41,60,-79}) {
                 var point=center.add(x,0,0);
                 check(snapshot.owns(point)==conflict.owns(owner.id(),point),"入画快照保留同级入侵时的核心边界");
@@ -142,6 +142,7 @@ public final class PaintingCaptureTest {
         job.y--;
         check(!job.awaitingSupport(world.spawn()),"搬完支撑层后恢复重力");
         job.entrance=UUID.randomUUID();
+        job.movementOwner=UUID.randomUUID();
         job.index=555;
         job.y=80;
         job.layerPlaced=true;
@@ -152,8 +153,8 @@ public final class PaintingCaptureTest {
         var reloaded=PaintingWorlds.load(saved,null);
         var resumed=reloaded.capture();
         check(reloaded.find("w_0").equals(world) && resumed.world.equals(world)
-                && resumed.revival==job.revival && resumed.index==555 && resumed.y==80 && resumed.layerPlaced && resumed.blocks==job.blocks
-                && job.entrance.equals(resumed.entrance) && resumed.rejected.equals(job.rejected),"断点丢失");
+                && resumed.area.main().strength()==1234.5 && resumed.revival==job.revival && resumed.index==555 && resumed.y==80 && resumed.layerPlaced && resumed.blocks==job.blocks
+                && job.movementOwner.equals(resumed.movementOwner) && job.entrance.equals(resumed.entrance) && resumed.rejected.equals(job.rejected),"断点丢失");
         check(!resumed.area.owns(inside.center()) && !resumed.area.owns(new Vec3(-11,64,-3))
                 && resumed.area.owns(center),"入画没有保留隔绝或嵌套裁剪");
         check(resumed.area.chunk(resumed.index).equals(area.chunk(job.index)),"断点发生偏移");

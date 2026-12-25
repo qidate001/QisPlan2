@@ -45,8 +45,9 @@ public final class GhostDomainAdapters {
                 return ModuleGhostDomains.toggle(host,moduleId);
             }
             /** 自动化与其他调用共用绝对分层出口，不允许作用于其他鬼域的目标。 */
-            public boolean setTargetLayer(LivingEntity target,int value) {
+            public boolean setTargetLayer(LivingEntity target,int value,double intensity) {
                 if(current()==null || !current().getBehavior().supportsLayering() || value<1 || value>layer() || !contains(target))return false;
+                if(!GhostTransformations.allowsMovement(intensity, GhostTransformations.movementOwner(host), target))return false;
                 if(GhostLayerHandler.getLayer(target)!=value)GhostLayerHandler.setLayer(target,value);
                 return true;
             }
@@ -59,6 +60,10 @@ public final class GhostDomainAdapters {
             }
             /** 返回实际鬼域强度。 */
             public double intensity() { return GhostComponentDomains.domainStrength(component,componentId); }
+            public double activeStrength() {
+                var domain=current();
+                return domain==null ? 0 : domain.getStrength();
+            }
             /** 每次重新取得运行时鬼域，避免保留已经移除的对象。 */
             private GhostDomain current() { return ModuleGhostDomains.current(host,moduleId); }
             /** 仅查询当前模块的鬼域。 */

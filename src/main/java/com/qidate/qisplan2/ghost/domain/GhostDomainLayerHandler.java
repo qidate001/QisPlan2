@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.domain;
 
+import com.qidate.qisplan2.ghost.module.host.GhostTransformations;
 import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,7 +52,7 @@ public final class GhostDomainLayerHandler {
             newLayer = maxLayer;
         }
 
-        if (newLayer == currentLayer) {
+        if (newLayer == currentLayer || !GhostTransformations.allowsMovement(domain.getStrength(), player.getUUID(), target)) {
             return false;
         }
 

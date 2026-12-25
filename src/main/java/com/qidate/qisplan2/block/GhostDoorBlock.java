@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockDataLocator;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.*;
@@ -15,7 +17,13 @@ import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** 鬼门外观与原版开关交互；自动行为由下半部模块宿主驱动。 */
-public class GhostDoorBlock extends DoorBlock implements EntityBlock {
+public class GhostDoorBlock extends DoorBlock implements EntityBlock, GhostBlockDataLocator {
+    @Override public BlockPos ghostDataPosition(BlockGetter level,BlockPos pos,BlockState state) {
+        if(state.getValue(HALF)==DoubleBlockHalf.LOWER)return pos;
+        var lower=level.getBlockState(pos.below());
+        return lower.is(this) && lower.getValue(HALF)==DoubleBlockHalf.LOWER ? pos.below() : null;
+    }
+
     /** 保持现有方块注册参数。 */
     public GhostDoorBlock(BlockSetType type, Properties properties) { super(type, properties); }
     /** 双格门仅下半部保存模块，避免两次计时与两次袭击。 */

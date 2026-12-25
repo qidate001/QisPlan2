@@ -63,6 +63,8 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
         return List.of(GhostMedium.of(getId, c -> c.getModuleContext().world().canToggleDomain()));
     }
 
+    @Override public boolean domainBound() { return domainShortcut != GhostDomainShortcut.TOGGLE; }
+
     @Override public boolean canExecute(GhostAbilityContext context) {
         var module = context.getModuleContext();
         var world = module.world();
@@ -99,8 +101,8 @@ public record GhostDomainSkill(ResourceLocation getId, GhostDomainShortcut domai
                 yield true;
             }
             case TELEPORT -> domain.teleportToAim();
-            case RAISE_TARGET -> target.changeDomainLayer(1);
-            case LOWER_TARGET -> target.changeDomainLayer(-1);
+            case RAISE_TARGET -> target.changeDomainLayer(1,intensity);
+            case LOWER_TARGET -> target.changeDomainLayer(-1,intensity);
             case SELF_UP -> domain.setOccupiedLayer(domain.occupiedLayer() + 1);
             case SELF_DOWN -> domain.setOccupiedLayer(domain.occupiedLayer() - 1);
             case STACK -> domain.setLayer(domain.layer() + 1);

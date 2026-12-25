@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
 
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockDataLocator;
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
+import com.qidate.qisplan2.ghost.module.host.GhostTransformations;
+
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.core.ModDimensions;
 import com.qidate.qisplan2.core.QisConfig;
@@ -53,6 +57,7 @@ public final class PaintingCapture {
     private final BlockPos exitPos;
     private final int low,high;
     UUID entrance;
+    UUID movementOwner;
     long index,blocks;
     int y,skippedBlocks;
     double revival;
@@ -127,7 +132,7 @@ public final class PaintingCapture {
     }
 
     /** 确认时只冻结空间裁决和分区，不扫描远处地形。 */
-    static Capture run(ServerLevel level,GhostDomain domain,String name,double revival){
+    static Capture run(ServerLevel level,GhostDomain domain,String name,double revival,double intensity,UUID movementOwner){
         if(domain==null || !level.dimension().equals(domain.getDimension()))return Capture.CLOSED;
         if(!name.isBlank() && !PaintingWorlds.validName(name))return Capture.NAME;
         var server=level.getServer();
@@ -138,7 +143,7 @@ public final class PaintingCapture {
         var conflict=GhostDomainManager.get(level).conflict();
         double radius=conflict.radius(domain.getId());
         if(!(radius>0))return Capture.CLOSED;
-        var area=PaintingFootprint.freeze(conflict,domain.getId());
+        var area=PaintingFootprint.freeze(conflict,domain.getId(),intensity);
         // 仅受实际分区坐标和世界边界限制，区块数不决定能否发动。
         if(2L*area.rings()+1>(long)PartitionSpaceManager.REGIONS_PER_ROW*PartitionSpaceManager.REGION_CHUNKS)
             return Capture.PARTITION;
@@ -163,6 +168,7 @@ public final class PaintingCapture {
         if(level==target && Math.abs(world.spawn().getX()-center.getX())<=2*r
                 && Math.abs(world.spawn().getZ()-center.getZ())<=2*r)return Capture.PARTITION;
         var job=new PaintingCapture(level.dimension(),area,world,exitPos,low,high);
+        job.movementOwner=movementOwner;
         job.revival=revival;
         book.capture(job);
         job.notify(server,false,"start",world.name(),r);
@@ -359,8 +365,17 @@ public final class PaintingCapture {
                 if(state.isAir())continue;
                 cursor.set(chunk.getMinBlockX()+x,y,chunk.getMinBlockZ()+z);
                 if(!whole && !area.owns(Vec3.atCenterOf(cursor)))continue;
+                if(!GhostTransformations.allows(area.main().strength(),level,cursor,state)){
+                    skippedBlocks++;continue;
+                }
                 var be=state.hasBlockEntity()?level.getBlockEntity(cursor):null;
-                if((state.hasBlockEntity() && be==null) || !destination.getBlockState(x,y & 15,z).isAir()){
+                // 多格宿主的从属格可能声明方块实体，但仅主格真正保存数据。
+                boolean missing=state.hasBlockEntity() && be==null;
+                if(missing && state.getBlock() instanceof GhostBlockDataLocator){
+                    var data=GhostBlockHosts.dataPosition(level,cursor);
+                    missing=data==null || data.equals(cursor) || level.getBlockEntity(data)==null;
+                }
+                if(missing || !destination.getBlockState(x,y & 15,z).isAir()){
                     skippedBlocks++;continue;
                 }
                 cells.add(new Cell(cursor.immutable(),state,be==null?null:be.saveWithFullMetadata(level.registryAccess())));
@@ -447,6 +462,7 @@ public final class PaintingCapture {
         tag.putInt("span",world.span());
         tag.putLong("spawn",world.spawn().asLong());
         tag.putLong("exitPos",exitPos.asLong());
+        if(movementOwner!=null)tag.putUUID("movementOwner",movementOwner);
         if(entrance!=null)tag.putUUID("entrance",entrance);
         tag.putInt("low",low);
         tag.putInt("high",high);
@@ -468,6 +484,7 @@ public final class PaintingCapture {
         var job=new PaintingCapture(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(tag.getString("dimension"))),
                 PaintingFootprint.load(tag.getList("area",Tag.TAG_COMPOUND)),world,BlockPos.of(tag.getLong("exitPos")),
                 tag.getInt("low"),tag.getInt("high"));
+        if(tag.hasUUID("movementOwner"))job.movementOwner=tag.getUUID("movementOwner");
         if(tag.hasUUID("entrance"))job.entrance=tag.getUUID("entrance");
         job.revival=tag.getDouble("revival");
         job.y=tag.getInt("y");

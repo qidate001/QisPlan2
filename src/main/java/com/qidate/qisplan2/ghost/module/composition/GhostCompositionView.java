@@ -20,11 +20,6 @@ public record GhostCompositionView(GhostModuleHost parent,ResourceLocation rootI
     }
     /** 物理宿主仅供中间层解析，模块定义不能取回。 */
     public static GhostModuleHost physical(GhostModuleHost host){return host instanceof GhostCompositionView view?view.parent():host;}
-    /** 需要存在、复苏上限等主定义属性时，回到唯一的状态上下文。 */
-    public static GhostModuleContext stateContext(GhostModuleContext context) {
-        return context.host() instanceof GhostCompositionView view
-                ? new GhostModuleContext(view.parent(),view.rootId()):context;
-    }
     /** 组成是否仍属于当前主实例；不让旧视图重建已移除的主实例。 */
     @Override public boolean hasModule(ResourceLocation id) {
         var root=GhostModuleComponents.root(parent,rootId);

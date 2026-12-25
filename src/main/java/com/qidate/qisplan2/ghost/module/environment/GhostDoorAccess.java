@@ -30,7 +30,7 @@ public interface GhostDoorAccess {
     /** 按门牌号解析去重后的其他目的门；不任意挑选一对多中的一个目标。 */
     default List<Destination> destinations(int number, BlockPos origin) { return List.of(); }
     /** 向目的门传送；voidTravel 表示关闭目的门导致的虚空出口。 */
-    default boolean travel(LivingEntity target, Destination destination, boolean voidTravel) { return false; }
+    default boolean travel(LivingEntity target, Destination destination, boolean voidTravel,double intensity) { return false; }
     /** 消耗本次穿门尝试，避免失败袭击在每个 tick 无限重复。 */
     default void cooldown(LivingEntity target) {}
 }

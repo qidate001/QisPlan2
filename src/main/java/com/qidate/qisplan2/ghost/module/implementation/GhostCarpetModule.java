@@ -147,7 +147,7 @@ public final class GhostCarpetModule implements GhostModule {
             public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 resolvedTarget.contactFeedback();
                 boolean killed=resolvedTarget.attack(ModDamageTypes.GHOST_CARPET,resolvedIntensity);
-                if(killed)resolvedTarget.spread(SPREAD);
+                if(killed)resolvedTarget.spread(SPREAD,resolvedIntensity);
                 return killed;
             }
         });

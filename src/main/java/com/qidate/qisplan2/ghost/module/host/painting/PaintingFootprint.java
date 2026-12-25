@@ -18,12 +18,13 @@ import java.util.UUID;
 /** 施放瞬间的有效领地。只保存本域和实际扣除的形状，不保留世界、实体或整片地形。 */
 record PaintingFootprint(Node main,List<Cut> cuts) {
     record Cut(Node area, double protectedRadius) {}
-    static PaintingFootprint freeze(GhostDomainConflict.Result result,UUID id){
+    static PaintingFootprint freeze(GhostDomainConflict.Result result,UUID id,double intensity){
         var owner=result.nodes().stream().filter(n->n.id().equals(id)).findFirst().orElseThrow();
         var cuts=new ArrayList<Cut>();
         for(var n:result.nodes()) if(result.cuts(id,n.id()))
             cuts.add(new Cut(snapshot(n,result.cutRadius(owner,n)),result.protectedRadius(owner,n)));
-        return new PaintingFootprint(snapshot(owner,result.radius(id)),List.copyOf(cuts));
+        var main=new Node(id,owner.center(),result.radius(id),intensity,owner.shape(),owner.source(),owner.region(),owner.isolation());
+        return new PaintingFootprint(main,List.copyOf(cuts));
     }
 
     private static Node snapshot(Node n,double radius){
@@ -104,6 +105,7 @@ record PaintingFootprint(Node main,List<Cut> cuts) {
         tag.putDouble("y",node.center().y);
         tag.putDouble("z",node.center().z);
         tag.putDouble("radius",node.radius());
+        tag.putDouble("strength",node.strength());
         tag.putInt("shape",node.shape());
         if(node.region()!=null)tag.putUUID("region",node.region());
         if(node.isolation()!=null){
@@ -130,7 +132,7 @@ record PaintingFootprint(Node main,List<Cut> cuts) {
                 boxes.add(new AABB(b.getDouble("x0"),b.getDouble("y0"),b.getDouble("z0"),
                         b.getDouble("x1"),b.getDouble("y1"),b.getDouble("z1")));
             }
-            nodes.add(new Node(tag.getUUID("id"),center,tag.getDouble("radius"),0,tag.getInt("shape"),
+            nodes.add(new Node(tag.getUUID("id"),center,tag.getDouble("radius"),tag.getDouble("strength"),tag.getInt("shape"),
                     tag.getUUID("source"),tag.hasUUID("region")?tag.getUUID("region"):null,tag.contains("boxes")?boxes:null));
         }
         var cuts=new ArrayList<Cut>();

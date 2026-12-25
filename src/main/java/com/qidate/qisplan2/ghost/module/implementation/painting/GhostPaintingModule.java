@@ -98,6 +98,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
         private final ResourceLocation id;
         Operation(ResourceLocation id){this.id=id;}
         public ResourceLocation getId(){return id;}
+        public boolean domainBound(){return id.equals(action("capture"));}
         public boolean isPublicSkill(){return !id.equals(action("pass"));}
         public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
         public List<GhostEffectTarget> targets(GhostAbilityContext c){return List.of(GhostAbilityFlow.LOCAL);}
@@ -123,11 +124,11 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
             var input=c.parameters() instanceof Input data?data:new Input(bound(ctx),"");
             String key=input.key();
             if(service==null)return false;
-            if(id.equals(action("collect")))return service.collect();
+            if(id.equals(action("collect")))return service.collect(intensity);
             // 融合时取主实例的复苏比例，衍生画只在生成时继承一次。
             double revival=ctx.progress().fraction()*getMaxRevival();
             if(id.equals(action("capture")) && source(ctx.getData()) && c.parameters() instanceof Input){
-                var result=service.capture(input.text(),revival);
+                var result=service.capture(input.text(),revival,intensity);
                 return result==PaintingAccess.Capture.SUCCESS || input.fail("screen.qisplan2.domain.capture."+result.name().toLowerCase(Locale.ROOT));
             }
             if(c.event() instanceof GhostUseEvent use && !isPublicSkill())return service.useFrame(use.user(),bound(ctx),revival);

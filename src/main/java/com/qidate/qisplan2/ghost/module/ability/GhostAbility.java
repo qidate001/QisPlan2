@@ -30,8 +30,13 @@ public interface GhostAbility {
     List<GhostEffectTarget> targets(GhostAbilityContext context);
     /** 对已分配的目标执行结果，不再重新选择受影响对象。 */
     boolean result(GhostAbilityContext context,GhostEffectTarget target, double intensity);
+    /** 依附鬼域的能力仅在开域时生效，强度取当前共享鬼域而非本模块。 */
+    default boolean domainBound(){return false;}
     /** 本次目标分配使用的灵异强度。 */
-    default double resultIntensity(GhostAbilityContext context){return context.getModuleContext().effectiveIntensity();}
+    default double resultIntensity(GhostAbilityContext context){
+        var module=context.getModuleContext();
+        return domainBound()?module.world().domain().activeStrength():module.effectiveIntensity();
+    }
     /** 三段统一组装；此处没有旧能力执行接口或隐式补充目标。 */
     default GhostAbilityFlow<GhostAbilityContext> flow(){return new GhostAbilityFlow<>(behavior(), this::targets, this::result, this::resultIntensity);}
 

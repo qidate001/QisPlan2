@@ -29,12 +29,16 @@ import com.qidate.qisplan2.ghost.module.environment.GhostTargetState;
  * 模块属性与专属数据均通过宿主接口访问，
  * 避免模块依赖具体宿主类型。
  */
-public record GhostModuleContext(
-        GhostModuleHost host,
-        ResourceLocation moduleId
-) {
+public final class GhostModuleContext {
+    private final GhostModuleHost host;
+    private final ResourceLocation moduleId;
 
-    public GhostModuleContext {
+    public ResourceLocation moduleId() { return moduleId; }
+
+    public GhostModuleContext(GhostModuleHost host,
+            ResourceLocation moduleId) {
+        this.host = host;
+        this.moduleId = moduleId;
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(moduleId, "moduleId");
 
@@ -45,12 +49,27 @@ public record GhostModuleContext(
         }
     }
 
+    private GhostModuleContext stateContext() {
+        return host instanceof GhostCompositionView view
+                ? new GhostModuleContext(view.parent(),view.rootId()) : this;
+    }
+
     /** 按当前宿主的可变性读取力量；不可变定义不创建消耗状态。 */
     public double remainingPower() {
-        return host instanceof GhostModuleCustomDataModifier ? GhostPower.remaining(GhostCompositionView.stateContext(this).getData()) : Double.POSITIVE_INFINITY;
+        return host instanceof GhostModuleCustomDataModifier ? GhostPower.remaining(stateContext().getData()) : Double.POSITIVE_INFINITY;
     }
     /** 能力只提交消耗，不读取宿主身份；耗尽后的移除由存在运行时完成。 */
-    public boolean spendPower(double amount) { return GhostPower.spend(this,amount); }
+    public boolean spendPower(double amount) {
+        if(!GhostPower.canSpend(this,amount))return false;
+        double left=remainingPower();
+        if(Double.isInfinite(left)||amount==0)return true;
+        if(!(host instanceof GhostModuleDataModifier modifier))return false;
+        var data=getCustomData();
+        data.putDouble(GhostPower.KEY,Math.max(0,left-amount));
+        if(!setCustomData(data))return false;
+        if(left-amount<=1.0E-8)modifier.removeModule(moduleId);
+        return true;
+    }
 
     /**
      * 获取当前模块的目标关联状态接口。
@@ -172,7 +191,7 @@ public record GhostModuleContext(
         }
 
         if (host instanceof GhostCompositionView)
-            return exists() && GhostCompositionView.stateContext(this).addRevival(amount);
+            return exists() && stateContext().addRevival(amount);
         GhostModule module = GhostModuleRegistry.get(moduleId);
 
         if (module == null || !host.hasModule(moduleId)) {

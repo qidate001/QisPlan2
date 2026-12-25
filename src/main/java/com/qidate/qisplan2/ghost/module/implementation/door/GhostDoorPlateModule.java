@@ -104,7 +104,7 @@ public final class GhostDoorPlateModule implements GhostModule {
                 if(outcome==DoorTransitOutcome.NO_DESTINATION)return false;
                 resolvedTarget.doorCooldown();
                 if(outcome==DoorTransitOutcome.SPLIT)return resolvedTarget.attack(ModDamageTypes.GHOST_DOOR_PLATE,resolvedIntensity*(routes.size()-1));
-                return resolvedTarget.travel(routes.getFirst(),outcome==DoorTransitOutcome.VOID);
+                return resolvedTarget.travel(routes.getFirst(),outcome==DoorTransitOutcome.VOID,resolvedIntensity);
             }
         }, new GhostAbility() {
             /** 本能力无持续前摇，显式声明瞬时行为。 */

@@ -35,15 +35,15 @@ public interface GhostEffectTarget {
     /** 由目标所在环境展示粒子与声音。 */
     default void feedback(SimpleParticleType particle,SoundEvent sound){}
     /** 以最终目标所在位置为中心请求通用蔓延。 */
-    default void spread(BlockSpreadSpec spec){}
+    default void spread(BlockSpreadSpec spec,double intensity){}
     /** 向具备交互能力的最终目标打开声明的界面。 */
     default boolean openScreen(ResourceLocation screen){return false;}
     /** 向最终交互对象提供指定工作台功能。 */
     default boolean openWorkstation(ResourceLocation workstation){return false;}
     /** 把最终目标送入当前来源鬼域的指定层。 */
-    default boolean setDomainLayer(int layer){return false;}
+    default boolean setDomainLayer(int layer,double intensity){return false;}
     /** 按最终目标的现有层数增减，不再使用来源瞄准对象。 */
-    default boolean changeDomainLayer(int delta){return false;}
+    default boolean changeDomainLayer(int delta,double intensity){return false;}
     /** 提供空间位置用于几何操作，不暴露物理载体。 */
     default Vec3 position(){return Vec3.ZERO;}
     /** 将来源的可插入载体附着于当前存在。 */
@@ -51,7 +51,7 @@ public interface GhostEffectTarget {
     /** 向当前交互对象请求文字输入。 */
     default boolean inscribe(){return false;}
     /** 通过既定目的地传送当前对象，路径查询属于目标之外的环境策略。 */
-    default boolean travel(GhostDoorAccess.Destination destination,boolean voidRoute){return false;}
+    default boolean travel(GhostDoorAccess.Destination destination,boolean voidRoute,double intensity){return false;}
     /** 给当前目标记录门传送冷却，防止相邻触碰重复传送。 */
     default void doorCooldown(){}
     /** 消费本模块在该目标上的追袭标记。 */
@@ -65,7 +65,7 @@ public interface GhostEffectTarget {
     /** 对所选表面执行敲击，听声事实由传播层产生。 */
     default boolean knock(double intensity,BooleanSupplier valid,Consumer<DoorKnockHeardEvent> heard){return false;}
     /** 普通可破坏表面的后续破坏，由目标自行解释。 */
-    default void breakOrdinaryDoor(){}
+    default void breakOrdinaryDoor(double intensity){}
     /** 目标可提供共享叠层端口，模块不获取其物理对象。 */
     default GhostDeathCurseAccess.Subject deathCurse(){return null;}
     /** 持续跟踪所需的感知和空间出口；不返回来源或目标载体。 */

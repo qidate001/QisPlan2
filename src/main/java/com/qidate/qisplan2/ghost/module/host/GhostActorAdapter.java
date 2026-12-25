@@ -29,7 +29,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /** 自主行动适配器只认识物理能力；这里没有任何厉鬼 ID、规则或专属行为选择表。 */
-public record GhostActorAdapter(GhostModuleHost host, ResourceLocation module, PathfinderMob body) implements GhostActor {
+record GhostActorAdapter(GhostModuleHost host, ResourceLocation module, PathfinderMob body) implements GhostActor {
     /** 无自主寻路身体的宿主不提供此端口，主动能力仍可正常使用其他世界出口。 */
     public static GhostActor bind(GhostModuleHost host,ResourceLocation module){
         var body=GhostEnvironmentAdapters.bearer(host);return body instanceof PathfinderMob mob?new GhostActorAdapter(host,module,mob):null;

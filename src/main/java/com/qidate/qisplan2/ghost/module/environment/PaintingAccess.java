@@ -11,8 +11,8 @@ public interface PaintingAccess {
     boolean travel(String world,double revival);
     boolean rename(String world,String name);
     boolean produce(String world,double revival);
-    boolean collect();
+    boolean collect(double intensity);
     /** 明确区分未满足媒介、预检失败和实际搬运异常。 */
     enum Capture { SUCCESS, CLOSED, NAME, BUSY, PARTITION, HEIGHT, EXIT }
-    Capture capture(String name,double revival);
+    Capture capture(String name,double revival,double intensity);
 }

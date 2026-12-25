@@ -157,7 +157,7 @@ public final class GhostGrassModule implements GhostModule {
              */
             public boolean result(GhostAbilityContext context, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 boolean killed=resolvedTarget.attack(ModDamageTypes.GHOST_GRASS,resolvedIntensity);
-                if(killed)resolvedTarget.spread(SPREAD);
+                if(killed)resolvedTarget.spread(SPREAD,resolvedIntensity);
                 return killed;
             }
         });

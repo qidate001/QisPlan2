@@ -107,7 +107,7 @@ public interface GhostWorldAccess {
     /** 查询是否属于可传播敲门的特殊门。 */
     default boolean supernaturalDoor(BlockPos pos) { return false; }
     /** 摧毁指定方块，不附加技能规则。 */
-    default void destroyBlock(BlockPos pos) {}
+    default void destroyBlock(BlockPos pos,double intensity) {}
 
     /** 当前模块的鬼域操作能力；不提供出口时返回空实现。 */
     default GhostDomainAccess domain() { return GhostDomainAccess.NONE; }
@@ -284,5 +284,5 @@ public interface GhostWorldAccess {
      * 以世界目标的位置为搜索中心，按配置扩展附近已有的方块群落。
      * 目标只用于确定世界与坐标，不代表模块载体；返回实际成功新增的方块数量。
      */
-    int spreadBlocks(LivingEntity anchor, BlockSpreadSpec spec);
+    int spreadBlocks(LivingEntity anchor, BlockSpreadSpec spec,double intensity);
 }
