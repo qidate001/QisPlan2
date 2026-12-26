@@ -206,12 +206,14 @@ public final class GhostModuleContext {
             );
         }
 
-        if (amount == 0 || revival() >= maxRevival) return false;
+        // 死机时跳过刺激，也不消耗主实例的复苏缓冲。
+        var entry = getData();
+        if (entry.deadlocked() || amount == 0 || entry.revival() >= maxRevival) return false;
         var body = GhostEnvironmentAdapters.bearer(host);
         if (body != null) amount *= CurseManager.revivalMultiplier(body);
         // 所有载体共享复苏缓冲；百分比储备按当前模块的复苏上限换算。
         if (host instanceof GhostModuleCustomDataModifier modifier && maxRevival > 0 && amount > 0) {
-            double reserve = Math.clamp(getData().customDataKeys(GhostModuleOperations.REVIVAL_RESERVE).getDouble(GhostModuleOperations.REVIVAL_RESERVE), 0, 100);
+            double reserve = Math.clamp(entry.customDataKeys(GhostModuleOperations.REVIVAL_RESERVE).getDouble(GhostModuleOperations.REVIVAL_RESERVE), 0, 100);
             double consumed = Math.min(reserve, amount * 100 / maxRevival);
             if (consumed > 0) {
                 var custom = modifier.getModuleCustomData(moduleId);
@@ -220,7 +222,7 @@ public final class GhostModuleContext {
                 amount = Math.max(0, amount - consumed * maxRevival / 100);
             }
         }
-        double currentRevival = revival();
+        double currentRevival = entry.revival();
 
         double newRevival = Math.min(
                 maxRevival,

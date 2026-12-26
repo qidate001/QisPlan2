@@ -97,9 +97,7 @@ public final class GhostModuleCombatState {
             boolean legacyState = combat.contains("stunTicks") || combat.contains("permanentStun");
             boolean sleeping = entry.dormant() ? combat.getDouble("sleepTicks") > 0 : entry.sleeping();
             var definition = GhostModuleRegistry.get(entry.id());
-            double decay = entry.deadlocked() && definition != null ? definition.deadlockedRevivalDecayPerSecond() : 0;
-            if (!Double.isFinite(decay) || decay < 0) throw new IllegalStateException("Invalid deadlocked revival decay: " + entry.id());
-            boolean decaying = entry.deadlocked() && entry.revival() > 0 && decay > 0;
+            boolean deadlocked = entry.deadlocked() || combat.getBoolean("permanentStun");
 
             // 旧状态只迁移一次：有限停滞变为沉睡，永久停滞统一进入模块裁决死机。
             if (legacyState) {
@@ -114,18 +112,17 @@ public final class GhostModuleCombatState {
             long now = host.moduleWorld(entry.id()).gameTime();
             if (combat.contains("lastTick") && combat.getLong("lastTick") == now) continue;
             boolean second = now > 0 && now % 20 == 0;
-            boolean recover = definition != null && (entry.dormant() || second && entry.revival() < definition.getMaxRevival()
-                    && (!entry.deadlocked() || entry.customDataKeys("domainOpen").getBoolean("domainOpen")))
+            // 死机冻结复苏（含负值倒计时及鬼域维持），其他战斗状态照常推进。
+            boolean recover = !deadlocked && definition != null
+                    && (entry.dormant() || second && entry.revival() < definition.getMaxRevival())
                     && host.allowsAbilityRevivalStimulation() && host.carriesModule(entry.id());
-            if (!recover && !decaying && !sleeping && !complete && combat.getDouble("pressureProgress") == 0 && !combat.contains("attackUntil")
+            if (!recover && !sleeping && !complete && combat.getDouble("pressureProgress") == 0 && !combat.contains("attackUntil")
                     && !legacyState) continue;
             // 已到稳定上限且没有待清理短时关系时，不反复修改 NBT 或触发同步。
-            if (!recover && !decaying && sleeping && complete && !combat.contains("attackUntil")
+            if (!recover && sleeping && complete && !combat.contains("attackUntil")
                     && combat.getDouble("sleepTicks") == sleepCap(suppression.pressure(), entry.intensity())
                     && !legacyState) continue;
             combat.putLong("lastTick", now);
-            // 同一游戏 tick 只回落一次；不补算离线时间，归零后停止重复写入。
-            if (decaying) state.setRevival(entry.id(), Math.max(0, entry.revival() - decay / 20D));
             if (combat.contains("attackUntil") && combat.getLong("attackUntil") <= now) {
                 combat.remove("attackUntil"); combat.remove("attackStrength");
             }
@@ -161,7 +158,7 @@ public final class GhostModuleCombatState {
                 } else {
                     // 一秒一次按实际展开的共享空间收费，融合组成、覆盖目标不重复收取维持费。
                     var domain = ModuleGhostDomains.current(host, entry.id());
-                    double gain = entry.deadlocked() ? 0 : definition.getNaturalRevivalRate();
+                    double gain = definition.getNaturalRevivalRate();
                     if (domain != null) gain += definition.domainRevivalPerSecond(domain.getLayer());
                     if (gain > 0) new GhostModuleContext(host, entry.id()).addRevival(gain);
                 }

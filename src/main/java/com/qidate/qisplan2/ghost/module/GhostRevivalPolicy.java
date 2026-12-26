@@ -12,7 +12,7 @@ import com.qidate.qisplan2.ghost.module.ability.GhostAbilityStimulation;
  * 也不负责改变模块的沉睡状态或死机状态。
  *
  * 默认策略允许所有合法的复苏刺激结算。
- * 死机时的复苏回落由状态推进单独处理，能力仍支付正常代价。
+ * 死机期间统一冻结复苏值，策略不能绕过该限制。
  */
 @FunctionalInterface
 public interface GhostRevivalPolicy {
