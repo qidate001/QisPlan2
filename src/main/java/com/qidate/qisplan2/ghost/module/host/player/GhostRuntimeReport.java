@@ -15,6 +15,7 @@ import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import com.qidate.qisplan2.ghost.module.host.*;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
+import com.qidate.qisplan2.ghost.possession.suppression.GhostSuppressionSystem;
 import com.qidate.qisplan2.ghost.reboot.GhostRebootManager;
 import com.qidate.qisplan2.network.GhostDebugNetwork;
 import com.qidate.qisplan2.network.GhostDebugNetwork.*;
@@ -137,10 +138,16 @@ public final class GhostRuntimeReport {
                         curse.getStrength(), curse.getRemainingTicks() < 0 ? "∞" : curse.getRemainingTicks() + "t");
             }
         }
-        var allocations = GhostSuppressionAllocationHandler.getAllocations(player);
-        allocations.forEach((from, targets) -> targets.forEach((to, slots) -> {
-            if (!slots.isEmpty()) add(false, DETAIL, "allocation", module(from), module(to), slots.size());
-        }));
+        var strengths = GhostSuppressionSystem.strengths(player);
+        var plan = GhostSuppressionAllocationHandler.get(player).layout(strengths.keySet());
+        var result = plan.evaluate(strengths);
+        for (int i = 0; i < plan.links().size(); i++) {
+            var link = plan.links().get(i);
+            var share = result.shares().get(i);
+            plan.cards().forEach((to, at) -> {
+                if (link.includes(to, at)) add(false, DETAIL, "allocation", module(link.source()), module(to), number(share.each()));
+            });
+        }
         var relations = GhostConflictDiagnostics.snapshot(host, true);
         if (!relations.isEmpty()) add(false, HEADER, "relations", relations.size());
         for (var link : relations) {

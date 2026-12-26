@@ -71,6 +71,7 @@ public final class FrameworkRegressionTest {
         GhostIsolationCacheTest.run();
         GhostBearingTest.run();
         ModuleCommandTextTest.run();
+        BalancePlanTest.run();
         AbilityWheelTest.run();
         ActiveInfluenceTest.run();
         AttackResponseTest.run();

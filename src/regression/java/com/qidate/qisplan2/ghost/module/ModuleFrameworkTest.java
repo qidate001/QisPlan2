@@ -78,6 +78,15 @@ public final class ModuleFrameworkTest {
             GhostModuleRuntime.dispatch(host,new ModuleTickEvent());
             if(host.lost!=1||!host.getModules().isEmpty())throw new AssertionError("受控宿主必须收到统一失控回调");
         }
+        var balanced=new Host() {
+            @Override public double revivalSuppression(ResourceLocation module) { return 0.8; }
+        };
+        var context=new GhostModuleContext(balanced,ID);
+        context.addRevival(10);
+        equal(balanced.entry.revival(),2,"配平应当降低复苏增量");
+        balanced.setDeadlocked(ID,true);
+        context.addRevival(10);
+        equal(balanced.entry.revival(),2,"配平不应解除死机冻结");
         if(factories!=2)throw new AssertionError("行为工厂必须按实例调用");
         CompoundTag legacy=new CompoundTag(),state=new CompoundTag();state.putDouble("shallowStun",23);legacy.put("qisplan2:player",state);legacy.putString("customSentinel","keep");
         var migrated=new GhostModuleData.Entry(ID,30,0,false,true,legacy);

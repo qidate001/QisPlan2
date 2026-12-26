@@ -67,7 +67,7 @@ public class PossessionScreen extends Screen {
                     x + 46, 9, currentPage == page ? 0xffffffff : 0xffaaaaaa);
         }
         if (currentPage == 0) statusRenderer.render(g, panelX, panelY, panelScale);
-        else if (currentPage == 1) suppressionRenderer.render(g);
+        else if (currentPage == 1) suppressionRenderer.render(g, localX(mx), localY(my), panelX, panelY, panelScale);
         else if(currentPage == 3) domainRenderer.render(g, localX(mx), localY(my), partial);
         else abilityRenderer.render(g, panelX, panelY, panelScale, localX(mx), localY(my));
         g.pose().popPose();
@@ -91,12 +91,13 @@ public class PossessionScreen extends Screen {
         if (currentPage == 3 && domainRenderer.mouseClicked(lx, ly, button)) return true;
         if (currentPage == 2 && abilityRenderer.mouseClicked(lx, ly, button)) return true;
         if (button == 0 && currentPage == 0 && statusRenderer.mouseClicked(lx, ly)) return true;
-        if (button == 0 && currentPage == 1 && suppressionRenderer.mouseClicked(lx, ly)) return true;
+        if (currentPage == 1 && suppressionRenderer.mouseClicked(lx, ly, button)) return true;
         return super.mouseClicked(x, y, button);
     }
 
     /** 滚轮按当前页的局部区域分发。 */
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (currentPage == 1 && suppressionRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
         if (currentPage == 3 && domainRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
         if (currentPage == 0 && statusRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
         if (currentPage == 2 && abilityRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
@@ -105,10 +106,10 @@ public class PossessionScreen extends Screen {
 
     /** 技能和压制各自拥有拖动状态。 */
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (currentPage == 1 && suppressionRenderer.mouseDragged(localX(x), localY(y))) return true;
         if (button == 0) {
             if (currentPage == 3 && domainRenderer.mouseDragged(localX(x), localY(y))) return true;
             if (currentPage == 0 && statusRenderer.mouseDragged(localX(x), localY(y))) return true;
-            if (currentPage == 1 && suppressionRenderer.mouseDragged(localX(x), localY(y))) return true;
             if (currentPage == 2 && abilityRenderer.mouseDragged(localX(x), localY(y))) return true;
         }
         return super.mouseDragged(x, y, button, dx, dy);
@@ -116,10 +117,10 @@ public class PossessionScreen extends Screen {
 
     /** 松开只完成当前页面的交互，编辑页绝不释放技能。 */
     @Override public boolean mouseReleased(double x, double y, int button) {
+        if (currentPage == 1 && suppressionRenderer.mouseReleased(localX(x), localY(y), button)) return true;
         if (button == 0) {
             if (currentPage == 3 && domainRenderer.mouseReleased()) return true;
             if (currentPage == 0 && statusRenderer.mouseReleased()) return true;
-            if (currentPage == 1 && suppressionRenderer.mouseReleased(localX(x), localY(y))) return true;
             if (currentPage == 2 && abilityRenderer.mouseReleased(localX(x), localY(y))) return true;
         }
         return super.mouseReleased(x, y, button);
@@ -130,6 +131,7 @@ public class PossessionScreen extends Screen {
 
     /** H 再次关闭；Alt 加轮盘键可在面板内部直接切到配置页。 */
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (currentPage == 1 && suppressionRenderer.keyPressed(key, scan, modifiers)) return true;
         if (currentPage == 3 && domainRenderer.keyPressed(key, scan, modifiers)) return true;
         if (ModKeyMappings.OPEN_POSSESSION_SCREEN.matches(key, scan)) { onClose(); return true; }
         if (hasAltDown() && ModKeyMappings.ABILITY_WHEEL.matches(key, scan)) { changePage(ABILITIES_PAGE); return true; }
@@ -138,6 +140,7 @@ public class PossessionScreen extends Screen {
 
     /** 字符输入由当前鬼域配置页接管，使用与绘制一致的本地字段。 */
     @Override public boolean charTyped(char character, int modifiers) {
+        if (currentPage == 1 && suppressionRenderer.charTyped(character, modifiers)) return true;
         return currentPage == 3 && domainRenderer.charTyped(character, modifiers) || super.charTyped(character, modifiers);
     }
 

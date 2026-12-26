@@ -7,6 +7,7 @@ import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
+import com.qidate.qisplan2.ghost.possession.suppression.GhostSuppressionSystem;
 import com.qidate.qisplan2.core.ModEntities;
 import com.qidate.qisplan2.death.QisDeathHandler;
 import net.minecraft.server.level.ServerPlayer;
@@ -126,6 +127,10 @@ public final class PlayerGhostModuleHost
 
     public PlayerGhostModuleHost(Player player) {
         this.player = Objects.requireNonNull(player, "player");
+    }
+
+    @Override public double revivalSuppression(ResourceLocation module) {
+        return GhostSuppressionSystem.getSuppression(player, module);
     }
 
     public Player player() { return player; }

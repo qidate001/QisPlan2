@@ -101,4 +101,7 @@ public interface GhostModuleHost {
     default boolean allowsAbilityRevivalStimulation() {
         return true;
     }
+
+    /** 宿主内部配平抵消的复苏增长比例，不参与战斗封技。 */
+    default double revivalSuppression(ResourceLocation module) { return 0; }
 }

@@ -5,7 +5,7 @@ import com.qidate.qisplan2.ghost.layer.GhostLayerData;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.partition.PartitionReturnData;
 import com.qidate.qisplan2.ghost.possession.data.PossessedGhostData;
-import com.qidate.qisplan2.ghost.possession.manager.SuppressionAllocation;
+import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -151,48 +151,10 @@ public class ModAttachments {
                                     .build()
             );
 
-    public static final DeferredHolder<
-            AttachmentType<?>,
-            AttachmentType<Map<ResourceLocation, Map<ResourceLocation, List<SuppressionAllocation>>>>
-            > GHOST_SUPPRESSION_ALLOCATION =
-            ATTACHMENT_TYPES.register(
-                    "ghost_suppression_allocation",
-                    () -> AttachmentType
-                            .<Map<ResourceLocation, Map<ResourceLocation, List<SuppressionAllocation>>>>builder(
-                                    (Supplier<
-                                            Map<ResourceLocation, Map<ResourceLocation, List<SuppressionAllocation>>>
-                                            >) HashMap::new
-                            )
-                            .serialize(
-                                    Codec.unboundedMap(
-                                            ResourceLocation.CODEC,
-                                            Codec.unboundedMap(
-                                                    ResourceLocation.CODEC,
-                                                    SuppressionAllocation.CODEC.listOf()
-                                            )
-                                    )
-                            )
-                            .sync(
-                                    ByteBufCodecs.map(
-                                            HashMap::new,
-                                            ResourceLocation.STREAM_CODEC,
-
-                                            ByteBufCodecs.map(
-                                                    HashMap::new,
-                                                    ResourceLocation.STREAM_CODEC,
-
-                                                    SuppressionAllocation.STREAM_CODEC
-                                                            .apply(
-                                                                    ByteBufCodecs.list()
-                                                            ),
-
-                                                    32
-                                            ),
-
-                                            32
-                                    )
-                            )
-                            .copyOnDeath()
-                            .build()
-            );
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<BalancePlan>> GHOST_SUPPRESSION_ALLOCATION =
+            ATTACHMENT_TYPES.register("ghost_suppression_allocation",
+                    () -> AttachmentType.builder((Supplier<BalancePlan>) () -> BalancePlan.EMPTY)
+                            .serialize(BalancePlan.CODEC)
+                            .sync(BalancePlan.STREAM_CODEC)
+                            .copyOnDeath().build());
 }

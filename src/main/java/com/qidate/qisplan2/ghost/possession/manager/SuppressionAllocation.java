@@ -2,9 +2,8 @@ package com.qidate.qisplan2.ghost.possession.manager;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 
+/** 仅用于读取旧存档中的配平槽位。 */
 public record SuppressionAllocation(
         int slotIndex,
         double x,
@@ -39,20 +38,4 @@ public record SuppressionAllocation(
                                     )
             );
 
-    public static final StreamCodec<
-            net.minecraft.network.FriendlyByteBuf,
-            SuppressionAllocation
-            > STREAM_CODEC =
-            StreamCodec.composite(
-                    ByteBufCodecs.VAR_INT,
-                    SuppressionAllocation::slotIndex,
-
-                    ByteBufCodecs.DOUBLE,
-                    SuppressionAllocation::x,
-
-                    ByteBufCodecs.DOUBLE,
-                    SuppressionAllocation::y,
-
-                    SuppressionAllocation::new
-            );
 }

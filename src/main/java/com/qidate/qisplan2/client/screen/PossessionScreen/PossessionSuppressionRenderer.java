@@ -1,1489 +1,603 @@
 package com.qidate.qisplan2.client.screen.PossessionScreen;
 
-import net.minecraft.network.chat.Component;
-import com.qidate.qisplan2.QisPlan2;
-import com.qidate.qisplan2.ghost.module.GhostModule;
+import com.mojang.math.Axis;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
-import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostData;
-import com.qidate.qisplan2.ghost.possession.data.PossessedGhostData;
-import com.qidate.qisplan2.ghost.possession.data.PossessedGhostState;
+import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
+import com.qidate.qisplan2.ghost.possession.manager.BalancePlan.Link;
+import com.qidate.qisplan2.ghost.possession.manager.BalancePlan.Point;
 import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
-import com.qidate.qisplan2.ghost.possession.manager.SuppressionAllocation;
+import com.qidate.qisplan2.ghost.possession.suppression.GhostSuppressionSystem;
 import com.qidate.qisplan2.network.possession.GhostPossessionNetwork;
-import java.util.List;
-import java.util.Map;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.glfw.GLFW;
 
-/**
- * 驭鬼者灵异页渲染器。
- *
- * <p>
- * 负责灵异页的全部视觉内容以及压制系统的交互。
- *
- * <p>
- * 包括：
- * <ul>
- *     <li>驭鬼工作台卡片</li>
- *     <li>压制额度槽位</li>
- *     <li>已经分配的压制额度</li>
- *     <li>正在拖动的压制额度</li>
- *     <li>压制额度的点击、拖动与释放</li>
- * </ul>
- *
- * <p>
- * 不负责 Screen 生命周期、页面切换以及面板坐标变换。
- */
-public class PossessionSuppressionRenderer {
+import java.math.BigDecimal;
+import java.util.*;
 
-    /**
-     * 灵异页中单张驭鬼卡片的宽度。
-     */
-    private static final int GHOST_WORKBENCH_CARD_WIDTH = 172;
+import static java.lang.Math.*;
 
-    /**
-     * 灵异页中单张驭鬼卡片的高度。
-     */
-    private static final int GHOST_WORKBENCH_CARD_HEIGHT = 76;
+/** 所有几何数据都在画布坐标系中，缩放和窗口大小不参与压制判定。 */
+final class PossessionSuppressionRenderer {
+    private static final int LEFT=5, TOP=56, RIGHT=443, BOTTOM=296, W=50, H=22;
+    private static final int INK=0xffe6f1f2, DIM=0xff91acb9, JADE=0xff6adac7,
+            GOLD=0xffffca79, RED=0xffff8c82, PANEL=0xff19232e;
+    private final Minecraft mc = Minecraft.getInstance();
+    private final Font font = mc.font;
+    private final EditBox amount = field(145, "power"), radius = field(213, "radius");
+    private BalancePlan saved, plan = BalancePlan.EMPTY, submitted, beforeDrag, routed, evaluated;
+    private long submittedAt;
+    private Map<ResourceLocation,Double> strengths = Map.of();
+    private BalancePlan.Result result;
+    private ResourceLocation selected, pending;
+    private int active = -1;
+    private boolean circles, percent, infinite, invalid;
+    private double zoom=1, panX, panY, mx, my;
+    private enum Drag { NONE, CARD, PAN, CENTER, RADIUS }
+    private Drag drag = Drag.NONE;
+    private double startX, startY;
+    private Object lastHit;
+    private long lastTime;
+    private final Map<Integer, Point> badges = new LinkedHashMap<>();
 
-    /**
-     * 驭鬼者面板宽度。
-     *
-     * <p>
-     * 当前阶段暂时与 PossessionScreen 保持一致。
-     */
-    private static final int PANEL_WIDTH = 600;
-
-    /**
-     * 驭鬼者面板高度。
-     *
-     * <p>
-     * 当前阶段暂时与 PossessionScreen 保持一致。
-     */
-    private static final int PANEL_HEIGHT = 320;
-
-    /**
-     * 默认压制额度图标。
-     *
-     * <p>
-     * 当某个灵异没有提供专属压制图标时，
-     * 使用该图标作为回退显示。
-     */
-    private static final ResourceLocation DEFAULT_SUPPRESSION_ICON =
-            ResourceLocation.fromNamespaceAndPath(
-                    QisPlan2.MODID,
-                    "textures/gui/suppression.png"
-            );
-
-    /**
-     * 当前是否正在拖动压制额度。
-     */
-    private boolean draggingSuppression = false;
-
-    /**
-     * 当前拖动的压制额度来自哪个鬼。
-     *
-     * <p>
-     * 对应压制槽位的来源鬼。
-     */
-    private ResourceLocation draggingSourceGhost = null;
-
-    /**
-     * 当前拖动的压制额度原本分配给哪个鬼。
-     *
-     * <p>
-     * 为 null 时，表示这是从来源鬼的空闲槽位直接拖出的新分配。
-     */
-    private ResourceLocation draggingOriginalTargetGhost = null;
-
-    /**
-     * 当前拖动的压制额度对应的来源槽位。
-     */
-    private int draggingSlotIndex = -1;
-
-    /**
-     * 当前拖动图标的 X 坐标。
-     *
-     * <p>
-     * 使用面板局部坐标。
-     */
-    private int draggingMouseX = 0;
-
-    /**
-     * 当前拖动图标的 Y 坐标。
-     *
-     * <p>
-     * 使用面板局部坐标。
-     */
-    private int draggingMouseY = 0;
-
-    /**
-     * 绘制灵异页。
-     *
-     * <p>
-     * 当前方法只负责绘制，
-     * 坐标已经由 PossessionScreen 完成面板变换。
-     */
-    public void render(
-            GuiGraphics graphics
-    ) {
-        drawSuppressionPage(
-                graphics
-        );
-
-        if (draggingSuppression) {
-            drawDraggingSuppression(
-                    graphics
-            );
-        }
+    private EditBox field(int y, String key) {
+        var box = new EditBox(font,457,y,126,18,Component.translatable("balance.qisplan2."+key));
+        box.setMaxLength(16);
+        box.setFilter(v -> v.matches("[0-9]*[.]?[0-9]*"));
+        return box;
     }
 
-    /**
-     * 绘制灵异页主体。
-     *
-     * <p>
-     * 当前页面采用 3 列工作台布局。
-     */
-    private void drawSuppressionPage(
-            GuiGraphics graphics
-    ) {
-
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        if (minecraft.player == null) {
-            return;
-        }
-
-        Map<ResourceLocation, PossessedGhostData> ghosts =
-                PlayerGhostData.views(minecraft.player);
-
-        int columns = 3;
-
-        int gapX = 18;
-        int gapY = 12;
-
-        int totalWidth =
-                columns * GHOST_WORKBENCH_CARD_WIDTH
-                        + (columns - 1) * gapX;
-
-        int startX =
-                (PANEL_WIDTH - totalWidth) / 2;
-
-        int startY = 52;
-
-        int index = 0;
-
-        for (var entry : ghosts.entrySet()) {
-
-            int column =
-                    index % columns;
-
-            int row =
-                    index / columns;
-
-            int x =
-                    startX
-                            + column
-                            * (GHOST_WORKBENCH_CARD_WIDTH + gapX);
-
-            int y =
-                    startY
-                            + row
-                            * (GHOST_WORKBENCH_CARD_HEIGHT + gapY);
-
-            drawWorkbenchGhostCard(
-                    graphics,
-                    entry.getKey(),
-                    entry.getValue().state(),
-                    x,
-                    y
-            );
-
-            index++;
-        }
+    private static String tr(String key, Object... args) {
+        return Component.translatable("balance.qisplan2."+key,args).getString();
     }
 
-    /**
-     * 绘制单张驭鬼工作台卡片。
-     *
-     * <p>
-     * 卡片包含：
-     * <ul>
-     *     <li>鬼图标</li>
-     *     <li>鬼名称</li>
-     *     <li>灵异强度</li>
-     *     <li>压制额度槽位</li>
-     *     <li>已经分配出去的压制额度</li>
-     * </ul>
-     */
-    private void drawWorkbenchGhostCard(
-            GuiGraphics graphics,
-            ResourceLocation ghostId,
-            PossessedGhostState state,
-            int x,
-            int y
-    ) {
-
-        graphics.fill(
-                x,
-                y,
-                x + GHOST_WORKBENCH_CARD_WIDTH,
-                y + GHOST_WORKBENCH_CARD_HEIGHT,
-                0xD0181820
-        );
-
-        graphics.fill(
-                x + 6,
-                y + 1,
-                x + GHOST_WORKBENCH_CARD_WIDTH - 6,
-                y + 2,
-                0x40FFFFFF
-        );
-
-        GhostModule ability =
-                GhostModuleRegistry.get(
-                        ghostId
-                );
-
-        drawGhostIcon(
-                graphics,
-                ability,
-                x + 6,
-                y + 6,
-                18
-        );
-
-        graphics.drawString(
-                Minecraft.getInstance().font,
-                getGhostName(ghostId),
-                x + 30,
-                y + 6,
-                0xFFFFFFFF
-        );
-
-        graphics.drawString(
-                Minecraft.getInstance().font,
-                String.format(
-                        "%.0f",
-                        state.strength()
-                ),
-                x + 132,
-                y + 6,
-                0xFFCCCCCC
-        );
-
-        graphics.drawString(
-                Minecraft.getInstance().font,
-                Component.translatable("screen.qisplan2.possession.suppression_quota").getString(),
-                x + 8,
-                y + 34,
-                0xFFAAAAAA
-        );
-
-        drawSuppressionSlots(
-                graphics,
-                x + 8,
-                y + 50,
-                ability
-        );
-
-        drawAllocatedSuppression(
-                graphics,
-                ghostId,
-                x,
-                y
-        );
+    private static String num(double n) {
+        if (n > 999999 || n > 0 && n < .01) return String.format(Locale.ROOT,"%.3g",n);
+        return BigDecimal.valueOf(n).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
-    /**
-     * 绘制当前正在拖动的压制额度。
-     *
-     * <p>
-     * 拖动过程中图标跟随鼠标，
-     * 但真正的分配只有在释放鼠标时才提交。
-     */
-    private void drawDraggingSuppression(
-            GuiGraphics graphics
-    ) {
-
-        if (draggingSourceGhost == null) {
-            return;
-        }
-
-        GhostModule ability =
-                GhostModuleRegistry.get(
-                        draggingSourceGhost
-                );
-
-        if (ability == null) {
-            return;
-        }
-
-        ResourceLocation texture =
-                ability.suppressionIconTexture();
-
-        if (texture == null) {
-            texture =
-                    DEFAULT_SUPPRESSION_ICON;
-        }
-
-        int size = 14;
-
-        int x =
-                draggingMouseX
-                        - size / 2;
-
-        int y =
-                draggingMouseY
-                        - size / 2;
-
-        graphics.blit(
-                texture,
-                x,
-                y,
-                0,
-                0,
-                size,
-                size,
-                size,
-                size
-        );
+    private static String name(ResourceLocation id) {
+        var module = GhostModuleRegistry.get(id);
+        return module == null ? id.getPath() : module.displayName().getString();
     }
 
-    /**
-     * 绘制已经分配出去的压制额度。
-     *
-     * <p>
-     * 分配结构为：
-     *
-     * <pre>
-     * sourceGhost
-     *     ↓
-     * targetGhost
-     *     ↓
-     * allocation
-     * </pre>
-     *
-     * <p>
-     * 当前方法只绘制目标为当前鬼的分配。
-     */
-    private void drawAllocatedSuppression(
-            GuiGraphics graphics,
-            ResourceLocation targetGhost,
-            int cardX,
-            int cardY
-    ) {
-
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        if (minecraft.player == null) {
-            return;
-        }
-
-        Map<
-                ResourceLocation,
-                Map<ResourceLocation, List<SuppressionAllocation>>
-                > allocations =
-                GhostSuppressionAllocationHandler
-                        .getAllocations(
-                                minecraft.player
-                        );
-
-        int size = 14;
-
-        for (
-                Map.Entry<
-                        ResourceLocation,
-                        Map<ResourceLocation, List<SuppressionAllocation>>
-                        >
-                        sourceEntry
-                : allocations.entrySet()
-        ) {
-
-            ResourceLocation sourceGhost =
-                    sourceEntry.getKey();
-
-            Map<ResourceLocation, List<SuppressionAllocation>>
-                    targets =
-                    sourceEntry.getValue();
-
-            List<SuppressionAllocation> list =
-                    targets.get(
-                            targetGhost
-                    );
-
-            if (list == null || list.isEmpty()) {
-                continue;
+    private void sync() {
+        var server = GhostSuppressionAllocationHandler.get(mc.player);
+        var values = GhostSuppressionSystem.strengths(mc.player);
+        boolean changed = !values.keySet().equals(plan.cards().keySet());
+        // 连续编辑时，较早一次提交的回包不能撤销后续编辑或打断当前输入。
+        if (changed || server.equals(submitted) || Util.getMillis()-submittedAt>5000) submitted=null;
+        if (saved == null || changed || (submitted==null && server != saved && drag == Drag.NONE)) {
+            saved = server;
+            var next = server.layout(values.keySet());
+            if (!next.equals(plan)) {
+                cancelDrag();
+                plan = next;
+                select(-1);
+                selected = null;
             }
-
-            /*
-             * 根据来源鬼获取压制额度图标。
-             *
-             * 每个鬼可以拥有自己的压制额度图标。
-             */
-            GhostModule sourceAbility =
-                    GhostModuleRegistry.get(
-                            sourceGhost
-                    );
-
-            ResourceLocation texture =
-                    sourceAbility == null
-                            ? DEFAULT_SUPPRESSION_ICON
-                            : sourceAbility.suppressionIconTexture();
-
-            if (texture == null) {
-                texture =
-                        DEFAULT_SUPPRESSION_ICON;
-            }
-
-            /*
-             * 绘制当前目标鬼所拥有的全部压制额度。
-             */
-            for (
-                    SuppressionAllocation allocation
-                    : list
-            ) {
-
-                int x =
-                        cardX
-                                + (int) allocation.x()
-                                - size / 2;
-
-                int y =
-                        cardY
-                                + (int) allocation.y()
-                                - size / 2;
-
-                graphics.blit(
-                        texture,
-                        x,
-                        y,
-                        0,
-                        0,
-                        size,
-                        size,
-                        size,
-                        size
-                );
-            }
+            if (changed) fit();
+        }
+        if (evaluated!=plan || !strengths.equals(values)) {
+            strengths = values;
+            result = plan.evaluate(strengths);
+            evaluated = plan;
         }
     }
 
-    /**
-     * 绘制一个鬼自身拥有的压制槽位。
-     *
-     * <p>
-     * 未分配的槽位显示压制图标，
-     * 已经分配出去的槽位显示为空槽。
-     */
-    private void drawSuppressionSlots(
-            GuiGraphics graphics,
-            int x,
-            int y,
-            GhostModule ability
-    ) {
+    private void save() {
+        submitted=plan;
+        submittedAt=Util.getMillis();
+        GhostPossessionNetwork.sendSuppressionAllocation(plan);
+    }
 
-        if (ability == null) {
-            return;
+    private void fit() {
+        if (plan.cards().isEmpty()) return;
+        int x0=Integer.MAX_VALUE, y0=x0, x1=Integer.MIN_VALUE, y1=x1;
+        for (Point p : plan.cards().values()) {
+            x0=min(x0,p.x()-W-14); x1=max(x1,p.x()+W+14);
+            y0=min(y0,p.y()-H-14); y1=max(y1,p.y()+H+14);
         }
-
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        if (minecraft.player == null) {
-            return;
+        for (Link l : plan.links()) {
+            if (!l.area() || l.radius()==0 || l.radius()>800) continue;
+            int r=l.radius()+12;
+            x0=min(x0,l.center().x()-r); x1=max(x1,l.center().x()+r);
+            y0=min(y0,l.center().y()-r); y1=max(y1,l.center().y()+r);
         }
+        zoom = clamp(min(438d/(x1-x0),240d/(y1-y0)),.12,1);
+        panX=219-(x0+x1)*zoom/2; panY=120-(y0+y1)*zoom/2;
+    }
 
-        ResourceLocation sourceGhost =
-                ability.id();
+    private static boolean canvas(double x,double y) {
+        return x>=LEFT && x<RIGHT && y>=TOP && y<BOTTOM;
+    }
+    private double worldX(double x) { return (x-LEFT-panX)/zoom; }
+    private double worldY(double y) { return (y-TOP-panY)/zoom; }
+    private static int coord(double x) { return (int)round(clamp(x,-BalancePlan.LIMIT,BalancePlan.LIMIT)); }
+    private static boolean near(Point p,double x,double y,int w,int h) {
+        return abs(p.x()-x)<=w && abs(p.y()-y)<=h;
+    }
+    private ResourceLocation card(double x,double y) {
+        ResourceLocation hit=null;
+        for (var e : plan.cards().entrySet()) if (near(e.getValue(),x,y,W,H)) hit=e.getKey();
+        return hit;
+    }
 
-        int slots =
-                ability.suppressionUnits();
+    void render(GuiGraphics g, double x, double y, int panelX, int panelY, float scale) {
+        if (mc.player==null) return;
+        sync();
+        mx=x; my=y;
+        g.fill(5,30,443,54,PANEL);
+        label(g,tr("mode"),12,38,103,DIM);
+        button(g,116,33,81,tr("arrow"),!circles);
+        button(g,200,33,81,tr("circle"),circles);
+        button(g,368,33,70,tr("fit"),false);
+        g.fill(LEFT,TOP,RIGHT,BOTTOM,0xff101921);
+        // 1.21.1 的裁剪矩形使用屏幕 GUI 坐标，不读取 PoseStack。
+        g.enableScissor(panelX+round(LEFT*scale),panelY+round(TOP*scale),
+                panelX+round(RIGHT*scale),panelY+round(BOTTOM*scale));
+        g.pose().pushPose();
+        g.pose().translate(LEFT+panX,TOP+panY,0);
+        g.pose().scale((float)zoom,(float)zoom,1);
+        double wx=worldX(x), wy=worldY(y);
+        if (routed!=plan) routeBadges();
+        g.drawManaged(() -> wires(g,wx,wy));
+        var hover=canvas(x,y)?card(wx,wy):null;
+        plan.cards().forEach((id,p)->drawCard(g,id,p,id.equals(hover)));
+        badges.forEach((i,at)->{ if(i!=active) badge(g,i,at); });
+        if (badges.containsKey(active)) badge(g,active,badges.get(active));
+        g.pose().popPose();
+        g.disableScissor();
+        if (plan.cards().isEmpty()) g.drawCenteredString(font,tr("empty"),224,170,DIM);
+        g.fill(5,298,443,315,PANEL);
+        boolean full=plan.links().size()>=BalancePlan.MAX_LINKS;
+        label(g,tr(pending!=null?"target":full?"full":"hint"),11,303,427,full?RED:pending!=null?GOLD:DIM);
+        inspector(g);
+    }
 
-        int size = 10;
-        int gap = 4;
-
-        ResourceLocation texture =
-                ability.suppressionIconTexture();
-
-        if (texture == null) {
-            texture =
-                    DEFAULT_SUPPRESSION_ICON;
+    private void wires(GuiGraphics g,double wx,double wy) {
+        int grid=zoom<.6?128:48;
+        for (int a=(int)(floor(worldX(LEFT)/grid)*grid);a<worldX(RIGHT);a+=grid)
+            g.fill(a,(int)worldY(TOP)-1,a+1,(int)worldY(BOTTOM)+1,0xff19252e);
+        for (int a=(int)(floor(worldY(TOP)/grid)*grid);a<worldY(BOTTOM);a+=grid)
+            g.fill((int)worldX(LEFT)-1,a,(int)worldX(RIGHT)+1,a+1,0xff19252e);
+        for (int i=0;i<plan.links().size();i++) {
+            Link link=plan.links().get(i);
+            if (link.area()) circle(g,i,link);
+            else arrow(g,i,link);
         }
-
-        for (int i = 0; i < slots; i++) {
-
-            int column =
-                    i % 5;
-
-            int row =
-                    i / 5;
-
-            int sx =
-                    x + column * (size + gap);
-
-            int sy =
-                    y + row * (size + gap);
-
-            boolean allocated =
-                    GhostSuppressionAllocationHandler
-                            .isSlotAllocated(
-                                    minecraft.player,
-                                    sourceGhost,
-                                    i
-                            );
-
-            /*
-             * 已经分配出去：
-             *
-             * 只显示空槽框。
-             */
-            if (allocated) {
-
-                graphics.fill(
-                        sx,
-                        sy,
-                        sx + size,
-                        sy + size,
-                        0xFF555555
-                );
-
-                graphics.fill(
-                        sx + 1,
-                        sy + 1,
-                        sx + size - 1,
-                        sy + size - 1,
-                        0xFF202020
-                );
-
-                continue;
-            }
-
-            /*
-             * 尚未分配：
-             *
-             * 显示正常压制图标。
-             */
-            graphics.blit(
-                    texture,
-                    sx,
-                    sy,
-                    0,
-                    0,
-                    size,
-                    size,
-                    size,
-                    size
-            );
+        if (pending!=null) {
+            Point p=plan.cards().get(pending);
+            line(g,p.x(),p.y(),wx,wy,GOLD);
+            tip(g,wx,wy,atan2(wy-p.y(),wx-p.x()),GOLD);
         }
     }
 
-    /**
-     * 绘制鬼的灵异图标。
-     *
-     * <p>
-     * 如果灵异没有注册或没有提供图标，
-     * 使用简单的占位显示。
-     */
-    private void drawGhostIcon(
-            GuiGraphics graphics,
-            GhostModule ability,
-            int x,
-            int y,
-            int size
-    ) {
-
-        if (ability == null) {
-
-            graphics.fill(
-                    x,
-                    y,
-                    x + size,
-                    y + size,
-                    0xFF555565
-            );
-
-            return;
-        }
-
-        ResourceLocation texture =
-                ability.iconTexture();
-
-        if (texture == null) {
-
-            // 暂时使用纯红色作为默认灵异图标。
-            graphics.fill(
-                    x,
-                    y,
-                    x + size,
-                    y + size,
-                    0xFFE02020
-            );
-
-            return;
-        }
-
-        graphics.blit(
-                texture,
-                x,
-                y,
-                0,
-                0,
-                size,
-                size,
-                size,
-                size
-        );
+    private void drawCard(GuiGraphics g,ResourceLocation id,Point p,boolean hover) {
+        int x=p.x()-W,y=p.y()-H;
+        boolean source=id.equals(pending) || id.equals(selected);
+        boolean target=active>=0 && plan.links().get(active).includes(id,p);
+        int edge=source?GOLD:target || hover?JADE:0xff41596a;
+        g.fill(x+2,y+3,x+102,y+47,0x8002070c);
+        g.fill(x,y,x+100,y+44,edge);
+        g.fill(x+1,y+1,x+99,y+43,hover?0xff2a4150:0xff1d2d39);
+        g.fill(x+1,y+1,x+3,y+43,edge);
+        var module=GhostModuleRegistry.get(id);
+        var texture=module==null?null:module.iconTexture();
+        if (texture==null) texture=ResourceLocation.parse("minecraft:textures/item/nether_star.png");
+        g.blit(texture,x+7,y+6,0,0,19,19,19,19);
+        label(g,name(id),x+30,y+5,66,INK);
+        label(g,tr("value",num(strengths.get(id))),x+30,y+17,66,DIM);
+        double ratio=result.suppression(id);
+        g.fill(x+7,y+33,x+60,y+36,0xff0e1820);
+        if (ratio>0) g.fill(x+7,y+33,x+7+(int)round(53*ratio),y+36,JADE);
+        g.drawCenteredString(font,round(100*ratio)+"%",x+79,y+30,JADE);
     }
 
-    /**
-     * 处理灵异页鼠标按下。
-     *
-     * <p>
-     * 负责从：
-     * <ul>
-     *     <li>空闲压制槽</li>
-     *     <li>已经分配出去的压制额度</li>
-     * </ul>
-     * 开始拖动。
-     */
-    public boolean mouseClicked(
-            double mouseX,
-            double mouseY
-    ) {
-
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        if (minecraft.player == null) {
-            return false;
-        }
-
-        Map<ResourceLocation, PossessedGhostData> ghosts =
-                PlayerGhostData.views(minecraft.player);
-
-        int index = 0;
-
-        for (var entry : ghosts.entrySet()) {
-
-            ResourceLocation ghostId =
-                    entry.getKey();
-
-            GhostModule ability =
-                    GhostModuleRegistry.get(
-                            ghostId
-                    );
-
-            if (ability == null) {
-                index++;
-                continue;
-            }
-
-            int cardX =
-                    getWorkbenchCardX(index);
-
-            int cardY =
-                    getWorkbenchCardY(index);
-
-            /*
-             * =========================================================
-             * 第一优先级：
-             *
-             * 检查已经分配出去的压制额度。
-             *
-             * 这样可以从目标鬼卡片上重新抓起一个已经存在的分配。
-             * =========================================================
-             */
-            SuppressionAllocationHit allocated =
-                    getAllocatedSuppressionAt(
-                            mouseX,
-                            mouseY,
-                            ghostId,
-                            cardX,
-                            cardY
-                    );
-
-            if (allocated != null) {
-
-                draggingSuppression = true;
-
-                draggingSourceGhost =
-                        allocated.sourceGhost();
-
-                draggingOriginalTargetGhost =
-                        allocated.targetGhost();
-
-                draggingSlotIndex =
-                        allocated.allocation().slotIndex();
-
-                draggingMouseX =
-                        (int) mouseX;
-
-                draggingMouseY =
-                        (int) mouseY;
-
-                return true;
-            }
-
-            /*
-             * =========================================================
-             * 第二优先级：
-             *
-             * 检查来源鬼自己的空闲压制槽。
-             * =========================================================
-             */
-            int slot =
-                    getSuppressionSlotAt(
-                            mouseX,
-                            mouseY,
-                            cardX,
-                            cardY,
-                            ability.suppressionUnits()
-                    );
-
-            if (slot >= 0) {
-
-                /*
-                 * 已经分配出去的槽位不能再次拖动。
-                 */
-                if (
-                        GhostSuppressionAllocationHandler
-                                .isSlotAllocated(
-                                        minecraft.player,
-                                        ghostId,
-                                        slot
-                                )
-                ) {
-                    return true;
+    private int color(int i) {
+        var share=result.shares().get(i);
+        return share.insufficient()?RED:i==active?GOLD:share.funded()==0?DIM:JADE;
+    }
+    private void badge(GuiGraphics g,int i,Point p) {
+        var l=plan.links().get(i);
+        int c=color(i);
+        g.fill(p.x()-20,p.y()-8,p.x()+20,p.y()+8,c);
+        g.fill(p.x()-19,p.y()-7,p.x()+19,p.y()+7,0xff14202a);
+        String value=(l.area() && l.radius()==0?"∞ ":"")+num(l.amount())+(l.percent()?"%":"");
+        centered(g,value,p.x(),p.y()-4,36,c);
+    }
+    private static void line(GuiGraphics g,double x,double y,double a,double b,int color) {
+        g.pose().pushPose();
+        g.pose().translate(x,y,0);
+        g.pose().mulPose(Axis.ZP.rotation((float)atan2(b-y,a-x)));
+        g.pose().scale((float)hypot(a-x,b-y)+.35f,.72f,1);
+        g.fill(0,-1,1,1,color);
+        g.pose().popPose();
+    }
+    private static void tip(GuiGraphics g,double x,double y,double dir,int c) {
+        for (double d : new double[]{dir-.52,dir+.52}) line(g,x,y,x-7*cos(d),y-7*sin(d),c);
+    }
+    // 把标签和折线拐点一起移出卡片，双向或重复分配时分道展示。
+    private void routeBadges() {
+        routed=plan;
+        badges.clear();
+        for (int i=0;i<plan.links().size();i++) {
+            Link l=plan.links().get(i);
+            Point a=plan.cards().get(l.source()),b=plan.cards().get(l.target());
+            double angle=atan2(b.y()-a.y(),b.x()-a.x());
+            Point at;
+            int tries=0;
+            do {
+                int offset=(tries%2==0?-1:1)*((tries+1)/2);
+                if (l.area()) {
+                    double theta=offset*PI/6;
+                    at=l.radius()==0 ? new Point(a.x()+offset*43,a.y()-33)
+                            : new Point(l.center().x()+(int)round(l.radius()*sin(theta)),
+                                    l.center().y()-(int)round(l.radius()*cos(theta)));
+                } else {
+                    at=new Point((a.x()+b.x())/2-(int)round(sin(angle)*offset*21),
+                            (a.y()+b.y())/2+(int)round(cos(angle)*offset*21));
                 }
+                tries++;
+            } while (tries<12 && (occupied(at) || (l.area() && l.radius()>0 &&
+                    (at.x()-21<worldX(LEFT) || at.x()+21>worldX(RIGHT)
+                            || at.y()-9<worldY(TOP) || at.y()+9>worldY(BOTTOM)))));
 
-                draggingSuppression = true;
-
-                draggingOriginalTargetGhost =
-                        null;
-
-                draggingSourceGhost =
-                        ghostId;
-
-                draggingSlotIndex =
-                        slot;
-
-                draggingMouseX =
-                        (int) mouseX;
-
-                draggingMouseY =
-                        (int) mouseY;
-
-                return true;
-            }
-
-            index++;
+            badges.put(i,at);
         }
-
+    }
+    private boolean occupied(Point at) {
+        for (var p : plan.cards().values()) if (near(p,at.x(),at.y(),W+21,H+9)) return true;
+        for (var p : badges.values()) if (near(p,at.x(),at.y(),41,17)) return true;
         return false;
     }
 
-    /**
-     * 更新当前正在拖动的压制额度位置。
-     */
-    public boolean mouseDragged(
-            double mouseX,
-            double mouseY
-    ) {
-
-        if (!draggingSuppression) {
-            return false;
-        }
-
-        draggingMouseX =
-                (int) mouseX;
-
-        draggingMouseY =
-                (int) mouseY;
-
-        return true;
+    private void arrow(GuiGraphics g,int i,Link l) {
+        Point a=plan.cards().get(l.source()), b=plan.cards().get(l.target());
+        double cx=badges.get(i).x(), cy=badges.get(i).y();
+        int c=color(i);
+        line(g,a.x(),a.y(),cx,cy,c);
+        line(g,cx,cy,b.x(),b.y(),c);
+        double d=atan2(b.y()-cy,b.x()-cx);
+        double r=min(W/abs(cos(d)),H/abs(sin(d)))+1;
+        tip(g,b.x()-r*cos(d),b.y()-r*sin(d),d,c);
     }
 
-    /**
-     * 处理灵异页鼠标释放。
-     *
-     * <p>
-     * 根据释放位置决定：
-     * <ul>
-     *     <li>撤回原分配</li>
-     *     <li>移动已有分配</li>
-     *     <li>调整已有分配位置</li>
-     *     <li>建立新的压制分配</li>
-     *     <li>什么都不做</li>
-     * </ul>
-     */
-    public boolean mouseReleased(
-            double mouseX,
-            double mouseY
-    ) {
-
-        if (!draggingSuppression) {
-            return false;
+    private void circle(GuiGraphics g,int i,Link l) {
+        int x=l.center().x(),y=l.center().y(),r=l.radius(),c=color(i);
+        Point a=plan.cards().get(l.source());
+        if (r==0) {
+            if (i==active) g.fill((int)worldX(LEFT),(int)worldY(TOP),(int)worldX(RIGHT),(int)worldY(BOTTOM),0x1529ceb4);
+            var at=badges.get(i);
+            line(g,a.x(),a.y(),at.x(),at.y(),c);
+            return;
         }
+        if (i==active) {
+            // 仅为选中的范围铺底，保持多个重叠范围的卡片可读。
+            int step=max(1,r/32);
+            for (int dy=-r;dy<r;dy+=step) {
+                int width=(int)sqrt((double)r*r-(double)dy*dy);
+                g.fill(x-width,y+dy,x+width,y+min(r,dy+step),0x18ffca79);
+            }
+        }
+        int segments=clamp((int)(r*zoom*.65),32,128);
+        double px=x+r,py=y;
+        for (int j=1;j<=segments;j++) {
+            double theta=2*PI*j/segments, nx=x+r*cos(theta),ny=y+r*sin(theta);
+            line(g,px,py,nx,ny,c);
+            px=nx; py=ny;
+        }
+        line(g,a.x(),a.y(),x,y,c);
+        g.fill(x+r-3,y-3,x+r+3,y+3,c);
+        g.fill(x-3,y-1,x+3,y+1,c);
+        g.fill(x-1,y-3,x+1,y+3,c);
+    }
 
-        Minecraft minecraft =
-                Minecraft.getInstance();
+    private void label(GuiGraphics g,String text,int x,int y,int width,int color) {
+        g.drawString(font,font.plainSubstrByWidth(text,width),x,y,color);
+    }
+    private void centered(GuiGraphics g,String text,int x,int y,int width,int color) {
+        float scale=min(1f,(float)width/max(1,font.width(text)));
+        g.pose().pushPose();
+        g.pose().translate(x,y+4,0);
+        g.pose().scale(scale,scale,1);
+        g.drawCenteredString(font,text,0,-4,color);
+        g.pose().popPose();
+    }
+    private void button(GuiGraphics g,int x,int y,int w,String text,boolean on) {
+        boolean hover=mx>=x && mx<x+w && my>=y && my<y+18;
+        g.fill(x,y,x+w,y+18,on?0xff325f64:hover?0xff3b4e60:0xff273642);
+        centered(g,text,x+w/2,y+5,w-5,on?JADE:INK);
+    }
+    private void inspector(GuiGraphics g) {
+        g.fill(447,30,595,315,PANEL);
+        button(g,453,35,20,"<",false);
+        button(g,569,35,20,">",false);
+        centered(g,tr("links",active+1,plan.links().size()),521,40,92,INK);
+        if (active<0) {
+            if (selected!=null) {
+                centered(g,name(selected),521,73,126,GOLD);
+                label(g,tr("value",num(strengths.get(selected))),457,95,128,INK);
+                label(g,tr("spent",num(result.spent().getOrDefault(selected,0d))),457,111,128,JADE);
+                label(g,tr("incoming",num(result.incoming().getOrDefault(selected,0d))),457,127,128,DIM);
+            }
+            int y=selected==null?76:155;
+            for (String key : List.of("guide","split","formula")) {
+                for (var line : font.split(Component.translatable("balance.qisplan2."+key),128)) {
+                    g.drawString(font,line,457,y,DIM);
+                    y+=11;
+                }
+                y+=9;
+            }
+            return;
+        }
+        Link l=plan.links().get(active);
+        var share=result.shares().get(active);
+        centered(g,name(l.source()),521,63,128,GOLD);
+        centered(g,"→ "+(l.area()?tr("targets",share.count()):name(l.target())),521,79,128,JADE);
+        label(g,tr("available",num(strengths.get(l.source())-result.spent().getOrDefault(l.source(),0d))),457,96,130,DIM);
+        button(g,457,120,61,tr("percent"),percent);
+        button(g,521,120,62,tr("fixed"),!percent);
+        amount.render(g,(int)mx,(int)my,0);
+        if (l.area()) {
+            button(g,457,189,61,tr("radius"),!infinite);
+            button(g,521,189,62,tr("infinite"),infinite);
+            if (!infinite) radius.render(g,(int)mx,(int)my,0);
+            label(g,tr("each",num(share.each())),457,239,128,DIM);
+        }
+        label(g,tr("funded",num(share.funded())),457,170,130,color(active));
+        String state=invalid?"invalid":share.insufficient()?"short":share.count()==0?"vacant":"order";
+        centered(g,tr(state),521,260,134,invalid||share.insufficient()?RED:DIM);
+        button(g,457,285,61,tr("apply"),true);
+        button(g,521,285,62,tr("delete"),false);
+    }
 
-        if (minecraft.player == null) {
-            clearDraggingState();
+    private void blur() {
+        amount.setFocused(false);
+        radius.setFocused(false);
+    }
+    private void select(int index) {
+        active=index;
+        invalid=false;
+        blur();
+        if (active<0) return;
+        var l=plan.links().get(active);
+        selected=l.source();
+        percent=l.percent();
+        infinite=l.radius()==0;
+        amount.setValue(BigDecimal.valueOf(l.amount()).stripTrailingZeros().toPlainString());
+        radius.setValue(Integer.toString(infinite?96:l.radius()));
+    }
+    private void replace(Link l) {
+        var links=new ArrayList<>(plan.links());
+        links.set(active,l);
+        plan=new BalancePlan(plan.cards(),links);
+    }
+    private void apply() {
+        Link old=plan.links().get(active);
+        try {
+            int r=!old.area() || infinite?0:Integer.parseInt(radius.getValue());
+            Link l=old.budget(percent,Double.parseDouble(amount.getValue())).geometry(old.center(),r);
+            if (!l.valid() || (old.area() && !infinite && r==0)) {
+                invalid=true;
+                return;
+            }
+            replace(l);
+            select(active);
+            save();
+        } catch (NumberFormatException ignored) {
+            invalid=true;
+        }
+    }
+    private void delete() {
+        var links=new ArrayList<>(plan.links());
+        links.remove(active);
+        plan=new BalancePlan(plan.cards(),links);
+        select(-1);
+        save();
+    }
+    private boolean inspectorClick(double x,double y) {
+        int size=plan.links().size();
+        if (y>=35 && y<53 && size>0 && (x<473 || x>=569)) {
+            select(active<0?(x<473?size-1:0):floorMod(active+(x<473?-1:1),size));
             return true;
         }
-
-        ResourceLocation targetGhost =
-                getWorkbenchGhostAt(
-                        mouseX,
-                        mouseY
-                );
-
-        /*
-         * =========================================================
-         * 已经存在的分配
-         * =========================================================
-         */
-        if (draggingOriginalTargetGhost != null) {
-
-            /*
-             * -----------------------------------------------------
-             * 情况 1-A：
-             *
-             * 拖回自己的来源鬼。
-             *
-             * → 删除原分配。
-             * -----------------------------------------------------
-             */
-            if (
-                    targetGhost != null
-                            && targetGhost.equals(
-                            draggingSourceGhost
-                    )
-            ) {
-
-                QisPlan2.LOGGER.info(
-                        "[灵异配平] 撤回压制额度：{} 的 slot {} ← {}",
-                        draggingSourceGhost,
-                        draggingSlotIndex,
-                        draggingOriginalTargetGhost
-                );
-
-                GhostPossessionNetwork
-                        .sendSuppressionRemove(
-                                draggingSourceGhost,
-                                draggingOriginalTargetGhost,
-                                draggingSlotIndex
-                        );
-            }
-
-            /*
-             * -----------------------------------------------------
-             * 情况 1-B：
-             *
-             * 拖到了其他鬼。
-             *
-             * → 移动分配。
-             * -----------------------------------------------------
-             */
-            else if (
-                    targetGhost != null
-                            && !targetGhost.equals(
-                            draggingSourceGhost
-                    )
-            ) {
-
-                if (
-                        !canSuppress(
-                                draggingSourceGhost,
-                                targetGhost
-                        )
-                ) {
-
-                    QisPlan2.LOGGER.info(
-                            "[灵异配平] {} 无法压制 {}，拒绝移动",
-                            draggingSourceGhost,
-                            targetGhost
-                    );
-
-                    clearDraggingState();
-                    return true;
-                }
-
-                sendSuppressionMove(
-                        minecraft,
-                        mouseX,
-                        mouseY,
-                        targetGhost
-                );
-            }
-
-            /*
-             * -----------------------------------------------------
-             * 情况 1-C：
-             *
-             * 仍然拖回原来的目标鬼。
-             *
-             * → 目标不变，只更新位置。
-             * -----------------------------------------------------
-             */
-            else if (
-                    targetGhost != null
-                            && targetGhost.equals(
-                            draggingOriginalTargetGhost
-                    )
-            ) {
-
-                sendSuppressionMove(
-                        minecraft,
-                        mouseX,
-                        mouseY,
-                        targetGhost
-                );
-            }
-
-            /*
-             * 情况 1-D：
-             *
-             * targetGhost == null
-             *
-             * → 什么都不做。
-             */
+        if (active<0) return true;
+        boolean area=plan.links().get(active).area();
+        if (amount.mouseClicked(x,y,0)) amount.setFocused(true);
+        else if (area && !infinite && radius.mouseClicked(x,y,0)) radius.setFocused(true);
+        else if (y>=120 && y<138) percent=x<520;
+        else if (area && y>=189 && y<207) infinite=x>=520;
+        else if (y>=285 && y<303 && x>=457 && x<583) {
+            if (x<520) apply(); else delete();
         }
-
-        /*
-         * =========================================================
-         * 尚未分配的空闲槽
-         * =========================================================
-         */
-        else {
-
-            /*
-             * 只有拖到其他鬼卡片才建立新的分配。
-             */
-            if (
-                    targetGhost != null
-                            && !targetGhost.equals(
-                            draggingSourceGhost
-                    )
-            ) {
-
-                if (
-                        !canSuppress(
-                                draggingSourceGhost,
-                                targetGhost
-                        )
-                ) {
-
-                    QisPlan2.LOGGER.info(
-                            "[灵异配平] {} 无法压制 {}，拒绝分配",
-                            draggingSourceGhost,
-                            targetGhost
-                    );
-
-                    clearDraggingState();
-                    return true;
-                }
-
-                sendSuppressionAllocation(
-                        minecraft,
-                        mouseX,
-                        mouseY,
-                        targetGhost
-                );
-            }
-        }
-
-        clearDraggingState();
-
         return true;
     }
 
-    /**
-     * 提交一个新的压制分配。
-     */
-    private void sendSuppressionAllocation(
-            Minecraft minecraft,
-            double mouseX,
-            double mouseY,
-            ResourceLocation targetGhost
-    ) {
-
-        int targetIndex =
-                getWorkbenchGhostIndex(
-                        minecraft,
-                        targetGhost
-                );
-
-        int targetCardX =
-                getWorkbenchCardX(
-                        targetIndex
-                );
-
-        int targetCardY =
-                getWorkbenchCardY(
-                        targetIndex
-                );
-
-        double relativeX =
-                mouseX - targetCardX;
-
-        double relativeY =
-                mouseY - targetCardY;
-
-        QisPlan2.LOGGER.info(
-                "[灵异配平] 新增压制额度：{} 的 slot {} → {}，位置=({}, {})",
-                draggingSourceGhost,
-                draggingSlotIndex,
-                targetGhost,
-                relativeX,
-                relativeY
-        );
-
-        GhostPossessionNetwork
-                .sendSuppressionAllocation(
-                        draggingSourceGhost,
-                        targetGhost,
-                        draggingSlotIndex,
-                        relativeX,
-                        relativeY
-                );
+    private void create(ResourceLocation from,ResourceLocation to) {
+        pending=null;
+        if (plan.links().size()>=BalancePlan.MAX_LINKS) return;
+        boolean area=from.equals(to);
+        var links=new ArrayList<>(plan.links());
+        Point center=new Point(0,0);
+        if (area) {
+            Point source=plan.cards().get(from);
+            var nearest=plan.cards().values().stream().filter(p->!p.equals(source))
+                    .min(Comparator.comparingDouble(p->hypot(p.x()-source.x(),p.y()-source.y()))).orElse(source);
+            center=new Point((source.x()+nearest.x())/2,(source.y()+nearest.y())/2);
+        }
+        links.add(new Link(from,to,true,100,center,area?90:0));
+        plan=new BalancePlan(plan.cards(),links);
+        select(links.size()-1);
+        save();
     }
 
-    /**
-     * 移动一个已经存在的压制分配。
-     */
-    private void sendSuppressionMove(
-            Minecraft minecraft,
-            double mouseX,
-            double mouseY,
-            ResourceLocation targetGhost
-    ) {
-
-        int targetIndex =
-                getWorkbenchGhostIndex(
-                        minecraft,
-                        targetGhost
-                );
-
-        int targetCardX =
-                getWorkbenchCardX(
-                        targetIndex
-                );
-
-        int targetCardY =
-                getWorkbenchCardY(
-                        targetIndex
-                );
-
-        double relativeX =
-                mouseX - targetCardX;
-
-        double relativeY =
-                mouseY - targetCardY;
-
-        QisPlan2.LOGGER.info(
-                "[灵异配平] 移动压制额度：{} 的 slot {}：{} → {}，位置=({}, {})",
-                draggingSourceGhost,
-                draggingSlotIndex,
-                draggingOriginalTargetGhost,
-                targetGhost,
-                relativeX,
-                relativeY
-        );
-
-        GhostPossessionNetwork
-                .sendSuppressionMove(
-                        draggingSourceGhost,
-                        draggingOriginalTargetGhost,
-                        targetGhost,
-                        draggingSlotIndex,
-                        relativeX,
-                        relativeY
-                );
+    private boolean twice(Object hit) {
+        long now=Util.getMillis();
+        boolean twice=hit.equals(lastHit) && now-lastTime<320;
+        lastTime=now;
+        lastHit=twice?null:hit;
+        return twice;
     }
 
-    /**
-     * 清理当前压制拖动状态。
-     */
-    public void cancelDrag() { clearDraggingState(); }
-
-    /** 清空拖拽字段，不提交压制变更。 */
-    private void clearDraggingState() {
-
-        draggingSuppression = false;
-
-        draggingSourceGhost = null;
-
-        draggingOriginalTargetGhost = null;
-
-        draggingSlotIndex = -1;
-
-        draggingMouseX = 0;
-
-        draggingMouseY = 0;
-    }
-
-    /**
-     * 获取工作台中指定鬼卡片的 X 坐标。
-     */
-    private int getWorkbenchCardX(
-            int index
-    ) {
-
-        int columns = 3;
-        int gapX = 18;
-
-        int totalWidth =
-                columns * GHOST_WORKBENCH_CARD_WIDTH
-                        + (columns - 1) * gapX;
-
-        int startX =
-                (PANEL_WIDTH - totalWidth) / 2;
-
-        int column =
-                index % columns;
-
-        return startX
-                + column
-                * (GHOST_WORKBENCH_CARD_WIDTH + gapX);
-    }
-
-    /**
-     * 获取工作台中指定鬼卡片的 Y 坐标。
-     */
-    private int getWorkbenchCardY(
-            int index
-    ) {
-
-        int gapY = 12;
-        int startY = 52;
-
-        int row =
-                index / 3;
-
-        return startY
-                + row
-                * (GHOST_WORKBENCH_CARD_HEIGHT + gapY);
-    }
-
-    /**
-     * 获取指定鬼在当前工作台中的索引。
-     */
-    private int getWorkbenchGhostIndex(
-            Minecraft minecraft,
-            ResourceLocation targetGhost
-    ) {
-
-        int index = 0;
-
-        for (
-                ResourceLocation ghostId
-                : PlayerGhostData.views(minecraft.player)
-                .keySet()
-        ) {
-
-            if (ghostId.equals(targetGhost)) {
-                return index;
+    boolean mouseClicked(double x,double y,int button) {
+        blur();
+        if (drag!=Drag.NONE) return true;
+        if (button==0 && x>=447 && y>=30) {
+            pending=null;
+            return inspectorClick(x,y);
+        }
+        if (button==0 && y>=33 && y<51) {
+            pending=null;
+            if (x>=116 && x<281) circles=x>=200;
+            if (x>=368 && x<438) fit();
+            return true;
+        }
+        if (!canvas(x,y)) return false;
+        beforeDrag=plan;
+        double a=worldX(x),b=worldY(y);
+        var id=card(a,b);
+        if (pending!=null) {
+            if (id!=null && !id.equals(pending) && button==0) create(pending,id);
+            pending=null;
+            return true;
+        }
+        if (button==1 && id!=null) {
+            select(-1);
+            selected=id;
+            if (circles) create(id,id); else pending=id;
+            return true;
+        }
+        if (button!=0 && button!=2) return false;
+        if (button==0) {
+            int hit=-1;
+            for (var e:badges.entrySet()) if (near(e.getValue(),a,b,20,8)) {
+                hit=e.getKey();
+                if (hit==active) break;
             }
-
-            index++;
-        }
-
-        return -1;
-    }
-
-    /**
-     * 根据鼠标位置获取当前点击的鬼卡片。
-     */
-    private ResourceLocation getWorkbenchGhostAt(
-            double mouseX,
-            double mouseY
-    ) {
-
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        if (minecraft.player == null) {
-            return null;
-        }
-
-        Map<ResourceLocation, PossessedGhostData> ghosts =
-                PlayerGhostData.views(minecraft.player);
-
-        int index = 0;
-
-        for (ResourceLocation ghostId : ghosts.keySet()) {
-
-            int x =
-                    getWorkbenchCardX(index);
-
-            int y =
-                    getWorkbenchCardY(index);
-
-            if (
-                    mouseX >= x
-                            && mouseX < x + GHOST_WORKBENCH_CARD_WIDTH
-                            && mouseY >= y
-                            && mouseY < y + GHOST_WORKBENCH_CARD_HEIGHT
-            ) {
-                return ghostId;
+            if (hit>=0) {
+                select(hit);
+                if (twice(hit)) {
+                    amount.setFocused(true);
+                    amount.setCursorPosition(0);
+                    amount.setHighlightPos(amount.getValue().length());
+                }
+                return true;
             }
-
-            index++;
-        }
-
-        return null;
-    }
-
-    /**
-     * 获取指定压制槽位的 X 坐标。
-     */
-    private int getSuppressionSlotX(
-            int cardX,
-            int slotIndex
-    ) {
-
-        int size = 10;
-        int gap = 4;
-
-        int column =
-                slotIndex % 5;
-
-        return cardX
-                + 8
-                + column * (size + gap);
-    }
-
-    /**
-     * 获取指定压制槽位的 Y 坐标。
-     */
-    private int getSuppressionSlotY(
-            int cardY,
-            int slotIndex
-    ) {
-
-        int size = 10;
-        int gap = 4;
-
-        int row =
-                slotIndex / 5;
-
-        return cardY
-                + 50
-                + row * (size + gap);
-    }
-
-    /**
-     * 根据鼠标位置获取压制槽位。
-     *
-     * @return 命中的槽位索引；没有命中时返回 -1。
-     */
-    private int getSuppressionSlotAt(
-            double mouseX,
-            double mouseY,
-            int cardX,
-            int cardY,
-            int slots
-    ) {
-
-        int size = 10;
-
-        for (int i = 0; i < slots; i++) {
-
-            int x =
-                    getSuppressionSlotX(
-                            cardX,
-                            i
-                    );
-
-            int y =
-                    getSuppressionSlotY(
-                            cardY,
-                            i
-                    );
-
-            if (
-                    mouseX >= x
-                            && mouseX < x + size
-                            && mouseY >= y
-                            && mouseY < y + size
-            ) {
-                return i;
+            if (id!=null) {
+                selected=id;
+                select(-1);
+                var p=plan.cards().get(id);
+                if (!near(p,a,b,W-6,H-6) && twice(id)) {
+                    pending=id;
+                    return true;
+                }
+                drag=Drag.CARD;
+                startX=a-p.x(); startY=b-p.y();
+                return true;
             }
+            // 边线比内部优先，圈重叠时优先操作检查器选中的圈。
+            int inside=-1;
+            for (int j=plan.links().size();j>=0;j--) {
+                int i=j==plan.links().size()?active:j;
+                if (i<0) continue;
+                Link l=plan.links().get(i);
+                if (!l.area() || l.radius()==0) continue;
+                double d=hypot(a-l.center().x(),b-l.center().y());
+                if (abs(d-l.radius())<5/zoom) {
+                    select(i);
+                    drag=Drag.RADIUS;
+                    return true;
+                }
+                if (inside<0 && d<l.radius()) inside=i;
+            }
+            if (inside>=0) {
+                select(inside);
+                var p=plan.links().get(active).center();
+                drag=Drag.CENTER;
+                startX=a-p.x(); startY=b-p.y();
+                return true;
+            }
+            select(-1);
+            selected=null;
         }
-
-        return -1;
+        drag=Drag.PAN;
+        startX=x-panX; startY=y-panY;
+        return true;
     }
 
-    /**
-     * 获取鼠标位置下已经存在的压制分配。
-     */
-    private SuppressionAllocationHit getAllocatedSuppressionAt(
-            double mouseX,
-            double mouseY,
-            ResourceLocation targetGhost,
-            int cardX,
-            int cardY
-    ) {
-
-        Minecraft minecraft =
-                Minecraft.getInstance();
-
-        if (minecraft.player == null) {
-            return null;
-        }
-
-        Map<
-                ResourceLocation,
-                Map<ResourceLocation, List<SuppressionAllocation>>
-                > allocations =
-                GhostSuppressionAllocationHandler
-                        .getAllocations(
-                                minecraft.player
-                        );
-
-        int size = 14;
-
-        /*
-         * sourceGhost
-         *     ↓
-         * targetGhost
-         *     ↓
-         * allocation
-         */
-        for (
-                Map.Entry<
-                        ResourceLocation,
-                        Map<ResourceLocation, List<SuppressionAllocation>>
-                        >
-                        sourceEntry
-                : allocations.entrySet()
-        ) {
-
-            ResourceLocation sourceGhost =
-                    sourceEntry.getKey();
-
-            List<SuppressionAllocation> list =
-                    sourceEntry
-                            .getValue()
-                            .get(targetGhost);
-
-            if (list == null) {
-                continue;
+    boolean mouseDragged(double x,double y) {
+        double a=worldX(x),b=worldY(y);
+        switch (drag) {
+            case NONE -> { return false; }
+            case PAN -> { panX=x-startX; panY=y-startY; }
+            case CARD -> {
+                var cards=new LinkedHashMap<>(plan.cards());
+                cards.put(selected,new Point(coord(a-startX),coord(b-startY)));
+                plan=new BalancePlan(cards,plan.links());
             }
-
-            for (
-                    SuppressionAllocation allocation
-                    : list
-            ) {
-
-                int x =
-                        cardX
-                                + (int) allocation.x()
-                                - size / 2;
-
-                int y =
-                        cardY
-                                + (int) allocation.y()
-                                - size / 2;
-
-                if (
-                        mouseX >= x
-                                && mouseX < x + size
-                                && mouseY >= y
-                                && mouseY < y + size
-                ) {
-
-                    return new SuppressionAllocationHit(
-                            sourceGhost,
-                            targetGhost,
-                            allocation
-                    );
+            case CENTER, RADIUS -> {
+                Link l=plan.links().get(active);
+                if (drag==Drag.CENTER) replace(l.geometry(new Point(coord(a-startX),coord(b-startY)),l.radius()));
+                else {
+                    int r=max(1,coord(hypot(a-l.center().x(),b-l.center().y())));
+                    replace(l.geometry(l.center(),r));
+                    radius.setValue(Integer.toString(r));
                 }
             }
         }
-
-        return null;
+        return true;
+    }
+    boolean mouseReleased(double x,double y,int button) {
+        if (pending!=null && canvas(x,y)) {
+            var id=card(worldX(x),worldY(y));
+            if (id!=null && !id.equals(pending)) create(pending,id);
+            return true;
+        }
+        if (drag==Drag.NONE || button==1) return false;
+        if (drag!=Drag.PAN && !plan.equals(beforeDrag)) save();
+        drag=Drag.NONE;
+        return true;
+    }
+    boolean mouseScrolled(double x,double y,double delta) {
+        if (!canvas(x,y) || drag!=Drag.NONE) return false;
+        double a=worldX(x),b=worldY(y);
+        zoom=clamp(zoom*pow(1.16,delta),.12,3);
+        panX=x-LEFT-a*zoom; panY=y-TOP-b*zoom;
+        return true;
     }
 
-    /**
-     * 判断一个鬼能否压制另一个鬼。
-     *
-     * <p>
-     * 同一个鬼不能压制自己，
-     * 且双方都必须已经注册对应的灵异能力。
-     */
-    private boolean canSuppress(
-            ResourceLocation sourceGhost,
-            ResourceLocation targetGhost
-    ) {
-
-        if (
-                sourceGhost == null
-                        || targetGhost == null
-        ) {
-            return false;
+    boolean keyPressed(int key,int scan,int mods) {
+        if (key==GLFW.GLFW_KEY_ESCAPE && (pending!=null || drag!=Drag.NONE || active>=0)) {
+            cancelDrag();
+            select(-1);
+            return true;
         }
-
-        if (sourceGhost.equals(targetGhost)) {
-            return false;
+        if (active<0) return false;
+        if (key==GLFW.GLFW_KEY_ENTER || key==GLFW.GLFW_KEY_KP_ENTER) { apply(); return true; }
+        for (EditBox box:List.of(amount,radius)) if (box.isFocused()) {
+            box.keyPressed(key,scan,mods);
+            return true;
         }
-
-        GhostModule sourceAbility =
-                GhostModuleRegistry.get(
-                        sourceGhost
-                );
-
-        GhostModule targetAbility =
-                GhostModuleRegistry.get(
-                        targetGhost
-                );
-
-        if (
-                sourceAbility == null
-                        || targetAbility == null
-        ) {
-            return false;
-        }
-
-        return sourceAbility.canSuppress(
-                targetAbility
-        );
+        if (key==GLFW.GLFW_KEY_DELETE) { delete(); return true; }
+        return false;
     }
-
-    /**
-     * 获取鬼的显示名称。
-     */
-    private String getGhostName(
-            ResourceLocation id
-    ) {
-
-        GhostModule ability =
-                GhostModuleRegistry.get(
-                        id
-                );
-
-        if (ability != null) {
-
-            return ability
-                    .displayName()
-                    .getString();
-        }
-
-        return id.toString();
+    boolean charTyped(char c,int mods) {
+        return amount.isFocused() && amount.charTyped(c,mods) || radius.isFocused() && radius.charTyped(c,mods);
     }
-
-    /**
-     * 当前压制拖动状态。
-     */
-    private record SuppressionAllocationHit(
-            ResourceLocation sourceGhost,
-            ResourceLocation targetGhost,
-            SuppressionAllocation allocation
-    ) {}
+    void cancelDrag() {
+        if (drag!=Drag.NONE) {
+            plan=beforeDrag;
+            select(-1);
+        }
+        drag=Drag.NONE;
+        pending=null;
+        lastHit=null;
+        blur();
+    }
 }

@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module;
+
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
@@ -209,6 +210,7 @@ public final class GhostModuleContext {
         // 死机时跳过刺激，也不消耗主实例的复苏缓冲。
         var entry = getData();
         if (entry.deadlocked() || amount == 0 || entry.revival() >= maxRevival) return false;
+        amount *= 1 - Math.clamp(host.revivalSuppression(moduleId), 0, 1);
         var body = GhostEnvironmentAdapters.bearer(host);
         if (body != null) amount *= CurseManager.revivalMultiplier(body);
         // 所有载体共享复苏缓冲；百分比储备按当前模块的复苏上限换算。

@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.network.possession;
 
-import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
 import com.qidate.qisplan2.client.GhostPossessionClientState;
 import com.qidate.qisplan2.client.screen.GhostScreenInputs;
 import com.qidate.qisplan2.ghost.possession.manager.GhostPossessionManager;
@@ -8,7 +8,7 @@ import com.qidate.qisplan2.ghost.possession.manager.GhostPossessionSession;
 import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
 import com.qidate.qisplan2.network.payload.*;
 
-import net.minecraft.resources.ResourceLocation;
+import com.qidate.qisplan2.QisPlan2;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -24,7 +24,7 @@ public final class GhostPossessionNetwork {
     ) {
 
         var registrar =
-                event.registrar("1");
+                event.registrar("2");
 
         /*
          * ========================================================
@@ -86,17 +86,6 @@ public final class GhostPossessionNetwork {
                 GhostPossessionNetwork::handleSuppressionAllocation
         );
 
-        registrar.playToServer(
-                GhostSuppressionMovePayload.TYPE,
-                GhostSuppressionMovePayload.STREAM_CODEC,
-                GhostPossessionNetwork::handleSuppressionMove
-        );
-
-        registrar.playToServer(
-                GhostSuppressionRemovePayload.TYPE,
-                GhostSuppressionRemovePayload.STREAM_CODEC,
-                GhostPossessionNetwork::handleSuppressionRemove
-        );
     }
 
     /*
@@ -222,122 +211,12 @@ public final class GhostPossessionNetwork {
      * ========================================================
      */
 
-    private static void handleSuppressionAllocation(
-            GhostSuppressionAllocationPayload payload,
-            IPayloadContext context
-    ) {
-
+    private static void handleSuppressionAllocation(GhostSuppressionAllocationPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-
-            if (!(context.player()
-                    instanceof ServerPlayer player)) {
-
-                return;
-            }
-
-            boolean success =
-                    GhostSuppressionAllocationHandler.allocate(
-                            player,
-                            payload.sourceGhost(),
-                            payload.targetGhost(),
-                            payload.slotIndex(),
-                            payload.x(),
-                            payload.y()
-                    );
-
-            QisPlan2.LOGGER.info(
-                    "[灵异配平] 分配请求：{} 的 slot {} → {}，结果={}",
-                    payload.sourceGhost(),
-                    payload.slotIndex(),
-                    payload.targetGhost(),
-                    success ? "成功" : "失败"
-            );
+            if (context.player() instanceof ServerPlayer player)
+                GhostSuppressionAllocationHandler.update(player, payload.plan());
         });
     }
-
-    /*
-     * ========================================================
-     * C2S：移动灵异配平
-     * ========================================================
-     */
-
-    private static void handleSuppressionMove(
-            GhostSuppressionMovePayload payload,
-            IPayloadContext context
-    ) {
-
-        context.enqueueWork(() -> {
-
-            if (!(context.player()
-                    instanceof ServerPlayer player)) {
-
-                return;
-            }
-
-            boolean success =
-                    GhostSuppressionAllocationHandler.move(
-                            player,
-                            payload.sourceGhost(),
-                            payload.oldTargetGhost(),
-                            payload.newTargetGhost(),
-                            payload.slotIndex(),
-                            payload.x(),
-                            payload.y()
-                    );
-
-            QisPlan2.LOGGER.info(
-                    "[灵异配平] 移动分配：{} 的 slot {}：{} → {}，结果={}",
-                    payload.sourceGhost(),
-                    payload.slotIndex(),
-                    payload.oldTargetGhost(),
-                    payload.newTargetGhost(),
-                    success ? "成功" : "失败"
-            );
-        });
-    }
-
-    /*
-     * ========================================================
-     * C2S：撤回灵异配平
-     * ========================================================
-     */
-
-    private static void handleSuppressionRemove(
-            GhostSuppressionRemovePayload payload,
-            IPayloadContext context
-    ) {
-
-        context.enqueueWork(() -> {
-
-            if (!(context.player()
-                    instanceof ServerPlayer player)) {
-
-                return;
-            }
-
-            boolean success =
-                    GhostSuppressionAllocationHandler.remove(
-                            player,
-                            payload.sourceGhost(),
-                            payload.targetGhost(),
-                            payload.slotIndex()
-                    );
-
-            QisPlan2.LOGGER.info(
-                    "[灵异配平] 撤回分配：{} 的 slot {} ← {}，结果={}",
-                    payload.sourceGhost(),
-                    payload.slotIndex(),
-                    payload.targetGhost(),
-                    success ? "成功" : "失败"
-            );
-        });
-    }
-
-    /*
-     * ========================================================
-     * S2C：开始
-     * ========================================================
-     */
 
     public static void sendStart(
             ServerPlayer player,
@@ -419,70 +298,7 @@ public final class GhostPossessionNetwork {
      * ========================================================
      */
 
-    public static void sendSuppressionAllocation(
-            ResourceLocation sourceGhost,
-            ResourceLocation targetGhost,
-            int slotIndex,
-            double x,
-            double y
-    ) {
-
-        PacketDistributor.sendToServer(
-                new GhostSuppressionAllocationPayload(
-                        sourceGhost,
-                        targetGhost,
-                        slotIndex,
-                        x,
-                        y
-                )
-        );
-    }
-
-    /*
-     * ========================================================
-     * C2S：移动灵异配平
-     * ========================================================
-     */
-
-    public static void sendSuppressionMove(
-            ResourceLocation sourceGhost,
-            ResourceLocation oldTargetGhost,
-            ResourceLocation newTargetGhost,
-            int slotIndex,
-            double x,
-            double y
-    ) {
-
-        PacketDistributor.sendToServer(
-                new GhostSuppressionMovePayload(
-                        sourceGhost,
-                        oldTargetGhost,
-                        newTargetGhost,
-                        slotIndex,
-                        x,
-                        y
-                )
-        );
-    }
-
-    /*
-     * ========================================================
-     * C2S：撤回灵异配平
-     * ========================================================
-     */
-
-    public static void sendSuppressionRemove(
-            ResourceLocation sourceGhost,
-            ResourceLocation targetGhost,
-            int slotIndex
-    ) {
-
-        PacketDistributor.sendToServer(
-                new GhostSuppressionRemovePayload(
-                        sourceGhost,
-                        targetGhost,
-                        slotIndex
-                )
-        );
+    public static void sendSuppressionAllocation(BalancePlan plan) {
+        PacketDistributor.sendToServer(new GhostSuppressionAllocationPayload(plan));
     }
 }
