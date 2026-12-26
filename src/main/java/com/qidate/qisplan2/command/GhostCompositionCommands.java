@@ -53,6 +53,7 @@ public final class GhostCompositionCommands {
                                     .filter(id -> !id.equals(parent)), builder);
                         })
                         .executes(context -> run(context, targets, true))))
+                .then(Commands.literal("property").then(GhostPropertyCommands.componentProperties(targets)))
                 .then(Commands.literal("info").executes(context -> run(context, targets, false)));
     }
 
@@ -75,7 +76,7 @@ public final class GhostCompositionCommands {
                 var children = GhostModuleComposition.components(host, parent);
                 source.sendSuccess(() -> text("header", parent.toString(), children.size()), false);
                 for (var component : children)
-                    source.sendSuccess(() -> text("entry", component.componentId().toString()), false);
+                    source.sendSuccess(() -> text("entry", component.componentId().toString(), component.entry().intensity()), false);
                 result += children.size();
             }
         }

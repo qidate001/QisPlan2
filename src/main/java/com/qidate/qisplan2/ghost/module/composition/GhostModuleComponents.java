@@ -123,7 +123,8 @@ public final class GhostModuleComponents {
         putIds(data,ids);data.putBoolean(SHARED_STRENGTH,true);
     }
     /** 迁移与融合都不导入被吸收实例的通用账本、空间配置或承载状态。 */
-    private static boolean shared(String key) {
+    /** 只由主实例持有的字段，不属于组成的可编辑业务数据。 */
+    public static boolean shared(String key) {
         return key.equals(KEY)||key.equals(DATA)||key.equals(LEGACY)||key.equals(SHARED_STRENGTH)
                 || key.equals("qisplan2:combat")||key.equals("spiritualPower")
                 || key.equals("revivalReserve")||key.equals("qisplan2:player")

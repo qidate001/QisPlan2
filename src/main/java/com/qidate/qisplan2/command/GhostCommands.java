@@ -158,12 +158,8 @@ public final class GhostCommands {
                                                         .suggests(
                                                                 (context, builder) -> {
 
-                                                                    for (ResourceLocation id :
-                                                                            CurseRegistry.ids()) {
-
-                                                                        builder.suggest(
-                                                                                id.toString()
-                                                                        );
+                                                                    for (ResourceLocation id : CurseRegistry.ids()) {
+                                                                        builder.suggest(id.toString());
                                                                     }
 
                                                                     return builder.buildFuture();

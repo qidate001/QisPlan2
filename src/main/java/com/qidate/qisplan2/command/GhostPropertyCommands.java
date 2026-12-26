@@ -6,6 +6,8 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.qidate.qisplan2.ghost.module.*;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -26,14 +28,37 @@ final class GhostPropertyCommands {
 
     static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> properties(GhostCommandTargets target) {
         var module = target.installed("module");
-        module.then(Commands.literal("intensity").then(Commands.argument("value", DoubleArgumentType.doubleArg(0))
-                .executes(ctx -> apply(ctx, target, Field.INTENSITY))));
         module.then(Commands.literal("revival").then(Commands.argument("value", DoubleArgumentType.doubleArg())
                 .executes(ctx -> apply(ctx, target, Field.REVIVAL))));
         module.then(Commands.literal("sleeping").then(Commands.argument("value", BoolArgumentType.bool())
                 .executes(ctx -> apply(ctx, target, Field.SLEEPING))));
         module.then(Commands.literal("deadlocked").then(Commands.argument("value", BoolArgumentType.bool())
                 .executes(ctx -> apply(ctx, target, Field.DEADLOCKED))));
+        return independent(target, module);
+    }
+
+    static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> componentProperties(GhostCommandTargets target) {
+        var component = Commands.argument("module", ResourceLocationArgument.id()).suggests((ctx, builder) -> {
+            var parent = ResourceLocationArgument.getId(ctx, "parent");
+            var ids = new TreeSet<ResourceLocation>();
+            try {
+                for (var host : target.hosts(ctx)) {
+                    var entry = GhostModuleComponents.root(host, parent);
+                    if (entry != null) ids.addAll(GhostModuleComponents.read(entry));
+                }
+            } catch (CommandSyntaxException unavailable) {
+                return builder.buildFuture();
+            }
+            return SharedSuggestionProvider.suggestResource(ids, builder);
+        });
+        return independent(target, component);
+    }
+
+    /** 组成与主实例共用强度和业务数据语法，生命周期仅在主实例注册。 */
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> independent(
+            GhostCommandTargets target, RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> module) {
+        module.then(Commands.literal("intensity").then(Commands.argument("value", DoubleArgumentType.doubleArg(0))
+                .executes(ctx -> apply(ctx, target, Field.INTENSITY))));
         return module.then(Commands.literal("custom")
                 .then(Commands.literal("get").executes(ctx -> apply(ctx, target, Field.GET))
                         .then(path(target).executes(ctx -> apply(ctx, target, Field.GET))))
@@ -46,6 +71,21 @@ final class GhostPropertyCommands {
                         .executes(ctx -> apply(ctx, target, Field.REPLACE)))));
     }
 
+    /** 补全和执行均验证组成归属，避免误改宿主上同名的独立实例。 */
+    private static GhostModuleHost resolve(CommandContext<CommandSourceStack> ctx, GhostModuleHost host, ResourceLocation id) {
+        if (!GhostCommandTargets.specified(ctx, "parent")) return host.hasModule(id) ? host : null;
+        var parent = ResourceLocationArgument.getId(ctx, "parent");
+        if (parent.equals(id)) return null;
+        var component = new GhostCompositionView(host, parent, id);
+        return component.hasModule(id) ? component : null;
+    }
+
+    private static CompoundTag editable(GhostModuleHost host, ResourceLocation id) {
+        var data = GhostModuleComponents.root(host, id).customData();
+        if (host instanceof GhostCompositionView) data.getAllKeys().removeIf(GhostModuleComponents::shared);
+        return data;
+    }
+
     private static RequiredArgumentBuilder<CommandSourceStack, NbtPathArgument.NbtPath> path(GhostCommandTargets target) {
         return Commands.argument("path", NbtPathArgument.nbtPath()).suggests((ctx, builder) -> {
             var id = ResourceLocationArgument.getId(ctx, "module");
@@ -53,8 +93,8 @@ final class GhostPropertyCommands {
             try {
                 for (var host : target.hosts(ctx)) {
                     if (paths.size() >= 256) break;
-                    if (host instanceof GhostModuleCustomDataModifier data && host.hasModule(id))
-                        suggestPaths(data.getModuleCustomData(id), "", paths, 0);
+                    var selected = resolve(ctx, host, id);
+                    if (selected != null) suggestPaths(editable(selected, id), "", paths, 0);
                 }
             } catch (CommandSyntaxException unavailable) {
                 return builder.buildFuture();
@@ -89,11 +129,11 @@ final class GhostPropertyCommands {
         var source = ctx.getSource();
         var hosts = target.hosts(ctx);
         int count = 0;
-        for (var host : hosts) {
-            if (!host.hasModule(id)) continue;
+        for (var physical : hosts) {
+            var host = resolve(ctx, physical, id);
+            if (host == null) continue;
             if (field == Field.GET) {
-                var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
-                var data = entry.customData();
+                var data = editable(host, id);
                 if (GhostCommandTargets.specified(ctx, "path")) {
                     var path = NbtPathArgument.getPath(ctx, "path");
                     if (path.countMatching(data) == 0) continue;
@@ -104,7 +144,7 @@ final class GhostPropertyCommands {
                 continue;
             }
             if (modify(ctx, host, id, field)) {
-                ModuleGhostDomains.sync(host, id);
+                ModuleGhostDomains.sync(physical, host instanceof GhostCompositionView view ? view.rootId() : id);
                 count++;
             }
         }
@@ -126,7 +166,7 @@ final class GhostPropertyCommands {
             case DEADLOCKED -> mutable.setDeadlocked(id, BoolArgumentType.getBool(ctx, "value"));
             case SET, REMOVE, MERGE, REPLACE -> {
                 if (!(host instanceof GhostModuleCustomDataModifier custom)) yield false;
-                var data = custom.getModuleCustomData(id);
+                var data = editable(host, id);
                 switch (field) {
                     case MERGE -> data.merge(CompoundTagArgument.getCompoundTag(ctx, "data"));
                     case REPLACE -> data = CompoundTagArgument.getCompoundTag(ctx, "data").copy();
@@ -137,6 +177,8 @@ final class GhostPropertyCommands {
                         if (NbtPathArgument.getPath(ctx, "path").remove(data) == 0) yield false;
                     }
                 }
+                if (host instanceof GhostCompositionView && data.getAllKeys().stream().anyMatch(GhostModuleComponents::shared))
+                    yield false;
                 yield custom.setModuleCustomData(id, data);
             }
             case GET -> throw new IllegalStateException();

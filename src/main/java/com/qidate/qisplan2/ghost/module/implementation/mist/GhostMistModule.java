@@ -29,7 +29,8 @@ public final class GhostMistModule implements GhostModule {
     public static final ResourceLocation ATTACK = id("ghost_mist/attack");
 
     /** 鬼域属于本模块的身体；覆盖产生接触，额外感知由声明决定。 */
-    @Override public Optional<GhostDomainDefinition> domainDefinition() {
+    @Override
+    public Optional<GhostDomainDefinition> domainDefinition() {
         return Optional.of(GhostMistModuleDomain.DEFINITION);
     }
 

@@ -413,7 +413,7 @@
   "command.qisplan2.composition.fused": "§a主模块 %s 已融合 %s。",
   "command.qisplan2.composition.failed": "§c融合失败，请检查组成数量、强度和宿主写入权限。",
   "command.qisplan2.composition.header": "§6主模块：§f%s§7；组成定义：§e%s§7 项（共用主模块状态）。",
-  "command.qisplan2.composition.entry": "§7  • §b%s",
+  "command.qisplan2.composition.entry": "§7  • §b%s §7强度 §e%s",
   "command.qisplan2.composition.unsupported_host": "§c当前目标不是可操作的模块宿主；物品命令需主手持有灵异物品。",
   "command.qisplan2.composition.missing_parent": "§c当前宿主没有父模块 %s。请先安装或驾驭该模块。",
   "command.qisplan2.composition.immutable": "§c此宿主只允许查询，无法写入融合数据。",

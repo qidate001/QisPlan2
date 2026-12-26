@@ -27,6 +27,12 @@ public final class ModuleCommandTextTest {
                 case "block" -> "pos";
                 default -> "targets";
             };
+            var composition = node.getChild("composition");
+            var component = composition.getChild(host.equals("entity") ? "target" : target)
+                    .getChild("parent").getChild("property").getChild("module");
+            if (component.getChildren().size() != 2 || component.getChild("intensity") == null
+                    || component.getChild("custom") == null || ((com.mojang.brigadier.tree.ArgumentCommandNode<?, ?>) component).getCustomSuggestions() == null)
+                throw new AssertionError("component properties " + host);
             var property = node.getChild("property");
             var entry = property.getChild(target).getChild("module");
             if ((property.getChild("module") != null) != (host.equals("player") || host.equals("item")))

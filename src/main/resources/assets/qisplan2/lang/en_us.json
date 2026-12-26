@@ -197,6 +197,7 @@
   "item.qisplan2.modular_ghost_spawn_egg": "§4Universal Modular Ghost Spawn Egg",
   "item.qisplan2.modular_ghost_spawn_egg.module": "§4%s Spawn Egg",
   "item.qisplan2.modular_ghost_spawn_egg.loaded_ghost": "Loaded Ghost: %s",
+  "item.qisplan2.modular_ghost_spawn_egg.loaded_module": "Loaded Ghost: %s",
 
   "painting.qisplan2.core": "Ghost Painting Core",
   "painting.qisplan2.city": "The Mortal City",
@@ -415,7 +416,7 @@
   "command.qisplan2.composition.fused": "§aPrimary module %s absorbed %s.",
   "command.qisplan2.composition.failed": "§cFusion failed. Check component count, strength and host write access.",
   "command.qisplan2.composition.header": "§6Primary: §f%s§7; §e%s§7 component definitions (shared primary state).",
-  "command.qisplan2.composition.entry": "§7  • §b%s",
+  "command.qisplan2.composition.entry": "§7  • §b%s §7Intensity §e%s",
   "command.qisplan2.composition.unsupported_host": "§cThe target is not a supported module host. Item commands require a supernatural item in the main hand.",
   "command.qisplan2.composition.missing_parent": "§cThis host has no parent module %s. Install or possess it first.",
   "command.qisplan2.composition.immutable": "§cThis host is read-only and cannot store fusion data.",
