@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.command.GhostCommands;
+import com.qidate.qisplan2.command.GhostCompositionCommands;
+import net.minecraft.commands.Commands;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -11,8 +14,35 @@ public final class ModuleCommandTextTest {
     /** 测试类无需实例化。 */
     private ModuleCommandTextTest() {}
 
+    private static void propertyTree() {
+        var root = Commands.literal("qisplan2");
+        GhostCommands.register(root);
+        GhostCompositionCommands.register(root);
+        var module = root.build().getChild("module");
+        for (String host : List.of("player", "item", "block", "entity")) {
+            var node = module.getChild(host);
+            if (node.getChild("revival") != null) throw new AssertionError("legacy revival " + host);
+            String target = switch (host) {
+                case "item" -> "holder";
+                case "block" -> "pos";
+                default -> "targets";
+            };
+            var property = node.getChild("property");
+            var entry = property.getChild(target).getChild("module");
+            if ((property.getChild("module") != null) != (host.equals("player") || host.equals("item")))
+                throw new AssertionError("implicit targeting " + host);
+            for (String field : List.of("intensity", "revival", "sleeping", "deadlocked"))
+                if (entry.getChild(field).getChild("value").getCommand() == null) throw new AssertionError(field);
+            for (String op : List.of("get", "merge", "set", "replace", "remove"))
+                if (entry.getChild("custom").getChild(op) == null) throw new AssertionError(op);
+        }
+        for (String op : List.of("add", "remove", "info", "composition"))
+            if (module.getChild("item").getChild(op).getChild("holder") == null) throw new AssertionError(op);
+    }
+
     /** 验证对象参数转换且嵌套译名仍保留为组件，避免服务端提前翻译。 */
     public static void run() {
+        propertyTree();
         try {
             var method = GhostCommands.class.getDeclaredMethod("moduleText", String.class, Object[].class);
             method.setAccessible(true);

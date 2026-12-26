@@ -53,7 +53,7 @@ enum GhostCommandTargets {
                 yield host == null ? List.of() : List.of(host);
             }
             case ITEM -> {
-                var player = source.getPlayerOrException();
+                var player = specified(context, "holder") ? EntityArgument.getPlayer(context, "holder") : source.getPlayerOrException();
                 var stack = player.getMainHandItem();
                 yield stack.is(ModTags.Items.SUPERNATURAL_ITEMS) ? List.of(new GhostItemModuleHost(stack, player)) : List.of();
             }

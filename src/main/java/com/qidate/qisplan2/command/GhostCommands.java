@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.command;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
-import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
+import static com.qidate.qisplan2.command.GhostPropertyCommands.properties;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import static com.qidate.qisplan2.command.GhostCommandTargets.*;
@@ -17,7 +17,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.qidate.qisplan2.core.ModTags;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.corrosion.CorrosionMatrix;
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
@@ -108,6 +107,9 @@ public final class GhostCommands {
 
         root.then(
                 Commands.literal("corrosion")
+                        .then(Commands.literal("player").then(Commands.argument("targets", EntityArgument.player())
+                                .executes(GhostCommands::corrosion)
+                                .then(Commands.argument("baseGrowth",DoubleArgumentType.doubleArg(0)).executes(GhostCommands::corrosion))))
                         .executes(
                                 GhostCommands::corrosion
                         )
@@ -123,17 +125,6 @@ public final class GhostCommands {
                                         )
                         )
         );
-
-        /*
-         * ========================================================
-         * /qisplan2 sleep <ghost> <seconds>
-         * ========================================================
-         */
-
-        root.then(Commands.literal("sleep")
-                .then(SELF.installed("ghost")
-                        .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 3600))
-                                .executes(GhostCommands::sleep))));
 
         /*
          * ========================================================
@@ -214,9 +205,9 @@ public final class GhostCommands {
                         .then(Commands.literal("add")
                                 .then(Commands.argument("targets", EntityArgument.players()).then(add(GhostCommands::modulePlayerAdd)))
                                 .then(add(GhostCommands::modulePlayerAdd)))
-                        .then(Commands.literal("revival")
-                                .then(Commands.argument("targets", EntityArgument.players()).then(revival(PLAYER)))
-                                .then(revival(SELF)))
+                        .then(Commands.literal("property")
+                                .then(Commands.argument("targets", EntityArgument.players()).then(properties(PLAYER)))
+                                .then(properties(SELF)))
                         .then(Commands.literal("remove")
                                 .then(Commands.argument("targets", EntityArgument.players()).then(remove(PLAYER, GhostCommands::modulePlayerRemove)))
                                 .then(remove(SELF, GhostCommands::modulePlayerRemove)))
@@ -228,13 +219,22 @@ public final class GhostCommands {
                                 .then(filter(SELF, GhostCommands::modulePlayerInfo))))
                 .then(Commands.literal("item")
                         .then(Commands.literal("list").executes(GhostCommands::moduleList))
-                        .then(Commands.literal("add").then(add(GhostCommands::moduleAdd)))
-                        .then(Commands.literal("remove").then(remove(ITEM, GhostCommands::moduleRemove)))
+                        .then(Commands.literal("property")
+                                .then(Commands.argument("holder", EntityArgument.player()).then(properties(ITEM)))
+                                .then(properties(ITEM)))
+                        .then(Commands.literal("add")
+                                .then(Commands.argument("holder", EntityArgument.player()).then(add(GhostCommands::moduleAdd)))
+                                .then(add(GhostCommands::moduleAdd)))
+                        .then(Commands.literal("remove")
+                                .then(Commands.argument("holder", EntityArgument.player()).then(remove(ITEM, GhostCommands::moduleRemove)))
+                                .then(remove(ITEM, GhostCommands::moduleRemove)))
                         .then(Commands.literal("info").executes(GhostCommands::moduleInfo)
+                                .then(Commands.argument("holder", EntityArgument.player()).executes(GhostCommands::moduleInfo)
+                                        .then(filter(ITEM, GhostCommands::moduleInfo)))
                                 .then(filter(ITEM, GhostCommands::moduleInfo))))
                 .then(Commands.literal("entity")
-                        .then(Commands.literal("revival").then(Commands.argument("targets", EntityArgument.entities())
-                                .then(revival(ENTITIES))))
+                        .then(Commands.literal("property").then(Commands.argument("targets", EntityArgument.entities())
+                                .then(properties(ENTITIES))))
                         .then(Commands.literal("add").then(Commands.argument("targets", EntityArgument.entities())
                                 .then(add(GhostCommands::moduleEntityAdd))))
                         .then(Commands.literal("remove").then(Commands.argument("targets", EntityArgument.entities())
@@ -243,6 +243,8 @@ public final class GhostCommands {
                                 .executes(GhostCommands::moduleEntityInfo)
                                 .then(filter(ENTITIES, GhostCommands::moduleEntityInfo)))))
                 .then(Commands.literal("block")
+                        .then(Commands.literal("property").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(properties(BLOCK))))
                         .then(Commands.literal("add").then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .then(add(GhostCommands::moduleBlockAdd))))
                         .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -264,26 +266,6 @@ public final class GhostCommands {
     private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> filter(
             GhostCommandTargets targets, Command<CommandSourceStack> action) {
         return targets.installed("filter").executes(action);
-    }
-
-    /** 调试解锁门槛使用原始点数，直接写入不触发能力刺激或消耗缓冲。 */
-    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> revival(GhostCommandTargets targets) {
-        return targets.installed("module").then(Commands.argument("value", DoubleArgumentType.doubleArg()).executes(context -> {
-            var id = ResourceLocationArgument.getId(context, "module");
-            var type = GhostModuleRegistry.get(id);
-            if (type == null) return 0;
-            double value = Math.min(type.getMaxRevival(), DoubleArgumentType.getDouble(context, "value"));
-            int changed = 0;
-            for (var host : targets.hosts(context)) {
-                if (host instanceof GhostModuleDataModifier mutable && mutable.setRevival(id,value)) {
-                    ModuleGhostDomains.sync(host,id);
-                    changed++;
-                }
-            }
-            var message = moduleText("revival_set", moduleName(id), value, changed);
-            context.getSource().sendSuccess(() -> message, true);
-            return changed;
-        }));
     }
 
     private static int modulePlayerAdd(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -318,23 +300,9 @@ public final class GhostCommands {
      * ============================================================
      */
 
-    private static int sleep(
-            CommandContext<CommandSourceStack> context
-    ) {
-
-        ServerPlayer player =
-                context.getSource().getPlayer();
-
-        if (player == null) {
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.player_only"
-                            )
-                    );
-
-            return 0;
-        }
+    private static int sleep(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = specified(context, "targets") ? EntityArgument.getPlayer(context, "targets")
+                : context.getSource().getPlayerOrException();
 
         ResourceLocation ghost =
                 ResourceLocationArgument.getId(
@@ -395,24 +363,9 @@ public final class GhostCommands {
      * ============================================================
      */
 
-    private static int corrosion(
-            CommandContext<CommandSourceStack> context
-    ) {
-
-        ServerPlayer player =
-                context.getSource().getPlayer();
-
-        if (player == null) {
-
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.player_only"
-                            )
-                    );
-
-            return 0;
-        }
+    private static int corrosion(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = specified(context, "targets") ? EntityArgument.getPlayer(context, "targets")
+                : context.getSource().getPlayerOrException();
 
         CorrosionMatrix matrix =
                 GhostHostProperties.corrosion(new PlayerGhostModuleHost(player)
@@ -807,15 +760,11 @@ public final class GhostCommands {
     }
 
     /** 获取主手灵异物品，控制台或非灵异物品均给出可翻译提示。 */
-    private static GhostItemModuleHost moduleItemHost(CommandSourceStack source) {
-        var player = source.getPlayer();
-        if (player == null) { source.sendFailure(moduleText("player_only")); return null; }
-        var stack = player.getMainHandItem();
-        if (stack.isEmpty() || !stack.is(ModTags.Items.SUPERNATURAL_ITEMS)) {
-            source.sendFailure(moduleText("hold_item"));
-            return null;
-        }
-        return new GhostItemModuleHost(stack, player);
+    private static GhostItemModuleHost moduleItemHost(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        var hosts = ITEM.hosts(context);
+        if (!hosts.isEmpty()) return (GhostItemModuleHost) hosts.getFirst();
+        context.getSource().sendFailure(moduleText("hold_item"));
+        return null;
     }
 
     /** 解析命令指定模块，未知标识统一报错。 */
@@ -827,14 +776,14 @@ public final class GhostCommands {
     }
 
     /** 物品安装前区分重复模块与承载冲突，避免把占位失败误报为已安装。 */
-    private static int moduleAdd(CommandContext<CommandSourceStack> context) {
+    private static int moduleAdd(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
         var requested = commandModule(context);
         if(requested==null)return 0;
         var entry=commandEntry(context,requested);
         if(entry==null)return 0;
         var module=GhostModuleRegistry.get(entry.id());
-        var host = moduleItemHost(source);
+        var host = moduleItemHost(context);
         if (host == null) return 0;
         if (host.hasModule(module.getId())) {
             source.sendFailure(moduleText("duplicate", module.getId())); return 0;
@@ -851,9 +800,9 @@ public final class GhostCommands {
     }
 
     /** 从主手物品移除模块；占位随实际数据移除自动释放。 */
-    private static int moduleRemove(CommandContext<CommandSourceStack> context) {
+    private static int moduleRemove(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
-        var host = moduleItemHost(source);
+        var host = moduleItemHost(context);
         if (host == null) return 0;
         var id = ResourceLocationArgument.getId(context, "module");
         if (!host.removeModule(id)) {
@@ -864,8 +813,8 @@ public final class GhostCommands {
     }
 
     /** 显示主手物品实例，复用全部宿主的详细输出格式。 */
-    private static int moduleInfo(CommandContext<CommandSourceStack> context) {
-        var host = moduleItemHost(context.getSource());
+    private static int moduleInfo(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        var host = moduleItemHost(context);
         return host == null ? 0 : printModuleInfo(context, host,
                 moduleText("item_header", host.stack().getHoverName()));
     }

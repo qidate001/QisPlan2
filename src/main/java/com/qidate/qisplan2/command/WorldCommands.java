@@ -17,7 +17,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 
@@ -166,26 +166,10 @@ public final class WorldCommands {
         CommandSourceStack source =
                 context.getSource();
 
-        if (source.getEntity() == null) {
-
-            source.sendFailure(
-                    Component.translatable(
-                            "command.qisplan2.entity_only"
-                    )
-            );
-
-            return 0;
-        }
-
-        var entity =
-                source.getEntity();
-
-        AABB area =
-                entity.getBoundingBox()
-                        .inflate(radius);
-
-        var ghosts =
-                entity.level()
+        var entity = source.getEntity();
+        var area = entity == null ? AABB.ofSize(source.getPosition(), radius * 2, radius * 2, radius * 2)
+                : entity.getBoundingBox().move(source.getPosition().subtract(entity.position())).inflate(radius);
+        var ghosts = source.getLevel()
                         .getEntitiesOfClass(
                                 LivingEntity.class,
                                 area,
@@ -299,22 +283,12 @@ public final class WorldCommands {
         CommandSourceStack source =
                 context.getSource();
 
-        if (!(source.getEntity()
-                instanceof ServerPlayer player)) {
-
-            source.sendFailure(
-                    Component.translatable(
-                            "command.qisplan2.player_only"
-                    )
-            );
-
-            return 0;
-        }
+        var pos = BlockPos.containing(source.getPosition());
 
         boolean success =
                 GhostManorGenerationManager.start(
-                        player.serverLevel(),
-                        player.blockPosition()
+                        source.getLevel(),
+                        pos
                 );
 
         if (!success) {
@@ -352,22 +326,12 @@ public final class WorldCommands {
         CommandSourceStack source =
                 context.getSource();
 
-        if (!(source.getEntity()
-                instanceof ServerPlayer player)) {
-
-            source.sendFailure(
-                    Component.translatable(
-                            "command.qisplan2.player_only"
-                    )
-            );
-
-            return 0;
-        }
+        var pos = BlockPos.containing(source.getPosition());
 
         boolean success =
                 GhostLakeGenerationManager.start(
-                        player.serverLevel(),
-                        player.blockPosition()
+                        source.getLevel(),
+                        pos
                 );
 
         if (!success) {
@@ -404,22 +368,12 @@ public final class WorldCommands {
         CommandSourceStack source =
                 context.getSource();
 
-        if (!(source.getEntity()
-                instanceof ServerPlayer player)) {
-
-            source.sendFailure(
-                    Component.translatable(
-                            "command.qisplan2.player_only"
-                    )
-            );
-
-            return 0;
-        }
+        var pos = BlockPos.containing(source.getPosition());
 
         GhostIsolationSystem.QueryResult result =
                 GhostIsolationSystem.query(
-                        player.serverLevel(),
-                        player.blockPosition()
+                        source.getLevel(),
+                        pos
                 );
 
         switch (result.state()) {
@@ -434,9 +388,9 @@ public final class WorldCommands {
                 );
 
                 QisPlan2.LOGGER.info(
-                        "[灵异隔绝测试] 玩家 {} 当前位置 {} 被确认处于灵异隔绝空间，查询方式：{}",
-                        player.getGameProfile().getName(),
-                        player.blockPosition(),
+                        "[灵异隔绝测试] 命令源 {} 当前位置 {} 被确认处于灵异隔绝空间，查询方式：{}",
+                        source.getTextName(),
+                        pos,
                         result.cacheHit()
                                 ? "缓存命中"
                                 : result.rechecked()
@@ -457,9 +411,9 @@ public final class WorldCommands {
                 );
 
                 QisPlan2.LOGGER.info(
-                        "[灵异隔绝测试] 玩家 {} 当前位置 {} 无法确定灵异隔绝状态，查询方式：{}",
-                        player.getGameProfile().getName(),
-                        player.blockPosition(),
+                        "[灵异隔绝测试] 命令源 {} 当前位置 {} 无法确定灵异隔绝状态，查询方式：{}",
+                        source.getTextName(),
+                        pos,
                         result.rechecked()
                                 ? "缓存失效后重新检测"
                                 : "首次检测"
@@ -479,9 +433,9 @@ public final class WorldCommands {
                 );
 
                 QisPlan2.LOGGER.info(
-                        "[灵异隔绝测试] 玩家 {} 当前位置 {} 未被灵异隔绝，查询命中缓存：{}",
-                        player.getGameProfile().getName(),
-                        player.blockPosition(),
+                        "[灵异隔绝测试] 命令源 {} 当前位置 {} 未被灵异隔绝，查询命中缓存：{}",
+                        source.getTextName(),
+                        pos,
                         result.cacheHit()
                 );
             }
@@ -502,9 +456,9 @@ public final class WorldCommands {
                 );
 
                 QisPlan2.LOGGER.info(
-                        "[灵异隔绝测试] 玩家 {} 当前位置 {} 状态为 DIRTY",
-                        player.getGameProfile().getName(),
-                        player.blockPosition()
+                        "[灵异隔绝测试] 命令源 {} 当前位置 {} 状态为 DIRTY",
+                        source.getTextName(),
+                        pos
                 );
             }
         }

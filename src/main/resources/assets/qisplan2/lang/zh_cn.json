@@ -318,7 +318,8 @@
   "command.qisplan2.isay.api_key_missing": "§c错误：请先在模组配置中设置 API Key！",
   "command.qisplan2.isay.thinking": "§e正在思考，请稍候...",
   "command.qisplan2.isay.error": "§c处理请求时发生错误：%s",
-  "command.qisplan2.module.revival_set": "%s 复苏值设为 %s，已修改 %s 个实例。",
+  "command.qisplan2.module.property_failed": "未找到可操作的 %s 实例或路径，或属性未变化。请检查宿主是否可写、是否处于休眠期。",
+  "command.qisplan2.module.property_changed": "%s 属性已更新，共修改 %s/%s 个宿主。",
   "command.qisplan2.module.player_add": "驾驭 %s，成功 %s 人，跳过 %s 人。",
 
   "command.qisplan2.not_possessed": "你没有驾驭：%s",
