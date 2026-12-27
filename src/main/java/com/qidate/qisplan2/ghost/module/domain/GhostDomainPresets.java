@@ -24,14 +24,14 @@ public final class GhostDomainPresets {
         for(int layer=1;layer<=count;layer++) {
             final int value=layer;
             result.add(new GhostAbility(){
-            /** 本能力无持续前摇，显式声明瞬时行为。 */
-            @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
-
-            /** 当前能力的作用范围由此阶段声明。 */
-            @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
-return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.parameters() instanceof GhostTargetParameters parameters ? parameters.target() : null));
-            }
-
+                /** 本能力无持续前摇，显式声明瞬时行为。 */
+                @Override
+                public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
+                /** 当前能力的作用范围由此阶段声明。 */
+                @Override
+                public List<GhostEffectTarget> targets(GhostAbilityContext context){
+                    return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(context.parameters() instanceof GhostTargetParameters parameters ? parameters.target() : null));
+                }
                 /** 稳定能力身份。 */
                 public ResourceLocation getId(){return layerId(module,value);}
                 /** 自动化不是轮盘中的直接技能。 */
@@ -41,12 +41,10 @@ return GhostAbilityTargets.one(context.getModuleContext().world().effectTarget(c
                 public boolean canExecute(GhostAbilityContext c){return c.parameters() instanceof GhostTargetParameters p
                         && c.getModuleContext().world().domain().contains(p.target())
                         && c.getModuleContext().world().domain().layer()>=value;}
-                /** 通过通用出口设置目标层数。 */
-
                 /** 实际层数不变时不写入数据，避免持续刷新网络状态。 */
                 public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity){
-return resolvedTarget.setDomainLayer(value,resolvedIntensity);
-            }
+                    return resolvedTarget.setDomainLayer(value,resolvedIntensity);
+                }
             });
         }
         return List.copyOf(result);

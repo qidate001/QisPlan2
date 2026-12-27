@@ -83,7 +83,7 @@ public final class ExampleMistModule implements GhostModule {
 | --- | --- |
 | `radius` | 新实例默认范围；运行时范围保存在模块数据 |
 | `layered` | 通过 `.withLayering(true)` 声明可叠加，默认关闭 |
-| `automatic` | 是否注册自主开域规则，仅独立厉鬼身体运行 |
+| `automatic` | 是否注册自主开域规则。独立厉鬼与模块化方块实体可自主开域 |
 | `shape` | 独立几何实例工厂，例如 `SphereDomainShape::new`，不要共享可变形状 |
 | `touch` | 有效覆盖是否构成身体接触 |
 | `sight` | 有效覆盖是否构成来源看见目标 |
@@ -96,7 +96,7 @@ public final class ExampleMistModule implements GhostModule {
 
 #### 状态、语义和伤害
 
-开关、范围、叠加数使用模块 `customData` 中的 `domainOpen / domainRadius / domainLayer`，旧存档保留模块原强度，旧 `domainStrength` 缓存不再参与计算。自主开域规则每秒检查一次，调用开关或叠加技能。只有主导鬼域执行这条规则，每次增加一层。玩家手动控制，物品和方块由各自的规则或交互控制。物品按实际物品栈身份区分，不能借用携带者的同名模块。模块移除、载体失效、收起物品或外部完全压制会收回运行时域，持久字段保留；主动开启的能力不因规则死机而失效。
+开关、范围、叠加数使用模块 `customData` 中的 `domainOpen / domainRadius / domainLayer`，旧存档保留模块原强度，旧 `domainStrength` 缓存不再参与计算。自主开域规则每秒检查一次，调用开关或叠加技能。只有主导鬼域执行这条规则，每次增加一层。独立厉鬼与 `AbstractModularGhostBlockEntity` 通过 `autonomousDomains()` 启用此规则。玩家仍手动控制，物品沿用各自的交互规则。不可变静态方块不保存鬼域开关。物品按实际物品栈身份区分，不能借用携带者的同名模块。模块移除、载体失效、收起物品或外部完全压制会收回运行时域，持久字段保留；主动开启的能力不因规则死机而失效。
 
 只对追踪器确认的最终有效覆盖集合采集事实，已经被其他鬼域或隔绝规则排除的目标不会收到事件：
 

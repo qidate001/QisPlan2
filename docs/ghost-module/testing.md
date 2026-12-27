@@ -120,6 +120,18 @@
 
 `SuppressionSleepTest` 覆盖连续压制、跨零、冻结与迁移，`ModuleCompositionTest` 覆盖鬼眼叠加和变革门槛，`BalancePlanTest` 覆盖分配上限、浮点余量与恢复。游戏内可配合[命令速查](commands.md)、H 面板和 F4 验证。
 
+### 鬼门承载鬼眼
+
+在没有其他鬼域干扰的测试世界放置鬼门，保持门关闭。把 `<x> <y> <z>` 换成鬼门下半部的坐标，在空闲的鬼门上执行。
+
+```mcfunction
+/qisplan2 module block add <x> <y> <z> qisplan2:ghost_eye
+/qisplan2 module block property <x> <y> <z> qisplan2:ghost_eye revival 12
+/qisplan2 module block info <x> <y> <z> qisplan2:ghost_eye
+```
+
+观察下一个整秒是否开域、之后是否逐秒叠加至六层。开关门不应改变鬼眼的开域资格。把复苏调到 10 应收域，重新调到 12 后应恢复。保持手动沉睡或死机时不能自主开域。
+
 ## 排查间歇卡顿
 
 用 `/qisplan2 profile start 30` 开始采样。时长可选 5～120 秒，默认 30 秒，可用 `/qisplan2 profile stop` 提前结束。单人游戏若退出后主菜单仍卡，可在世界中开始采样，再退出到主菜单，等剩余时间结束。
