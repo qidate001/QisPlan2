@@ -34,11 +34,15 @@ public final class GhostModuleComposition {
     /** 选择最高可达等级的鬼域；同级优先分层，仍相同时按定义 ID 固定排序，融合顺序不影响结果。 */
     public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host,ResourceLocation id){
         if(host instanceof GhostCompositionView child)return dominantDomain(child.parent(),child.rootId());
-        return dominantDomain(GhostModuleComponents.root(host,id),id);
+        return dominantDomain(host,GhostModuleComponents.root(host,id),id);
     }
 
     /** 面板和命令可以直接读取同一份同步快照，无需构造临时宿主。 */
     public static Optional<ResourceLocation> dominantDomain(GhostModuleData.Entry root,ResourceLocation id){
+        return dominantDomain(null, root, id);
+    }
+
+    public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host, GhostModuleData.Entry root, ResourceLocation id){
         // 单一声明没有主次竞争，无需读取强度、等级或创建候选列表。
         if(root==null||!root.hasCustomKey(GhostModuleComponents.KEY)){
             return declaredDomain(root,id).isPresent()?Optional.of(id):Optional.empty();
@@ -50,7 +54,7 @@ public final class GhostModuleComposition {
         for(var key:ids){
             var definition=declaredDomain(root,key).orElse(null);
             if(definition==null)continue;
-            int grade=Math.min(10,GhostComponentDomains.priority(root,key));
+            int grade=Math.min(10,GhostComponentDomains.priority(host,root,key));
             if(best==null || grade>bestGrade || grade==bestGrade &&
                     (definition.layered()&&!bestLayered || definition.layered()==bestLayered && key.toString().compareTo(best.toString())<0)){
                 best=key;bestGrade=grade;bestLayered=definition.layered();

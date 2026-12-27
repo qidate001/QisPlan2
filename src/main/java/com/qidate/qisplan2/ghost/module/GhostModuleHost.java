@@ -104,4 +104,7 @@ public interface GhostModuleHost {
 
     /** 宿主内部配平抵消的复苏增长比例，不参与战斗封技。 */
     default double revivalSuppression(ResourceLocation module) { return 0; }
+
+    /** 普通能力可动用的强度比例。配平预算和自身抗性仍以分配前的强度计算。 */
+    default double abilityStrengthFraction(ResourceLocation root) { return 1; }
 }

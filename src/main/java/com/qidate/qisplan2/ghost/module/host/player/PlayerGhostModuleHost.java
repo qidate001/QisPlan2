@@ -129,6 +129,10 @@ public final class PlayerGhostModuleHost
         this.player = Objects.requireNonNull(player, "player");
     }
 
+    @Override public double abilityStrengthFraction(ResourceLocation root) {
+        return GhostSuppressionSystem.abilityFraction(player, root);
+    }
+
     @Override public double revivalSuppression(ResourceLocation module) {
         return GhostSuppressionSystem.getSuppression(player, module);
     }

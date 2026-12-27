@@ -958,7 +958,7 @@ public final class GhostCommands {
             Component maximum = definition == null ? moduleText("unknown_value") : Component.literal(Double.toString(definition.getMaxRevival()));
             source.sendSuccess(() -> moduleText("name", moduleName(entry.id()), entry.id()), false);
             source.sendSuccess(() -> moduleText("values", entry.intensity(), entry.revival(), maximum), false);
-            GhostComponentDomains.stats(entry).ifPresent(stats -> source.sendSuccess(() ->
+            GhostComponentDomains.stats(host,entry).ifPresent(stats -> source.sendSuccess(() ->
                     moduleText("domain_stats", stats.strength(), stats.grade(), stats.layers()), false));
             source.sendSuccess(() -> moduleText("bearing", form, required, actual, status), false);
             if (definition != null){

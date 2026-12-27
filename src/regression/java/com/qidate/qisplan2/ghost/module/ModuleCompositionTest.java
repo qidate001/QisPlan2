@@ -49,6 +49,8 @@ public final class ModuleCompositionTest {
         final Map<ResourceLocation,GhostModuleData.Entry> entries=new LinkedHashMap<>();
         GhostSuppressionState suppression=GhostSuppressionState.NONE;
         boolean rejectRemoval;
+        double fraction=1;
+        public double abilityStrengthFraction(ResourceLocation id) { return entries.containsKey(id)?fraction:1; }
         public List<GhostModuleData.Entry> getModules(){return List.copyOf(entries.values());}
         public boolean controlsIntrinsicModules(){return true;}
         public GhostSuppressionState suppression(ResourceLocation id){return suppression;}
@@ -121,6 +123,17 @@ public final class ModuleCompositionTest {
 
         for(var module:List.of(new GhostEyeModule(),new GhostFireModule()))
             if(GhostModuleRegistry.get(module.getId())==null)GhostModuleRegistry.register(module);
+        var eye=new Host();
+        eye.addModule(GhostEyeModule.ID,100);
+        eye.setRevival(GhostEyeModule.ID,100);
+        eye.fraction=.2;
+        check(GhostModuleHosts.strength(eye,GhostEyeModule.ID)==20,"ability uses the unassigned 20 of 100");
+        check(GhostHostProperties.totalActualStrength(eye)==100,"resistance uses full actual strength");
+        check(GhostComponentDomains.domainStrength(eye,GhostEyeModule.ID)==20,"one layer after allocation");
+        check(GhostComponentDomains.setLayers(eye,GhostEyeModule.ID,3),"stack allocated eye");
+        check(GhostComponentDomains.domainStrength(eye,GhostEyeModule.ID)==180,"apply budget before stacking");
+        check(GhostComponentDomains.stats(eye,eye.entries.get(GhostEyeModule.ID)).orElseThrow().strength()==180,"panel matches runtime");
+
         for(boolean reverse:List.of(false,true)){
             var root=reverse?GhostEyeModule.ID:GhostFireModule.ID;
             var other=reverse?GhostFireModule.ID:GhostEyeModule.ID;
@@ -139,6 +152,12 @@ public final class ModuleCompositionTest {
             check(GhostEyeModule.ID.equals(GhostModuleComposition.dominantDomain(host,root).orElseThrow()),"eye remains dominant");
             var estimate = GhostModuleRegistry.get(GhostEyeModule.ID).domainEstimate(GhostDomainShortcut.TOGGLE);
             check(estimate.forComponent(host,root,GhostEyeModule.ID)==2916,"six unlocked layers at 12%");
+            host.fraction=.5;
+            check(estimate.forComponent(host,root,GhostEyeModule.ID)==1458,"estimate uses unassigned component strength");
+            check(GhostComponentDomains.stats(host,host.entries.get(root)).orElseThrow().strength()==54,"fusion scales the eye once");
+            var child=new GhostCompositionView(host,root,other);
+            check(GhostComponentDomains.domainStrength(child,other)==54,"shared budget through component view");
+            host.fraction=1;
             var partial = new ModuleGhostDomainBehavior(host,root,definition);
             var partialDomain = new GhostDomain(UUID.randomUUID(),UUID.randomUUID(),root,108,3,80,Level.OVERWORLD,
                     0,0,0,definition.shape().apply(80),GhostDomainUpdateMode.DISTANCE,0,partial);

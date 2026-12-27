@@ -105,7 +105,7 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private GhostAreaEffectRef effectRef(ResourceLocation id){
         var type=GhostModuleRegistry.get(id);
         int limit=geometry.layered() && type!=null && type.domainDefinition().isPresent()
-                ?Math.min(10,GhostComponentDomains.priority(GhostComponentDomains.root(host,module),id)):10;
+                ?Math.min(10,GhostComponentDomains.priority(host,GhostComponentDomains.root(host,module),id)):10;
         return new GhostAreaEffectRef(id,limit);
     }
     /** 同一门槛用于规则、常态压制和语义事实，避免只隐藏火焰而仍然造成压制。 */

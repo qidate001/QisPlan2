@@ -44,7 +44,9 @@ public final class GhostComponentDomains {
 
     public static double base(GhostModuleHost host, GhostModuleData.Entry root, ResourceLocation id) {
         if (root == null || root.dormant()) return 0;
-        return host.allowsAbilityRevivalStimulation() ? strength(root,id) : essence(root,id);
+        if (host == null) return strength(root,id);
+        double actual = host.allowsAbilityRevivalStimulation() ? strength(root,id) : essence(root,id);
+        return actual * host.abilityStrengthFraction(root.id());
     }
     /** 旧存档里非分层鬼域的 domainLayer 曾代表等级，不能据此放大强度。 */
     public static int unlockedLayers(GhostModuleData.Entry root, ResourceLocation id) {
@@ -61,7 +63,11 @@ public final class GhostComponentDomains {
     }
 
     public static double domainStrength(GhostModuleData.Entry root, ResourceLocation id) {
-        return GhostDomainGrowth.stackedStrength(strength(root, id), layers(root, id));
+        return domainStrength(null, root, id);
+    }
+
+    public static double domainStrength(GhostModuleHost host, GhostModuleData.Entry root, ResourceLocation id) {
+        return GhostDomainGrowth.stackedStrength(base(host, root, id), layers(root, id));
     }
 
     public static int grade(GhostModuleData.Entry root, ResourceLocation id) {
@@ -81,20 +87,29 @@ public final class GhostComponentDomains {
     }
 
     public static java.util.Optional<Stats> stats(GhostModuleData.Entry root) {
-        return GhostModuleComposition.dominantDomain(root, root.id()).map(key -> {
+        return stats(null, root);
+    }
+
+    public static java.util.Optional<Stats> stats(GhostModuleHost host, GhostModuleData.Entry root) {
+        return GhostModuleComposition.dominantDomain(host, root, root.id()).map(key -> {
             int count = layers(root, key);
-            return new Stats(GhostDomainGrowth.stackedStrength(strength(root, key), count), count);
+            return new Stats(GhostDomainGrowth.stackedStrength(base(host, root, key), count), count);
         });
     }
 
     /** 分层声明按最大可叠加层数参与主导比较，其余声明按当前等级。 */
     public static int priority(GhostModuleData.Entry root, ResourceLocation id) {
+        return priority(null, root, id);
+    }
+
+    public static int priority(GhostModuleHost host, GhostModuleData.Entry root, ResourceLocation id) {
         var definition = definition(id);
-        return definition != null && definition.layered() ? GhostDomainGrowth.MAX_STACKS : grade(root, id);
+        return definition != null && definition.layered() ? GhostDomainGrowth.MAX_STACKS
+                : GhostDomainGrowth.gradeFor(domainStrength(host, root, id));
     }
 
     public static int coverage(GhostModuleHost host,ResourceLocation id) {
-        return Math.min(GhostDomainGrowth.MAX_STACKS, priority(root(host,id),definitionId(host,id)));
+        return Math.min(GhostDomainGrowth.MAX_STACKS, priority(host,root(host,id),definitionId(host,id)));
     }
 
     /** 只允许分层声明改变当前展开数。共享空间在主实例保存一份叠加状态。 */

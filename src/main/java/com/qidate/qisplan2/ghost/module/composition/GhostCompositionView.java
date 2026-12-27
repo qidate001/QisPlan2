@@ -33,6 +33,7 @@ public record GhostCompositionView(GhostModuleHost parent,ResourceLocation rootI
     /** 框架按该声明分发规则，不能把此列表安装进真实宿主。 */
     @Override public List<GhostModuleData.Entry> getModules(){var e=entry();return e==null?List.of():List.of(e);}
     /** 不占用新的承载部位。 */
+    @Override public double abilityStrengthFraction(ResourceLocation id){return parent.abilityStrengthFraction(rootId);}
     @Override public boolean carriesModule(ResourceLocation id){return hasModule(id)&&parent.carriesModule(rootId);}
     /** 规则及控制权完全采用主宿主。 */
     @Override public boolean controlsIntrinsicModules(){return parent.controlsIntrinsicModules();}

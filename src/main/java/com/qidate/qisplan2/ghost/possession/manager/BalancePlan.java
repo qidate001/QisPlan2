@@ -13,6 +13,7 @@ import java.util.*;
 public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) {
     public static final BalancePlan EMPTY = new BalancePlan(Map.of(), List.of());
     public static final int LIMIT = 16000;
+    public static final double DEFAULT_PERCENT = 30;
     // 单次编辑包的安全边界，与单个模块可以分配多少份强度无关。
     public static final int MAX_LINKS = 1024;
 
@@ -94,10 +95,45 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
 
     public record Result(List<Share> shares, Map<ResourceLocation, Double> incoming,
                          Map<ResourceLocation, Double> spent, Map<ResourceLocation, Double> strengths) {
+        public double remaining(ResourceLocation id) {
+            return Math.max(0, strengths.getOrDefault(id, 0d) - spent.getOrDefault(id, 0d));
+        }
+
+        /** 配平以原始实际强度为预算。普通能力和各组成鬼域只使用剩余比例。 */
+        public double abilityFraction(ResourceLocation id) {
+            double total = strengths.getOrDefault(id, 0d);
+            return total > 0 ? remaining(id) / total : 1;
+        }
+
         public double suppression(ResourceLocation target) {
             double pressure = incoming.getOrDefault(target, 0d);
             return pressure <= 0 ? 0 : 4 / (4 + strengths.getOrDefault(target, 0d) / pressure);
         }
+    }
+
+    /** 编辑时保留其他分配，当前项可用余额包含它自己原先占用的部分。 */
+    public double maximum(int index, boolean percent, Result result) {
+        var source = links.get(index).source;
+        double total = result.strengths.getOrDefault(source, 0d);
+        double left = total > 0 ? total : 100;
+        for (int i=0; i<links.size(); i++) {
+            Link other = links.get(i);
+            if (i == index || !other.source.equals(source) || result.shares.get(i).count == 0) continue;
+            if (total > 0) left -= other.percent ? total * (other.amount / 100) : other.amount;
+            else if (other.percent) left -= other.amount;
+        }
+        if (left <= 0 || left < Math.ulp(total) * 4) return 0;
+        if (total == 0) return percent ? left : 0;
+        return percent ? Math.min(100, left / total * 100) : left;
+    }
+
+    public BalancePlan capped(int index, Map<ResourceLocation, Double> strengths) {
+        Link link = links.get(index);
+        double max = maximum(index, link.percent, evaluate(strengths));
+        if (link.amount <= max) return this;
+        var copy = new ArrayList<>(links);
+        copy.set(index, link.budget(link.percent, max));
+        return new BalancePlan(cards, copy);
     }
 
     public Result evaluate(Map<ResourceLocation, Double> strengths) {
@@ -113,7 +149,8 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
             } else if (cards.containsKey(l.target)) count = 1;
             double left = Math.max(0, total - used);
             boolean shortfall = count > 0 && requested > left && (left == 0 || requested - left > 4 * Math.ulp(total));
-            double funded = count == 0 || shortfall ? 0 : Math.min(left, requested);
+            // 复苏变化或移动卡片可能让原方案临时超额。只占用余额，恢复后仍遵循原配置。
+            double funded = count == 0 ? 0 : Math.min(left, requested);
             Share share = new Share(requested, funded, count, shortfall);
             shares.add(share);
             if (funded == 0) continue;

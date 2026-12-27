@@ -109,7 +109,7 @@ public final class GhostUmbrellaModule implements GhostModule {
             }
 
             /** 根据模块强度计算雨幕袭击及四分之一的自身反噬。 */
-            private double strength(GhostAbilityContext c,GhostDomainExposureEvent e){return c.getModuleContext().intensity()/10*(c.getModuleContext().world().isOrigin(e.target())?.25:1);}
+            private double strength(GhostAbilityContext c,GhostDomainExposureEvent e){return c.getModuleContext().effectiveIntensity()/10*(c.getModuleContext().world().isOrigin(e.target())?.25:1);}
             /** 执行已通过状态和媒介检查的能力。 */
             @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 return resolvedTarget.attack(ModDamageTypes.GHOST_UMBRELLA,resolvedIntensity);

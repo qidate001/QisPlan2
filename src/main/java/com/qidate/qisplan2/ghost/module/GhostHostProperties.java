@@ -81,7 +81,8 @@ public final class GhostHostProperties {
         var module=GhostModuleRegistry.get(id);
         if (module == null || !host.carriesModule(id)) return 0;
         // 普通融合能力仍以主实例总强度为基数，使用声明方的复苏曲线。
-        return effectiveStrength(host, module, GhostComponentDomains.root(host, id));
+        var root = GhostComponentDomains.root(host, id);
+        return root == null ? 0 : effectiveStrength(host, module, root) * host.abilityStrengthFraction(root.id());
     }
 
     private static double effectiveStrength(GhostModuleHost host, GhostModule module, GhostModuleData.Entry entry) {

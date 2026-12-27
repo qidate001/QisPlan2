@@ -99,7 +99,7 @@ public final class ModuleGhostDomains {
         if (requested < 1 || requested > GhostDomainGrowth.MAX_STACKS) return 0;
         var key = GhostModuleComposition.dominantDomain(host, id).orElse(null);
         var root = GhostComponentDomains.root(host, id);
-        if (key == null || requested > GhostComponentDomains.unlockedLayers(root, key)) return 0;
+        if (key == null || requested > GhostComponentDomains.unlockedLayers(root, key) || host.abilityStrengthFraction(root.id()) <= 0) return 0;
         var world = level(host);
         if (world == null) return 0;
         var conflict = GhostDomainManager.get(world).conflict();
@@ -136,7 +136,7 @@ public final class ModuleGhostDomains {
         var definition=GhostModuleComposition.domain(host,id);
         if (definition.isEmpty() || !host.carriesModule(id)) return false;
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
-        if (entry == null || entry.dormant()
+        if (entry == null || entry.dormant() || host.abilityStrengthFraction(entry.id()) <= 0
                 || GhostComponentDomains.unlockedLayers(entry, GhostModuleComposition.dominantDomain(host,id).orElseThrow()) == 0
                 || (!host.controlsIntrinsicModules() && (entry.sleeping() || entry.deadlocked()))
                 || !permitsDomain(host, id)

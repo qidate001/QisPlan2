@@ -32,16 +32,30 @@ public final class GhostSuppressionSystem {
     private record Snapshot(int tick, BalancePlan saved, BalancePlan.Result result) {}
     private static final Map<Player, Snapshot> CACHE = new WeakHashMap<>();
 
-    public static synchronized double getSuppression(Player player, ResourceLocation target) {
-        if (player == null) return 0;
+    public static double getSuppression(Player player, ResourceLocation target) {
+        var result = snapshot(player);
+        return result == null ? 0 : result.suppression(target);
+    }
+
+    public static double abilityFraction(Player player, ResourceLocation source) {
+        var result = snapshot(player);
+        return result == null ? 1 : result.abilityFraction(source);
+    }
+
+    private static BalancePlan.Result snapshot(Player player) {
+        if (player == null) return null;
         var saved = GhostSuppressionAllocationHandler.get(player);
-        if (saved.links().isEmpty()) return 0;
+        if (saved.links().isEmpty()) return null;
+        return resolve(player, saved);
+    }
+
+    private static synchronized BalancePlan.Result resolve(Player player, BalancePlan saved) {
         var snapshot = CACHE.get(player);
         if (snapshot == null || snapshot.tick != player.tickCount || snapshot.saved != saved) {
             var values = strengths(player);
             snapshot = new Snapshot(player.tickCount, saved, saved.layout(values.keySet()).evaluate(values));
             CACHE.put(player, snapshot);
         }
-        return snapshot.result.suppression(target);
+        return snapshot.result;
     }
 }

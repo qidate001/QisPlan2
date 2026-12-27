@@ -144,7 +144,7 @@ public final class PossessionDomainRenderer {
             g.drawString(mc.font,mc.font.substrByWidth(m.displayName(),64).getString(),521,y+12,0xffe5ebee);
             var entry = GhostComponentDomains.root(host, m.getId());
             if (entry == null) continue;
-            var stats = GhostComponentDomains.stats(entry).orElse(null);
+            var stats = GhostComponentDomains.stats(host,entry).orElse(null);
             if (stats == null) continue;
             var label = Component.translatable("screen.qisplan2.domain.stats", stats.grade(), stats.layers());
             g.drawCenteredString(mc.font,label,541,y+29,0xffa7d4d5);

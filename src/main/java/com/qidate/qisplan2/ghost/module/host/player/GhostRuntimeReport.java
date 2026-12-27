@@ -112,9 +112,10 @@ public final class GhostRuntimeReport {
         if (recent != null) add(true, ALERT, "recent_break", module(recent.winner()), recent.winnerId(), number(recent.power()),
                 module(recent.loser()), recent.loserId(), number(recent.resistance()));
         var bearing = host.bearing();
+        var strengths = GhostSuppressionSystem.strengths(player);
         for (var entry : entries) {
             if (lines.size() >= GhostDebugNetwork.LIMIT) break;
-            describe(entry, bearing.accepted().contains(entry.id()));
+            describe(entry, bearing.accepted().contains(entry.id()), strengths.getOrDefault(entry.id(), 0d));
             domain(entry);
         }
         // 没有自己的鬼域时也可查看所在空间，已在自身段展示过的域不重复列出。
@@ -138,7 +139,6 @@ public final class GhostRuntimeReport {
                         curse.getStrength(), curse.getRemainingTicks() < 0 ? "∞" : curse.getRemainingTicks() + "t");
             }
         }
-        var strengths = GhostSuppressionSystem.strengths(player);
         var plan = GhostSuppressionAllocationHandler.get(player).layout(strengths.keySet());
         var result = plan.evaluate(strengths);
         for (int i = 0; i < plan.links().size(); i++) {
@@ -173,12 +173,12 @@ public final class GhostRuntimeReport {
         if (common > 0) add(false, DETAIL, "common", common, global);
     }
 
-    private void describe(GhostModuleData.Entry entry, boolean carried) {
+    private void describe(GhostModuleData.Entry entry, boolean carried, double actual) {
         var id = entry.id();
         var type = GhostModuleRegistry.get(id);
         add(false, HEADER, "module", module(id), text(carried ? "carried" : "inactive"),
                 text(entry.dormant() ? "dormant" : entry.deadlocked() ? "deadlocked" : entry.sleeping() ? "sleeping" : "awake"));
-        add(false, VALUE, "strength", number(entry.intensity()), number(GhostHostProperties.effectiveStrength(host, id)),
+        add(false, VALUE, "strength", number(entry.intensity()), number(actual), number(GhostHostProperties.effectiveStrength(host, id)),
                 number(GhostPower.remaining(entry)));
         var data = entry.customDataKeys(GhostModuleOperations.REVIVAL_RESERVE, GhostModuleCombatState.KEY);
         add(false, VALUE, "revival", number(entry.revival()), type == null ? "?" : number(type.getMaxRevival()),
@@ -190,7 +190,7 @@ public final class GhostRuntimeReport {
         boolean unlocked = progress.allows(host,id);
         if (type != null && !unlocked)
             add(false, DETAIL, "unlock_at", number(type.unlockPercent()), number(progress.maximum() * type.unlockPercent() / 100));
-        var owner = GhostModuleComposition.dominantDomain(entry,id).orElse(null);
+        var owner = GhostModuleComposition.dominantDomain(host,entry,id).orElse(null);
         if (owner != null && GhostModuleRegistry.get(owner).domainDefinition().orElseThrow().layered())
             add(false, VALUE, "unlocked_layers", GhostComponentDomains.unlockedLayers(entry,owner));
         var sample = monitor.get(id);
@@ -212,9 +212,9 @@ public final class GhostRuntimeReport {
         }
         var children = GhostModuleComponents.read(entry);
         if (!children.isEmpty()) {
-            add(false, DETAIL, "base", module(id), number(GhostComponentDomains.essence(entry, id)), number(GhostComponentDomains.strength(entry, id)));
+            add(false, DETAIL, "base", module(id), number(GhostComponentDomains.essence(entry, id)), number(GhostComponentDomains.base(host,entry, id)));
             for (var child : children) {
-                add(false, DETAIL, "base", module(child), number(GhostComponentDomains.essence(entry, child)), number(GhostComponentDomains.strength(entry, child)));
+                add(false, DETAIL, "base", module(child), number(GhostComponentDomains.essence(entry, child)), number(GhostComponentDomains.base(host,entry, child)));
                 showState(GhostModuleComponents.project(entry, child));
             }
         }
@@ -238,18 +238,18 @@ public final class GhostRuntimeReport {
 
     private static String shortId(GhostDomain domain) { return domain.getId().toString().substring(0, 6); }
     private void domain(GhostModuleData.Entry entry) {
-        var dominant = GhostModuleComposition.dominantDomain(entry,entry.id()).orElse(null);
+        var dominant = GhostModuleComposition.dominantDomain(host,entry,entry.id()).orElse(null);
         if (dominant == null) return;
         var active = ModuleGhostDomains.current(host,entry.id());
         var saved = entry.customDataKeys("domainOpen");
         add(true, HEADER, "domain", module(entry.id()), module(dominant), active == null
                 ? text(saved.getBoolean("domainOpen") ? "suspended" : "closed") : shortId(active));
         if (active == null) {
-            add(true, DETAIL, "stored", GhostComponentDomains.layers(entry, dominant), number(GhostComponentDomains.domainStrength(entry,dominant)));
+            add(true, DETAIL, "stored", GhostComponentDomains.layers(entry, dominant), number(GhostComponentDomains.domainStrength(host,entry,dominant)));
             return;
         }
         var solved = manager.conflict();
-        add(true, VALUE, "formula", number(GhostComponentDomains.strength(entry,dominant)), active.getLayer()-1,
+        add(true, VALUE, "formula", number(GhostComponentDomains.base(host,entry,dominant)), active.getLayer()-1,
                 number(active.getStrength()), active.getGrade(), active.getLayer());
         radii(active,solved);
         add(true, DETAIL, "tracked", tracker.trackedCount(active));
@@ -295,9 +295,9 @@ public final class GhostRuntimeReport {
     private void component(GhostModuleData.Entry entry, ResourceLocation id, GhostDomain active) {
         var def = GhostModuleComposition.declaredDomain(entry, id).orElse(null);
         if (def == null) return;
-        double strength = GhostComponentDomains.domainStrength(entry, id);
+        double strength = GhostComponentDomains.domainStrength(host,entry, id);
         int grade = GhostDomainGrowth.gradeFor(strength);
-        int limit = active.getBehavior().supportsLayering() ? GhostComponentDomains.priority(entry,id) : 1;
+        int limit = active.getBehavior().supportsLayering() ? GhostComponentDomains.priority(host,entry,id) : 1;
         int end = Math.min(limit, active.getLayer());
         add(true, VALUE, "component", module(id), number(strength), grade, end);
         var aura = def.suppression();

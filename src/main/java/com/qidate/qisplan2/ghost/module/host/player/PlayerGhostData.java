@@ -65,20 +65,24 @@ public final class PlayerGhostData {
     }
     public static Map<ResourceLocation, PossessedGhostData> views(Player player) {
         Map<ResourceLocation, PossessedGhostData> result = new LinkedHashMap<>();
-        for (var entry : getModules(player)) result.put(entry.id(), view(entry));
+        var host = new PlayerGhostModuleHost(player);
+        for (var entry : getModules(player)) result.put(entry.id(), view(host, entry));
         return result;
     }
     public static PossessedGhostData view(GhostModuleData.Entry entry) {
+        return view(null, entry);
+    }
+    private static PossessedGhostData view(GhostModuleHost host, GhostModuleData.Entry entry) {
         var custom = entry.customData();
         var player = custom.getCompound(PLAYER_STATE);
         var state = new PossessedGhostState(entry.revival() / maximum(entry.id()), entry.intensity(),
                 custom.contains(GhostModuleOperations.REVIVAL_RESERVE) ? custom.getDouble(GhostModuleOperations.REVIVAL_RESERVE) : player.getDouble("shallowStun"), GhostModuleCombatState.sleepTicks(entry),
                 entry.deadlocked(), player.getLong("lastAbilityUseTick"));
         Optional<PossessedGhostDomainData> domain = Optional.empty();
-        var key = GhostModuleComposition.dominantDomain(entry, entry.id()).orElse(null);
+        var key = GhostModuleComposition.dominantDomain(host, entry, entry.id()).orElse(null);
         if (key != null) domain = GhostModuleComposition.declaredDomain(entry, key).map(definition ->
                 new PossessedGhostDomainData(custom.getBoolean("domainOpen"),
-                        GhostComponentDomains.domainStrength(entry, key),
+                        GhostComponentDomains.domainStrength(host, entry, key),
                         custom.contains("domainRadius") ? custom.getDouble("domainRadius") : definition.radius(),
                         GhostComponentDomains.layers(entry, key)));
         return new PossessedGhostData(state, domain);

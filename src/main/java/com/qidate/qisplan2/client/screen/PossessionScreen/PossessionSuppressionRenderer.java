@@ -38,7 +38,7 @@ final class PossessionSuppressionRenderer {
     private int active = -1;
     private boolean circles, percent, infinite, invalid;
     private double zoom=1, panX, panY, mx, my;
-    private enum Drag { NONE, CARD, PAN, CENTER, RADIUS }
+    private enum Drag { NONE, CARD, PAN, CENTER, RADIUS, BUDGET }
     private Drag drag = Drag.NONE;
     private double startX, startY;
     private Object lastHit;
@@ -46,7 +46,7 @@ final class PossessionSuppressionRenderer {
     private final Map<Integer, Point> badges = new LinkedHashMap<>();
 
     private EditBox field(int y, String key) {
-        var box = new EditBox(font,457,y,126,18,Component.translatable("balance.qisplan2."+key));
+        var box = new EditBox(font,457,y,key.equals("power")?76:126,18,Component.translatable("balance.qisplan2."+key));
         box.setMaxLength(16);
         box.setFilter(v -> v.matches("[0-9]*[.]?[0-9]*"));
         return box;
@@ -192,7 +192,7 @@ final class PossessionSuppressionRenderer {
         if (texture==null) texture=ResourceLocation.parse("minecraft:textures/item/nether_star.png");
         g.blit(texture,x+7,y+6,0,0,19,19,19,19);
         label(g,name(id),x+30,y+5,66,INK);
-        label(g,tr("value",num(strengths.get(id))),x+30,y+17,66,DIM);
+        centered(g,tr("usable",num(result.remaining(id))),x+62,y+17,66,DIM);
         double ratio=result.suppression(id);
         g.fill(x+7,y+33,x+60,y+36,0xff0e1820);
         if (ratio>0) g.fill(x+7,y+33,x+7+(int)round(53*ratio),y+36,JADE);
@@ -201,7 +201,7 @@ final class PossessionSuppressionRenderer {
 
     private int color(int i) {
         var share=result.shares().get(i);
-        return share.insufficient()?RED:i==active?GOLD:share.funded()==0?DIM:JADE;
+        return i==active?GOLD:share.funded()==0?DIM:JADE;
     }
     private void badge(GuiGraphics g,int i,Point p) {
         var l=plan.links().get(i);
@@ -340,7 +340,8 @@ final class PossessionSuppressionRenderer {
         var share=result.shares().get(active);
         centered(g,name(l.source()),521,63,128,GOLD);
         centered(g,"→ "+(l.area()?tr("targets",share.count()):name(l.target())),521,79,128,JADE);
-        label(g,tr("available",num(strengths.get(l.source())-result.spent().getOrDefault(l.source(),0d))),457,96,130,DIM);
+        centered(g,tr("available",num(result.remaining(l.source()))),521,93,130,DIM);
+        centered(g,tr("funded",num(share.funded())),521,105,130,color(active));
         button(g,457,120,61,tr("percent"),percent);
         button(g,521,120,62,tr("fixed"),!percent);
         amount.render(g,(int)mx,(int)my,0);
@@ -350,11 +351,55 @@ final class PossessionSuppressionRenderer {
             if (!infinite) radius.render(g,(int)mx,(int)my,0);
             label(g,tr("each",num(share.each())),457,239,128,DIM);
         }
-        label(g,tr("funded",num(share.funded())),457,170,130,color(active));
+        double limit=maximum(percent);
+        centered(g,tr("limit",num(limit)+(percent?"%":"")),560,150,46,DIM);
+        int knob=460+(int)round(120*(limit>0?min(1,entered()/limit):0));
+        g.fill(460,173,580,176,0xff405561);
+        if (knob>460) g.fill(460,173,knob,176,JADE);
+        g.fill(knob-3,169,knob+3,180,limit==0?DIM:drag==Drag.BUDGET?GOLD:INK);
         String state=invalid?"invalid":share.insufficient()?"short":share.count()==0?"vacant":"order";
-        centered(g,tr(state),521,260,134,invalid||share.insufficient()?RED:DIM);
+        centered(g,tr(state),521,260,134,invalid?RED:DIM);
         button(g,457,285,61,tr("apply"),true);
         button(g,521,285,62,tr("delete"),false);
+    }
+
+    private double maximum(boolean relative) {
+        return plan.maximum(active,relative,evaluated==plan?result:plan.evaluate(strengths));
+    }
+
+    private double entered() {
+        String value=amount.getValue();
+        return value.isEmpty() || value.equals(".") ? 0 : Double.parseDouble(value);
+    }
+
+    private void setAmount(double value) {
+        amount.setValue(BigDecimal.valueOf(value).setScale(8,java.math.RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString());
+    }
+
+    private void enforceLimit() {
+        if (!amount.isFocused() || active<0) return;
+        double max=maximum(percent);
+        if (entered()>max) setAmount(max);
+    }
+
+    private void changeMode(boolean relative) {
+        if (percent==relative) return;
+        var source=plan.links().get(active).source();
+        double total=strengths.getOrDefault(source,0d);
+        double value=relative ? (total>0?entered()/total*100:BalancePlan.DEFAULT_PERCENT) : total*(entered()/100);
+        percent=relative;
+        setAmount(min(maximum(percent),value));
+    }
+
+    private void slide(double x) {
+        double limit=maximum(percent);
+        double progress=clamp((x-460)/120,0,1);
+        double value=limit*progress;
+        if (progress<1 && limit>=10 && limit<1e14) value=min(limit,round(value*10)/10d);
+        setAmount(value);
+        replace(plan.links().get(active).budget(percent,value));
+        invalid=false;
     }
 
     private void blur() {
@@ -370,7 +415,7 @@ final class PossessionSuppressionRenderer {
         selected=l.source();
         percent=l.percent();
         infinite=l.radius()==0;
-        amount.setValue(BigDecimal.valueOf(l.amount()).stripTrailingZeros().toPlainString());
+        setAmount(l.amount());
         radius.setValue(Integer.toString(infinite?96:l.radius()));
     }
     private void replace(Link l) {
@@ -382,7 +427,7 @@ final class PossessionSuppressionRenderer {
         Link old=plan.links().get(active);
         try {
             int r=!old.area() || infinite?0:Integer.parseInt(radius.getValue());
-            Link l=old.budget(percent,Double.parseDouble(amount.getValue())).geometry(old.center(),r);
+            Link l=old.budget(percent,min(maximum(percent),entered())).geometry(old.center(),r);
             if (!l.valid() || (old.area() && !infinite && r==0)) {
                 invalid=true;
                 return;
@@ -411,7 +456,12 @@ final class PossessionSuppressionRenderer {
         boolean area=plan.links().get(active).area();
         if (amount.mouseClicked(x,y,0)) amount.setFocused(true);
         else if (area && !infinite && radius.mouseClicked(x,y,0)) radius.setFocused(true);
-        else if (y>=120 && y<138) percent=x<520;
+        else if (y>=120 && y<138) changeMode(x<520);
+        else if (x>=454 && x<=586 && y>=165 && y<=184) {
+            beforeDrag=plan;
+            drag=Drag.BUDGET;
+            slide(x);
+        }
         else if (area && y>=189 && y<207) infinite=x>=520;
         else if (y>=285 && y<303 && x>=457 && x<583) {
             if (x<520) apply(); else delete();
@@ -431,8 +481,8 @@ final class PossessionSuppressionRenderer {
                     .min(Comparator.comparingDouble(p->hypot(p.x()-source.x(),p.y()-source.y()))).orElse(source);
             center=new Point((source.x()+nearest.x())/2,(source.y()+nearest.y())/2);
         }
-        links.add(new Link(from,to,true,100,center,area?90:0));
-        plan=new BalancePlan(plan.cards(),links);
+        links.add(new Link(from,to,true,BalancePlan.DEFAULT_PERCENT,center,area?90:0));
+        plan=new BalancePlan(plan.cards(),links).capped(links.size()-1,strengths);
         select(links.size()-1);
         save();
     }
@@ -535,6 +585,7 @@ final class PossessionSuppressionRenderer {
         double a=worldX(x),b=worldY(y);
         switch (drag) {
             case NONE -> { return false; }
+            case BUDGET -> slide(x);
             case PAN -> { panX=x-startX; panY=y-startY; }
             case CARD -> {
                 var cards=new LinkedHashMap<>(plan.cards());
@@ -578,17 +629,23 @@ final class PossessionSuppressionRenderer {
             select(-1);
             return true;
         }
+        if (drag==Drag.BUDGET) return true;
         if (active<0) return false;
         if (key==GLFW.GLFW_KEY_ENTER || key==GLFW.GLFW_KEY_KP_ENTER) { apply(); return true; }
         for (EditBox box:List.of(amount,radius)) if (box.isFocused()) {
             box.keyPressed(key,scan,mods);
+            enforceLimit();
             return true;
         }
         if (key==GLFW.GLFW_KEY_DELETE) { delete(); return true; }
         return false;
     }
     boolean charTyped(char c,int mods) {
-        return amount.isFocused() && amount.charTyped(c,mods) || radius.isFocused() && radius.charTyped(c,mods);
+        if (amount.isFocused() && amount.charTyped(c,mods)) {
+            enforceLimit();
+            return true;
+        }
+        return radius.isFocused() && radius.charTyped(c,mods);
     }
     void cancelDrag() {
         if (drag!=Drag.NONE) {
