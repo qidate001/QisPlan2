@@ -122,7 +122,7 @@ public final class GhostSoundManager {
                     if (entry.id().equals(relation.excludedModule())) continue;
                     result.add(new GhostConflictDiagnostics.Relation(!incoming, "sound", id.toString(),
                             GhostConflictDiagnostics.describe(source.host()), source.moduleId(), GhostConflictDiagnostics.describe(target),
-                            entry.id(), relation.suppression(), entry.intensity(), relation.internal(), -1));
+                            entry.id(), relation.suppression(), entry.essence(), relation.internal(), -1));
                 }
             }
         }
@@ -725,7 +725,8 @@ public final class GhostSoundManager {
             for (var entry : source.host().getModules()) {
                 if (source.moduleId() != null && !source.moduleId().equals(entry.id())) continue;
                 if (source.moduleId() == null && !GhostModuleCombatState.available(entry)) continue;
-                if (Double.isFinite(entry.intensity())) strongest = Math.max(strongest, entry.intensity());
+                double essence = entry.essence();
+                if (Double.isFinite(essence)) strongest = Math.max(strongest, essence);
             }
         }
         return strongest;

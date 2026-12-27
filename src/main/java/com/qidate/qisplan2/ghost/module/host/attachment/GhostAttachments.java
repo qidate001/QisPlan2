@@ -124,7 +124,7 @@ public final class GhostAttachments {
         var snapshot = CACHE.computeIfAbsent(target, GhostAttachments::build);
         if (snapshot.absolute) return GhostSuppressionState.EXTERNAL_COMPLETE;
         if (snapshot.relations.isEmpty()) return GhostSuppressionState.NONE;
-        double strength = modules(target).stream().filter(e -> e.id().equals(module)).mapToDouble(GhostModuleData.Entry::intensity).findFirst().orElse(0);
+        double strength = modules(target).stream().filter(e -> e.id().equals(module)).mapToDouble(GhostModuleData.Entry::essence).findFirst().orElse(0);
         var cached = snapshot.states.get(module);
         if (cached != null && cached.strength() == strength) return cached.state();
         var level = GhostSuppression.Level.NONE;

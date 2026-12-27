@@ -4,6 +4,7 @@ import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostParts;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import com.qidate.qisplan2.ghost.module.component.GhostSuppressionAura;
 
@@ -63,8 +64,10 @@ public final class GhostEyeModule implements GhostModule {
     public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(100, 0); }
 
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() {
-        return GhostForm.DEFAULT
+    @Override public GhostForm form() { return FORM; }
+
+    private static final GhostForm FORM = GhostForm.DEFAULT
+                .withParts(new GhostParts(10, GhostEyeModule::eyes, true))
                 .withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
                 .withAppearances(List.of(
                         new GhostForm.Appearance(
@@ -74,7 +77,6 @@ public final class GhostEyeModule implements GhostModule {
                                 "domainOpen")
                         )
                 );
-    }
 
     /**
      * 声明本厉鬼的灵异分类标签，供压制关系匹配使用。

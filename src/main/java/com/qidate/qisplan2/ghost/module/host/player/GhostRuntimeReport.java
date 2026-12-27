@@ -174,12 +174,18 @@ public final class GhostRuntimeReport {
         if (common > 0) add(false, DETAIL, "common", common, global);
     }
 
+    private void describeParts(GhostModuleData.Entry entry, ResourceLocation id, GhostRevival progress) {
+        var parts = GhostHostProperties.parts(host, entry, id, progress);
+        if (parts != null) add(false, DETAIL, "awakened_parts", module(id), parts.awake(), parts.total(),
+                parts.used(), number(parts.stacked()), parts.awake() - parts.used(), number(parts.free()));
+    }
+
     private void describe(GhostModuleData.Entry entry, boolean carried, double actual) {
         var id = entry.id();
         var type = GhostModuleRegistry.get(id);
         add(false, HEADER, "module", module(id), text(carried ? "carried" : "inactive"),
                 text(entry.dormant() ? "dormant" : entry.deadlocked() ? "deadlocked" : entry.sleeping() ? "sleeping" : "awake"));
-        add(false, VALUE, "strength", number(entry.intensity()), number(actual), number(GhostHostProperties.effectiveStrength(host, id)),
+        add(false, VALUE, "strength", number(entry.essence()), number(actual), number(GhostHostProperties.effectiveStrength(host, id)),
                 number(GhostPower.remaining(entry)));
         var data = entry.customDataKeys(GhostModuleOperations.REVIVAL_RESERVE, GhostModuleCombatState.KEY);
         add(false, VALUE, "revival", number(entry.revival()), type == null ? "?" : number(type.getMaxRevival()),
@@ -188,6 +194,7 @@ public final class GhostRuntimeReport {
         if (entry.sleeping() || combat.getDouble("pressureProgress") > 0)
             add(false, ALERT, "sleep", number(combat.getDouble("pressureProgress")), GhostModuleCombatState.sleepTicks(entry));
         var progress = GhostRevival.of(entry);
+        describeParts(entry, id, progress);
         boolean unlocked = progress.allows(host,id);
         if (type != null && !unlocked)
             add(false, DETAIL, "unlock_at", number(type.unlockPercent()), number(progress.maximum() * type.unlockPercent() / 100));
@@ -216,6 +223,7 @@ public final class GhostRuntimeReport {
             add(false, DETAIL, "base", module(id), number(GhostComponentDomains.essence(entry, id)), number(GhostComponentDomains.base(host,entry, id)));
             for (var child : children) {
                 add(false, DETAIL, "base", module(child), number(GhostComponentDomains.essence(entry, child)), number(GhostComponentDomains.base(host,entry, child)));
+                describeParts(entry, child, progress);
                 showState(GhostModuleComponents.project(entry, child));
             }
         }

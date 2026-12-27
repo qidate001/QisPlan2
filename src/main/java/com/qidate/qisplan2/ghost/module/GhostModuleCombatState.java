@@ -83,7 +83,7 @@ public final class GhostModuleCombatState {
         if (!data.contains("attackUntil") || data.getLong("attackUntil") <= host.moduleWorld(id).gameTime()) return GhostSuppressionState.NONE;
         double strength = data.getDouble("attackStrength");
         if (!Double.isFinite(strength) || strength <= 0) return GhostSuppressionState.NONE;
-        return new GhostSuppressionState(new GhostSuppression(GhostSuppression.Kind.NORMAL, strength).level(entry.intensity()),
+        return new GhostSuppressionState(new GhostSuppression(GhostSuppression.Kind.NORMAL, strength).level(entry.essence()),
                 GhostSuppression.Level.NONE, strength);
     }
     /**
@@ -122,15 +122,16 @@ public final class GhostModuleCombatState {
                     && host.allowsAbilityRevivalStimulation() && host.carriesModule(entry.id());
             if (!recover && !sleeping && !complete && combat.getDouble("pressureProgress") == 0 && !combat.contains("attackUntil")
                     && !legacyState) continue;
+            double essence = entry.essence();
             // 已到稳定上限且没有待清理短时关系时，不反复修改 NBT 或触发同步。
             if (!recover && sleeping && complete && !combat.contains("attackUntil")
-                    && combat.getDouble("sleepTicks") == sleepCap(suppression.pressure(), entry.intensity())
+                    && combat.getDouble("sleepTicks") == sleepCap(suppression.pressure(), essence)
                     && !legacyState) continue;
             combat.putLong("lastTick", now);
             if (combat.contains("attackUntil") && combat.getLong("attackUntil") <= now) {
                 combat.remove("attackUntil"); combat.remove("attackStrength");
             }
-            double rate = sleepRate(suppression.pressure(), entry.intensity());
+            double rate = sleepRate(suppression.pressure(), essence);
             if (!sleeping) {
                 double progress = complete ? combat.getDouble("pressureProgress") + rate : 0;
                 if (progress >= 6000) {
@@ -140,7 +141,7 @@ public final class GhostModuleCombatState {
             } else {
                 double remaining = combat.contains("sleepTicks") ? combat.getDouble("sleepTicks") : 1200;
                 if (complete) {
-                    double cap = sleepCap(suppression.pressure(), entry.intensity());
+                    double cap = sleepCap(suppression.pressure(), essence);
                     // 较弱来源接管不会突然截断已经积累的深度；超过新上限时继续自然恢复。
                     remaining = remaining > cap ? Math.max(cap, remaining - 1) : Math.min(cap, remaining + accumulationRate(entry.id()));
                 } else {
@@ -182,7 +183,7 @@ public final class GhostModuleCombatState {
         long now = host.moduleWorld(id).gameTime();
         if (combat.contains("lastDisturbed") && now >= combat.getLong("lastDisturbed") && now - combat.getLong("lastDisturbed") < 20) return;
         double remaining = combat.contains("sleepTicks") ? combat.getDouble("sleepTicks") : 1200;
-        remaining = Math.max(0, remaining - 100 * Math.sqrt(Math.max(1, entry.intensity())));
+        remaining = Math.max(0, remaining - 100 * Math.sqrt(Math.max(1, entry.essence())));
         combat.putDouble("sleepTicks", remaining); combat.putLong("lastDisturbed", now);
         custom.put(KEY, combat); data.setModuleCustomData(id, custom);
         if (remaining == 0) state.setSleeping(id, false);

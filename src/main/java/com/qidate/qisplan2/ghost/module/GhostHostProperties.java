@@ -2,6 +2,9 @@ package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.bearing.SpiritualPart;
 import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
+import com.qidate.qisplan2.ghost.module.form.GhostParts;
+import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
 import com.qidate.qisplan2.ghost.corrosion.CorrosionMatrix;
 import net.minecraft.resources.ResourceLocation;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -63,7 +66,7 @@ public final class GhostHostProperties {
         for (var entry : entries) {
             if (!accepted.contains(entry.id())) continue;
             var module = GhostModuleRegistry.get(entry.id());
-            if (module != null) total += effectiveStrength(host, module, entry);
+            if (module != null) total += actualStrength(host, module, entry);
         }
         return total;
     }
@@ -82,20 +85,59 @@ public final class GhostHostProperties {
         if (module == null || !host.carriesModule(id)) return 0;
         // 普通融合能力仍以主实例总强度为基数，使用声明方的复苏曲线。
         var root = GhostComponentDomains.root(host, id);
-        return root == null ? 0 : effectiveStrength(host, module, root) * host.abilityStrengthFraction(root.id());
+        return root == null ? 0 : actualStrength(host, module, root) * host.abilityStrengthFraction(root.id());
     }
 
-    private static double effectiveStrength(GhostModuleHost host, GhostModule module, GhostModuleData.Entry entry) {
-        if (entry == null || entry.dormant()) return 0;
-        // 不可变方块没有运行中的复苏实例。
-        if (!host.allowsAbilityRevivalStimulation()) return entry.intensity();
-        return actualStrength(module, entry.intensity(), GhostRevival.of(entry));
+    /** 只计算已复苏的部分。实际强度包含在场叠加，尚未扣除配平。 */
+    public static double actualStrength(GhostModuleHost host, GhostModule module, GhostModuleData.Entry root) {
+        if (root.dormant()) return 0;
+        var progress = GhostRevival.of(root);
+        double ordinary = root.intensity(), actual = 0;
+        // 存档总值只包含一份单体基数。用多部分的贡献替换这一份，不能让其他融合组成都乘上数量。
+        var primary = parts(host, root, root.id(), progress);
+        if (primary != null) {
+            ordinary -= GhostComponentDomains.essence(root, root.id());
+            actual = primary.actual();
+        }
+        if (root.hasCustomKey(GhostModuleComponents.KEY)) for (var id : GhostModuleComponents.read(root)) {
+            var child = parts(host, root, id, progress);
+            if (child == null) continue;
+            ordinary -= GhostComponentDomains.essence(root, id);
+            actual += child.actual();
+        }
+        if (ordinary > 0)
+            actual += host.allowsAbilityRevivalStimulation() ? unitStrength(module, ordinary, progress) : ordinary;
+        return Math.min(Double.MAX_VALUE, actual);
     }
 
-    /** 融合组成共享主实例进度，但使用自己的本质强度和复苏曲线。 */
-    public static double actualStrength(GhostModule module, double essence, GhostRevival revival) {
+    /** 单一形态无需拆分。只读运行时层数，不查询开域权限或配平，避免循环求值。 */
+    public static GhostParts.Strength parts(GhostModuleHost host, GhostModuleData.Entry root, ResourceLocation id,
+                                            GhostRevival progress) {
+        var parts = GhostModuleRegistry.parts(id);
+        if (parts == GhostParts.SINGLE) return null;
+        var type = GhostModuleRegistry.get(id);
+        double unit = GhostComponentDomains.essence(root, id);
+        if (host.allowsAbilityRevivalStimulation()) unit = unitStrength(type, unit, progress);
+        int layers = 0;
+        if (parts.stackWithDomain() && root.customFlag("domainOpen")) {
+            String owner = root.customString("domainGeometry");
+            if (owner.isEmpty() ? root.id().equals(id) : owner.equals(id.toString())) {
+                // 客户端和纯数据宿主读取同步快照。服务端仅在鬼域确实存在时给出加成。
+                if (ModuleGhostDomains.level(host) == null) layers = root.customInt("domainLayer");
+                else {
+                    var active = ModuleGhostDomains.current(host, root.id());
+                    if (active != null) layers = active.getLayer();
+                }
+                layers = Math.clamp(layers, 0, GhostComponentDomains.unlockedLayers(root, id));
+            }
+        }
+        return parts.resolve(progress, unit, layers);
+    }
+
+    /** 单体换算供独立组成和鬼域共用，不能以已叠加的模块总值再次展开。 */
+    public static double unitStrength(GhostModule module, double essence, GhostRevival revival) {
         if (revival.dormant()) return 0;
-        double strength = module.actualStrength(essence, revival);
+        double strength = module.unitStrength(essence, revival);
         return Double.isFinite(strength) ? Math.max(0, strength) : 0;
     }
 }

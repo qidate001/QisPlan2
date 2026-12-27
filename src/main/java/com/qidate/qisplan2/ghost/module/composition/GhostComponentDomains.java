@@ -39,7 +39,9 @@ public final class GhostComponentDomains {
     public static double strength(GhostModuleData.Entry root, ResourceLocation id) {
         var type = GhostModuleRegistry.get(id);
         if (root == null || type == null) return 0;
-        return GhostHostProperties.actualStrength(type, essence(root,id), GhostRevival.of(root));
+        var progress = GhostRevival.of(root);
+        if (GhostModuleRegistry.parts(id).awake(progress) == 0) return 0;
+        return GhostHostProperties.unitStrength(type, essence(root,id), progress);
     }
 
     public static double base(GhostModuleHost host, GhostModuleData.Entry root, ResourceLocation id) {
@@ -57,9 +59,8 @@ public final class GhostComponentDomains {
     public static int layers(GhostModuleData.Entry root, ResourceLocation id) {
         var definition = definition(id);
         if (definition == null || !definition.layered() || root == null) return 1;
-        var data = root.customDataKeys("domainLayer", "domainGeometry");
-        if (!root.id().equals(id) && !id.toString().equals(data.getString("domainGeometry"))) return 1;
-        return Math.clamp(data.getInt("domainLayer"), 1, Math.max(1, unlockedLayers(root, id)));
+        if (!root.id().equals(id) && !id.toString().equals(root.customString("domainGeometry"))) return 1;
+        return Math.clamp(root.customInt("domainLayer"), 1, Math.max(1, unlockedLayers(root, id)));
     }
 
     public static double domainStrength(GhostModuleData.Entry root, ResourceLocation id) {

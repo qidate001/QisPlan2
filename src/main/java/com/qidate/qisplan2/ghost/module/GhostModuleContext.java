@@ -139,7 +139,7 @@ public final class GhostModuleContext {
     }
 
     /**
-     * 获取当前模块的本质强度。
+     * 获取可由 setIntensity 写回的持久基数，不含复苏数量与临时叠加。
      */
     public double intensity() {
         return getData().intensity();

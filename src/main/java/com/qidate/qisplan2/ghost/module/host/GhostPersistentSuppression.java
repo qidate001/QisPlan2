@@ -45,7 +45,7 @@ public final class GhostPersistentSuppression {
      */
     public static GhostSuppressionState environment(GhostModuleHost host,ResourceLocation id){
         var entry = host.moduleEntry(id);
-        double strength = entry == null ? 0 : entry.intensity();
+        double strength = entry == null ? 0 : entry.essence();
         var bearer=GhostEnvironmentAdapters.bearer(host);
         if(bearer!=null)return protect(bearer,curseState(bearer,new UUID(0,0),id,strength),strength);
         var level=ModuleGhostDomains.level(host);if(level==null)return GhostSuppressionState.NONE;

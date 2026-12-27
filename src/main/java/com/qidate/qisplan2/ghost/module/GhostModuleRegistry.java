@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
 import net.minecraft.nbt.CompoundTag;
+import com.qidate.qisplan2.ghost.module.form.GhostParts;
 import java.util.function.Consumer;
 import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
@@ -36,6 +37,13 @@ public final class GhostModuleRegistry {
 
     private static final Map<ResourceLocation, GhostModule> MODULES =
             new LinkedHashMap<>();
+
+    // 形态是不可变声明，强度热路径不重复构造外观和资源列表。
+    private static final Map<ResourceLocation, GhostParts> MULTIPART = new HashMap<>();
+
+    public static GhostParts parts(ResourceLocation id) {
+        return MULTIPART.getOrDefault(id, GhostParts.SINGLE);
+    }
 
     private record Migration(ResourceLocation id,Consumer<CompoundTag> convert){}
     private static final Map<ResourceLocation,Migration> LEGACY=new HashMap<>();
@@ -87,6 +95,8 @@ public final class GhostModuleRegistry {
             throw new IllegalArgumentException("Invalid revival settings for " + id);
         CurseRegistry.validate(module);
         GhostEventSubscriptions.register(module);
+        var parts = module.form().parts();
+        if (parts != GhostParts.SINGLE) MULTIPART.put(id, parts);
         MODULES.put(id, module);
     }
 

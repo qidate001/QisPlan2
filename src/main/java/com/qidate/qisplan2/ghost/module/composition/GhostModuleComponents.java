@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.composition;
 
 import com.qidate.qisplan2.ghost.module.*;
+import com.qidate.qisplan2.ghost.module.form.GhostParts;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
@@ -17,7 +18,8 @@ public final class GhostModuleComponents {
     public static final int MAX_COMPONENTS=32;
     private GhostModuleComponents() {}
     private static final ReferenceQueue<GhostModuleData.Entry> QUEUE=new ReferenceQueue<>();
-    private static final Map<SnapshotKey,Map<ResourceLocation,GhostModuleData.Entry>> VIEWS=new HashMap<>();
+    private record Views(List<ResourceLocation> ids, Map<ResourceLocation,GhostModuleData.Entry> entries) {}
+    private static final Map<SnapshotKey,Views> VIEWS=new HashMap<>();
     /** 快照身份键避免每次查缓存遍历 NBT；被替换的主快照自动回收。 */
     private static final class SnapshotKey extends WeakReference<GhostModuleData.Entry> {
         private final int hash;
@@ -25,15 +27,22 @@ public final class GhostModuleComponents {
         @Override public int hashCode(){return hash;}
         @Override public boolean equals(Object other){return this==other||other instanceof SnapshotKey key&&get()!=null&&get()==key.get();}
     }
+    /** 强度、压制、能力共用同一份不可变组成清单，弱键缓存不持有主实例。 */
+    private static synchronized Views views(GhostModuleData.Entry root) {
+        SnapshotKey expired;
+        while ((expired = (SnapshotKey) QUEUE.poll()) != null) VIEWS.remove(expired);
+        return VIEWS.computeIfAbsent(new SnapshotKey(root), ignored -> new Views(
+                root.hasCustomKey(KEY) ? readIds(root.customDataKeys(KEY), root.id()) : List.of(), new HashMap<>()));
+    }
+
     /** 运行投影仅选择定义，不是持久化实例；同一快照不反复复制 NBT。 */
     public static synchronized GhostModuleData.Entry project(GhostModuleData.Entry root,ResourceLocation definition) {
         if(root==null)return null;
-        SnapshotKey expired;while((expired=(SnapshotKey)QUEUE.poll())!=null)VIEWS.remove(expired);
-        var key=new SnapshotKey(root);
-        var views=VIEWS.computeIfAbsent(key,ignored->new HashMap<>());
+        var snapshot = views(root);
+        var views = snapshot.entries();
         if(views.containsKey(definition))return views.get(definition);
         GhostModuleData.Entry value=null;
-        if(root.id().equals(definition)||read(root).contains(definition)) {
+        if(root.id().equals(definition)||snapshot.ids().contains(definition)) {
             var record=root.customDataPath(new String[]{DATA,definition.toString()});
             var type=GhostModuleRegistry.get(definition);
             double strength=record.contains("intensity")?record.getDouble("intensity")
@@ -48,9 +57,22 @@ public final class GhostModuleComponents {
         views.put(definition,value);return value;
     }
 
-    /** 只复制短小的类型清单，不读取整份业务 NBT。 */
+    /** 只调整多部分形态的贡献。临时鬼域叠加只改变实际强度。 */
+    public static double essence(GhostModuleData.Entry root) {
+        double total = root.intensity() + extraEssence(root, root.id());
+        if (root.hasCustomKey(KEY)) for (var id : read(root)) total += extraEssence(root, id);
+        return Math.clamp(total, 0, Double.MAX_VALUE);
+    }
+
+    private static double extraEssence(GhostModuleData.Entry root, ResourceLocation id) {
+        var parts = GhostModuleRegistry.parts(id);
+        if (parts == GhostParts.SINGLE) return 0;
+        return (parts.awake(GhostRevival.of(root)) - 1) * GhostComponentDomains.essence(root, id);
+    }
+
+    /** 无融合时跳过缓存和同步；有融合时复用快照清单。 */
     public static List<ResourceLocation> read(GhostModuleData.Entry entry) {
-        return entry.hasCustomKey(KEY)?readIds(entry.customDataKeys(KEY),entry.id()):List.of();
+        return entry.hasCustomKey(KEY) ? views(entry).ids() : List.of();
     }
     /** 类型去重，主声明不再次作为组成运行。 */
     private static List<ResourceLocation> readIds(CompoundTag data,ResourceLocation primary) {

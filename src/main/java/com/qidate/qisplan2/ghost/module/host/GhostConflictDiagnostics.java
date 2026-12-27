@@ -60,7 +60,7 @@ public final class GhostConflictDiagnostics {
         var source=relation.source();
         return new Relation(false,source==null?"persistent":source.kind(),id.toString(),
                 source==null?Component.translatable("command.qisplan2.module.conflict.unknown"):source.description(),
-                source==null?null:source.module(),describe(target),entry.id(),relation.suppression(),entry.intensity(),relation.internal(),-1);
+                source==null?null:source.module(),describe(target),entry.id(),relation.suppression(),entry.essence(),relation.internal(),-1);
     }
     /** 汇集所有已成立的入向/出向声音关系、外来附着关系和未到期短时袭击。 */
     public static List<Relation> snapshot(GhostModuleHost host) {
@@ -71,7 +71,7 @@ public final class GhostConflictDiagnostics {
         var target = body(host);
         if (target != null) for (var source : GhostAttachments.suppressionSources(target)) {
             for (var entry : host.getModules()) result.add(new Relation(false, "attachment", source.instance().toString(),
-                    source.item(), source.module(), describe(host), entry.id(), source.suppression(), entry.intensity(), false, -1));
+                    source.item(), source.module(), describe(host), entry.id(), source.suppression(), entry.essence(), false, -1));
         }
         if(target!=null)for(var source:GhostPersistentSuppression.relations(target).entrySet()){
             for(var entry:host.getModules())result.add(persistentRelation(source.getKey(),source.getValue(),host,entry));
@@ -83,7 +83,7 @@ public final class GhostConflictDiagnostics {
             double strength = data.getDouble("attackStrength");
             if (remaining <= 0 || !Double.isFinite(strength) || strength <= 0) continue;
             result.add(new Relation(false, "attack", "-", Component.translatable("command.qisplan2.module.conflict.unknown"),
-                    null, describe(host), entry.id(), new GhostSuppression(GhostSuppression.Kind.NORMAL, strength), entry.intensity(), false, remaining));
+                    null, describe(host), entry.id(), new GhostSuppression(GhostSuppression.Kind.NORMAL, strength), entry.essence(), false, remaining));
         }
         result.sort(Comparator.comparing(Relation::outgoing).thenComparing(Relation::kind)
                 .thenComparing(Relation::sourceId).thenComparing(r -> r.target().getString()).thenComparing(r -> r.targetModule().toString()));

@@ -94,6 +94,7 @@
   "hud.qisplan2.debug.sleeping": "Asleep",
   "hud.qisplan2.debug.dormant": "Dormant",
   "hud.qisplan2.debug.unlock_at": "Base unlock threshold %s%% (revival %s)",
+  "hud.qisplan2.debug.awakened_parts": "%s  Awake %s/%s   Stacked %s (%s)   Unstacked %s (%s)",
   "hud.qisplan2.debug.unlocked_layers": "Unlocked domain layers %s",
   "screen.qisplan2.possession.dormant": "Rest",
   "hud.qisplan2.debug.awake": "Awake",

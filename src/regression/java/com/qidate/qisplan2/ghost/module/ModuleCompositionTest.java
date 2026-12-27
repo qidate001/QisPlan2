@@ -127,12 +127,41 @@ public final class ModuleCompositionTest {
         eye.addModule(GhostEyeModule.ID,100);
         eye.setRevival(GhostEyeModule.ID,100);
         eye.fraction=.2;
-        check(GhostModuleHosts.strength(eye,GhostEyeModule.ID)==20,"ability uses the unassigned 20 of 100");
-        check(GhostHostProperties.totalActualStrength(eye)==100,"resistance uses full actual strength");
+        check(GhostModuleHosts.strength(eye,GhostEyeModule.ID)==200,"ability uses twenty percent of ten eyes");
+        check(GhostHostProperties.totalActualStrength(eye)==1000,"resistance uses full actual strength");
         check(GhostComponentDomains.domainStrength(eye,GhostEyeModule.ID)==20,"one layer after allocation");
         check(GhostComponentDomains.setLayers(eye,GhostEyeModule.ID,3),"stack allocated eye");
         check(GhostComponentDomains.domainStrength(eye,GhostEyeModule.ID)==180,"apply budget before stacking");
         check(GhostComponentDomains.stats(eye,eye.entries.get(GhostEyeModule.ID)).orElseThrow().strength()==180,"panel matches runtime");
+        var id = GhostEyeModule.ID;
+        check(GhostHostProperties.totalActualStrength(eye)==1000,"closed domain ignores stored layers");
+        eye.fraction=1;
+        eye.setRevival(id,18);
+        check(eye.entries.get(id).essence()==900 && GhostHostProperties.totalActualStrength(eye)==162,
+                "nine eyes at 18 percent");
+        var opened = eye.getModuleCustomData(id);
+        opened.putBoolean("domainOpen",true);
+        opened.putInt("domainLayer",2);
+        eye.setModuleCustomData(id,opened);
+        check(GhostComponentDomains.domainStrength(eye,id)==54 && GhostModuleHosts.strength(eye,id)==180,
+                "two eyes stack, seven remain unstacked");
+        eye.setRevival(id,100);
+        check(GhostComponentDomains.domainStrength(eye,id)==300 && GhostModuleHosts.strength(eye,id)==1100,
+                "300 domain plus 800 free");
+        eye.fraction=.2;
+        check(GhostComponentDomains.domainStrength(eye,id)==60 && GhostModuleHosts.strength(eye,id)==220
+                && GhostHostProperties.totalActualStrength(eye)==1100, "budget applied exactly once");
+        eye.fraction=1;
+        for (int n=1;n<=10;n++) {
+            check(GhostComponentDomains.setLayers(eye,id,n),"stack "+n);
+            check(GhostModuleHosts.strength(eye,id)==100*(Math.pow(3,n-1)+10-n),"parts at layer "+n);
+        }
+        eye.setRevival(id,12);
+        check(GhostModuleHosts.strength(eye,id)==12*243,"clamp to six eyes");
+        eye.setRevival(id,10);
+        check(GhostModuleHosts.strength(eye,id)==50,"no stacking below domain threshold");
+        eye.setRevival(id,-1);
+        check(GhostModuleHosts.strength(eye,id)==0,"dormancy");
 
         for(boolean reverse:List.of(false,true)){
             var root=reverse?GhostEyeModule.ID:GhostFireModule.ID;
@@ -167,6 +196,17 @@ public final class ModuleCompositionTest {
             check(estimate.forComponent(host,root,GhostEyeModule.ID)==99*19683,"estimate updates with revival");
             host.setRevival(root,100);
             check(GhostComponentDomains.setLayers(host,root,3),"stack the dominant domain");
+            var active = host.getModuleCustomData(root);
+            active.putBoolean("domainOpen",true);
+            host.setModuleCustomData(root,active);
+            check(host.entries.get(root).essence()==1900 && host.entries.get(root).intensity()==1000,
+                    "awakened essence does not change stored units");
+            check(new GhostModuleContext(host,root).intensity()==1000,"permanent growth reads stored units");
+            check(GhostModuleHosts.strength(host,root)==900+700+900,"fused fire only counted once");
+            check(GhostModuleHosts.strength(child,other)==2500,"shared total for inherited ability");
+            active.putBoolean("domainOpen",false);
+            host.setModuleCustomData(root,active);
+            check(GhostModuleHosts.strength(host,root)==1900,"closing restores plain sum");
             var stats=GhostComponentDomains.stats(host.entries.get(root)).orElseThrow();
             check(stats.strength()==900 && stats.layers()==3 && stats.grade()==3,"shared stats use eye strength in both orders");
             var behavior=new ModuleGhostDomainBehavior(host,root,definition);

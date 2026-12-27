@@ -396,14 +396,14 @@ public class ModularGhostEntity extends PathfinderMob
      * 空模块列表返回零，不按安装顺序选择某个模块。
      */
     @Override public double getSupernaturalStrength() {
-        return getModules().stream().mapToDouble(GhostModuleData.Entry::intensity).max().orElse(0);
+        return getModules().stream().mapToDouble(GhostModuleData.Entry::essence).max().orElse(0);
     }
 
     /** 返回本模块受到的外来关系，不在实体内维护钉住布尔量。 */
     @Override public GhostSuppressionState suppression(ResourceLocation module) {
         return GhostPersistentSuppression.protect(this, GhostAttachments.suppression(this, module).merge(
                 GhostSoundSuppression.state(this, module)).merge(GhostModuleCombatState.attackSuppression(this, module))
-                .merge(GhostPersistentSuppression.state(this, module, getModules().stream().filter(e->e.id().equals(module)).mapToDouble(e->e.intensity()).findFirst().orElse(0))));
+                .merge(GhostPersistentSuppression.state(this, module, moduleEssence(module))));
     }
 
     /**

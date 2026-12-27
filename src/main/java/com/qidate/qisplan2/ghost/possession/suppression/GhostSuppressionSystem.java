@@ -4,7 +4,6 @@ import com.qidate.qisplan2.core.ModAttachments;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
 import com.qidate.qisplan2.ghost.module.GhostHostProperties;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
-import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
 import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
@@ -26,7 +25,7 @@ public final class GhostSuppressionSystem {
         for (var entry : host.getModules()) {
             var module = GhostModuleRegistry.get(entry.id());
             result.put(entry.id(), module == null || !accepted.contains(entry.id()) ? 0d :
-                    GhostHostProperties.actualStrength(module, entry.intensity(), GhostRevival.of(entry)));
+                    GhostHostProperties.actualStrength(host, module, entry));
         }
         return result;
     }

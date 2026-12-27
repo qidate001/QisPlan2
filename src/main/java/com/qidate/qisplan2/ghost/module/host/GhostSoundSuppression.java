@@ -55,7 +55,7 @@ public final class GhostSoundSuppression {
         var ledger = TARGETS.get(target.getUUID());
         var host = host(target);
         if (ledger == null || host == null) return GhostSuppressionState.NONE;
-        double strength = host.getModules().stream().filter(e -> e.id().equals(module)).mapToDouble(e -> e.intensity()).findFirst().orElse(0);
+        double strength = host.moduleEssence(module);
         return ledger.state(module, strength);
     }
     /** 只在适配层解释玩家与实体宿主，模块不接触任何载体身份。 */

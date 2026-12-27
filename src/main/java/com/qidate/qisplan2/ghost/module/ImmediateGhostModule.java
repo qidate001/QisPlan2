@@ -4,8 +4,8 @@ package com.qidate.qisplan2.ghost.module;
 public interface ImmediateGhostModule extends GhostModule {
     @Override default double unlockPercent() { return 0; }
 
-    @Override default double actualStrength(double essence, GhostRevival revival) {
+    @Override default double unitStrength(double essence, GhostRevival revival) {
         if (revival.dormant()) return 0;
-        return Math.max(Math.min(1, essence), GhostModule.super.actualStrength(essence, revival));
+        return Math.max(Math.min(1, essence), GhostModule.super.unitStrength(essence, revival));
     }
 }

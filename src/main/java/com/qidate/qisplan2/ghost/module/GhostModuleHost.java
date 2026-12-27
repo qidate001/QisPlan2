@@ -94,6 +94,12 @@ public interface GhostModuleHost {
         return moduleEntry(moduleId) != null;
     }
 
+    /** 当前已复苏部分的本质强度合计，用于承受外来压制。 */
+    default double moduleEssence(ResourceLocation id) {
+        var entry = moduleEntry(id);
+        return entry == null ? 0 : entry.essence();
+    }
+
     /** 查询当前不可变条目，不构造 Stream 或复制标签。 */
     default GhostModuleData.Entry moduleEntry(ResourceLocation id) {
         for (var entry : getModules()) if (entry.id().equals(id)) return entry;

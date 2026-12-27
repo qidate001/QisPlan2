@@ -40,7 +40,7 @@ public final class GhostStrengthEstimate {
     public double forComponent(GhostModuleHost host, ResourceLocation id, ResourceLocation component) {
         var root = GhostComponentDomains.root(host, id);
         if (root == null) return 0;
-        return calculate(new Inputs(root.intensity(), GhostModuleHosts.strength(host, id),
+        return calculate(new Inputs(root.essence(), GhostModuleHosts.strength(host, id),
                 GhostComponentDomains.essence(root, component), GhostComponentDomains.base(host, root, component), GhostRevival.of(root)));
     }
 

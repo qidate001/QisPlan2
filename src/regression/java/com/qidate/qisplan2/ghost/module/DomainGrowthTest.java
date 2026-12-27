@@ -20,7 +20,10 @@ public final class DomainGrowthTest {
             check(GhostEyeModule.eyes(new GhostRevival(2*threshold,200))==index,"scaled eye unlock");
             check(eye.unlockedDomainLayers(at)==(index<6?0:index),"domain threshold "+index);
         }
-        check(eye.actualStrength(100,new GhostRevival(10,100))==10,"linear strength");
+        check(eye.form().parts().total()==10,"ten parts in one form");
+        check(eye.actualStrength(100,new GhostRevival(10,100))==50,"five eyes at ten percent");
+        check(eye.actualStrength(100,new GhostRevival(1,100))==0,"no eyes before two percent");
+        check(eye.actualStrength(100,new GhostRevival(99,100))==990,"last eye at ninety-nine percent");
         check(Math.abs((eye.getNaturalRevivalRate()+eye.domainRevivalPerSecond(1))*1200-100)<1e-9,"twenty minute budget");
         double ceiling = 100;
         for (int n = 1; n <= 10; n++, ceiling *= 3) {

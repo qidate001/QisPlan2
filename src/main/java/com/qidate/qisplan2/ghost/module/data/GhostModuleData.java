@@ -26,7 +26,7 @@ public final class GhostModuleData {
      * 单个模块实例的当前数据。
      *
      * id：模块标识。
-     * intensity：当前灵异强度。
+     * intensity：保存的基数，多部分形态只计一次单体，融合则累加各组成基数。
      * revival：当前复苏值。
      * sleeping：当前是否处于沉睡状态。
      * customData：当前模块实例的专属数据。
@@ -39,6 +39,11 @@ public final class GhostModuleData {
             boolean deadlocked,
             CompoundTag customData
     ) {
+
+        /** 本质强度按已复苏的部分合计；保存和修改基数时仍用 intensity()。 */
+        public double essence() {
+            return GhostModuleComponents.essence(this);
+        }
 
         public boolean dormant() { return revival < 0; }
 
@@ -146,6 +151,10 @@ public final class GhostModuleData {
          * 其他通用属性保持不变。
          */
         /** 只检查键是否存在，不创建临时 NBT，供未融合模块的快速判断使用。 */
+        public boolean customFlag(String key) { return customData.getBoolean(key); }
+        public int customInt(String key) { return customData.getInt(key); }
+        public String customString(String key) { return customData.getString(key); }
+
         public boolean hasCustomKey(String key){return customData.contains(key);}
 
         /** 只读检查子标签，不将可变 CompoundTag 交给调用方。 */

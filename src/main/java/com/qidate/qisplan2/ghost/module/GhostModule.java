@@ -230,9 +230,14 @@ public interface GhostModule {
     /** 本组成的规则与能力共用的最低复苏百分比，技能可以另设更高门槛。 */
     default double unlockPercent() { return 5; }
 
-    /** 默认实际强度与复苏进度成正比，可按模块重写。 */
-    default double actualStrength(double essence, GhostRevival revival) {
+    /** 每一部分独立换算一次复苏比例，也是叠加鬼域的起点。 */
+    default double unitStrength(double essence, GhostRevival revival) {
         return essence * revival.fraction();
+    }
+
+    /** 单独模块关域时的实际强度。实例的融合和在场叠加由框架结算。 */
+    default double actualStrength(double essence, GhostRevival revival) {
+        return form().parts().awake(revival) * unitStrength(essence, revival);
     }
 
     /** 每秒额外复苏量。一层鬼域与默认自然恢复合计 1200 秒满值。 */

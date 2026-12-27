@@ -116,7 +116,7 @@ public final class PlayerGhostModuleHost
     @Override public GhostSuppressionState suppression(ResourceLocation module) {
         var raw = GhostAttachments.suppression(player, module).merge(
                 GhostSoundSuppression.state(player, module)).merge(GhostModuleCombatState.attackSuppression(this, module))
-                .merge(GhostPersistentSuppression.state(player, module, getModules().stream().filter(e->e.id().equals(module)).mapToDouble(e->e.intensity()).findFirst().orElse(0)));
+                .merge(GhostPersistentSuppression.state(player, module, moduleEssence(module)));
         var result = GhostPersistentSuppression.protect(player, raw);
         if (player instanceof ServerPlayer server) GhostRuntimeMonitor.observe(server, module, raw, result);
         return result;
