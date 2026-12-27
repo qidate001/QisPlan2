@@ -89,7 +89,7 @@ public final class ModuleDomainTest {
         check(!ModuleGhostDomains.enabled(host,mist.getId()),"自动开域必须由规则调用能力，不能从缺失的存档字段推断");
         custom[0].putBoolean("domainOpen",true);
         check(ModuleGhostDomains.enabled(host,mist.getId()),"独立厉鬼可以维持已开启的鬼域");
-        sleeping[0]=true;check(!ModuleGhostDomains.enabled(host,mist.getId()),"未驾驭的沉睡模块不维持主动鬼域");
+        sleeping[0]=true;check(ModuleGhostDomains.enabled(host,mist.getId()),"沉睡不会打断已启动的鬼域");
         System.out.println("Module domain declarations, contact aggregation and vanilla mist damage checks passed");
     }
 }

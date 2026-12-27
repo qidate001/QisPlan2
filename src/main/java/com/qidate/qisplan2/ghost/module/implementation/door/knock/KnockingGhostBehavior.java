@@ -47,113 +47,30 @@ public final class KnockingGhostBehavior {
      * 无筛选参数时优先鬼门；带筛选参数时只搜索对应类别。
      */
     private static BlockPos findNearestDoor(GhostActor ghost) {
-
-        /*
-         * ========================================================
-         * 第一优先级：鬼门
-         * ========================================================
-         */
-
-        BlockPos ghostDoor =
-                findNearestDoor(
-                        ghost, true
-                );
-
-        if (ghostDoor != null) {
-            return ghostDoor;
-        }
-
-        /*
-         * ========================================================
-         * 第二优先级：普通门
-         * ========================================================
-         */
-
-        return findNearestDoor(
-                ghost, false
-        );
-    }
-
-    /**
-     * 在搜索范围内寻找最近的可用门，并跳过最近敲过的位置。
-     * 无筛选参数时优先鬼门；带筛选参数时只搜索对应类别。
-     */
-    private static BlockPos findNearestDoor(
-            GhostActor ghost, boolean onlyGhostDoor
-    ) {
-
-        BlockPos center =
-                ghost.blockPosition();
-
-        BlockPos best =
-                null;
-
-        double bestDistance = Double.MAX_VALUE;
-        int radius = DOOR_SEARCH_RADIUS;
-
-        for (int x = -radius; x <= radius; x++) {
-            for (int y = -DOOR_SEARCH_VERTICAL; y <= DOOR_SEARCH_VERTICAL; y++) {
-                for (int z = -radius; z <= radius; z++) {
-
-                    BlockPos pos = center.offset(x, y, z);
-
-                    /*
-                     * ====================================================
-                     * 最近敲过的门暂时跳过。
-                     * ====================================================
-                     */
-
-                    if (KnockingGhostDoorSystem.wasRecentlyKnocked(ghost.getUUID(), pos))
-                        continue;
-
-                    /*
-                     * ====================================================
-                     * 鬼门 / 普通门优先级
-                     * ====================================================
-                     */
-
-                    boolean ghostDoor =
-                            KnockingGhostDoorSystem.isGhostDoor(
-                                    ghost.level(),
-                                    pos
-                            );
-
-                    if (onlyGhostDoor ^ ghostDoor)
-                        continue;
-
-                    /*
-                     * ====================================================
-                     * 必须是真正的门下半部分。
-                     * ====================================================
-                     */
-
-                    if (!KnockingGhostDoorSystem.isDoor(ghost.level(), pos))
-                        continue;
-
-                    /*
-                     * ====================================================
-                     * 最近门。
-                     * ====================================================
-                     */
-
-                    double distance = center.distSqr(pos);
-
-                    if (distance < bestDistance) {
-                        bestDistance = distance;
-                        best = pos.immutable();
-                    }
-                }
+        // 同一轮只扫描一次，禁止为了找门加载新区块。尚不能接管身体时只观察身旁两格。
+        boolean approach = ghost.canSteer();
+        int radius = approach ? DOOR_SEARCH_RADIUS : 2;
+        int height = approach ? DOOR_SEARCH_VERTICAL : 2;
+        var center = ghost.blockPosition();
+        BlockPos best = null;
+        boolean special = false;
+        double nearest = Double.MAX_VALUE;
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+            if (!ghost.level().hasChunkAt(center.offset(x, 0, z))) continue;
+            for (int y = -height; y <= height; y++) {
+                var pos = center.offset(x, y, z);
+                if (ghost.isAnchor(pos) || !KnockingGhostDoorSystem.isDoor(ghost.level(), pos)) continue;
+                double distance = ghost.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(pos));
+                if ((!approach && distance > 4) || KnockingGhostDoorSystem.wasRecentlyKnocked(ghost.getUUID(), pos)) continue;
+                boolean candidate = KnockingGhostDoorSystem.isGhostDoor(ghost.level(), pos);
+                if (candidate == special ? distance >= nearest : !candidate) continue;
+                best = pos;
+                special = candidate;
+                nearest = distance;
             }
         }
-
         return best;
     }
-
-    /*
-     * ============================================================
-     * AI Goal
-     * ============================================================
-     */
 
     private static class KnockDoorTask
             extends GhostRuleTask {
@@ -168,6 +85,7 @@ public final class KnockingGhostBehavior {
         private BlockPos targetDoor;
 
         private int cooldown = 0;
+        private int nextSearch;
 
         /**
          * 为指定实体建立独立的找门行为，并保存寻路速度倍率。
@@ -218,12 +136,14 @@ public final class KnockingGhostBehavior {
             /*
              * 寻找目标门。
              */
+            if (ghost.age() < nextSearch) return false;
+            nextSearch = ghost.age() + (ghost.canSteer() ? 20 : 4);
             phase = Phase.SEARCHING;
-            targetDoor =
-                    findNearestDoor(ghost);
+            targetDoor = findNearestDoor(ghost);
 
             if (targetDoor != null) phase = Phase.APPROACHING;
-            return phase == Phase.APPROACHING && targetDoor != null;
+            return phase == Phase.APPROACHING && targetDoor != null
+                    && (ghost.canSteer() || distance() <= 4);
         }
 
         /*
@@ -239,7 +159,8 @@ public final class KnockingGhostBehavior {
                 return false;
             }
 
-            return phase == Phase.APPROACHING && targetDoor != null;
+            return phase == Phase.APPROACHING && targetDoor != null
+                    && (ghost.canSteer() || distance() <= 4);
         }
 
         /*
@@ -255,7 +176,11 @@ public final class KnockingGhostBehavior {
                 return;
             }
 
-            moveToDoor();
+            if (ghost.canSteer() && distance() > 4) moveToDoor();
+        }
+
+        private double distance() {
+            return ghost.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(targetDoor));
         }
 
         /*
@@ -267,7 +192,7 @@ public final class KnockingGhostBehavior {
         @Override
         public void stop() {
 
-            ghost.getNavigation().stop();
+            ghost.stopNavigation();
 
             targetDoor = null;
         }
@@ -319,7 +244,7 @@ public final class KnockingGhostBehavior {
              * ====================================================
              */
 
-            ghost.getLookControl().setLookAt(
+            ghost.lookAt(
                     targetDoor.getX() + 0.5D,
                     targetDoor.getY() + 0.5D,
                     targetDoor.getZ() + 0.5D,
@@ -333,49 +258,15 @@ public final class KnockingGhostBehavior {
              * ====================================================
              */
 
-            double distanceSqr =
-                    ghost.distanceToSqr(
-                            targetDoor.getX() + 0.5D,
-                            targetDoor.getY(),
-                            targetDoor.getZ() + 0.5D
-                    );
-
-            /*
-             * ====================================================
-             * 距离 5 格以内：
-             *
-             * 不再寻路。
-             * 直接瞬移到门前。
-             * ====================================================
-             */
-
-            if (distanceSqr <= 25.0D) {
-
-                BlockPos approach =
-                        findBestApproachPosition();
-
-                if (approach != null) {
-
-                    ghost.teleportTo(
-                            approach.getX() + 0.5D,
-                            approach.getY(),
-                            approach.getZ() + 0.5D
-                    );
-
-                } else {
-
-                    /*
-                     * 找不到合适位置时，
-                     * 保持原来的兜底方案。
-                     */
-                    ghost.teleportTo(
-                            targetDoor.getX() + 0.5D,
-                            targetDoor.getY(),
-                            targetDoor.getZ() + 0.5D
-                    );
+            // 已在门前就直接敲，避免未取得身体控制权时把玩家瞬移到门边。
+            if (distance() <= 4 || ghost.canBlink() && distance() <= 25) {
+                // 保留独立厉鬼原有的五格接近方式。其他身体按寻路结果走到门边。
+                if (ghost.canBlink()) {
+                    var approach = findBestApproachPosition();
+                    var pos = approach == null ? targetDoor : approach;
+                    ghost.teleportTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5);
                 }
-
-                ghost.getNavigation().stop();
+                ghost.stopNavigation();
 
                 /*
                  * =================================================
@@ -418,7 +309,7 @@ public final class KnockingGhostBehavior {
              * ====================================================
              */
 
-            moveToDoor();
+            if (ghost.canSteer()) moveToDoor();
         }
 
         /*
@@ -444,7 +335,7 @@ public final class KnockingGhostBehavior {
 
             if (bestApproach != null) {
 
-                ghost.getNavigation().moveTo(
+                ghost.walkTo(
                         bestApproach.getX() + 0.5D,
                         bestApproach.getY(),
                         bestApproach.getZ() + 0.5D,
@@ -462,7 +353,7 @@ public final class KnockingGhostBehavior {
              * ====================================================
              */
 
-            ghost.getNavigation().moveTo(
+            ghost.walkTo(
                     targetDoor.getX() + 0.5D,
                     targetDoor.getY(),
                     targetDoor.getZ() + 0.5D,

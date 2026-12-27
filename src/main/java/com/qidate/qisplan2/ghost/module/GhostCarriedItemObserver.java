@@ -18,7 +18,7 @@ public final class GhostCarriedItemObserver {
     static void observe(GhostModuleHost host, GhostInfluenceSession session) {
         for (var entry : List.copyOf(host.getModules())) {
             var subscriptions = GhostEventSubscriptions.carried(entry.id());
-            if (subscriptions.isEmpty() || entry.deadlocked() || !host.carriesModule(entry.id())
+            if (subscriptions.isEmpty() || entry.manualSleeping() || entry.deadlocked() || !GhostRuleControl.active(host,entry.id()) || !host.carriesModule(entry.id())
                     || !host.suppression(entry.id()).canRunRules()) continue;
             var world = new GhostModuleContext(host, entry.id()).world();
             if (!world.present()) continue;

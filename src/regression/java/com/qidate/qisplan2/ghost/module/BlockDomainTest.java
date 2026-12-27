@@ -1,6 +1,14 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.block.entity.AbstractModularGhostBlockEntity;
+import com.qidate.qisplan2.entity.ai.ModuleScheduledGoal;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityExecutor;
+import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.util.profiling.InactiveProfiler;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.environment.GhostDomainAccess;
 import com.qidate.qisplan2.ghost.module.environment.GhostEnvironment;
@@ -30,13 +38,13 @@ final class BlockDomainTest {
     /** 未加载区块的真实方块会被能力执行器拒绝。用接口宿主模拟已加载环境，保留真实规则和技能调用。 */
     private static final class Fixture implements GhostModuleHost, GhostDomainAccess {
         final BlockHost block = new BlockHost();
+        GhostModuleHost storage = block;
         long tick;
         int layers;
         boolean controlled;
         boolean exposed = true;
 
-        @Override public List<GhostModuleData.Entry> getModules() { return block.getModules(); }
-        @Override public boolean autonomousDomains() { return block.autonomousDomains(); }
+        @Override public List<GhostModuleData.Entry> getModules() { return storage.getModules(); }
         @Override public boolean controlsIntrinsicModules() { return controlled; }
         @Override public GhostSuppressionState suppression(ResourceLocation id) { return GhostSuppressionState.NONE; }
         @Override public boolean exists() { return layers > 0; }
@@ -72,7 +80,7 @@ final class BlockDomainTest {
         }
     }
 
-    static void run() {
+    static void run(net.minecraft.world.item.ItemStack sword) {
         GhostModuleRegistry.register(new GhostDoorModule());
         GhostModuleRegistry.register(new GhostEyeModule());
         var host = new Fixture();
@@ -86,7 +94,20 @@ final class BlockDomainTest {
 
         host.layers = 0;
         host.controlled = true;
+        host.block.setSleeping(GhostEyeModule.ID, true);
         host.expect(180, 0);
+        // 同一个开关，主动请求可用，沉睡规则不可用。
+        var module = GhostModuleRegistry.get(GhostEyeModule.ID);
+        var toggle = GhostModuleComposition.abilities(host,module).stream()
+                .filter(skill -> skill.domainShortcut() == GhostDomainShortcut.TOGGLE).findFirst().orElseThrow();
+        var manual = new GhostAbilityContext(host,GhostEyeModule.ID,toggle.getId(),
+                GhostAbilityContext.Source.POSSESSION,null,()->{});
+        if (!GhostAbilityExecutor.tryExecuteWithResult(manual)
+                || host.layers != 1) throw new AssertionError("沉睡不应封锁主动开域");
+        host.layers = 0;
+        host.block.setSleeping(GhostEyeModule.ID, false);
+        host.expect(180, 1);
+        host.layers = 0;
         host.controlled = false;
         host.exposed = false;
         host.expect(200, 0);
@@ -98,6 +119,48 @@ final class BlockDomainTest {
         host.expect(240, 0);
         host.block.setDeadlocked(GhostEyeModule.ID, false);
         host.expect(260, 1);
-        System.out.println("Block domain automatic opening and stacking checks passed");
+        // 实际白板剑组件，世界暴露、时间和开域效果使用与方块相同的模拟端口。
+        var item = new GhostItemModuleHost(sword);
+        item.addModule(GhostEyeModule.ID,100);
+        item.setRevival(GhostEyeModule.ID,12);
+        host.storage = item;
+        host.layers = 0;
+        host.exposed = false;
+        host.expect(280,0);
+        host.exposed = true;
+        host.expect(300,1);
+        host.expect(320,2);
+        item.setSleeping(GhostEyeModule.ID,true);
+        host.expect(340,2);
+        item.setSleeping(GhostEyeModule.ID,false);
+        host.expect(360,3);
+        checkGoalControl();
+        System.out.println("Block, controlled and held sword domain rules and Goal control passed");
+    }
+
+    /** 真实 GoalSelector 需要在活动窗口关闭时停止，重新可用后再启动。 */
+    private static void checkGoalControl() {
+        var host = new Fixture();
+        host.controlled = true;
+        host.block.setRevival(GhostEyeModule.ID,80);
+        class Counter extends GhostRuleTask {
+            int starts, ticks, stops;
+            public boolean canUse() { return true; }
+            public void start() { starts++; }
+            public void tick() { ticks++; }
+            public void stop() { stops++; }
+        }
+        var task = new Counter();
+        var selector = new GoalSelector(() -> InactiveProfiler.INSTANCE);
+        selector.addGoal(1, new ModuleScheduledGoal(host,GhostEyeModule.ID,0,task,
+                List::of, () -> true, () -> host.tick));
+        for (host.tick = 0; host.tick < 200; host.tick++) selector.tick();
+        if (task.ticks != 20 || task.starts != 1) throw new AssertionError("80% 应有一个完整的行动窗口");
+        host.block.setRevival(GhostEyeModule.ID,95);
+        selector.tick();
+        host.block.setDeadlocked(GhostEyeModule.ID,true);
+        host.tick++;
+        selector.tick();
+        if (task.ticks != 21 || task.starts != task.stops) throw new AssertionError("死机须归还控制");
     }
 }

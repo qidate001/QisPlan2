@@ -31,6 +31,7 @@ public final class QisNetwork {
          */
 
         GhostPossessionNetwork.register(event);
+        GhostSteering.register(event);
         GhostAbilityNetwork.register(event);
         GhostDebugNetwork.register(event);
         GhostScreenNetwork.register(event);

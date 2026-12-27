@@ -29,7 +29,7 @@ public final class NightWandererBehavior extends GhostRuleTask {
      * 判断当前行为是否可以开始执行。
      * 检查行为需要的模块状态、环境或目标条件，交由 Goal 调度器决定是否取得控制。
      */
-    @Override public boolean canUse() { return host.isActive() && !host.level().isDay(); }
+    @Override public boolean canUse() { return host.isActive() && host.canSteer() && !host.level().isDay(); }
 
     /**
      * 重新检查行为是否仍可继续。
@@ -45,13 +45,13 @@ public final class NightWandererBehavior extends GhostRuleTask {
     /**
      * 推进当前 tick 的行为或待处理任务；具体执行受本方法的有效性检查约束。
      */
-    @Override public void tick() { if (host.isActive() && !host.level().isDay()) tickActivity(host); }
+    @Override public void tick() { if (host.isActive() && host.canSteer() && !host.level().isDay()) tickActivity(host); }
 
     /**
      * 停止当前行为，释放移动控制并清理该行为持有的临时目标。
      */
     @Override public void stop() {
-        host.getNavigation().stop();
+        host.stopNavigation();
         host.setTarget(null);
     }
 
@@ -85,7 +85,7 @@ public final class NightWandererBehavior extends GhostRuleTask {
         if (target == null) {
             target = host.level().getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(32),
                     e -> validTarget(host, e) && host.distanceToSqr(e) <= 32 * 32
-                            && (e instanceof Player || host.getSensing().hasLineOfSight(e)))
+                            && (e instanceof Player || host.hasLineOfSight(e)))
                     .stream().min(Comparator.<LivingEntity>comparingInt(e -> e instanceof Player ? 0 : 1)
                             .thenComparingDouble(host::distanceToSqr)).orElse(null);
         }
@@ -100,13 +100,13 @@ public final class NightWandererBehavior extends GhostRuleTask {
         host.setModuleCustomData(NightWandererModule.ID, data);
 
         if (!validTarget(host, target) || NightWandererState.get(host, NightWandererState.ATTACK_COOLDOWN) > 0) {
-            host.getNavigation().stop();
+            host.stopNavigation();
             return;
         }
-        host.getLookControl().setLookAt(target, 30, 30);
-        if (host.distanceToSqr(target) > 9) host.getNavigation().moveTo(target, 1.2D);
+        host.lookAt(target, 30, 30);
+        if (host.distanceToSqr(target) > 9) host.walkTo(target, 1.2D);
         else {
-            host.getNavigation().stop();
+            host.stopNavigation();
             // 此处报告目标已处于附近这一事实，袭击由模块规则和裁决决定。
             host.nearby(target);
         }

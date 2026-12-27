@@ -51,7 +51,7 @@ public final class AttachmentItemSnapshotTest {
                 new GhostBlankSwordItem(new Item.Properties().durability(600)));
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         BalancePlanTest.debugStrengthRoundTrip(registries);
-        BlockDomainTest.run();
+        BlockDomainTest.run(new ItemStack(sword));
         var definition = new CoffinNailModule();
         GhostModuleRegistry.register(definition);
         GhostModuleRegistry.register(new GhostBookModule());

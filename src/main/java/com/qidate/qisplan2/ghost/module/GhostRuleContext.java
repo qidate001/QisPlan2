@@ -248,7 +248,7 @@ public final class GhostRuleContext {
      * 获取当前模块的上下文。
      */
     public GhostModuleContext getModuleContext() {
-        return new GhostModuleContext(host, moduleId);
+        return new GhostModuleContext(host, moduleId, true);
     }
 
     /**

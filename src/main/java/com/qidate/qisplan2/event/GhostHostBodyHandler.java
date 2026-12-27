@@ -43,7 +43,7 @@ public final class GhostHostBodyHandler {
             var host=binding.host();
             for(var entry:host.getModules()){
                 var module=GhostModuleRegistry.get(entry.id());
-                if(module==null||entry.sleeping()||!host.carriesModule(entry.id())||!host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules())
+                if(module==null||entry.dormant()||!host.carriesModule(entry.id())||!host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules())
                         ||!host.moduleEnvironment(entry.id()).exposed())continue;
                 var effects=module.bodyEffects(new GhostModuleContext(host,entry.id()));speed+=effects.movementSpeed();
                 if(entity.tickCount%20==0)for(var effect:effects.effects())entity.addEffect(new MobEffectInstance(effect,40,0,false,false,true));

@@ -53,12 +53,6 @@ public abstract class AbstractModularGhostBlockEntity
         return ghostModules;
     }
 
-    /** 方块实体独立承载模块。开域和叠加由通用规则驱动，与门是否打开等方块交互状态无关。 */
-    @Override
-    public boolean autonomousDomains() {
-        return true;
-    }
-
     @Override
     public final List<GhostModuleData.Entry> getModules() {
         return ghostModules.getModules();

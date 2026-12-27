@@ -7,7 +7,7 @@
 ## 先选宿主，再选操作
 
 ```text
-/qisplan2 module <宿主> add         [目标] <模块> [衍生参数]
+/qisplan2 module <宿主> add         [目标] <模块> [衍生参数] [sleeping true|false]
 /qisplan2 module <宿主> remove      [目标] <模块>
 /qisplan2 module <宿主> info        [目标] [模块]
 /qisplan2 module <宿主> property    [目标] <模块> <属性操作>
@@ -26,6 +26,17 @@
 | `block` | 必填已加载位置的三个坐标。多方块结构自动定位数据端 | `/qisplan2 module block info ~ ~-1 ~` |
 
 控制台和命令方块执行 `player`、`item` 时须明确指定玩家。多人选择器按目标分别执行，每个宿主仍需满足承载和写入条件。`remove`、`info`、`property` 按目标已有模块补全，`composition … property` 只补全所选主模块已融合的组成。
+
+## 指定初始沉睡
+
+`add` 省略开关时，玩家驾驭默认沉睡，物品、方块和独立实体默认清醒。`sleeping` 放在模块 ID 或衍生参数之后，刷怪蛋沿用原模板。已经存在的模块用 `property` 调整。复苏达到上限的 80% 后，服务端会强制解除手动沉睡。负复苏时，即使设置为清醒也无法行动。
+
+```mcfunction
+/qisplan2 module player add @s qisplan2:ghost_eye sleeping false
+/qisplan2 module item add qisplan2:ghost_eye sleeping true
+/qisplan2 module block add ~ ~-1 ~ qisplan2:ghost_eye sleeping false
+/qisplan2 module player add @s qisplan2:ghost_painting city sleeping true
+```
 
 ## 修改属性
 

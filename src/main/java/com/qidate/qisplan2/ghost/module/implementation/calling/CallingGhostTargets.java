@@ -30,7 +30,7 @@ public final class CallingGhostTargets {
      * 检查候选玩家是否存活、同维度且可以被当前厉鬼探测。
      */
     public static boolean valid(GhostActor host, ServerPlayer player) {
-        return player.level() == host.level() && player.isAlive() && !player.isCreative()
+        return !host.isOrigin(player) && player.level() == host.level() && player.isAlive() && !player.isCreative()
                 && !player.isSpectator() && host.canDetectPlayer(player);
     }
 

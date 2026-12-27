@@ -17,6 +17,10 @@ public final class GhostEventSubscriptions {
     public static synchronized List<CarriedSubscription> carried(ResourceLocation module) {
         return CARRIED.getOrDefault(module, List.of());
     }
+    private static final Set<ResourceLocation> TASKS = new HashSet<>();
+
+    /** 注册时记录任务声明，方块逐刻检查不重复构造规则列表。 */
+    public static boolean hasTasks(ResourceLocation id) { return TASKS.contains(id); }
     private static int nextOrder;
     private GhostEventSubscriptions() {}
 
@@ -62,6 +66,7 @@ public final class GhostEventSubscriptions {
         pending.forEach((type,list)->BY_TYPE.computeIfAbsent(type,ignored->new ArrayList<>()).addAll(list));
         Map<ResourceLocation,GhostRule> byId=new HashMap<>();
         rules.forEach(rule->byId.put(rule.getId(),rule));RULES.put(module.getId(),Map.copyOf(byId));
+        if (rules.stream().anyMatch(GhostRule::hasTasks)) TASKS.add(module.getId());
         CARRIED.put(module.getId(),List.copyOf(carried));
         nextOrder++;RESOLVED.clear();
     }

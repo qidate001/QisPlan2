@@ -410,8 +410,6 @@ public class ModularGhostEntity extends PathfinderMob
      * 判断实体是否应整体停止自主行为。
      * 每个模块独立查询持续压制；没有任何模块允许自主行动时整体停止。
      */
-    @Override public boolean autonomousDomains() { return true; }
-
     @Override public boolean isSupernaturallyStunned() {
         return !getModules().isEmpty() && getModules().stream().noneMatch(
                 e -> GhostModuleCombatState.available(e) && suppression(e.id()).canAct());

@@ -263,7 +263,7 @@ public final class NightWandererHuntSystem {
          * 否则旧导航路径可能继续存在，
          * 导致实体瞬移后出现不必要的移动。
          */
-        ghost.getNavigation().stop();
+        ghost.stopNavigation();
 
         /*
          * ========================================

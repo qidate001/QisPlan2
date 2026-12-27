@@ -28,7 +28,7 @@ public final class CallingGhostBehavior extends GhostRuleTask {
      * 检查行为需要的模块状态、环境或目标条件，交由 Goal 调度器决定是否取得控制。
      */
     @Override public boolean canUse() {
-        return host.isActive() && CallingGhostTargets.available(host) != null;
+        return host.isActive() && host.canSteer() && CallingGhostTargets.available(host) != null;
     }
 
     /**
@@ -47,6 +47,7 @@ public final class CallingGhostBehavior extends GhostRuleTask {
      * 不会把被其他模块抢占期间的朝向变化计入本轮跟随。
      */
     @Override public void start() {
+        if (!host.beginFollowing()) return;
         previousNoPhysics = host.noPhysics();
         previousNoGravity = host.isNoGravity();
         var data = CallingGhostState.read(host);
@@ -59,7 +60,7 @@ public final class CallingGhostBehavior extends GhostRuleTask {
         CallingGhostState.write(host, data);
         host.setNoPhysics(true);
         host.setNoGravity(true);
-        host.getNavigation().stop();
+        host.stopNavigation();
     }
 
     /**
@@ -70,7 +71,7 @@ public final class CallingGhostBehavior extends GhostRuleTask {
         host.setNoPhysics(previousNoPhysics);
         host.setNoGravity(previousNoGravity);
         host.setDeltaMovement(Vec3.ZERO);
-        host.getNavigation().stop();
+        host.stopNavigation();
         if (host.hasGhostModule(CallingGhostModule.ID)) {
             var data = CallingGhostState.read(host);
             data.putBoolean("physicsOwned", false);

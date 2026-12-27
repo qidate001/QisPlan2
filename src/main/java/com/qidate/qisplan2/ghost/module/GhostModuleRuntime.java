@@ -115,6 +115,8 @@ public final class GhostModuleRuntime {
                         dispatchLocal(child,event,session);
                     }
                 dispatchLocal(host,event,session);
+                if (event instanceof ModuleTickEvent)
+                    com.qidate.qisplan2.ghost.module.host.GhostBodyGoals.tick(host);
             }
         } finally {
             for(var host:hosts) if(host!=null) GhostProcesses.sync(host);
@@ -159,7 +161,7 @@ public final class GhostModuleRuntime {
     /** 持续能力与规则各自检查状态，死机只阻止规则。 */
     private static boolean abilitiesAvailable(GhostModuleHost host,GhostModuleData.Entry snapshot) {
         var entry=host.getModules().stream().filter(e->e.id().equals(snapshot.id())).findFirst().orElse(null);
-        return entry!=null && GhostRevival.of(host,entry.id()).allows(host,entry.id()) && (!entry.sleeping()||host.controlsIntrinsicModules()) && host.carriesModule(entry.id())
+        return entry!=null && GhostRevival.of(host,entry.id()).allows(host,entry.id()) && host.carriesModule(entry.id())
                 && host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules());
     }
 

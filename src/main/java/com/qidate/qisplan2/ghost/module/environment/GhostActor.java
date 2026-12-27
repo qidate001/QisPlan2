@@ -12,9 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.control.LookControl;
-import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.entity.ai.sensing.Sensing;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -31,12 +28,27 @@ public interface GhostActor {
     AABB getBoundingBox();
     /** 返回稳定的行动来源标识，不返回来源对象。 */
     UUID getUUID();
-    /** 提供寻路控制能力。 */
-    PathNavigation getNavigation();
-    /** 提供视线控制能力。 */
-    LookControl getLookControl();
-    /** 提供目标感知能力。 */
-    Sensing getSensing();
+    /** 有控制权时才允许接近目标，否则只能原地触发。 */
+    boolean canSteer();
+    /** 短距离瞬移是可选的接近方式，不能绕过正在争夺的移动权。 */
+    default boolean canBlink() { return false; }
+    /** 排除作为自身位置锚点的方块。 */
+    default boolean isAnchor(BlockPos pos) { return false; }
+    /** 请求移动，静态载体在此提交破体请求。 */
+    void walkTo(double x, double y, double z, double speed);
+    default void walkTo(LivingEntity target, double speed) {
+        walkTo(target.getX(), target.getY(), target.getZ(), speed);
+    }
+    boolean navigationDone();
+    void stopNavigation();
+    void lookAt(double x, double y, double z, float yaw, float pitch);
+    default void lookAt(LivingEntity target, float yaw, float pitch) {
+        lookAt(target.getX(), target.getEyeY(), target.getZ(), yaw, pitch);
+    }
+    boolean hasLineOfSight(LivingEntity target);
+    /** 持续跟随需要先取得可移动的身体。 */
+    boolean beginFollowing();
+
     /** 读取当前行动目标。 */
     LivingEntity getTarget();
     /** 设置当前行动目标。 */

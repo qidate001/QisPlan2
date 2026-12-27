@@ -86,7 +86,8 @@ public final class ModuleGhostDomainBehavior implements GhostDomainBehavior {
     private boolean componentRulesAvailable(ServerLevel level,GhostDomain domain) {
         if(!sourcePresent(level,domain))return false;
         var entry=host.getModules().stream().filter(e->e.id().equals(module)).findFirst().orElse(null);
-        return entry!=null && GhostModuleCombatState.available(entry) && host.suppression(module).canRunRules();
+        return entry!=null && GhostModuleCombatState.available(entry) && host.suppression(module).canRunRules()
+                && GhostRuleControl.active(host,module);
     }
     /** 效果变化才增量同步；主模块压制或移除后及时撤下附着表现。 */
     private List<GhostAreaEffectRef> sentEffects;

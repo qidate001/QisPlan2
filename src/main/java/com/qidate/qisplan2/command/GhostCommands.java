@@ -88,11 +88,16 @@ public final class GhostCommands {
     }
 
     /** 先校验写入能力，避免向不能保存衍生数据的宿主安装一个空实例。 */
-    private static boolean installEntry(GhostModuleDataModifier host,GhostModule module,GhostModuleData.Entry entry){
-        if(entry.customData().isEmpty())return host.addModule(module);
-        if(!(host instanceof GhostModuleCustomDataModifier data)||host.hasModule(entry.id())||!host.addModule(entry.id(),entry.intensity()))return false;
-        if(data.setModuleCustomData(entry.id(),entry.customData()))return true;
-        host.removeModule(entry.id());return false;
+    private static boolean installEntry(GhostModuleDataModifier host, GhostModule module, GhostModuleData.Entry entry, boolean asleep) {
+        if (!entry.customData().isEmpty() && !(host instanceof GhostModuleCustomDataModifier)) return false;
+        if (!host.addModule(module)) return false;
+        if (!entry.customData().isEmpty()
+                && !((GhostModuleCustomDataModifier)host).setModuleCustomData(entry.id(), entry.customData())) {
+            host.removeModule(entry.id());
+            return false;
+        }
+        host.setSleeping(entry.id(), asleep);
+        return true;
     }
 
     public static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
@@ -250,7 +255,19 @@ public final class GhostCommands {
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> add(Command<CommandSourceStack> action) {
-        return moduleArgument().executes(action).then(variantArgument().executes(action));
+        return moduleArgument().executes(action).then(sleepOption(action))
+                .then(variantArgument().executes(action).then(sleepOption(action)));
+    }
+
+    /** 使用字面量区分衍生编号与可选开关，保留旧命令的补全和参数顺序。 */
+    private static LiteralArgumentBuilder<CommandSourceStack> sleepOption(Command<CommandSourceStack> action) {
+        return Commands.literal("sleeping").then(Commands.argument("asleep",
+                com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(action));
+    }
+
+    private static boolean initialSleep(CommandContext<CommandSourceStack> context, boolean fallback) {
+        try { return context.getArgument("asleep", Boolean.class); }
+        catch (IllegalArgumentException absent) { return fallback; }
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> remove(
@@ -268,7 +285,7 @@ public final class GhostCommands {
         if (module == null) return 0;
         var entry = commandEntry(context, module);
         if (entry == null) return 0;
-        return changePlayers(context, "player_add", module.displayName(), host -> host.possess(entry));
+        return changePlayers(context, "player_add", module.displayName(), host -> host.possess(entry, initialSleep(context, true)));
     }
 
     private static int modulePlayerRemove(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -723,7 +740,7 @@ public final class GhostCommands {
         if (!host.canInstallModule(module.getId())) {
             source.sendFailure(moduleText("capacity", module.getId())); return 0;
         }
-        if (!installEntry(host,module,entry)) {
+        if (!installEntry(host,module,entry,initialSleep(context, false))) {
             source.sendFailure(moduleText("install_failed", module.getId())); return 0;
         }
         var initial = module.getInitialData();
@@ -771,7 +788,7 @@ public final class GhostCommands {
         int installed = 0, unsupported = 0, rejected = 0;
         for (var target : EntityArgument.getEntities(context, "targets")) {
             if (!(target instanceof ModularGhostEntity host)) unsupported++;
-            else if (installEntry(host,module,entry)) installed++;
+            else if (installEntry(host,module,entry,initialSleep(context, false))) installed++;
             else rejected++;
         }
         var result = moduleText("entity_added", module.getId(), installed, unsupported, rejected);
@@ -824,7 +841,7 @@ public final class GhostCommands {
         if (!host.canInstallModule(module.getId())) {
             source.sendFailure(moduleText("capacity", module.getId())); return 0;
         }
-        if (!installEntry(host,module,entry)) {
+        if (!installEntry(host,module,entry,initialSleep(context, false))) {
             source.sendFailure(moduleText("install_failed", module.getId())); return 0;
         }
         var initial = module.getInitialData();

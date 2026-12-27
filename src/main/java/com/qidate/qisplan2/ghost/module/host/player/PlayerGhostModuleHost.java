@@ -43,6 +43,12 @@ public final class PlayerGhostModuleHost
 
     /** 玩家输入只是请求，宿主负责接受完整模块实例及其承载校验。 */
     public boolean possess(GhostModuleData.Entry entry) {
+        return possess(entry, true);
+    }
+
+    /** 正常驾驭默认压下规则，命令可以显式指定清醒。融合吸收不改变原实例的开关。 */
+    public boolean possess(GhostModuleData.Entry entry, boolean sleeping) {
+        entry = entry.withSleeping(sleeping);
         var module=GhostModuleRegistry.get(entry.id());
         if(!player.isAlive() || module==null)return false;
         if (entry.hasCustomKey("domainOpen") && entry.customDataKeys("domainOpen").getBoolean("domainOpen")) {

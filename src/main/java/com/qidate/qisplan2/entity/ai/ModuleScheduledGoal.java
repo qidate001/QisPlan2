@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.entity.ai;
 import com.qidate.qisplan2.ghost.module.GhostRevival;
+import com.qidate.qisplan2.ghost.module.GhostRuleControl;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
@@ -24,6 +27,13 @@ public final class ModuleScheduledGoal extends Goal {
     /** 把实体状态转换为通用事实；模块任务不会取得来源实体。 */
     public ModuleScheduledGoal(ModularGhostEntity host, GhostModuleHost logical, ResourceLocation module, int order,
             GhostRuleTask task, Supplier<List<ModuleScheduledGoal>> peers) {
+        this(logical, module, order, task, peers, () -> host.isAlive() && !host.isSupernaturallyStunned(),
+                () -> host.level().getGameTime());
+    }
+
+    /** 玩家和方块也沿用同一套 Goal 竞争、停止回调与复苏检查。 */
+    public ModuleScheduledGoal(GhostModuleHost logical, ResourceLocation module, int order,
+            GhostRuleTask task, Supplier<List<ModuleScheduledGoal>> peers, BooleanSupplier ready, LongSupplier clock) {
         var flags=EnumSet.noneOf(Goal.Flag.class);
         for(var flag:task.getFlags())flags.add(Goal.Flag.valueOf(flag.name()));
         setFlags(flags);
@@ -31,12 +41,12 @@ public final class ModuleScheduledGoal extends Goal {
         var schedulingId=logical instanceof GhostCompositionView child
                 ? ResourceLocation.fromNamespaceAndPath("qisplan2","composed_task/"+child.componentId().getNamespace()+"/"+child.componentId().getPath()):module;
         execution=new GhostRuleExecution(schedulingId,order,task,
-                () -> host.isAlive() && !host.isSupernaturallyStunned()
+                () -> ready.getAsBoolean() && GhostRuleControl.active(logical, module)
                         && logical.carriesModule(module) && logical.suppression(module).canAct()
                         && logical.suppression(module).canRunRules() && taskUnlocked(logical,module,task)
                         && logical.getModules().stream().anyMatch(e -> e.id().equals(module) && GhostModuleCombatState.available(e)),
                 () -> logical.getModules().stream().filter(e -> e.id().equals(module)).mapToDouble(e -> e.intensity()).findFirst().orElse(0),
-                () -> host.level().getGameTime(),
+                clock,
                 () -> peers.get().stream().map(peer -> peer.execution).toList());
     }
     /** 保留现有调用者使用的强度比较入口，算法由规则框架提供。 */

@@ -68,6 +68,9 @@ public final class GhostModuleCombatState {
         if (!(host instanceof GhostModuleDataModifier state) || !(host instanceof GhostModuleCustomDataModifier data)) return;
         for (var entry : List.copyOf(host.getModules())) {
             var definition = GhostModuleRegistry.get(entry.id());
+            // 兼容读档及命令直接修改到高复苏的实例。满复苏判定前必须先解除沉睡。
+            if (definition != null && entry.manualSleeping() && GhostRevival.of(entry).atPercent(80))
+                state.setSleeping(entry.id(), false);
             var suppression = host.suppression(entry.id());
             boolean complete = suppression.external() == GhostSuppression.Level.COMPLETE
                     || suppression.internal() == GhostSuppression.Level.COMPLETE;
@@ -124,6 +127,8 @@ public final class GhostModuleCombatState {
                 if (domain != null) gain += definition.domainRevivalPerSecond(domain.getLayer());
                 if (gain > 0) new GhostModuleContext(host, entry.id()).addRevival(gain);
             }
+            if (entry.manualSleeping() && GhostRevival.of(host, entry.id()).atPercent(80))
+                state.setSleeping(entry.id(), false);
         }
     }
 

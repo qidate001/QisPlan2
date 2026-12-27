@@ -30,7 +30,7 @@ public final class GhostRuleRuntime {
 
     /** 为当前实例和规则构建服务端口；实现细节只留在框架，不传给模块。 */
     public static GhostRuleServices services(GhostModuleHost host, ResourceLocation moduleId, ResourceLocation ruleId) {
-        var context = new GhostModuleContext(host, moduleId);
+        var context = new GhostModuleContext(host, moduleId, true);
         return new GhostRuleServices() {
             public GhostWorldAccess world() { return context.world(); }
             public GhostEnvironment environment() { return context.environment(); }
@@ -123,7 +123,8 @@ public final class GhostRuleRuntime {
             GhostModuleHost host,
             ResourceLocation moduleId
     ) {
-        if (!host.carriesModule(moduleId) || !host.suppression(moduleId).canRunRules()) {
+        if (!host.carriesModule(moduleId) || !host.suppression(moduleId).canRunRules()
+                || !GhostRuleControl.active(host, moduleId)) {
             return false;
         }
 

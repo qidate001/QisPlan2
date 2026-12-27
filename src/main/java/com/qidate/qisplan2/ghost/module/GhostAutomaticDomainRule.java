@@ -2,7 +2,6 @@ package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
-import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import net.minecraft.resources.ResourceLocation;
@@ -17,8 +16,7 @@ record GhostAutomaticDomainRule(GhostModule module) implements GhostRule {
 
     public boolean canTrigger(GhostRuleContext context, GhostEvent event) {
         var host = context.host();
-        if (!GhostCompositionView.physical(host).autonomousDomains() || !host.allowsAutomaticAbilities()
-                || host.controlsIntrinsicModules()) return false;
+        // 清醒与否由规则运行时裁决。这里只关心暴露、主导权和已解锁层数。
         var id = module.getId();
         var world = context.getModuleContext().world();
         if (world.gameTime() % 20 != 0 || !id.equals(GhostModuleComposition.dominantDomain(host,id).orElse(null))

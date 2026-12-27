@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.Player;
  * 模块使用复苏点数，旧视图使用相对上限的比例，均保留负值。
  */
 public final class PlayerGhostData {
+    private static final String RULES_MIGRATED = "QisPlan2PossessionSleepMigrated";
     private static final String MIGRATED = "QisPlan2PlayerModulesMigrated";
     private static final String PLAYER_STATE = "qisplan2:player";
     private PlayerGhostData() {}
@@ -34,6 +35,15 @@ public final class PlayerGhostData {
             }
             player.getPersistentData().putBoolean(MIGRATED, true);
             if (!old.isEmpty()) player.setData(ModAttachments.POSSESSED_GHOSTS, new HashMap<>());
+        }
+        // 旧版玩家的自主开域曾被宿主白名单阻止。仅首次升级时把旧驾驭关系转为沉睡，
+        // 此后即使复苏下降或重新登录，也保留玩家显式设置的清醒状态。
+        if (!player.level().isClientSide && !player.getPersistentData().getBoolean(RULES_MIGRATED)) {
+            var entries = player.getData(ModAttachments.PLAYER_GHOST_MODULES);
+            if (!entries.isEmpty()) player.setData(ModAttachments.PLAYER_GHOST_MODULES, entries.stream()
+                    .map(e -> com.qidate.qisplan2.ghost.module.GhostRevival.of(e).atPercent(80)
+                            ? e.withSleeping(false) : e.withSleeping(true)).toList());
+            player.getPersistentData().putBoolean(RULES_MIGRATED,true);
         }
         return List.copyOf(player.getData(ModAttachments.PLAYER_GHOST_MODULES));
     }

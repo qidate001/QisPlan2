@@ -57,9 +57,11 @@ public boolean matches(GhostEvent event) {
 }
 ```
 
-`eventTypes` 负责订阅路由；`matches` 只筛选已收到事实的内容；`canTrigger` 判断模块状态和规则条件；`onTrigger` 提交能力或灵异影响。默认 `matches` 返回 true，没有额外事实限制时无需覆写。沉睡观察只收到已订阅事实，仍通过 `disturbedWhileSleeping` 判断是否被触犯，不执行本次反击。
+`eventTypes` 负责订阅路由；`matches` 只筛选已收到事实的内容；`canTrigger` 判断模块状态和规则条件；`onTrigger` 提交能力或灵异影响。默认 `matches` 返回 true，没有额外事实限制时无需覆写。负复苏时的沉睡观察只收到已订阅事实，仍通过 `disturbedWhileSleeping` 判断是否被触犯，不执行本次反击。
 
 `GhostEventSubscriptions` 在模块注册时建立“事件类型 → 模块与规则”的反向索引，同时建立“模块 ID + 规则 ID → 规则定义”的索引。具体事件首次出现时，仅沿该类的父类/接口树查表并合并、去重，之后复用不可变派发计划。不是每次扫描全部规则，也不通过调用所有规则的过滤器来发现订阅者。新模块注册会使具体事件计划失效并重新生成。
+
+`GhostRuleControl` 为事件规则和持续任务提供同一套[活动窗口](revival-balance.md#驾驭规则和身体控制)。自动开域也是普通的 `ModuleTickEvent` 订阅，模块在鬼域定义中设置 `automatic` 即可。手动沉睡阻止规则执行，保留主动能力。
 
 派发仍需读取宿主已安装模块的数据快照，将订阅者与安装关系相交，并保持宿主原顺序；这一步是成员查询，不向未订阅模块发送事件。模块容器会复用只读列表快照，增删或替换条目会使快照失效，事件订阅索引不保存具体宿主的安装关系。执行前继续校验承载、沉睡、死机和压制，持续能力与规则的权限互相独立。所有接收者依旧共享一次 `GhostInfluenceSession`，最后统一裁决。
 

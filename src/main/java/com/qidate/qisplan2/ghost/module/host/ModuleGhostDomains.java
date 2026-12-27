@@ -134,7 +134,7 @@ public final class ModuleGhostDomains {
         modifier.setModuleCustomData(id, data);
     }
 
-    /** 有效展开必须满足承载、压制、沉睡和物理暴露条件。死机只关闭规则，不关闭已启动能力。 */
+    /** 沉睡只阻止规则继续开域和叠加，已启动能力仍检查休眠、承载、压制和暴露。 */
     public static boolean enabled(GhostModuleHost host, ResourceLocation id) {
         if(host instanceof GhostCompositionView child)return enabled(child.parent(),child.rootId());
         var definition=GhostModuleComposition.domain(host,id);
@@ -142,7 +142,7 @@ public final class ModuleGhostDomains {
         var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
         if (entry == null || entry.dormant() || host.abilityStrengthFraction(entry.id()) <= 0
                 || GhostComponentDomains.unlockedLayers(entry, GhostModuleComposition.dominantDomain(host,id).orElseThrow()) == 0
-                || (!host.controlsIntrinsicModules() && (entry.sleeping() || entry.deadlocked()))
+                || (!host.controlsIntrinsicModules() && entry.deadlocked())
                 || !permitsDomain(host, id)
                 || !host.moduleEnvironment(id).exposed()) return false;
         var data = entry.customDataKeys("domainOpen");

@@ -32,12 +32,19 @@ import com.qidate.qisplan2.ghost.module.environment.GhostTargetState;
  */
 public final class GhostModuleContext {
     private final GhostModuleHost host;
+    private final boolean autonomous;
     private final ResourceLocation moduleId;
 
     public ResourceLocation moduleId() { return moduleId; }
 
     public GhostModuleContext(GhostModuleHost host,
             ResourceLocation moduleId) {
+        this(host, moduleId, false);
+    }
+
+    /** 规则发出的物理请求必须经过身体控制仲裁，主动能力仍保留原行为。 */
+    public GhostModuleContext(GhostModuleHost host, ResourceLocation moduleId, boolean autonomous) {
+        this.autonomous = autonomous;
         this.host = host;
         this.moduleId = moduleId;
         Objects.requireNonNull(host, "host");
@@ -119,7 +126,10 @@ public final class GhostModuleContext {
     }
 
     /** 获取当前模块的世界操作接口，不返回具体载体。 */
-    public GhostWorldAccess world() { return host.moduleWorld(moduleId); }
+    public GhostWorldAccess world() {
+        return autonomous ? com.qidate.qisplan2.ghost.module.host.GhostWorldAdapters.ruleWorld(host,moduleId)
+                : host.moduleWorld(moduleId);
+    }
 
     /**
      * 获取当前模块绑定的环境接口，统一查询暴露状态、燃烧压力和效果输出。

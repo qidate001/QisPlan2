@@ -96,7 +96,31 @@ public final class GhostWorldAdapters {
      * 内部可以识别实体、玩家、物品和方块，但返回接口不提供取回载体的方法。
      */
     public static GhostWorldAccess bind(GhostModuleHost host, ResourceLocation id) {
+        return bind(host,id,false);
+    }
+
+    /** 自主行为的世界端口只在实际身体边界上加控制限制，保留自定义宿主自己的世界实现。 */
+    public static GhostWorldAccess ruleWorld(GhostModuleHost host, ResourceLocation id) {
+        var physical = GhostCompositionView.physical(host);
+        return physical instanceof GhostItemModuleHost || physical instanceof BlockEntity
+                || physical instanceof com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost
+                ? bind(host,id,true) : host.moduleWorld(id);
+    }
+
+    private static GhostWorldAccess bind(GhostModuleHost host, ResourceLocation id, boolean autonomous) {
         return new GhostWorldAccess() {
+            private float grip() {
+                if (!autonomous) return 1;
+                if (GhostCompositionView.physical(host) instanceof GhostItemModuleHost) return 0;
+                return host.controlsIntrinsicModules()
+                        ? com.qidate.qisplan2.ghost.module.GhostRuleControl.grip(revivalProgress()) : 1;
+            }
+            private boolean needsBody() {
+                if (!autonomous || !present() || source() != null) return false;
+                var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
+                if (goals != null) goals.breakOut(host,id);
+                return true;
+            }
             public PaintingAccess paintings(){
                 var physical=GhostCompositionView.physical(host);
                 var anchor=physical instanceof GhostItemModuleHost item?item.anchor():source();
@@ -141,7 +165,12 @@ public final class GhostWorldAdapters {
                     return block.getLevel().setBlock(block.getBlockPos(),state,3);
                 }
                 var entity=source();
-                if(entity==null) return false;
+                if(entity==null || grip() <= 0) return false;
+                if (autonomous && entity instanceof ServerPlayer) {
+                    var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
+                    if (goals != null) goals.hold(grip(),entity.getEyePosition().add(direction));
+                    return goals != null;
+                }
                 float yaw=direction.horizontalDistanceSqr()<1.0E-12 ? entity.getYRot()
                         : (float)(Math.toDegrees(Math.atan2(direction.z,direction.x))-90);
                 float pitch=(float)-Math.toDegrees(Math.atan2(direction.y,direction.horizontalDistance()));
@@ -425,14 +454,14 @@ public final class GhostWorldAdapters {
              * 判断当前环境是否能够接受移动操作。
              * 不具备移动出口时，模块不能假定瞬移或速度设置会产生效果。
              */
-            public boolean canMove() { return present() && source() != null; }
+            public boolean canMove() { return present() && source() != null && grip() > 0; }
 
             /**
              * 将可移动来源传送到指定坐标。
              * 有自主 AI 时同步朝向目标、停止旧寻路并清除旧攻击目标。
              */
             public void teleport(double x, double y, double z, LivingEntity lookAt) {
-                if (!canMove()) return;
+                if (needsBody() || !canMove()) return;
                 source().teleportTo(x,y,z);
                 if (source() instanceof Mob mob) {
                     mob.getLookControl().setLookAt(lookAt,30,30);
@@ -447,7 +476,7 @@ public final class GhostWorldAdapters {
              * 不具备移动能力时不修改世界状态。
              */
             public void move(Vec3 velocity, float yaw) {
-                if (!canMove()) return;
+                if (needsBody() || !canMove()) return;
                 source().setDeltaMovement(velocity);
                 source().setYRot(yaw);
                 source().setYBodyRot(yaw);
@@ -581,7 +610,13 @@ public final class GhostWorldAdapters {
             /** 对承担物理动作的身体施加停步代价，不向模块泄露载体身份。 */
             public void immobilizeSource() {
                 var entity = source();
-                if(entity == null || !present()) return;
+                if(entity == null || !present() || grip() <= 0) return;
+                // 自主敲门前摇只占用本刻输入，不能用两秒缓慢药水越过争夺阶段。
+                if (autonomous && entity instanceof ServerPlayer) {
+                    var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
+                    if (goals != null) goals.hold(grip(),null);
+                    return;
+                }
                 entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,40,255,false,false,false));
                 entity.setDeltaMovement(Vec3.ZERO);entity.hasImpulse=true;
             }

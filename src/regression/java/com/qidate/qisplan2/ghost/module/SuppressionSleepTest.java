@@ -27,6 +27,8 @@ public final class SuppressionSleepTest {
         final GhostModuleContainer data = new GhostModuleContainer();
         long time;
         double pressure;
+        boolean controlled;
+        @Override public boolean controlsIntrinsicModules() { return controlled; }
         Host() { data.loadEntries(List.of(new GhostModuleData.Entry(ID, 100))); }
         public List<GhostModuleData.Entry> getModules() { return data.getModules(); }
         public boolean addModule(ResourceLocation id, double strength) { return data.addModuleIfAbsent(id, strength); }
@@ -68,6 +70,36 @@ public final class SuppressionSleepTest {
                 public void onTrigger(GhostRuleContext c, GhostEvent event) { effects++; }
             }); }
         });
+        // 驾驭沉睡与负值强制休眠互相独立，降复苏不能回写已解除的开关。
+        var sleeper = new Host();
+        sleeper.controlled = true;
+        sleeper.setRevival(ID,79);
+        sleeper.setSleeping(ID,true);
+        sleeper.advance(1);
+        check(sleeper.entry().manualSleeping(),"未过门槛保留驾驭沉睡");
+        sleeper.setRevival(ID,80);
+        sleeper.advance(1);
+        check(!sleeper.entry().manualSleeping(),"80% 强制解除沉睡");
+        for (int percent : new int[]{80,85,90}) {
+            sleeper.setRevival(ID,percent);
+            int count = 0;
+            for (int i=0;i<10;i++) {
+                sleeper.time = 20L*i;
+                boolean allowed = GhostRuleControl.active(sleeper,ID);
+                if (allowed) count++;
+                sleeper.time += 19;
+                check(allowed == GhostRuleControl.active(sleeper,ID), "同一秒内规则窗口不抖动");
+            }
+            check(count == Math.min(10,percent-79),"复苏越高，失控越频繁");
+        }
+        sleeper.setRevival(ID,12);
+        check(!sleeper.entry().sleeping() && GhostRuleControl.active(sleeper,ID),"低复苏不强制沉睡");
+        check(GhostRuleControl.grip(new GhostRevival(179,200)) == 0,"90% 前禁止夺取身体");
+        float partial = GhostRuleControl.grip(new GhostRevival(180,200));
+        float stronger = GhostRuleControl.grip(new GhostRevival(189,200));
+        check(partial > 0 && partial < stronger && stronger < 1,"争夺阶段保持部分输入");
+        check(GhostRuleControl.grip(new GhostRevival(190,200)) == 1,"95% 完全接管");
+
         var deadlocked = new Host(); deadlocked.setRevival(ID,80); deadlocked.setDeadlocked(ID,true);
         var quiet = deadlocked.getModuleCustomData(ID);
         quiet.putBoolean("domainOpen", true);

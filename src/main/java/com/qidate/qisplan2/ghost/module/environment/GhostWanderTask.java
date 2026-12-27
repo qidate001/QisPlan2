@@ -108,7 +108,7 @@ public class GhostWanderTask extends GhostRuleTask {
         /*
          * 死机期间不游荡。
          */
-        if (!mob.isActive()) {
+        if (!mob.isActive() || !mob.canSteer()) {
 
             return false;
         }
@@ -144,7 +144,7 @@ public class GhostWanderTask extends GhostRuleTask {
         /*
          * 死机立即停止。
          */
-        if (!mob.isActive()) {
+        if (!mob.isActive() || !mob.canSteer()) {
 
             return false;
         }
@@ -155,7 +155,7 @@ public class GhostWanderTask extends GhostRuleTask {
         var preferred = mob.preferredTarget( 32, p -> true);
         if (candleTarget != null && preferred == null) return false;
         candleTarget = preferred;
-        return candleTarget != null || !mob.getNavigation().isDone();
+        return candleTarget != null || !mob.navigationDone();
     }
 
     /**
@@ -164,7 +164,7 @@ public class GhostWanderTask extends GhostRuleTask {
     @Override
     public void start() {
 
-        if (candleTarget != null) mob.getNavigation().moveTo(candleTarget, speedModifier);
+        if (candleTarget != null) mob.walkTo(candleTarget, speedModifier);
         else chooseRandomPosition();
 
         cooldown =
@@ -183,7 +183,7 @@ public class GhostWanderTask extends GhostRuleTask {
      * 停止当前行为，释放移动控制并清理该行为持有的临时目标。
      */
     @Override public void stop() {
-        mob.getNavigation().stop();
+        mob.stopNavigation();
         candleTarget = null;
     }
 
@@ -192,8 +192,8 @@ public class GhostWanderTask extends GhostRuleTask {
      */
     @Override public void tick() {
         if (candleTarget == null) return;
-        if (mob.distanceToSqr(candleTarget) <= 4) mob.getNavigation().stop();
-        else if (mob.age() % 10 == 0) mob.getNavigation().moveTo(candleTarget, speedModifier);
+        if (mob.distanceToSqr(candleTarget) <= 4) mob.stopNavigation();
+        else if (mob.age() % 10 == 0) mob.walkTo(candleTarget, speedModifier);
     }
 
     /**
@@ -215,7 +215,7 @@ public class GhostWanderTask extends GhostRuleTask {
             return;
         }
 
-        mob.getNavigation().moveTo(
+        mob.walkTo(
                 position.x,
                 position.y,
                 position.z,

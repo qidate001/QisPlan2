@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.core;
 
 import com.mojang.serialization.Codec;
+import com.qidate.qisplan2.ghost.module.host.GhostBodyGoals;
 import com.qidate.qisplan2.ghost.layer.GhostLayerData;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.partition.PartitionReturnData;
@@ -20,6 +21,10 @@ import static com.qidate.qisplan2.core.ModRegistries.ATTACHMENT_TYPES;
 public class ModAttachments {
 
     private ModAttachments() {}
+
+    /** 仅服务端运行期使用。随玩家或方块卸载回收，不序列化目标、控制权和寻路缓存。 */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<GhostBodyGoals>> GHOST_BODY_GOALS =
+            ATTACHMENT_TYPES.register("ghost_body_goals", () -> AttachmentType.builder(GhostBodyGoals::new).build());
 
     public static void init() {
         /*

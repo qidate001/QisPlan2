@@ -19,72 +19,133 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.control.LookControl;
-import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.entity.ai.sensing.Sensing;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 import java.util.function.Predicate;
 
-/** 自主行动适配器只认识物理能力；这里没有任何厉鬼 ID、规则或专属行为选择表。 */
-record GhostActorAdapter(GhostModuleHost host, ResourceLocation module, PathfinderMob body) implements GhostActor {
-    /** 无自主寻路身体的宿主不提供此端口，主动能力仍可正常使用其他世界出口。 */
-    public static GhostActor bind(GhostModuleHost host,ResourceLocation module){
-        var body=GhostEnvironmentAdapters.bearer(host);return body instanceof PathfinderMob mob?new GhostActorAdapter(host,module,mob):null;
+/** 行动适配只由框架创建。手持物有位置，但不能借用持有者的身体。 */
+final class GhostActorAdapter implements GhostActor {
+    private final GhostModuleHost host;
+    private final ResourceLocation module;
+    private final LivingEntity body;
+    private final PathfinderMob mob;
+    private final GhostBodyGoals goals;
+    private final UUID origin;
+    private LivingEntity target;
+
+    private GhostActorAdapter(GhostModuleHost host, ResourceLocation module, LivingEntity body, GhostBodyGoals goals) {
+        this.host = host;
+        this.module = module;
+        this.body = body;
+        this.mob = body instanceof PathfinderMob m ? m : null;
+        this.goals = goals;
+        this.origin = body == null ? UUID.randomUUID() : body.getUUID();
     }
-    /** 读取当前世界事实。 */
-    public Level level(){return body.level();}
-    /** 读取来源空间位置。 */
-    public Vec3 position(){return body.position();}
-    /** 读取行动范围的碰撞箱。 */
-    public AABB getBoundingBox(){return body.getBoundingBox();}
-    /** 返回稳定的行动来源标识，不返回来源对象。 */
-    public UUID getUUID(){return body.getUUID();}
-    /** 提供寻路控制能力。 */
-    public PathNavigation getNavigation(){return body.getNavigation();}
-    /** 提供视线控制能力。 */
-    public LookControl getLookControl(){return body.getLookControl();}
-    /** 提供目标感知能力。 */
-    public Sensing getSensing(){return body.getSensing();}
-    /** 读取当前行动目标。 */
-    public LivingEntity getTarget(){return body.getTarget();}
-    /** 设置当前行动目标。 */
-    public void setTarget(LivingEntity target){body.setTarget(target);}
-    /** 提供身体属性的物理接口。 */
-    public AttributeInstance getAttribute(Holder<Attribute> attribute){return body.getAttribute(attribute);}
-    /** 判断当前模块是否仍允许自主行动。 */
-    public boolean isActive(){return !GhostAbilityActions.occupied(GhostAbilityHostAccess.owner(host))&&host.carriesModule(module)&&body.isAlive()&&!body.isRemoved()&&host.suppression(module).canAct()
-            &&host.getModules().stream().anyMatch(e->e.id().equals(module)&&GhostModuleCombatState.available(e));}
-    /** 排除来源自身，调用方无需取得宿主。 */
-    public boolean isOrigin(Entity entity){return entity==body;}
-    /** 读取重力开关以便结束行为时恢复。 */
-    public boolean isNoGravity(){return body.isNoGravity();}
-    /** 修改重力开关。 */
-    public void setNoGravity(boolean value){body.setNoGravity(value);}
-    /** 读取碰撞开关。 */
-    public boolean noPhysics(){return body.noPhysics;}
-    /** 修改碰撞开关。 */
-    public void setNoPhysics(boolean value){body.noPhysics=value;}
-    /** 设置行动速度。 */
-    public void setDeltaMovement(Vec3 movement){body.setDeltaMovement(movement);}
-    /** 执行位置移动。 */
-    public void teleportTo(double x,double y,double z){body.teleportTo(x,y,z);}
-    /** 查询目标是否允许被感知。 */
-    public boolean canDetectPlayer(Player player){return !(body instanceof ModularGhostEntity ghost)||ghost.canDetectPlayer(player);}
-    /** 查询目标是否允许被攻击。 */
-    public boolean canAttackPlayer(Player player){return !(body instanceof ModularGhostEntity ghost)||ghost.canAttackPlayer(player);}
-    /** 读取目标优先级。 */
-    public int getPlayerTargetPriority(Player player){return body instanceof ModularGhostEntity ghost?ghost.getPlayerTargetPriority(player):0;}
-    /** 查询环境效果提供的优先目标。 */
-    public LivingEntity preferredTarget(double range,Predicate<LivingEntity> predicate){return GhostAvoidanceSystem.preferredTarget(body,range,predicate);}
-    public boolean noCollision(AABB box){return body.level().noCollision(body,box);}
-    public Vec3 randomPosition(int horizontal,int vertical){return LandRandomPos.getPos(body,horizontal,vertical);}
-    public RandomSource getRandom(){return body.getRandom();}
-    /** 读取物理行动时间。 */
-    public int age(){return body.tickCount;}
-    public double intensity(){return new GhostModuleContext(host,module).intensity();}
+
+    static GhostActor bind(GhostModuleHost host, ResourceLocation module) {
+        var physical = com.qidate.qisplan2.ghost.module.composition.GhostCompositionView.physical(host);
+        if (physical instanceof PathfinderMob mob) return new GhostActorAdapter(host, module, mob, null);
+        var goals = GhostBodyGoals.forHost(physical);
+        return goals == null ? null : new GhostActorAdapter(host, module, GhostEnvironmentAdapters.bearer(host), goals);
+    }
+
+    public Level level() { return body == null ? ModuleGhostDomains.level(host) : body.level(); }
+    public Vec3 position() { return body == null ? host.moduleWorld(module).position() : body.position(); }
+    public AABB getBoundingBox() { return body == null ? AABB.ofSize(position(), 1, 1, 1) : body.getBoundingBox(); }
+    public UUID getUUID() { return body == null ? origin : body.getUUID(); }
+    public boolean canBlink() { return mob != null; }
+    public boolean isAnchor(net.minecraft.core.BlockPos pos) { return body == null && blockPosition().equals(pos); }
+    public float grip() { return host.controlsIntrinsicModules() ? GhostRuleControl.grip(GhostRevival.of(host,module)) : 1; }
+    public boolean canSteer() { return !host.controlsIntrinsicModules() || grip() > 0; }
+    public boolean beginFollowing() {
+        if (mob != null) return true;
+        if (body == null) { goals.breakOut(host,module); return false; }
+        goals.follow(this);
+        return true;
+    }
+
+    public void walkTo(double x, double y, double z, double speed) {
+        if (!canSteer()) return;
+        if (mob != null) mob.getNavigation().moveTo(x,y,z,speed);
+        else if (body == null) goals.breakOut(host,module);
+        else goals.walk(this, new Vec3(x,y,z), speed);
+    }
+    public void walkTo(LivingEntity entity, double speed) {
+        if (mob != null) mob.getNavigation().moveTo(entity,speed);
+        else GhostActor.super.walkTo(entity,speed);
+    }
+    public boolean navigationDone() {
+        return mob != null ? mob.getNavigation().isDone() : !goals.walking(this);
+    }
+    public void stopNavigation() {
+        if (mob != null) mob.getNavigation().stop();
+        else goals.stopWalking(this);
+    }
+    public void lookAt(double x, double y, double z, float yaw, float pitch) {
+        if (mob != null) mob.getLookControl().setLookAt(x,y,z,yaw,pitch);
+        else if (body != null && canSteer()) goals.look(this,new Vec3(x,y,z));
+    }
+    public boolean hasLineOfSight(LivingEntity entity) {
+        return mob != null ? mob.getSensing().hasLineOfSight(entity) : body != null && body.hasLineOfSight(entity);
+    }
+    public LivingEntity getTarget() { return mob != null ? mob.getTarget() : target; }
+    public void setTarget(LivingEntity value) {
+        if (mob != null) mob.setTarget(value);
+        else target = value;
+    }
+    public AttributeInstance getAttribute(Holder<Attribute> attribute) { return body == null ? null : body.getAttribute(attribute); }
+    public boolean isActive() {
+        return (goals == null || !goals.releasing()) && !GhostAbilityActions.occupied(GhostAbilityHostAccess.owner(host))
+                && host.carriesModule(module) && host.moduleEnvironment(module).exposed()
+                && host.suppression(module).canAct() && GhostModuleCombatState.available(host.moduleEntry(module));
+    }
+    public boolean isOrigin(Entity entity) { return entity == body; }
+    // 玩家不继承怪物的穿墙、无重力标志，避免中断、掉线时残留物理状态。
+    public boolean isNoGravity() { return mob != null && mob.isNoGravity(); }
+    public void setNoGravity(boolean value) { if (mob != null) mob.setNoGravity(value); }
+    public boolean noPhysics() { return mob != null && mob.noPhysics; }
+    public void setNoPhysics(boolean value) { if (mob != null) mob.noPhysics = value; }
+    public void setDeltaMovement(Vec3 movement) {
+        if (mob != null) mob.setDeltaMovement(movement);
+        else if (movement.lengthSqr() == 0) goals.endFollowing(this);
+        else if (body == null) goals.breakOut(host,module);
+        else walkTo(getX()+movement.x,getY()+movement.y,getZ()+movement.z,movement.length());
+    }
+    public void teleportTo(double x, double y, double z) {
+        if (!canSteer()) return;
+        if (body == null) goals.breakOut(host,module);
+        else body.teleportTo(x,y,z);
+    }
+    public boolean canDetectPlayer(Player player) { return player != body && (!(body instanceof ModularGhostEntity ghost) || ghost.canDetectPlayer(player)); }
+    public boolean canAttackPlayer(Player player) { return player != body && (!(body instanceof ModularGhostEntity ghost) || ghost.canAttackPlayer(player)); }
+    public int getPlayerTargetPriority(Player player) { return body instanceof ModularGhostEntity ghost ? ghost.getPlayerTargetPriority(player) : 0; }
+    public LivingEntity preferredTarget(double range,Predicate<LivingEntity> predicate) {
+        return body == null ? null : GhostAvoidanceSystem.preferredTarget(body,range,predicate);
+    }
+    public boolean noCollision(AABB box) { return level().noCollision(body,box); }
+    public Vec3 randomPosition(int horizontal,int vertical) {
+        if (mob != null) return LandRandomPos.getPos(mob,horizontal,vertical);
+        // 静态来源也能提出游荡意图，不要为每个方块构造寻路实体。
+        var random = getRandom();
+        for (int i=0; i<8; i++) {
+            var pos = blockPosition().offset(random.nextIntBetweenInclusive(-horizontal,horizontal),0,
+                    random.nextIntBetweenInclusive(-horizontal,horizontal));
+            if (!level().hasChunkAt(pos)) continue;
+            for (int dy=vertical; dy>=-vertical; dy--) {
+                var feet = pos.above(dy);
+                if (level().getBlockState(feet.below()).isSolidRender(level(),feet.below())
+                        && level().isEmptyBlock(feet) && level().isEmptyBlock(feet.above()))
+                    return Vec3.atBottomCenterOf(feet);
+            }
+        }
+        return null;
+    }
+    public RandomSource getRandom() { return body == null ? level().getRandom() : body.getRandom(); }
+    public int age() { return body == null ? (int)level().getGameTime() : body.tickCount; }
+    public double intensity() { return new GhostModuleContext(host,module).intensity(); }
+
     /** 模块只能读写自己声明范围内的数据，不能从行动端口探查其他模块。 */
     public CompoundTag getModuleCustomData(ResourceLocation id){return module.equals(id)&&host instanceof GhostModuleCustomDataModifier m?m.getModuleCustomData(id):new CompoundTag();}
     /** 写回绑定模块的数据，不能探查其他模块。 */
