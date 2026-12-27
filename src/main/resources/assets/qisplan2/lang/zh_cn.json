@@ -465,6 +465,8 @@
   "balance.qisplan2.available": "剩余强度  %s",
   "balance.qisplan2.percent": "百分比",
   "balance.qisplan2.fixed": "固定值",
+  "balance.qisplan2.normal": "普通压制",
+  "balance.qisplan2.daily": "日常压制",
   "balance.qisplan2.power": "压制力",
   "balance.qisplan2.radius": "半径",
   "balance.qisplan2.infinite": "无限",

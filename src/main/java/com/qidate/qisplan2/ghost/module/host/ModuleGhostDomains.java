@@ -18,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery.Event;
 import java.util.UUID;
 import java.util.Map;
 import java.util.HashMap;
@@ -50,7 +51,10 @@ public final class ModuleGhostDomains {
         var entries=INDEX.get(key(host));
         if(entries==null)return;
         var reference=entries.get(id);
-        if(reference!=null && reference.get()==domain)entries.remove(id);
+        if(reference!=null && reference.get()==domain) {
+            entries.remove(id);
+            GhostBalanceUse.signal(host,id,Event.END);
+        }
         if(entries.isEmpty())INDEX.remove(key(host));
     }
 
@@ -179,6 +183,19 @@ public final class ModuleGhostDomains {
         var level = level(host);
         if (level == null || !(host instanceof GhostModuleCustomDataModifier modifier)) return;
         var existing = current(host,id);
+        // 登录时没有技能上下文。只有已请求展开且运行时缺失的鬼域需要按普通档重建。
+        if (!preflighted && existing == null && host.controlsIntrinsicModules()) {
+            var root = GhostComponentDomains.root(host,id);
+            if (root != null && root.hasCustomKey("domainOpen") && root.customDataKeys("domainOpen").getBoolean("domainOpen")) {
+                GhostBalanceUse.preview(host,id,() -> { syncRuntime(host,id,level,modifier,null,false); return null; });
+                return;
+            }
+        }
+        syncRuntime(host,id,level,modifier,existing,preflighted);
+    }
+
+    private static void syncRuntime(GhostModuleHost host, ResourceLocation id, ServerLevel level,
+                                    GhostModuleCustomDataModifier modifier, GhostDomain existing, boolean preflighted) {
         if (!enabled(host,id)) {
             closeRuntime(host,id);
             var root = GhostComponentDomains.root(host,id);
@@ -226,7 +243,8 @@ public final class ModuleGhostDomains {
                 strength, stacks,
                 radius, level.dimension(),position.x,position.y,position.z, definition.shape().apply(radius),
                 GhostDomainUpdateMode.DISTANCE, 0, new ModuleGhostDomainBehavior(host,id,definition));
-        INDEX.computeIfAbsent(key(host),ignored -> new HashMap<>()).put(id,new WeakReference<>(domain));
+        var replaced = INDEX.computeIfAbsent(key(host),ignored -> new HashMap<>()).put(id,new WeakReference<>(domain));
+        if (replaced == null) GhostBalanceUse.signal(host,id,Event.BEGIN);
         GhostDomainManager.get(level).add(domain);
     }
 

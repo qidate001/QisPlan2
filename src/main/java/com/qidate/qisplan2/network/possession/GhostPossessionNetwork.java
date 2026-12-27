@@ -80,7 +80,8 @@ public final class GhostPossessionNetwork {
          * ========================================================
          */
 
-        registrar.playToServer(
+        // 双档预算改变了每条分配的包格式，阻止旧客户端按单档协议解码。
+        event.registrar("3").playToServer(
                 GhostSuppressionAllocationPayload.TYPE,
                 GhostSuppressionAllocationPayload.STREAM_CODEC,
                 GhostPossessionNetwork::handleSuppressionAllocation

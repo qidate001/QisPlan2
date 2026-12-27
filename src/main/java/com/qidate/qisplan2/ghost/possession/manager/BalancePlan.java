@@ -31,14 +31,33 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
 
     /** target 与 source 相同表示范围分配，半径零表示无限。来源自身从不计入。 */
     public record Link(ResourceLocation source, ResourceLocation target, boolean percent, double amount,
-                       Point center, int radius) {
+                       double daily, Point center, int radius) {
+        public Link(ResourceLocation source, ResourceLocation target, boolean percent, double amount, Point center, int radius) {
+            this(source,target,percent,amount,amount,center,radius);
+        }
+
+        public Link {
+            if (amount > daily) {
+                double swap = daily;
+                daily = amount;
+                amount = swap;
+            }
+        }
+
+        public double allocation(double recovery) {
+            if (recovery >= 1) return daily;
+            return amount + (daily - amount) * recovery;
+        }
+
         static final Codec<Link> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("from").forGetter(Link::source),
                 ResourceLocation.CODEC.fieldOf("to").forGetter(Link::target),
                 Codec.BOOL.fieldOf("percent").forGetter(Link::percent),
                 Codec.DOUBLE.fieldOf("amount").forGetter(Link::amount),
+                Codec.DOUBLE.optionalFieldOf("daily").forGetter(l -> l.daily == l.amount ? Optional.empty() : Optional.of(l.daily)),
                 Point.CODEC.fieldOf("center").forGetter(Link::center),
-                Codec.intRange(0, LIMIT).fieldOf("radius").forGetter(Link::radius)).apply(i, Link::new));
+                Codec.intRange(0, LIMIT).fieldOf("radius").forGetter(Link::radius)).apply(i,
+                (from,to,percent,amount,daily,center,radius) -> new Link(from,to,percent,amount,daily.orElse(amount),center,radius)));
 
         public boolean area() { return source.equals(target); }
 
@@ -50,15 +69,19 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
         }
 
         public Link geometry(Point point, int size) {
-            return new Link(source, target, percent, amount, point, size);
+            return new Link(source, target, percent, amount, daily, point, size);
         }
 
         public Link budget(boolean relative, double value) {
-            return new Link(source, target, relative, value, center, radius);
+            return budget(relative, value, value);
+        }
+
+        public Link budget(boolean relative, double first, double second) {
+            return new Link(source, target, relative, first, second, center, radius);
         }
 
         public boolean valid() {
-            return center.valid() && Double.isFinite(amount) && amount >= 0 && (!percent || amount <= 100)
+            return center.valid() && Double.isFinite(amount) && amount >= 0 && Double.isFinite(daily) && (!percent || daily <= 100)
                     && radius >= 0 && radius <= LIMIT && (area() || radius == 0);
         }
     }
@@ -111,6 +134,20 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
         }
     }
 
+    /** 预判施放时仅复用本次结算的命中数，不再遍历范围内的卡片或重算其他来源。 */
+    public double castingFraction(ResourceLocation source, Result result) {
+        double total = result.strengths.getOrDefault(source, 0d);
+        if (total <= 0) return 1;
+        double spent = 0;
+        for (int i=0; i<links.size(); i++) {
+            Link link = links.get(i);
+            if (!link.source.equals(source) || result.shares.get(i).count == 0) continue;
+            spent += link.percent ? total * (link.amount / 100) : link.amount;
+            if (spent >= total) return 0;
+        }
+        return (total - spent) / total;
+    }
+
     /** 编辑时保留其他分配，当前项可用余额包含它自己原先占用的部分。 */
     public double maximum(int index, boolean percent, Result result) {
         var source = links.get(index).source;
@@ -119,8 +156,8 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
         for (int i=0; i<links.size(); i++) {
             Link other = links.get(i);
             if (i == index || !other.source.equals(source) || result.shares.get(i).count == 0) continue;
-            if (total > 0) left -= other.percent ? total * (other.amount / 100) : other.amount;
-            else if (other.percent) left -= other.amount;
+            if (total > 0) left -= other.percent ? total * (other.daily / 100) : other.daily;
+            else if (other.percent) left -= other.daily;
         }
         if (left <= 0 || left < Math.ulp(total) * 4) return 0;
         if (total == 0) return percent ? left : 0;
@@ -130,19 +167,25 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
     public BalancePlan capped(int index, Map<ResourceLocation, Double> strengths) {
         Link link = links.get(index);
         double max = maximum(index, link.percent, evaluate(strengths));
-        if (link.amount <= max) return this;
+        if (link.daily <= max) return this;
         var copy = new ArrayList<>(links);
-        copy.set(index, link.budget(link.percent, max));
+        copy.set(index, link.budget(link.percent, Math.min(link.amount, max), max));
         return new BalancePlan(cards, copy);
     }
 
     public Result evaluate(Map<ResourceLocation, Double> strengths) {
+        return evaluate(strengths, id -> 1d);
+    }
+
+    /** 每个来源共同恢复，按每条分配自己的两个端点插值，再统一扣除余额。 */
+    public Result evaluate(Map<ResourceLocation, Double> strengths, java.util.function.ToDoubleFunction<ResourceLocation> recovery) {
         var shares = new ArrayList<Share>(links.size());
         Map<ResourceLocation, Double> spent = new HashMap<>(), incoming = new HashMap<>();
         for (Link l : links) {
             double total = strengths.getOrDefault(l.source, 0d);
             double used = spent.getOrDefault(l.source, 0d);
-            double requested = l.percent ? total * (l.amount / 100) : l.amount;
+            double amount = l.amount == l.daily ? l.amount : l.allocation(recovery.applyAsDouble(l.source));
+            double requested = l.percent ? total * (amount / 100) : amount;
             int count = 0;
             if (l.area()) {
                 for (var e : cards.entrySet()) if (l.includes(e.getKey(), e.getValue())) count++;
@@ -202,7 +245,7 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
         for (var l : plan.links) {
             buf.writeVarInt(ids.get(l.source));
             buf.writeVarInt(ids.get(l.target));
-            buf.writeBoolean(l.percent).writeDouble(l.amount);
+            buf.writeBoolean(l.percent).writeDouble(l.amount).writeDouble(l.daily);
             if (l.area()) buf.writeShort(l.center.x).writeShort(l.center.y).writeShort(l.radius);
         }
     }, buf -> {
@@ -221,9 +264,9 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
             var from = ids.get(buf.readVarInt());
             var to = ids.get(buf.readVarInt());
             boolean percent = buf.readBoolean();
-            double amount = buf.readDouble();
+            double amount = buf.readDouble(), daily = buf.readDouble();
             boolean area = from.equals(to);
-            var l = new Link(from, to, percent, amount, area ? readPoint(buf) : new Point(0, 0), area ? buf.readShort() : 0);
+            var l = new Link(from, to, percent, amount, daily, area ? readPoint(buf) : new Point(0, 0), area ? buf.readShort() : 0);
             if (!l.valid()) throw new IllegalArgumentException("Invalid budget");
             links.add(l);
         }

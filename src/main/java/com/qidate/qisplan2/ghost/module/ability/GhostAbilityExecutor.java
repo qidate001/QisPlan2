@@ -9,6 +9,7 @@ import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import java.util.Objects;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
 import com.qidate.qisplan2.ghost.module.host.GhostAbilityHostAccess;
+import com.qidate.qisplan2.ghost.module.host.GhostBalanceUse;
 
 /**
  * 统一的厉鬼能力执行器。
@@ -46,7 +47,8 @@ public final class GhostAbilityExecutor {
      * returnEffectResult 决定返回实际效果结果，还是返回调用是否被接受。
      */
     private static boolean execute(GhostAbilityContext context, boolean returnEffectResult) {
-        return execute(context, returnEffectResult, false);
+        return GhostBalanceUse.preview(context.host(),context.moduleId(),
+                () -> execute(context, returnEffectResult, false));
     }
 
     /** 裁决获准后通过私有标记重入校验，不再次提交同一影响，也不让调用方绕过裁决。 */
@@ -137,7 +139,8 @@ public final class GhostAbilityExecutor {
         // 行为可以跨 tick：结算绑定本次会话，受干扰时不重复扣款或重新施加刺激。
         var runningContext=executionContext;
         var flow=ability.flow();
-        return GhostAbilityActions.start(GhostAbilityHostAccess.scope(context.host()),
+        var use = new GhostBalanceUse(context.host(),context.moduleId());
+        boolean accepted = GhostAbilityActions.start(GhostAbilityHostAccess.scope(context.host()),
                 GhostAbilityHostAccess.owner(context.host()),flow,runningContext,
                 () -> context.host().carriesModule(context.moduleId()) && GhostAbilityHostAccess.alive(context.host())
                         && (!ability.domainBound() || context.getModuleContext().world().domain().exists())
@@ -148,9 +151,12 @@ public final class GhostAbilityExecutor {
                         && (!ability.domainBound() || context.getModuleContext().world().domain().exists()),
                 context::isActionSuppressed,
                 success -> {
+                    use.finish(success);
                     if (success && timing == GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS) applyStimulation(context,stimulation);
                     if (success && context.host().hasModule(context.moduleId())) GhostPower.spend(context.getModuleContext(),powerCost);
                 }, returnEffectResult);
+        if (accepted) use.started();
+        return accepted;
     }
 
     /**
@@ -234,7 +240,12 @@ public final class GhostAbilityExecutor {
      * 因此不会绕过原有的模块、媒介和能力检查。
      */
     public static Runnable prepareDeferred(GhostAbilityContext context) {
-        if (context == null || !context.isModuleAvailable()) {
+        if (context == null) return null;
+        return GhostBalanceUse.preview(context.host(),context.moduleId(),() -> prepare(context));
+    }
+
+    private static Runnable prepare(GhostAbilityContext context) {
+        if (!context.isModuleAvailable()) {
             return null;
         }
 

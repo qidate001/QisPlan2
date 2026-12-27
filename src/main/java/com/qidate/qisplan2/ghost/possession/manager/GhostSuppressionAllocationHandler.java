@@ -30,7 +30,8 @@ public final class GhostSuppressionAllocationHandler {
         if (next.size() == old.size()+1) edited = old.size();
         else if (next.size() == old.size()) {
             for (int i=0; i<next.size(); i++) {
-                if (old.get(i).amount() != next.get(i).amount() || old.get(i).percent() != next.get(i).percent()) {
+                if (old.get(i).amount() != next.get(i).amount() || old.get(i).daily() != next.get(i).daily()
+                        || old.get(i).percent() != next.get(i).percent()) {
                     edited = i;
                     break;
                 }

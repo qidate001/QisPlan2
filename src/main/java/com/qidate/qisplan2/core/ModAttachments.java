@@ -6,6 +6,7 @@ import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.partition.PartitionReturnData;
 import com.qidate.qisplan2.ghost.possession.data.PossessedGhostData;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
+import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -150,6 +151,14 @@ public class ModAttachments {
                                     .copyOnDeath()
                                     .build()
             );
+
+    // 临时运行状态，不随存档、死亡或编辑方案复制。
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<BalanceRecovery>> BALANCE_RECOVERY =
+            ATTACHMENT_TYPES.register("balance_recovery", () -> AttachmentType
+                    .builder((Supplier<BalanceRecovery>) () -> BalanceRecovery.EMPTY)
+                    .sync(ByteBufCodecs.map(HashMap<ResourceLocation, Long>::new, ResourceLocation.STREAM_CODEC,
+                            ByteBufCodecs.VAR_LONG, 512).map(BalanceRecovery::new, r -> new HashMap<>(r.states())))
+                    .build());
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<BalancePlan>> GHOST_SUPPRESSION_ALLOCATION =
             ATTACHMENT_TYPES.register("ghost_suppression_allocation",

@@ -469,6 +469,8 @@
   "balance.qisplan2.available": "Remaining  %s",
   "balance.qisplan2.percent": "Percent",
   "balance.qisplan2.fixed": "Fixed",
+  "balance.qisplan2.normal": "Normal",
+  "balance.qisplan2.daily": "Idle",
   "balance.qisplan2.power": "Power",
   "balance.qisplan2.radius": "Radius",
   "balance.qisplan2.infinite": "Unlimited",

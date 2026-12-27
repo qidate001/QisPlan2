@@ -140,7 +140,8 @@ public final class GhostRuntimeReport {
             }
         }
         var plan = GhostSuppressionAllocationHandler.get(player).layout(strengths.keySet());
-        var result = plan.evaluate(strengths);
+        var recovery = GhostSuppressionSystem.recovery(player);
+        var result = plan.evaluate(strengths, id -> recovery.progress(id,player.level().getGameTime()));
         for (int i = 0; i < plan.links().size(); i++) {
             var link = plan.links().get(i);
             var share = result.shares().get(i);

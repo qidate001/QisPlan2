@@ -2,6 +2,7 @@ package com.qidate.qisplan2.client.screen.PossessionScreen;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
+import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan.Link;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan.Point;
 import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
@@ -30,7 +31,11 @@ final class PossessionSuppressionRenderer {
     private Map<ResourceLocation,Map<ResourceLocation,Double>> flows=Map.of();
     private final Minecraft mc = Minecraft.getInstance();
     private final Font font = mc.font;
-    private final EditBox amount = field(145, "power"), radius = field(213, "radius");
+    private final EditBox amount = field(457,153,61,"normal"), daily = field(521,153,62,"daily"),
+            radius = field(457,228,126,"radius");
+    private double anchor, grabOffset;
+    private BalanceRecovery recovery = BalanceRecovery.EMPTY;
+    private long evaluatedAt;
     private BalancePlan saved, plan = BalancePlan.EMPTY, submitted, beforeDrag, routed, evaluated;
     private long submittedAt;
     private Map<ResourceLocation,Double> strengths = Map.of();
@@ -46,8 +51,8 @@ final class PossessionSuppressionRenderer {
     private long lastTime;
     private final Map<Integer, Point> badges = new LinkedHashMap<>();
 
-    private EditBox field(int y, String key) {
-        var box = new EditBox(font,457,y,key.equals("power")?76:126,18,Component.translatable("balance.qisplan2."+key));
+    private EditBox field(int x, int y, int width, String key) {
+        var box = new EditBox(font,x,y,width,18,Component.translatable("balance.qisplan2."+key));
         box.setMaxLength(16);
         box.setFilter(v -> v.matches("[0-9]*[.]?[0-9]*"));
         return box;
@@ -84,9 +89,14 @@ final class PossessionSuppressionRenderer {
             }
             if (changed) fit();
         }
-        if (evaluated!=plan || !strengths.equals(values)) {
+        var current = GhostSuppressionSystem.recovery(mc.player);
+        long now = mc.player.level().getGameTime();
+        if (evaluated!=plan || !strengths.equals(values) || current!=recovery ||
+                (evaluatedAt!=now && recovery.states().values().stream().anyMatch(t -> t>=0 && evaluatedAt-t<BalanceRecovery.TICKS))) {
+            recovery = current;
+            evaluatedAt = now;
             strengths = values;
-            result = plan.evaluate(strengths);
+            result = plan.evaluate(strengths, id -> recovery.progress(id,now));
             flows = BalanceFlows.incoming(plan,result);
             evaluated = plan;
         }
@@ -249,7 +259,7 @@ final class PossessionSuppressionRenderer {
             PanelStyle.glow(g,p.x(),p.y()-7,w+6,5,tint(GOLD,95));
             PanelStyle.stroke(g,p.x()-w,p.y()-8,p.x()+w,p.y()-8,.9,GOLD,LIGHT);
         }
-        String value=(l.area() && l.radius()==0?"∞ ":"")+num(l.amount())+(l.percent()?"%":"");
+        String value=(l.area() && l.radius()==0?"∞ ":"")+num(l.allocation(recovery.progress(l.source(),evaluatedAt)))+(l.percent()?"%":"");
         centered(g,value,p.x(),p.y()-4,w*2-3,c);
     }
 
@@ -421,68 +431,116 @@ final class PossessionSuppressionRenderer {
         centered(g,tr("funded",num(share.funded())),521,105,130,color(active));
         button(g,457,120,61,tr("percent"),percent);
         button(g,521,120,62,tr("fixed"),!percent);
+        centered(g,tr("normal"),487,141,60,GOLD);
+        centered(g,tr("daily"),552,141,60,GOLD);
         PanelStyle.field(g,amount,(int)mx,(int)my,0);
-        if (l.area()) {
-            button(g,457,189,61,tr("radius"),!infinite);
-            button(g,521,189,62,tr("infinite"),infinite);
-            if (!infinite) PanelStyle.field(g,radius,(int)mx,(int)my,0);
-            label(g,tr("each",num(share.each())),457,239,128,DIM);
-        }
+        PanelStyle.field(g,daily,(int)mx,(int)my,0);
         double limit=maximum(percent);
-        centered(g,tr("limit",num(limit)+(percent?"%":"")),560,150,46,DIM);
-        int knob=460+(int)round(120*(limit>0?min(1,entered()/limit):0));
-        g.fill(460,173,580,176,TRACK);
-        if (knob>460) g.fill(460,173,knob,176,PanelStyle.accent(l.source()));
-        PanelStyle.glow(g,knob,174,10,10,tint(GOLD,95));
-        PanelStyle.jewel(g,knob,174,5,limit==0?DIM:drag==Drag.BUDGET?LIGHT:GOLD);
-        PanelStyle.jewel(g,knob,174,2,BASE);
+        double first=knob(entered(amount),limit), second=knob(entered(daily),limit);
+        int low=(int)round(min(first,second)), high=(int)round(max(first,second));
+        int accent=PanelStyle.accent(l.source());
+        g.fill(460,181,580,184,TRACK);
+        if (low>460) g.fill(460,181,low,184,accent);
+        if (high>low) {
+            g.fill(low,181,high,184,tint(accent,90));
+            int live=(int)round(low+(high-low)*recovery.progress(l.source(),evaluatedAt));
+            if (live>low) g.fill(low,181,live,184,tint(accent,180));
+            if (live>low+4 && live<high-4) g.fill(live,179,live+1,186,LIGHT);
+        }
+        handle(g,low,limit);
+        if (high!=low) handle(g,high,limit);
+        centered(g,tr("limit",num(limit)+(percent?"%":"")),521,192,126,DIM);
+        if (l.area()) {
+            button(g,457,205,61,tr("radius"),!infinite);
+            button(g,521,205,62,tr("infinite"),infinite);
+            if (!infinite) PanelStyle.field(g,radius,(int)mx,(int)my,0);
+            label(g,tr("each",num(share.each())),457,251,128,DIM);
+        }
         String state=invalid?"invalid":share.insufficient()?"short":share.count()==0?"vacant":"order";
-        centered(g,tr(state),521,260,134,invalid?RED:DIM);
+        centered(g,tr(state),521,268,134,invalid?RED:DIM);
         button(g,457,285,61,tr("apply"),true);
         button(g,521,285,62,tr("delete"),false);
+    }
+
+    private void handle(GuiGraphics g,int x,double limit) {
+        boolean hover=abs(mx-x)<=6 && abs(my-182)<=8;
+        PanelStyle.glow(g,x,182,10,10,tint(GOLD,hover?135:95));
+        PanelStyle.jewel(g,x,182,5,limit==0?DIM:hover?LIGHT:GOLD);
+        PanelStyle.jewel(g,x,182,2,BASE);
+    }
+
+    private static double knob(double value,double limit) {
+        return 460+120*(limit>0?min(1,value/limit):0);
     }
 
     private double maximum(boolean relative) {
         return plan.maximum(active,relative,evaluated==plan?result:plan.evaluate(strengths));
     }
 
-    private double entered() {
-        String value=amount.getValue();
+    private static double entered(EditBox field) {
+        String value=field.getValue();
         return value.isEmpty() || value.equals(".") ? 0 : Double.parseDouble(value);
     }
 
-    private void setAmount(double value) {
-        amount.setValue(BigDecimal.valueOf(value).setScale(8,java.math.RoundingMode.HALF_UP)
+    private static void setAmount(EditBox field,double value) {
+        field.setValue(BigDecimal.valueOf(value).setScale(8,java.math.RoundingMode.HALF_UP)
                 .stripTrailingZeros().toPlainString());
     }
 
     private void enforceLimit() {
-        if (!amount.isFocused() || active<0) return;
+        if (active<0) return;
+        EditBox box=amount.isFocused()?amount:daily.isFocused()?daily:null;
+        if (box==null) return;
         double max=maximum(percent);
-        if (entered()>max) setAmount(max);
+        if (entered(box)>max) setAmount(box,max);
     }
 
     private void changeMode(boolean relative) {
         if (percent==relative) return;
         var source=plan.links().get(active).source();
         double total=strengths.getOrDefault(source,0d);
-        double value=relative ? (total>0?entered()/total*100:BalancePlan.DEFAULT_PERCENT) : total*(entered()/100);
         percent=relative;
-        setAmount(min(maximum(percent),value));
+        double limit=maximum(relative);
+        for (EditBox box:List.of(amount,daily)) {
+            double value=relative ? (total>0?entered(box)/total*100:BalancePlan.DEFAULT_PERCENT) : total*(entered(box)/100);
+            setAmount(box,min(limit,value));
+        }
+    }
+
+    private void beginSlide(double x) {
+        double limit=maximum(percent);
+        if (limit<=0) return;
+        double a=entered(amount), b=entered(daily);
+        double left=knob(a,limit), right=knob(b,limit);
+        boolean grabFirst=abs(x-left)<=abs(x-right);
+        // 整次拖动固定另一个数值，穿过它或从重合处拖开均不换手。
+        anchor=min(limit,grabFirst?b:a);
+        grabOffset=x-(grabFirst?left:right);
+        beforeDrag=plan;
+        drag=Drag.BUDGET;
+        if (abs(grabOffset)>5) {
+            grabOffset=0;
+            slide(x);
+        }
     }
 
     private void slide(double x) {
         double limit=maximum(percent);
-        double progress=clamp((x-460)/120,0,1);
+        double progress=clamp((x-grabOffset-460)/120,0,1);
         double value=limit*progress;
         if (progress<1 && limit>=10 && limit<1e14) value=min(limit,round(value*10)/10d);
-        setAmount(value);
-        replace(plan.links().get(active).budget(percent,value));
+        double other=min(limit,anchor);
+        if (abs(x-grabOffset-knob(other,limit))<1.5 && progress>0 && progress<1) value=other;
+        var link=plan.links().get(active).budget(percent,value,other);
+        setAmount(amount,link.amount());
+        setAmount(daily,link.daily());
+        replace(link);
         invalid=false;
     }
 
     private void blur() {
         amount.setFocused(false);
+        daily.setFocused(false);
         radius.setFocused(false);
     }
     private void select(int index) {
@@ -494,7 +552,8 @@ final class PossessionSuppressionRenderer {
         selected=l.source();
         percent=l.percent();
         infinite=l.radius()==0;
-        setAmount(l.amount());
+        setAmount(amount,l.amount());
+        setAmount(daily,l.daily());
         radius.setValue(Integer.toString(infinite?96:l.radius()));
     }
     private void replace(Link l) {
@@ -506,7 +565,8 @@ final class PossessionSuppressionRenderer {
         Link old=plan.links().get(active);
         try {
             int r=!old.area() || infinite?0:Integer.parseInt(radius.getValue());
-            Link l=old.budget(percent,min(maximum(percent),entered())).geometry(old.center(),r);
+            double limit=maximum(percent);
+            Link l=old.budget(percent,min(limit,entered(amount)),min(limit,entered(daily))).geometry(old.center(),r);
             if (!l.valid() || (old.area() && !infinite && r==0)) {
                 invalid=true;
                 return;
@@ -534,14 +594,11 @@ final class PossessionSuppressionRenderer {
         if (active<0) return true;
         boolean area=plan.links().get(active).area();
         if (amount.mouseClicked(x,y,0)) amount.setFocused(true);
+        else if (daily.mouseClicked(x,y,0)) daily.setFocused(true);
         else if (area && !infinite && radius.mouseClicked(x,y,0)) radius.setFocused(true);
         else if (y>=120 && y<138) changeMode(x<520);
-        else if (x>=454 && x<=586 && y>=165 && y<=184) {
-            beforeDrag=plan;
-            drag=Drag.BUDGET;
-            slide(x);
-        }
-        else if (area && y>=189 && y<207) infinite=x>=520;
+        else if (x>=454 && x<=586 && y>=173 && y<=191) beginSlide(x);
+        else if (area && y>=205 && y<223) infinite=x>=520;
         else if (y>=285 && y<303 && x>=457 && x<583) {
             if (x<520) apply(); else delete();
         }
@@ -711,7 +768,7 @@ final class PossessionSuppressionRenderer {
         if (drag==Drag.BUDGET) return true;
         if (active<0) return false;
         if (key==GLFW.GLFW_KEY_ENTER || key==GLFW.GLFW_KEY_KP_ENTER) { apply(); return true; }
-        for (EditBox box:List.of(amount,radius)) if (box.isFocused()) {
+        for (EditBox box:List.of(amount,daily,radius)) if (box.isFocused()) {
             box.keyPressed(key,scan,mods);
             enforceLimit();
             return true;
@@ -720,7 +777,7 @@ final class PossessionSuppressionRenderer {
         return false;
     }
     boolean charTyped(char c,int mods) {
-        if (amount.isFocused() && amount.charTyped(c,mods)) {
+        if ((amount.isFocused() && amount.charTyped(c,mods)) || (daily.isFocused() && daily.charTyped(c,mods))) {
             enforceLimit();
             return true;
         }
