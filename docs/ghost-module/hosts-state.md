@@ -8,27 +8,13 @@
 
 ### 玩家与调试命令
 
-玩家命令省略目标时操作自己。指定玩家名或选择器时，把目标写在模块 ID 前。控制台需要显式指定玩家。
+参阅[命令速查](commands.md)选择宿主和目标。`info` 省略模块时显示全部，指定模块时只列该模块及其对抗关系。多目标时补全取并集。注册示例模块后可以这样验证。
 
-- `/qisplan2 module player add [玩家] <模块> [衍生参数]`
-- `/qisplan2 module player remove [玩家] <模块>`
-- `/qisplan2 module player info [玩家] [模块]`
-- `/qisplan2 module player revival [玩家] <模块> <点数>`
-- `/qisplan2 module entity revival <实体选择器> <模块> <点数>`
-
-玩家、物品、实体和方块的 remove 和 info 按宿主补全顶层模块。多目标时补全取并集。info 省略模块时显示全部，指定模块时只列该模块及对应的对抗关系。
-
-```text
-/qisplan2 module list
+```mcfunction
 /qisplan2 module player add qisplan2:contact_echo
-/qisplan2 module player info
+/qisplan2 module player info @s qisplan2:contact_echo
 /qisplan2 module player remove qisplan2:contact_echo
-/qisplan2 module player add @a[tag=test] qisplan2:ghost_painting city
-/qisplan2 module player info @s qisplan2:ghost_painting
-/qisplan2 module player remove @a[tag=test] qisplan2:ghost_painting
 ```
-
-添加支持衍生形态的模块时，可在模块 ID 后指定源头或衍生编号。例如用 `/qisplan2 module player add qisplan2:ghost_painting city` 驾驭人间都市，将 `city` 换成 `source` 即可驾驭源头鬼画。移除时只需模块 ID。正常玩法沿用统一驾驭流程。
 
 ### 通用实体宿主
 
@@ -124,7 +110,7 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 
 受控关系由 `controlsIntrinsicModules()` 声明，并非检查宿主是不是玩家。复苏达到上限由 `GhostModuleRuntime` 统一判断，再调用 `onControlLost(module)`；宿主落实其物理释放结果。模块不自行决定玩家死亡、实体删除或物品掉落。
 
-`GhostModuleOperations` 提供跨宿主沉睡和复苏缓冲操作。缓冲存于 `customData.revivalReserve`（0..100 百分比），`GhostModuleContext.addRevival` 统一抵扣。旧 `qisplan2:player.shallowStun` 随模块数据读取迁移，不丢失其他独有字段，也不意味着新增一种死机状态。
+`GhostModuleDataModifier.setSleeping` 只写手动开关。死亡释放直接导入原实例状态，不再根据复苏比例附加沉睡。`GhostModuleOperations` 管理复苏缓冲。缓冲存于 `customData.revivalReserve`（0..100 百分比），`GhostModuleContext.addRevival` 统一抵扣。旧 `qisplan2:player.shallowStun` 随模块数据读取迁移，不丢失其他独有字段，也不意味着新增一种死机状态。
 
 
 ## 多部分方块宿主的数据定位
@@ -133,8 +119,8 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 
 调用方统一使用 GhostBlockHosts.dataPosition、blockEntity 或 find 查询实际位置、方块实体或模块宿主。入口支持间接定位，拒绝循环、无效结构和未加载区块，不主动加载区块。交互、命令、驾驭与刻字均应走此入口；只有数据部分保存与运行模块。
 
-### 调试休眠和复苏
+## 调试休眠和复苏
 
-管理员可用 `/qisplan2 module player revival qisplan2:ghost_eye -5` 让自己的鬼眼休眠约 5 秒。改成 12 可测试六颗眼和开域，改成 99 可测试第十颗眼。命令直接写入点数，超过上限会封顶，受控实例达到上限可能触发失控。
+管理员可用 `/qisplan2 module player property qisplan2:ghost_eye revival -5` 让自己的鬼眼休眠约 5 秒。改成 12 可测试六颗眼和开域，改成 99 可测试第十颗眼。命令直接写入点数，超过上限会封顶，受控实例达到上限可能触发失控。
 
 空手右键沉睡或死机的独立厉鬼、方块可直接驾驭。手持同状态的灵异物品时可右键驾驭。直接驾驭仍检查承载部位、容量、来源和距离，保留原复苏值，接手后需手动开启鬼域。

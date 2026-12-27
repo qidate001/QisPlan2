@@ -11,7 +11,7 @@
 | 概念 | 职责 | 示例 |
 | --- | --- | --- |
 | 模块定义 `GhostModule` | 描述整只厉鬼、初始属性、规则、技能、承载形式 | 鬼寿衣、鬼签 |
-| 实例 `GhostModuleData.Entry` | 保存当前强度、复苏、沉睡、死机、专属数据 | 玩家身上的这一只鬼签 |
+| 实例 `GhostModuleData.Entry` | 保存强度基数、复苏、手动沉睡、死机与专属数据 | 玩家身上的这一只鬼签 |
 | 规则 `GhostRule` | 决定何时自动发起能力或影响 | 接触开始、声音中断、受到袭击 |
 | 媒介 `GhostMedium` | 无论哪个渠道调用，都必须满足的条件 | 正在接触、暴露在世界、覆盖表面 |
 | 能力 `GhostAbility` | 一项具体技能的条件、元数据和世界效果 | 发动袭击、开关鬼域 |
@@ -74,7 +74,7 @@ public final class ExampleModule implements GhostModule {
 | `getRules()` | 注册时固定的规则定义，默认空列表 |
 | `getIntrinsicAbilities()` | 能力声明（各能力包含自己的媒介），详见对应专题 |
 
-定义对象全局共享，不能在字段里存某个宿主的当前强度或冷却；当前强度、复苏、沉睡、死机属于实例数据。持续对抗关系由共享框架维护。一个模块可以没有规则或没有公开能力，但不能把其组成拆成多个独立注册的“半只鬼”。
+定义对象全局共享，不能在字段里存某个宿主的当前强度或冷却；强度基数、复苏、手动沉睡、死机属于实例数据。持续对抗关系由共享框架维护。一个模块可以没有规则或没有公开能力，但不能把其组成拆成多个独立注册的“半只鬼”。
 
 ## 注册、语言与图标
 
@@ -175,16 +175,18 @@ public GhostForm form() {
 实例条目保存：
 
 ```text
-id / intensity / revival / sleeping / deadlocked / customData
+id / intensity / revival / manualSleeping / deadlocked / customData
 ```
 
-强度、复苏、沉睡和裁决死机不应在 `customData` 中重复保存。压制积累、沉睡剩余深度与短时袭击等框架状态存放在保留结构 `qisplan2:combat`，不要覆盖它。
+实例基数、复苏、手动沉睡和死机各有独立字段。框架在 `qisplan2:combat` 下记录连续压制进度和短时袭击状态，业务数据应避开该键。
 
 `getInitialData()` 只提供新建实例初始值。修改定义初始强度不会自动重置已有存档。
 
 ### 正确读写 customData
 
-对支持模块专属数据读写的宿主，使用上下文读副本、修改、写回：
+只读单个字段时优先用 `entry.customFlag(key)`、`customInt(key)`、`customString(key)` 或 `customNumber(parent, key)`。只需要部分子树时用 `customDataKeys(...)`。避免每 tick 为判断一个开关复制整份 NBT，尤其是含大量组成或规则状态的实例。
+
+确实要修改数据时，在支持写入的宿主上读取副本，修改后再写回。
 
 ```java
 var module = context.getModuleContext();
@@ -212,17 +214,17 @@ module.setCustomData(data);
 
 ### 强度与复苏单位
 
-- `intensity()`：实例保存的本质强度。
-- `effectiveIntensity()`：默认等于本质强度乘以复苏进度。通过模块的 `actualStrength(essence, revival)` 可以改写正值区间的公式。
-- `revival()`：模块保存的原始数值，默认上限 100；不要与旧驭鬼视图中常见的 0～1 比例混用。
-- `getNaturalRevivalRate()`：每秒自然复苏点数。在宿主的 ModuleTick 中结算，离线时间不补算。
+| 读取位置 | 含义 |
+|---|---|
+| `entry.intensity()` | 保存的基数。融合时包括各组成基数，多部分形态只计一份单体 |
+| `entry.essence()` | 按已苏醒部分合计的本质强度 |
+| `GhostHostProperties.actualStrength(...)` | 按复苏和在场叠加计算的实际强度，尚未扣除配平 |
+| `context.effectiveIntensity()` | 扣除配平后的可用强度，普通能力默认使用这个数值 |
+| `entry.revival()` | 原始复苏点数。`getMaxRevival()` 默认 100，必须为有限正数 |
 
-可变模块的复苏值小于 0 时强制沉睡，所有渠道的能力和规则都不可用。默认每秒回升 1 点，达到 0 后进入复苏期。已有的压制沉睡计时与裁决死机分别保留。复苏上限必须为有限正数。融合组成使用主实例的点数、上限和缓冲。
+模块用 `unitStrength(essence, revival)` 定义单体换算曲线。负复苏强制休眠，手动沉睡单独保存，死机冻结复苏。融合组成共用主实例的复苏进度和缓冲。详见[复苏与灵异平衡](revival-balance.md)。
 
-默认上限 100 时，每秒自然复苏 0.02 点。一层鬼域每秒额外增加约 0.063333 点，合计每秒 1/12 点。维持费按共享空间的实际层数线性递增。每次成功施放还支付独立的能力代价。死机时保留原有快速回落，下降至 0 为止。
-
-规则提交影响时与技能真正袭击时应采用一致的强度口径。本例两处都用 `effectiveIntensity()`。
-
+规则提交影响与技能真正袭击时应采用一致的强度口径。本例两处都用 `effectiveIntensity()`。
 
 ## 完整厉鬼的组成
 

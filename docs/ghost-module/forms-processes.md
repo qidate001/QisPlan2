@@ -8,14 +8,21 @@
 
 模块、诅咒与鬼域都有规则、能力（含媒介）与 form()。组件类实现不同接口，因为鬼域还有空间几何，诅咒还有独立实例寿命；三者共享形态模型。
 
-## GhostForm 的四部分
+## GhostForm 的五个字段
 
 - visual：图标、可察觉性、鬼域效果列表。效果仍由注册的客户端适配器执行，模块不导入客户端类。
 - appearances：锚点、闭合模型、激活模型、状态键。宿主将 forehead 等通用锚点映射到自己的骨骼；embedded 表示独立附着外观，不等于身体驾驭。
 - representation：表现形态 ID，例如 qisplan2:text。它表示灵异过程的表现形式，**不是能力释放媒介 GhostMedium**。
 - existence：独立/替换承载、侵蚀、是否源头、非源头的初始力量。
+- parts：同质部分的数量、苏醒条件及是否参与鬼域叠加，默认 `GhostParts.SINGLE`。
 
 鬼眼在身体内在承载时投影额头外观，domainOpen 切换睁闭模型。仅持有带鬼眼模块的物品不会让携带者额头长眼睛。原版人形跟随头部骨骼；非人形/Geo 模型当前提供保守的头部位置回退，可由宿主扩展更精确的骨骼定位。
+
+## 同质部分与融合组成
+
+鬼眼的十只眼睛属于同一个定义，在 `GhostEyeModule.form()` 返回的形态中声明 `.withParts(new GhostParts(10, GhostEyeModule::eyes, true))`。第二个参数根据复苏进度计算苏醒数量，第三个参数允许实际在场的鬼域层数占用这些部分。每只眼睛共用模块的存档、规则和复苏值。
+
+鬼眼融合鬼火时，鬼火属于另一份定义，可以拥有自己的强度基数和业务数据。只有鬼眼的单体强度参与眼睛叠加。详见[鬼眼算例](revival-balance.md#鬼眼怎样叠加强度)与[平铺融合](composition.md)。
 
 ## 有限力量
 
@@ -62,3 +69,9 @@ GhostTextSurface 提供文字、空间锚点和 Layout。GhostTextBlockRenderer 
 - 通过 `form().existence().isSource(entry)` 判断实例，通过 `GhostPower.remaining(entry)` 读取剩余力量。
 - `getAbilities(entry)`、`domainDefinition(entry)` 和 `GhostDirectory.actions(entry)` 按实例提供可用内容。无参声明用于加载完整定义与视觉资源。
 - 驾驭时，源头可覆盖同 ID 的衍生，衍生之间不会叠加力量。旧编号通过 `GhostModuleRegistry.migrateFrom` 在读档时转换，避免重复注册。
+
+### 鬼画的绑定与穿行
+
+源头可以管理所有画中世界并展开鬼域。衍生鬼画继承分裂时的复苏度，只能管理绑定世界，仍可收取其他画框。`现实入画` 是源头的[鬼域依附能力](abilities-media.md#鬼域依附能力)。
+
+“穿行鬼画”按使用者所在分区判断方向，交互画框则按画框所在分区判断。在 A 世界的 A 画通往外面，其他地方的 A 画通往 A。多个画框可以指向同一世界，回程优先定位原画框，画框已被收走时使用原坐标。预设名称使用 `painting.qisplan2.core` 和 `painting.qisplan2.city` 等语言键，自定义名称按玩家输入显示。

@@ -41,7 +41,8 @@ public List<GhostAbility> getIntrinsicAbilities() {
 | `behavior()` | 必须实现；返回正常推进、干扰表现及身体占用声明 |
 | `targets(context)` | 必须实现；行为完成后选择抽象存在列表 |
 | `result(context, target, intensity)` | 必须实现；仅向最终目标提交结果，不能重新查找原目标 |
-| `resultIntensity(context)` | 默认模块有效强度；分流前确定本次影响强度 |
+| `domainBound()` | 默认 `false`，设为 `true` 时依附当前鬼域 |
+| `resultIntensity(context)` | 默认取模块可用强度，依附鬼域时取在场鬼域强度，在分流前确定 |
 | `getStimulation(context)` | 成功后默认增加 0.01 点，逐刻调用每次增加 0.0005 点；代价声明见[裁决与对抗](adjudication-combat.md) |
 
 媒介组合方式：
@@ -211,13 +212,20 @@ boolean success = GhostAbilityExecutor.tryExecuteWithResult(invocation);
 
 鬼域、诅咒的程序能力同样传入三段定义，组件身份和生命周期由 `GhostComponentContext` 提供。纯计时、状态维护使用显式本地目标；实际影响外部存在的能力必须声明外部目标。不要另建一套延时任务来规避身体占用和清理。
 
+### 鬼域依附能力
+
+普通能力默认用 `effectiveIntensity()`。需要跟随在场鬼域的能力使用 `DefinedGhostAbility.boundToDomain()`，或在 `GhostAbility` 实现中让 `domainBound()` 返回 `true`。执行器检查鬼域是否存在，默认结果强度来自 `world().domain().activeStrength()`。
+
+例如鬼画的 `capture` 使用当前鬼域强度。目标的[变革抗性](adjudication-combat.md#变革型影响)由框架判断，技能不需要知道目标是什么宿主。
+
 ### 本质强度、实际强度和技能预计强度
 
-- `GhostModuleContext.intensity()` 读取本质强度。融合后主实例记录合计值，鬼域叠加、鬼域等级和常态压制各用所属组成的实际强度。
-- `effectiveIntensity()` 读取实际强度。可变模块统一由本质强度与复苏进度折算。普通能力默认用实际强度结算结果。
+- `GhostModuleContext.intensity()` 读取实例保存的强度基数。多部分形态的本质合计见 `entry.essence()`。
+- `effectiveIntensity()` 读取配平后可用于普通能力的强度。多部分形态先计入在场叠加和剩余部分，再按可用比例缩放。详见[强度算例](revival-balance.md)。
+
 - `GhostAbility.strengthEstimate()` 默认无声明。需要抵抗普通完全压制的技能可以返回共享的 `GhostStrengthEstimate`，也可以使用 `DefinedGhostAbility.withStrengthEstimate(...)`。框架按主实例和组成各自的本质强度、实际强度及共享复苏进度缓存上一次公式结果。公式仅依赖这些输入，不引用宿主或世界。
 
-通用鬼域技能通过模块的 `domainEstimate(shortcut)` 逐项指定。鬼眼为开关、叠加、解除叠加和点眼声明预计强度。以组成实际强度 `componentActual()` 为基数，只计算当前可开层数。鬼眼本质强度 100 时，复苏 12% 可开六层，预计强度为 2,916。复苏 99% 可开十层，预计强度为 1,948,617。该值只用于判定技能能否抵抗压力，普通技能、规则、行动、入睡与伤害结算仍按原本条件执行。F4 会同时显示模块数值和各技能的预计强度及压制许可。
+通用鬼域技能通过模块的 `domainEstimate(shortcut)` 逐项指定。鬼眼为开关、叠加、解除叠加和点眼声明预计强度。以组成实际强度 `componentActual()` 为基数，只计算当前可开层数。鬼眼单眼基数 100 且没有配平支出时，复苏 12% 可开六层，预计强度为 2,916。复苏 99% 可开十层，预计强度为 1,948,617。该值只用于判定技能能否抵抗压力，普通技能、规则、行动、入睡与伤害结算仍按原本条件执行。F4 会同时显示模块数值和各技能的预计强度及压制许可。
 
 ### 压制与正在运行的行为
 

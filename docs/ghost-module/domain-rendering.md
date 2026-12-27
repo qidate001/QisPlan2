@@ -133,6 +133,12 @@ void examplePulseEmission(DomainView view, vec4 p, vec4 state, inout vec3 result
 
 `lightweight()` 默认复用声明，可返回另一片段或已有的廉价效果。鬼雾替换噪声实现，鬼火复用染色。资源重载时，`DomainShaderLayout` 根据声明生成参数列与阶段调用，`DomainShaderPrograms` 通过原版资源提供器加载片段。普通模式只预热前 3 列的非空组合，最多 7 个专用程序，其余组合走全集。轻量模式只使用轻量全集。开关鬼域、切层和改变强度都不会触发编译。
 
+### 鬼画纸灰与极佳画质
+
+`PaperAshField` 用世界列、纵向序号和时间计算纸灰轨迹。移动镜头只改变可见范围，纸灰不随相机重新随机。`PaperAshRenderer` 收集附近有效层，同一帧的所有鬼画共用一批双面纸灰。
+
+极佳画质下，纸灰与雨雪沿用天气层的深度规则。检查时同时看天空、地面和近处墙体。地面前方的纸灰应当可见，墙后的纸灰应被遮挡。若只在天空背景上看得到，先检查天气层是否写入了深度。
+
 ## 空间对抗与隔绝遮罩
 
 标准效果通过 `DomainConflictGeometry / DomainConflictCuts / DomainConflictCount / DomainConflictIndex` 使用共享的实际领地结果。公共 GLSL 沿球体/圆柱交点分段积分，内域扣除外域区段，同源不削弱彼此。不要在效果中仅按相机所在域关闭整个屏幕的另一种效果。

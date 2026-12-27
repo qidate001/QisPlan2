@@ -3,7 +3,7 @@
 一个融合结果是一只完整厉鬼，只有主模块是实例。被吸收的模块成为它的组成声明，不是子实例，更不是可以继续嵌套的树。
 
 ```text
-主模块 A：总强度、复苏、死机、沉睡、力量余额与 customData
+主模块 A：合计基数、复苏、死机、沉睡、力量余额与 customData
 ├─ 主声明 A
 ├─ 组成声明 B
 └─ 组成声明 C
@@ -15,7 +15,7 @@ B 已融合 C 后，再把 B 融入 A，得到 A 的组成清单 `[B, C]`。不�
 
 `GhostModuleComponents` 在主模块 `customData` 的框架保留键 `qisplan2:components` 中保存定义 ID 字符串列表。另用 `qisplan2:component_data` 按定义 ID 平铺保存各自的强度、业务数据和鬼域参数。类型去重，主定义不会再次进入清单；最多允许 32 种附加组成。
 
-融合时只执行一次 `主强度 += 被吸收实例的当前总强度`，然后移除被吸收的顶层实例。重复吸收同种组成会增加本次强度，但不会重复注册规则、技能或任务。写入失败会回滚主数据。
+融合时只执行一次 `主实例基数 += 被吸收实例的保存基数`，然后移除被吸收的顶层实例。重复吸收同种组成会增加本次强度，但不会重复注册规则、技能或任务。写入失败会回滚主数据。
 
 旧 `qisplan2:children` 树在 `GhostModuleData.Entry` 构造边界自动迁移：展平定义并清除旧树。旧主实例强度保持原值，不重新累计历史 contribution；主复苏、死机、沉睡、力量及鬼域配置是唯一权威。旧树中仍存在的组成强度和业务数据按定义保留。只有 ID 的旧存档无法复原丢失的数值，缺失组成使用声明默认值。
 
@@ -64,7 +64,14 @@ B 已融合 C 后，再把 B 融入 A，得到 A 的组成清单 `[B, C]`。不�
 
 物品、玩家、实体和方块共用融合入口。主模块必须已承载。宿主已有待吸收模块时，命令沿用该实例的强度和业务数据并移除该实例。缺少该模块时，管理命令直接按注册定义的初始值融合，无需额外部位。重复执行仍会累加强度。多部分方块自动定位数据存储点，静态方块只支持查询。
 
-`info` 只显示主模块与组成定义，不展示虚假的子数值；完整数值使用主模块的普通 info。
+`composition … info` 显示组成 ID 和各自的强度基数。修改某个组成时，在 `property` 前指定主模块，后面指定组成。补全只列出该主模块已经融合的组成。
+
+```mcfunction
+/qisplan2 module player composition qisplan2:ghost_eye property qisplan2:ghost_fire intensity 2000
+/qisplan2 module player composition qisplan2:ghost_eye property qisplan2:ghost_fire custom get
+```
+
+组成只允许修改 `intensity` 和独有的 `custom` 数据。复苏、手动沉睡和死机走[主模块属性](commands.md#修改属性)。同质部分的数量由 [GhostParts](forms-processes.md#同质部分与融合组成) 计算，十只眼睛不会在组成补全中出现十次。
 
 `ModuleCompositionTest` 验证平铺融合、重复类型去重、失败回滚、旧树迁移、统一复苏/死机/力量、共享裁决身份、能力与鬼域面板接入。
 
