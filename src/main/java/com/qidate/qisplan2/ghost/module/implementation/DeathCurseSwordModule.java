@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** 完整必死诅咒之剑：命中叠层、十层袭击、半数概率反噬。模块不识别自己的载体。 */
 public final class DeathCurseSwordModule implements GhostModule {
+    @Override public int panelColor() { return 0xeb866c; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:death_curse_sword");
     public static final ResourceLocation CURSE = ResourceLocation.parse("qisplan2:death_curse_sword/curse");
     public static final int THRESHOLD = 10;

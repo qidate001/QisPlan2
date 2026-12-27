@@ -10,7 +10,6 @@ import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,10 +46,12 @@ public final class PossessionAbilityRenderer {
         refresh();
         var mc = Minecraft.getInstance();
         var font = mc.font;
-        g.fill(8, 30, 298, 279, 0x70222c37);
-        g.drawString(font, text("abilities"), 14, 34, 0xcde5e8);
+        PanelStyle.pane(g,8,30,290,249);
+        PanelStyle.glow(g,CX,CY,143,130,0x1de8c474);
+        PanelStyle.stroke(g,12,282,588,282,.6,0x74dbbc76,0x22dbbc76);
+        g.drawString(font, text("abilities"), 14, 34, PanelStyle.GOLD);
         var title = text("preview").copy().append("  " + (page + 1) + " / " + layout.pages());
-        g.drawCenteredString(font, title, CX, 34, 0xcde5e8);
+        g.drawCenteredString(font, title, CX, 34, PanelStyle.GOLD);
         pageButton(g, 313, "<", page > 0, mx, my);
         pageButton(g, 545, ">", page + 1 < layout.pages(), mx, my);
         var assignedKeys = new java.util.HashSet<>(layout.snapshot());
@@ -63,13 +64,14 @@ public final class PossessionAbilityRenderer {
             if (module == null) continue;
             var abilities = available.stream().filter(e -> e.moduleId().equals(instance.id())).toList();
             int y = TOP + offset - (int)scrollbar.getScroll();
-            ResourceLocation icon = module.iconTexture();
-            if (icon == null) icon = ResourceLocation.parse("minecraft:textures/item/nether_star.png");
-            g.blit(icon, LEFT + 3, y + 2, 0, 0, 18, 18, 18, 18);
-            g.drawString(font, font.substrByWidth(module.displayName(), WIDTH - 32).getString(), LEFT + 27, y + 7, 0xf1f6f8);
+            int accent=PanelStyle.accent(instance.id());
+            PanelStyle.stroke(g,LEFT+1,y+22,LEFT+WIDTH-6,y+22,.8,accent,PanelStyle.tint(accent,0));
+            PanelStyle.glow(g,LEFT+12,y+11,22,13,PanelStyle.tint(accent,61));
+            PanelStyle.icon(g,module,LEFT+3,y+2,18);
+            g.drawString(font, font.substrByWidth(module.displayName(), WIDTH - 32).getString(), LEFT + 27, y + 7, PanelStyle.LIGHT);
             offset += 25;
             if (abilities.isEmpty()) {
-                g.drawString(font, text("no_abilities"), LEFT + 27, TOP + offset - (int)scrollbar.getScroll(), 0x82939e);
+                g.drawString(font, text("no_abilities"), LEFT + 27, TOP + offset - (int)scrollbar.getScroll(), PanelStyle.MUTED);
                 offset += 18;
             }
             for (int i = 0; i < abilities.size(); i++) {
@@ -78,16 +80,20 @@ public final class PossessionAbilityRenderer {
                 var entry = abilities.get(i);
                 boolean assigned = assignedKeys.contains(AbilityWheelSlots.Key.of(entry));
                 boolean hover = inside(mx, my, x, chipY, 131, 31) && inside(mx, my, LEFT, TOP, WIDTH, HEIGHT);
-                g.fill(x, chipY, x + 131, chipY + 31, hover ? 0xff315560 : assigned ? 0xff263e46 : 0xff1c2833);
+                if (chipY+31<TOP || chipY>TOP+HEIGHT) continue;
+                PanelStyle.button(g,x,chipY,131,31,assigned,hover);
+                PanelStyle.stroke(g,x+1,chipY+3,x+1,chipY+28,1.6,accent,PanelStyle.tint(accent,70));
+                if (hover) PanelStyle.glow(g,x+17,chipY+15,22,15,PanelStyle.tint(accent,92));
+                g.flush();
                 g.blit(entry.ability().iconTexture(), x + 5, chipY + 6, 0, 0, 18, 18, 18, 18);
                 var lines = font.split(Component.translatable(entry.ability().translationKey()), 101);
                 for (int line = 0; line < Math.min(2, lines.size()); line++)
-                    g.drawString(font, lines.get(line), x + 27, chipY + 5 + line * 10, 0xe1eeef);
+                    g.drawString(font, lines.get(line), x + 27, chipY + 5 + line * 10, hover?PanelStyle.LIGHT:PanelStyle.TEXT);
                 chips.add(new Chip(x, chipY, entry));
             }
             offset += ((abilities.size() + 1) / 2) * 35 + 8;
         }
-        if (offset == 0) g.drawString(font, text("no_ghosts"), LEFT + 5, TOP + 10, 0xa9bcc8);
+        if (offset == 0) g.drawString(font, text("no_ghosts"), LEFT + 5, TOP + 10, PanelStyle.MUTED);
         contentHeight = offset;
         g.disableScissor();
         scrollbar.setScroll(scrollbar.getScroll(), contentHeight);
@@ -102,29 +108,30 @@ public final class PossessionAbilityRenderer {
             center = Component.translatable(resolved.get(selected).ability().translationKey());
         var lines = font.split(center, 79);
         for (int i = 0; i < Math.min(4, lines.size()); i++)
-            g.drawCenteredString(font, lines.get(i), 0, -lines.size() * 5 + i * 10, 0xcde5e8);
+            g.drawCenteredString(font, lines.get(i), 0, -lines.size() * 5 + i * 10, PanelStyle.GOLD);
         g.pose().popPose();
-        button(g, 12, "reset");
-        button(g, 112, "save");
+        button(g, 12, "reset",mx,my);
+        button(g, 112, "save",mx,my);
         var hints = font.split(Component.translatable(message), 380);
-        for (int i = 0; i < Math.min(2, hints.size()); i++) g.drawString(font, hints.get(i), 210, 289 + i * 10, 0x9bb6c2);
+        for (int i = 0; i < Math.min(2, hints.size()); i++) g.drawString(font, hints.get(i), 210, 289 + i * 10, PanelStyle.MUTED);
         if (dragged != null) {
             var key = dragged;
             var entry = available.stream().filter(e -> AbilityWheelSlots.Key.of(e).equals(key)).findFirst().orElse(null);
             if (entry != null) {
                 g.pose().pushPose(); g.pose().translate(0, 0, 300);
-                g.fill((int)mx + 7, (int)my + 5, (int)mx + 151, (int)my + 32, 0xf0355963);
+                PanelStyle.card(g,(int)mx+7,(int)my+5,144,27,PanelStyle.accent(entry.moduleId()),true);
+                g.flush();
                 g.blit(entry.ability().iconTexture(), (int)mx + 11, (int)my + 9, 0, 0, 18, 18, 18, 18);
                 g.drawString(font, font.substrByWidth(Component.translatable(entry.ability().translationKey()), 113).getString(),
-                        (int)mx + 33, (int)my + 14, 0xffffff);
+                        (int)mx + 33, (int)my + 14, PanelStyle.LIGHT);
                 g.pose().popPose();
             }
         }
     }
     /** 底部小按钮使用与现有面板一致的矩形样式。 */
-    private void button(GuiGraphics g, int x, String key) {
-        g.fill(x, 288, x + 92, 309, 0xff303f4b);
-        g.drawCenteredString(Minecraft.getInstance().font, text(key), x + 46, 295, 0xe2f2f4);
+    private void button(GuiGraphics g, int x, String key,double mx,double my) {
+        PanelStyle.button(g,x,288,92,21,key.equals("save"),inside(mx,my,x,288,92,21));
+        g.drawCenteredString(Minecraft.getInstance().font, text(key), x + 46, 295, PanelStyle.LIGHT);
     }
     /** 鼠标与缩放后的面板统一使用局部坐标命中。 */
     private static boolean inside(double x, double y, int left, int top, int width, int height) {
@@ -132,8 +139,8 @@ public final class PossessionAbilityRenderer {
     }
     private static void pageButton(GuiGraphics g, int x, String arrow, boolean enabled, double mx, double my) {
         boolean hover = enabled && inside(mx, my, x, 30, 26, 16);
-        g.fill(x, 30, x + 26, 46, hover ? 0xff45606a : 0xff222c37);
-        g.drawCenteredString(Minecraft.getInstance().font, arrow, x + 13, 34, enabled ? 0xffffe2a2 : 0xff59616c);
+        PanelStyle.button(g,x,30,26,16,false,hover);
+        g.drawCenteredString(Minecraft.getInstance().font, arrow, x + 13, 34, enabled ? PanelStyle.LIGHT : 0xff766e67);
     }
 
     /** 拖动源和放置目标都使用绝对槽号，翻圈不会改变已抓取的槽。 */

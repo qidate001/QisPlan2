@@ -9,6 +9,8 @@ import com.qidate.qisplan2.ghost.module.environment.GhostEnvironmentalEffect;
 
 /** 白色鬼烛：持有点燃实例时令厉鬼停止袭击。 */
 public final class WhiteGhostCandleModule extends GhostCandleModule {
+    @Override public int panelColor() { return 0xfff4cf; }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("qisplan2", "white_ghost_candle");
 
     /** 燃烧且暴露时屏蔽来袭；没有白烛的上下文不会调用本声明。 */

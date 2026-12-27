@@ -15,6 +15,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /** 完整鬼门：开门后随机等待，关门时袭击门前、门后与门中目标。 */
 public final class GhostDoorModule implements GhostModule {
+    @Override public int panelColor() { return 0x54c6d2; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_door");
     public static final ResourceLocation CLOSE = ResourceLocation.parse("qisplan2:ghost_door/close_attack");
     /** 返回模块标识。 */

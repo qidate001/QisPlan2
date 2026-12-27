@@ -29,6 +29,8 @@ import java.util.Set;
  * 响应灵异使用事件，并请求进行题字。
  */
 public final class GhostTombstoneModule implements GhostModule {
+    @Override public int panelColor() { return 0x88a5b8; }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone");
     private static final List<CurseType> CURSES = List.of(new GhostTombstoneModuleCurse());
     private static final ResourceLocation USE_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/use_rule");

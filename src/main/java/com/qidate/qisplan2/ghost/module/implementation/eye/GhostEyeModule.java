@@ -38,6 +38,8 @@ import net.minecraft.resources.ResourceLocation;
  * 鬼域持久状态保存在模块 customData，模块不读取具体载体。
  */
 public final class GhostEyeModule implements GhostModule {
+    @Override public int panelColor() { return 0xff5365; }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("qisplan2", "ghost_eye");
     public static final ResourceLocation TOGGLE_DOMAIN = ResourceLocation.fromNamespaceAndPath("qisplan2", "ghost_eye/toggle_domain");
     private static final GhostCorrosion CORROSION =

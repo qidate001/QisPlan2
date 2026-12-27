@@ -30,6 +30,8 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 击杀数和各项计时由 NightWandererState 写入模块 customData。
  */
 public final class NightWandererModule implements GhostModule {
+    @Override public int panelColor() { return 0x839aff; }
+
     public static final ResourceLocation ID = id("night_wanderer");
     public static final double INITIAL_INTENSITY = 5.0D;
     public static final ResourceLocation ATTACK = id("night_wanderer/attack");

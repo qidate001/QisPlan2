@@ -321,7 +321,7 @@ public final class PossessionScrollbar {
                 y,
                 x + WIDTH,
                 y + height,
-                0x5533333D
+                PanelStyle.TRACK
         );
 
         /*
@@ -345,7 +345,7 @@ public final class PossessionScrollbar {
                 y + thumbOffset,
                 x + WIDTH,
                 y + thumbOffset + thumbHeight,
-                0xFF9999A8
+                PanelStyle.GOLD
         );
     }
 

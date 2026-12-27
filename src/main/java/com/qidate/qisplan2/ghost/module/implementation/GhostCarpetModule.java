@@ -24,6 +24,8 @@ import net.minecraft.resources.ResourceLocation;
  * 计时阈值属于规则，接触事实属于媒介，世界效果统一由环境出口实现。
  */
 public final class GhostCarpetModule implements GhostModule {
+    @Override public int panelColor() { return 0xc95887; }
+
     public static final ResourceLocation ID = id("ghost_carpet");
     public static final ResourceLocation ATTACK = id("ghost_carpet/contact_attack");
     public static final int CONTACT_TICKS = 15 * 20;

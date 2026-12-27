@@ -31,6 +31,8 @@ import net.minecraft.resources.ResourceLocation;
  * 本定义不取得宿主对象，关系数据与世界修改分别通过接口完成。
  */
 public final class GhostGrassModule implements GhostModule {
+    @Override public int panelColor() { return 0x8dce74; }
+
     public static final ResourceLocation ID = id("ghost_grass");
     public static final ResourceLocation ATTACK = id("ghost_grass/contact_attack");
     public static final int ATTACK_COOLDOWN = 5 * 20;

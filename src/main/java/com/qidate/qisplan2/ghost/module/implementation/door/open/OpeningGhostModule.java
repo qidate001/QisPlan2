@@ -41,6 +41,8 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 限制袭击必须由有效门事件触发，能力负责瞬移和裁决后的袭击。
  */
 public final class OpeningGhostModule implements GhostModule {
+    @Override public int panelColor() { return 0x68bdfa; }
+
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
     @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
 

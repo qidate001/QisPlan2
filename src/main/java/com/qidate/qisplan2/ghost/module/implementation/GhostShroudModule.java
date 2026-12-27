@@ -29,6 +29,8 @@ import net.minecraft.resources.ResourceLocation;
  * 模块只处理语义事实、强度与计时，覆盖关系和生命操作均由接口解释。
  */
 public final class GhostShroudModule implements ImmediateGhostModule {
+    @Override public int panelColor() { return 0xc4b9a3; }
+
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
     @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN)).withCorrosion(GhostCorrosion.builder().add(SpiritualPart.SKIN, 60).build())); }
 

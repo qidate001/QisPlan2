@@ -46,6 +46,8 @@ import java.util.UUID;
 import java.util.Set;
 
 public final class GhostDivinationSlipModule implements GhostModule {
+    @Override public int panelColor() { return 0xefb66a; }
+
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
     @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
 

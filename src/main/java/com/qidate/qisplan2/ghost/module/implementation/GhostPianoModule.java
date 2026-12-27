@@ -33,6 +33,8 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 统一承载鬼钢琴的灵异强度、规则和能力。
  */
 public final class GhostPianoModule implements GhostModule {
+    @Override public int panelColor() { return 0xc5a3f5; }
+
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_piano");
     /**

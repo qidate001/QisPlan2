@@ -30,6 +30,8 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 只有灵异反击实际成功，才取消当前这一次摧毁；裁决失败或攻击被抵挡不会保护宿主。
  */
 public final class GhostStoneBricksModule implements ImmediateGhostModule {
+    @Override public int panelColor() { return 0x9fafa0; }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks");
     private static final ResourceLocation RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks/destruction_rule");
     private static final ResourceLocation RETALIATION = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks/retaliation");

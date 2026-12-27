@@ -77,6 +77,9 @@ public interface GhostModule {
      */
     ResourceLocation getId();
 
+    /** 驭鬼面板的识别色（RGB），独立于鬼域渲染、宿主和战斗数值。 */
+    default int panelColor() { return 0xd7bb78; }
+
     /**
      * 获取模块定义提供的初始属性。
      */

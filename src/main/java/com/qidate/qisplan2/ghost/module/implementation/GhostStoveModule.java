@@ -18,6 +18,8 @@ import java.util.List;
 
 /** 完整鬼灶台：携食者靠近触发袭击，另提供独立的炼制工作台能力，不识别载体。 */
 public final class GhostStoveModule implements GhostModule {
+    @Override public int panelColor() { return 0xff9a48; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_stove");
     public static final ResourceLocation ATTACK = ResourceLocation.parse("qisplan2:ghost_stove/food_attack");
     public static final ResourceLocation WORKSTATION = ResourceLocation.parse("qisplan2:ghost_stove/workstation");

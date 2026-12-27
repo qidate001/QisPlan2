@@ -1,6 +1,5 @@
 package com.qidate.qisplan2.client.screen.PossessionScreen;
 
-import com.mojang.math.Axis;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan.Link;
@@ -21,12 +20,14 @@ import java.math.BigDecimal;
 import java.util.*;
 
 import static java.lang.Math.*;
+import static com.qidate.qisplan2.client.screen.PossessionScreen.PanelStyle.*;
 
 /** 所有几何数据都在画布坐标系中，缩放和窗口大小不参与压制判定。 */
 final class PossessionSuppressionRenderer {
     private static final int LEFT=5, TOP=56, RIGHT=443, BOTTOM=296, W=50, H=22;
-    private static final int INK=0xffe6f1f2, DIM=0xff91acb9, JADE=0xff6adac7,
-            GOLD=0xffffca79, RED=0xffff8c82, PANEL=0xff19232e;
+    private static final int INK=TEXT, DIM=MUTED, RED=0xffff8c82;
+    private double time;
+    private Map<ResourceLocation,Map<ResourceLocation,Double>> flows=Map.of();
     private final Minecraft mc = Minecraft.getInstance();
     private final Font font = mc.font;
     private final EditBox amount = field(145, "power"), radius = field(213, "radius");
@@ -86,6 +87,7 @@ final class PossessionSuppressionRenderer {
         if (evaluated!=plan || !strengths.equals(values)) {
             strengths = values;
             result = plan.evaluate(strengths);
+            flows = BalanceFlows.incoming(plan,result);
             evaluated = plan;
         }
     }
@@ -132,12 +134,15 @@ final class PossessionSuppressionRenderer {
         if (mc.player==null) return;
         sync();
         mx=x; my=y;
-        g.fill(5,30,443,54,PANEL);
+        time=(Util.getMillis()%2400L)/2400d;
+        PanelStyle.pane(g,5,30,438,24);
         label(g,tr("mode"),12,38,103,DIM);
         button(g,116,33,81,tr("arrow"),!circles);
         button(g,200,33,81,tr("circle"),circles);
         button(g,368,33,70,tr("fit"),false);
-        g.fill(LEFT,TOP,RIGHT,BOTTOM,0xff101921);
+        PanelStyle.gradient(g,LEFT,TOP,RIGHT-LEFT,BOTTOM-TOP,0x840d0c16,0xb5080811);
+        PanelStyle.glow(g,237,166,201,121,0x168076ad);
+        g.flush();
         // 1.21.1 的裁剪矩形使用屏幕 GUI 坐标，不读取 PoseStack。
         g.enableScissor(panelX+round(LEFT*scale),panelY+round(TOP*scale),
                 panelX+round(RIGHT*scale),panelY+round(BOTTOM*scale));
@@ -146,7 +151,8 @@ final class PossessionSuppressionRenderer {
         g.pose().scale((float)zoom,(float)zoom,1);
         double wx=worldX(x), wy=worldY(y);
         if (routed!=plan) routeBadges();
-        g.drawManaged(() -> wires(g,wx,wy));
+        wires(g,wx,wy);
+        g.flush();
         var hover=canvas(x,y)?card(wx,wy):null;
         plan.cards().forEach((id,p)->drawCard(g,id,p,id.equals(hover)));
         badges.forEach((i,at)->{ if(i!=active) badge(g,i,at); });
@@ -154,7 +160,7 @@ final class PossessionSuppressionRenderer {
         g.pose().popPose();
         g.disableScissor();
         if (plan.cards().isEmpty()) g.drawCenteredString(font,tr("empty"),224,170,DIM);
-        g.fill(5,298,443,315,PANEL);
+        PanelStyle.pane(g,5,298,438,17);
         boolean full=plan.links().size()>=BalancePlan.MAX_LINKS;
         label(g,tr(pending!=null?"target":full?"full":"hint"),11,303,427,full?RED:pending!=null?GOLD:DIM);
         inspector(g);
@@ -162,10 +168,11 @@ final class PossessionSuppressionRenderer {
 
     private void wires(GuiGraphics g,double wx,double wy) {
         int grid=zoom<.6?128:48;
-        for (int a=(int)(floor(worldX(LEFT)/grid)*grid);a<worldX(RIGHT);a+=grid)
-            g.fill(a,(int)worldY(TOP)-1,a+1,(int)worldY(BOTTOM)+1,0xff19252e);
-        for (int a=(int)(floor(worldY(TOP)/grid)*grid);a<worldY(BOTTOM);a+=grid)
-            g.fill((int)worldX(LEFT)-1,a,(int)worldX(RIGHT)+1,a+1,0xff19252e);
+        double x0=worldX(LEFT),x1=worldX(RIGHT),y0=worldY(TOP),y1=worldY(BOTTOM);
+        for (double x=ceil(x0/grid)*grid;x<x1;x+=grid)
+            PanelStyle.stroke(g,x,y0,x,y1,.45,0x17c7bb99,0x0cc7bb99);
+        for (double y=ceil(y0/grid)*grid;y<y1;y+=grid)
+            PanelStyle.stroke(g,x0,y,x1,y,.45,0x0cc7bb99,0x17c7bb99);
         for (int i=0;i<plan.links().size();i++) {
             Link link=plan.links().get(i);
             if (link.area()) circle(g,i,link);
@@ -173,54 +180,84 @@ final class PossessionSuppressionRenderer {
         }
         if (pending!=null) {
             Point p=plan.cards().get(pending);
-            line(g,p.x(),p.y(),wx,wy,GOLD);
-            tip(g,wx,wy,atan2(wy-p.y(),wx-p.x()),GOLD);
+            int c=PanelStyle.accent(pending);
+            PanelStyle.stroke(g,p.x(),p.y(),wx,wy,1.3,c,LIGHT);
+            tip(g,wx,wy,atan2(wy-p.y(),wx-p.x()),c);
         }
     }
 
     private void drawCard(GuiGraphics g,ResourceLocation id,Point p,boolean hover) {
         int x=p.x()-W,y=p.y()-H;
+        if (x>worldX(RIGHT)+12 || y>worldY(BOTTOM)+12 || x+2*W<worldX(LEFT)-12 || y+2*H<worldY(TOP)-12) return;
         boolean source=id.equals(pending) || id.equals(selected);
-        boolean target=active>=0 && plan.links().get(active).includes(id,p);
-        int edge=source?GOLD:target || hover?JADE:0xff41596a;
-        g.fill(x+2,y+3,x+102,y+47,0x8002070c);
-        g.fill(x,y,x+100,y+44,edge);
-        g.fill(x+1,y+1,x+99,y+43,hover?0xff2a4150:0xff1d2d39);
-        g.fill(x+1,y+1,x+3,y+43,edge);
-        var module=GhostModuleRegistry.get(id);
-        var texture=module==null?null:module.iconTexture();
-        if (texture==null) texture=ResourceLocation.parse("minecraft:textures/item/nether_star.png");
-        g.blit(texture,x+7,y+6,0,0,19,19,19,19);
-        label(g,name(id),x+30,y+5,66,INK);
-        centered(g,tr("usable",num(result.remaining(id))),x+62,y+17,66,DIM);
+        int accent=PanelStyle.accent(id);
+        var incoming=flows.getOrDefault(id,Map.of());
         double ratio=result.suppression(id);
-        g.fill(x+7,y+33,x+60,y+36,0xff0e1820);
-        if (ratio>0) g.fill(x+7,y+33,x+7+(int)round(53*ratio),y+36,JADE);
-        g.drawCenteredString(font,round(100*ratio)+"%",x+79,y+30,JADE);
+        PanelStyle.card(g,x,y,W*2,H*2,accent,source || hover);
+        PanelStyle.jewel(g,x+9,y+4,1.5,accent);
+        if (result.spent().getOrDefault(id,0d)>0) {
+            PanelStyle.glow(g,x+16,y+15,22,19,tint(accent,(int)(52+35*sin(time*2*PI))));
+            PanelStyle.stroke(g,x+7,y+26,x+26,y+26,1.4,accent,tint(accent,35));
+        }
+        PanelStyle.gradient(g,x+7,y+33,53,3,PanelStyle.TRACK,0xff101017);
+        double cursor=0;
+        int segment=0;
+        for (var entry : incoming.entrySet()) {
+            double fraction=entry.getValue()/result.incoming().get(id);
+            int color=PanelStyle.accent(entry.getKey());
+            // 每一侧均可读出全部来源，细小占比另保留最少一段可见高光。
+            double start=cursor*.7+.3*segment/incoming.size();
+            segment++;
+            double end=start+.7*fraction+.3/incoming.size();
+            boolean focus=active>=0 && plan.links().get(active).source().equals(entry.getKey());
+            aura(g,p,start,end,color,focus);
+            PanelStyle.gradient(g,x+7+53*ratio*cursor,y+33,53*ratio*fraction,3,color,tint(color,180));
+            cursor+=fraction;
+        }
+        PanelStyle.icon(g,GhostModuleRegistry.get(id),x+7,y+6,19);
+        label(g,name(id),x+30,y+5,66,source?LIGHT:INK);
+        centered(g,tr("usable",num(result.remaining(id))),x+62,y+17,66,DIM);
+        g.drawCenteredString(font,round(100*ratio)+"%",x+79,y+30,ratio>0?LIGHT:DIM);
+    }
+
+    private void aura(GuiGraphics g,Point p,double start,double end,int c,boolean focus) {
+        double pulse=.5+.5*sin(2*PI*(time+start));
+        double w=W+2.5,h=H+2.5;
+        for (int side=-1;side<=1;side+=2) {
+            double x=p.x()-side*w,y=p.y()-side*h;
+            band(g,x+side*2*w*start,y,x+side*2*w*end,y,c,pulse,focus);
+            band(g,x,y+side*2*h*start,x,y+side*2*h*end,c,pulse,focus);
+        }
+    }
+
+    private static void band(GuiGraphics g,double x,double y,double a,double b,int c,double pulse,boolean focus) {
+        PanelStyle.bloom(g,x,y,a,b,5+3*pulse,tint(c,(int)(58+52*pulse)));
+        PanelStyle.stroke(g,x,y,a,b,focus?1.25:.85,tint(c,220),tint(c,(int)(110+90*pulse)));
     }
 
     private int color(int i) {
-        var share=result.shares().get(i);
-        return i==active?GOLD:share.funded()==0?DIM:JADE;
+        return result.shares().get(i).funded()==0?0xff918d86:PanelStyle.accent(plan.links().get(i).source());
     }
+
     private void badge(GuiGraphics g,int i,Point p) {
         var l=plan.links().get(i);
         int c=color(i);
-        g.fill(p.x()-20,p.y()-8,p.x()+20,p.y()+8,c);
-        g.fill(p.x()-19,p.y()-7,p.x()+19,p.y()+7,0xff14202a);
+        int w=l.area()?20:14;
+        PanelStyle.gradient(g,p.x()-w,p.y()-8,2*w,16,0xff24212c,0xff0f0f19);
+        PanelStyle.stroke(g,p.x()-w,p.y()+7,p.x()+w,p.y()+7,1.1,c,tint(c,100));
+        if (i==active) {
+            PanelStyle.glow(g,p.x(),p.y()-7,w+6,5,tint(GOLD,95));
+            PanelStyle.stroke(g,p.x()-w,p.y()-8,p.x()+w,p.y()-8,.9,GOLD,LIGHT);
+        }
         String value=(l.area() && l.radius()==0?"∞ ":"")+num(l.amount())+(l.percent()?"%":"");
-        centered(g,value,p.x(),p.y()-4,36,c);
+        centered(g,value,p.x(),p.y()-4,w*2-3,c);
     }
-    private static void line(GuiGraphics g,double x,double y,double a,double b,int color) {
-        g.pose().pushPose();
-        g.pose().translate(x,y,0);
-        g.pose().mulPose(Axis.ZP.rotation((float)atan2(b-y,a-x)));
-        g.pose().scale((float)hypot(a-x,b-y)+.35f,.72f,1);
-        g.fill(0,-1,1,1,color);
-        g.pose().popPose();
-    }
+
     private static void tip(GuiGraphics g,double x,double y,double dir,int c) {
-        for (double d : new double[]{dir-.52,dir+.52}) line(g,x,y,x-7*cos(d),y-7*sin(d),c);
+        for (int sign=-1;sign<=1;sign+=2) {
+            double d=dir+sign*.55;
+            PanelStyle.stroke(g,x,y,x-6*cos(d),y-6*sin(d),1.6,c,c);
+        }
     }
     // 把标签和折线拐点一起移出卡片，双向或重复分配时分道展示。
     private void routeBadges() {
@@ -258,44 +295,84 @@ final class PossessionSuppressionRenderer {
     }
 
     private void arrow(GuiGraphics g,int i,Link l) {
-        Point a=plan.cards().get(l.source()), b=plan.cards().get(l.target());
-        double cx=badges.get(i).x(), cy=badges.get(i).y();
+        Point a=plan.cards().get(l.source()), b=plan.cards().get(l.target()), mid=badges.get(i);
         int c=color(i);
-        line(g,a.x(),a.y(),cx,cy,c);
-        line(g,cx,cy,b.x(),b.y(),c);
-        double d=atan2(b.y()-cy,b.x()-cx);
-        double r=min(W/abs(cos(d)),H/abs(sin(d)))+1;
-        tip(g,b.x()-r*cos(d),b.y()-r*sin(d),d,c);
+        double d=atan2(b.y()-mid.y(),b.x()-mid.x());
+        double r=min(W/abs(cos(d)),H/abs(sin(d)))+4;
+        double tx=b.x()-r*cos(d), ty=b.y()-r*sin(d);
+        double start=atan2(mid.y()-a.y(),mid.x()-a.x());
+        double inset=min(W/abs(cos(start)),H/abs(sin(start)));
+        double x=a.x()+inset*cos(start),y=a.y()+inset*sin(start);
+        boolean live=result.shares().get(i).funded()>0;
+        PanelStyle.stroke(g,x,y,mid.x(),mid.y(),1.1,c,tint(c,165));
+        PanelStyle.stroke(g,mid.x(),mid.y(),tx,ty,1.25,tint(c,165),c);
+        if (live && (i<64 || i==active)) {
+            double t=(time+i*.17)%1;
+            if (t<.5) spark(g,x,y,mid.x(),mid.y(),2*t,c);
+            else spark(g,mid.x(),mid.y(),tx,ty,2*t-1,c);
+        }
+        tip(g,tx,ty,d,c);
+    }
+
+    private static void spark(GuiGraphics g,double x,double y,double a,double b,double t,int c) {
+        double px=x+(a-x)*t,py=y+(b-y)*t;
+        double tail=max(0,t-.22);
+        PanelStyle.stroke(g,x+(a-x)*tail,y+(b-y)*tail,px,py,2,tint(c,0),c);
+        PanelStyle.glow(g,px,py,8,8,tint(c,140));
+        PanelStyle.jewel(g,px,py,1.5,LIGHT);
     }
 
     private void circle(GuiGraphics g,int i,Link l) {
-        int x=l.center().x(),y=l.center().y(),r=l.radius(),c=color(i);
         Point a=plan.cards().get(l.source());
-        if (r==0) {
-            if (i==active) g.fill((int)worldX(LEFT),(int)worldY(TOP),(int)worldX(RIGHT),(int)worldY(BOTTOM),0x1529ceb4);
-            var at=badges.get(i);
-            line(g,a.x(),a.y(),at.x(),at.y(),c);
-            return;
+        boolean all=l.radius()==0;
+        int x=all?a.x():l.center().x(),y=all?a.y():l.center().y(),c=color(i);
+        boolean live=result.shares().get(i).funded()>0;
+        double extent=all ? hypot(max(abs(worldX(LEFT)-x),abs(worldX(RIGHT)-x)),
+                max(abs(worldY(TOP)-y),abs(worldY(BOTTOM)-y))) : l.radius();
+        Point at=all?badges.get(i):l.center();
+        PanelStyle.stroke(g,a.x(),a.y(),at.x(),at.y(),1.15,c,tint(c,150));
+        if (!all) {
+            ring(g,x,y,extent,i==active?1.6:.9,tint(c,i==active?245:174));
+            PanelStyle.jewel(g,x+extent,y,4,i==active?LIGHT:c);
+            PanelStyle.jewel(g,x+extent,y,2,PanelStyle.BASE);
+            PanelStyle.jewel(g,x,y,3,c);
         }
-        if (i==active) {
-            // 仅为选中的范围铺底，保持多个重叠范围的卡片可读。
-            int step=max(1,r/32);
-            for (int dy=-r;dy<r;dy+=step) {
-                int width=(int)sqrt((double)r*r-(double)dy*dy);
-                g.fill(x-width,y+dy,x+width,y+min(r,dy+step),0x18ffca79);
+        if (!live || (i>=24 && i!=active)) return;
+        double t=(time+(l.source().hashCode()&255)/256d)%1;
+        if (all) {
+            if (i==active) PanelStyle.gradient(g,worldX(LEFT),worldY(TOP),438/zoom,240/zoom,tint(c,14),tint(c,3));
+        } else {
+            PanelStyle.glow(g,x,y,extent,extent,tint(c,i==active?54:26));
+            // 光点先抵达圈心，再由圈心向目标辐射。
+            if (t<.28) spark(g,a.x(),a.y(),x,y,t/.28,c);
+            t=(t+.72)%1;
+        }
+        // 仅沿结算命中的方向发送光点，圈外途经的卡片不发光。
+        if (i==active || i<8) {
+            for (var entry:plan.cards().entrySet()) {
+                var target=entry.getValue();
+                if (!l.includes(entry.getKey(),target)) continue;
+                PanelStyle.stroke(g,x,y,target.x(),target.y(),.7,tint(c,18),tint(c,90));
+                spark(g,x,y,target.x(),target.y(),t,c);
             }
         }
-        int segments=clamp((int)(r*zoom*.65),32,128);
-        double px=x+r,py=y;
-        for (int j=1;j<=segments;j++) {
-            double theta=2*PI*j/segments, nx=x+r*cos(theta),ny=y+r*sin(theta);
-            line(g,px,py,nx,ny,c);
-            px=nx; py=ny;
+        for (int wave=0;wave<2;wave++) {
+            double u=(t+.5*wave)%1;
+            int alpha=(int)((i==active?148:96)*sin(PI*u));
+            ring(g,x,y,extent*u,3/zoom,tint(c,alpha/6));
+            ring(g,x,y,extent*u,.85/zoom,tint(c,alpha));
         }
-        line(g,a.x(),a.y(),x,y,c);
-        g.fill(x+r-3,y-3,x+r+3,y+3,c);
-        g.fill(x-3,y-1,x+3,y+1,c);
-        g.fill(x-1,y-3,x+1,y+3,c);
+    }
+
+    private void ring(GuiGraphics g,int x,int y,double r,double width,int color) {
+        int steps=clamp((int)(r*zoom*.68),28,116);
+        double cos=cos(2*PI/steps),sin=sin(2*PI/steps);
+        double dx=r,dy=0;
+        for(int j=0;j<steps;j++){
+            double nx=cos*dx-sin*dy,ny=sin*dx+cos*dy;
+            PanelStyle.stroke(g,x+dx,y+dy,x+nx,y+ny,width,color,color);
+            dx=nx;dy=ny;
+        }
     }
 
     private void label(GuiGraphics g,String text,int x,int y,int width,int color) {
@@ -311,19 +388,19 @@ final class PossessionSuppressionRenderer {
     }
     private void button(GuiGraphics g,int x,int y,int w,String text,boolean on) {
         boolean hover=mx>=x && mx<x+w && my>=y && my<y+18;
-        g.fill(x,y,x+w,y+18,on?0xff325f64:hover?0xff3b4e60:0xff273642);
-        centered(g,text,x+w/2,y+5,w-5,on?JADE:INK);
+        PanelStyle.button(g,x,y,w,18,on,hover);
+        centered(g,text,x+w/2,y+5,w-5,on?LIGHT:INK);
     }
     private void inspector(GuiGraphics g) {
-        g.fill(447,30,595,315,PANEL);
+        PanelStyle.pane(g,447,30,148,285);
         button(g,453,35,20,"<",false);
         button(g,569,35,20,">",false);
         centered(g,tr("links",active+1,plan.links().size()),521,40,92,INK);
         if (active<0) {
             if (selected!=null) {
-                centered(g,name(selected),521,73,126,GOLD);
+                centered(g,name(selected),521,73,126,PanelStyle.accent(selected));
                 label(g,tr("value",num(strengths.get(selected))),457,95,128,INK);
-                label(g,tr("spent",num(result.spent().getOrDefault(selected,0d))),457,111,128,JADE);
+                label(g,tr("spent",num(result.spent().getOrDefault(selected,0d))),457,111,128,LIGHT);
                 label(g,tr("incoming",num(result.incoming().getOrDefault(selected,0d))),457,127,128,DIM);
             }
             int y=selected==null?76:155;
@@ -338,25 +415,27 @@ final class PossessionSuppressionRenderer {
         }
         Link l=plan.links().get(active);
         var share=result.shares().get(active);
-        centered(g,name(l.source()),521,63,128,GOLD);
-        centered(g,"→ "+(l.area()?tr("targets",share.count()):name(l.target())),521,79,128,JADE);
+        centered(g,name(l.source()),521,63,128,PanelStyle.accent(l.source()));
+        centered(g,"→ "+(l.area()?tr("targets",share.count()):name(l.target())),521,79,128,l.area()?GOLD:PanelStyle.accent(l.target()));
         centered(g,tr("available",num(result.remaining(l.source()))),521,93,130,DIM);
         centered(g,tr("funded",num(share.funded())),521,105,130,color(active));
         button(g,457,120,61,tr("percent"),percent);
         button(g,521,120,62,tr("fixed"),!percent);
-        amount.render(g,(int)mx,(int)my,0);
+        PanelStyle.field(g,amount,(int)mx,(int)my,0);
         if (l.area()) {
             button(g,457,189,61,tr("radius"),!infinite);
             button(g,521,189,62,tr("infinite"),infinite);
-            if (!infinite) radius.render(g,(int)mx,(int)my,0);
+            if (!infinite) PanelStyle.field(g,radius,(int)mx,(int)my,0);
             label(g,tr("each",num(share.each())),457,239,128,DIM);
         }
         double limit=maximum(percent);
         centered(g,tr("limit",num(limit)+(percent?"%":"")),560,150,46,DIM);
         int knob=460+(int)round(120*(limit>0?min(1,entered()/limit):0));
-        g.fill(460,173,580,176,0xff405561);
-        if (knob>460) g.fill(460,173,knob,176,JADE);
-        g.fill(knob-3,169,knob+3,180,limit==0?DIM:drag==Drag.BUDGET?GOLD:INK);
+        g.fill(460,173,580,176,TRACK);
+        if (knob>460) g.fill(460,173,knob,176,PanelStyle.accent(l.source()));
+        PanelStyle.glow(g,knob,174,10,10,tint(GOLD,95));
+        PanelStyle.jewel(g,knob,174,5,limit==0?DIM:drag==Drag.BUDGET?LIGHT:GOLD);
+        PanelStyle.jewel(g,knob,174,2,BASE);
         String state=invalid?"invalid":share.insufficient()?"short":share.count()==0?"vacant":"order";
         centered(g,tr(state),521,260,134,invalid?RED:DIM);
         button(g,457,285,61,tr("apply"),true);
@@ -526,7 +605,7 @@ final class PossessionSuppressionRenderer {
         if (button!=0 && button!=2) return false;
         if (button==0) {
             int hit=-1;
-            for (var e:badges.entrySet()) if (near(e.getValue(),a,b,20,8)) {
+            for (var e:badges.entrySet()) if (near(e.getValue(),a,b,plan.links().get(e.getKey()).area()?20:14,8)) {
                 hit=e.getKey();
                 if (hit==active) break;
             }

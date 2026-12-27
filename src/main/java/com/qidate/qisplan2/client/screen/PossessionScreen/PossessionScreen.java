@@ -56,15 +56,22 @@ public class PossessionScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(panelX, panelY, 0);
         g.pose().scale(panelScale, panelScale, 1);
-        g.fill(-1, -1, 601, 321, 0xff606060);
-        g.fill(0, 0, 600, 320, 0xf0101016);
-        g.fill(0, 0, 600, 26, 0xf0181820);
-        g.drawString(font, title, 12, 9, 0xffffffff);
-        for (int page = 0; page < PAGES.length; page++) {
-            int x = 214 + page * 96;
-            g.fill(x, 3, x + 92, 23, currentPage == page ? 0xff39525c : 0xff252732);
-            g.drawCenteredString(font, Component.translatable("screen.qisplan2.possession." + PAGES[page]),
-                    x + 46, 9, currentPage == page ? 0xffffffff : 0xffaaaaaa);
+        double xMouse=localX(mx), yMouse=localY(my);
+        PanelStyle.background(g);
+        for (int page=0;page<PAGES.length;page++) {
+            int x=214+page*96;
+            PanelStyle.tab(g,x,page==currentPage,xMouse>=x && xMouse<x+92 && yMouse>=3 && yMouse<23);
+        }
+        g.flush();
+        g.pose().pushPose();
+        g.pose().translate(36,7,0);
+        g.pose().scale(1.32f,1.32f,1);
+        g.drawString(font,title,0,0,PanelStyle.LIGHT);
+        g.pose().popPose();
+        for (int page=0;page<PAGES.length;page++) {
+            int x=214+page*96;
+            g.drawCenteredString(font,Component.translatable("screen.qisplan2.possession."+PAGES[page]),
+                    x+46,9,page==currentPage?PanelStyle.LIGHT:PanelStyle.GOLD);
         }
         if (currentPage == 0) statusRenderer.render(g, panelX, panelY, panelScale);
         else if (currentPage == 1) suppressionRenderer.render(g, localX(mx), localY(my), panelX, panelY, panelScale);

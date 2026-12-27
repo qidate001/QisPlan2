@@ -19,6 +19,8 @@ import net.minecraft.world.entity.LivingEntity;
 
 /** 完整棺材钉模块：插入能力建立附着关系，插入媒介持续成立便产生无解压制。 */
 public final class CoffinNailModule implements ImmediateGhostModule {
+    @Override public int panelColor() { return 0xa0abb9; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:coffin_nail");
     public static final ResourceLocation EMBED = ResourceLocation.parse("qisplan2:coffin_nail/embed");
     /** 立体外观独立于背包物品模型。 */

@@ -41,6 +41,8 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 限制袭击必须由有效门事件触发，能力负责瞬移和裁决后的袭击。
  */
 public final class ClosingGhostModule implements GhostModule {
+    @Override public int panelColor() { return 0xa488fb; }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "closing_ghost");
     public static final double INITIAL_INTENSITY = 5.0D;
     private static final double TRIGGER_RADIUS = 100.0D;

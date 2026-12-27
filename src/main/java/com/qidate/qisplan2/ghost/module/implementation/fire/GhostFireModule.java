@@ -12,6 +12,8 @@ import java.util.Optional;
 
 /** 完整鬼火：规则、能力与形态只依赖世界端口，不识别自己的宿主类型。 */
 public final class GhostFireModule implements GhostModule {
+    @Override public int panelColor() { return 0x49efbe; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_fire");
     private static final ResourceLocation ICON = ResourceLocation.parse("minecraft:textures/item/soul_lantern.png");
     /** 注册身份不代表实例身份。 */

@@ -25,6 +25,8 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 该鬼以模块强度发动灵异袭击。
  */
 public final class InvisibleGhostModule implements GhostModule {
+    @Override public int panelColor() { return 0x98bbd8; }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost");
     private static final ResourceLocation PERCEPTION_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost/perception_rule");
     private static final ResourceLocation ATTACK_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost/attack");

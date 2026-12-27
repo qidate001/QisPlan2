@@ -18,6 +18,8 @@ import java.util.UUID;
 
 /** 喊名是持续能力；目标、起始视角、喊名次数和转向进度全部属于模块实例。 */
 public final class CallingGhostModule implements GhostModule {
+    @Override public int panelColor() { return 0xfa95ba; }
+
     public static final ResourceLocation ID = id("calling_ghost");
     public static final ResourceLocation FOLLOW = id("calling_ghost/follow_call");
     public static final ResourceLocation CANCEL = id("calling_ghost/cancel_follow");

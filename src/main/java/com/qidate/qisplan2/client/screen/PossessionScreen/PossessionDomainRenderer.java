@@ -25,6 +25,7 @@ import java.util.List;
 /** 鬼域总页：渲染模块声明的控件和通用配置，不识别鬼眼、鬼雾或宿主实现之外的具体厉鬼。 */
 public final class PossessionDomainRenderer {
     private final Minecraft mc = Minecraft.getInstance();
+    private double mouseX, mouseY;
     private final List<Hit> hits = new ArrayList<>();
     private final List<EditBox> fields = new ArrayList<>();
     private ResourceLocation selected;
@@ -115,39 +116,42 @@ public final class PossessionDomainRenderer {
 
     /** 绘制按钮并登记局部坐标命中框。 */
     private void button(GuiGraphics g, int x, int y, int w, int h, Component label, boolean active, Runnable action){
-        g.fill(x, y, x + w, y + h, active ? 0xff385c64 : 0xff242d38);
-        g.drawCenteredString(mc.font, mc.font.substrByWidth(label, w - 6).getString(), x + w / 2, y + (h - 8) / 2, 0xffe3ecee);
+        boolean hover=mouseX>=x && mouseX<x+w && mouseY>=y && mouseY<y+h;
+        PanelStyle.button(g,x,y,w,h,active,hover);
+        g.drawCenteredString(mc.font, mc.font.substrByWidth(label, w - 6).getString(), x + w / 2, y + (h - 8) / 2, active || hover ? PanelStyle.LIGHT : PanelStyle.TEXT);
         hits.add(new Hit(x, y, w, h, action, label.getString()));
     }
 
     /** 绘制可滚动列表的位置提示，滚动范围由真实条目数量限制。 */
     private void scrollbar(GuiGraphics g, int x, int y, int height, int offset, int count, int visible){
         if (count <= visible) return;
-        g.fill(x, y, x + 3, y + height, 0xff28313b);
+        g.fill(x, y, x + 3, y + height, PanelStyle.TRACK);
 
         int thumb = Math.max(12, height * visible / count);
         int top = y + (height - thumb) * offset / (count - visible);
-        g.fill(x, top, x + 3, top + thumb, 0xff6c9a9c);
+        g.fill(x, top, x + 3, top + thumb, PanelStyle.GOLD);
     }
 
     /** 绘制模块列表、两级页签，再按声明绘制控制区或通用配置。 */
     public void render(GuiGraphics g, double mx, double my, float partial){
+        mouseX=mx; mouseY=my;
         hits.clear();tooltip=null;var module=refresh();
-        g.fill(489, 30, 594, 310, 0xff18212a);
-        g.drawCenteredString(mc.font,text("available"), 541, 37, 0xffa7d4d5);
+        PanelStyle.pane(g,489,30,105,280);
+        g.drawCenteredString(mc.font,text("available"), 541, 37, PanelStyle.GOLD);
         var host = module == null ? null : new PlayerGhostModuleHost(mc.player);
         for(int i=moduleScroll;i<Math.min(modules.size(),moduleScroll + 5); i++){
             var m=modules.get(i);int y=57+(i-moduleScroll)*48;
-            button(g,494,y,94,43,Component.empty(),m.getId().equals(selected),()->select(m.getId()));
-            ResourceLocation icon=m.iconTexture();if(icon==null)icon=ResourceLocation.parse("minecraft:textures/item/nether_star.png");
-            g.blit(icon,499,y+6,0,0,20,20,20,20);
-            g.drawString(mc.font,mc.font.substrByWidth(m.displayName(),64).getString(),521,y+12,0xffe5ebee);
+            boolean focused=m.getId().equals(selected) || mx>=494 && mx<588 && my>=y && my<y+43;
+            PanelStyle.card(g,494,y,94,43,PanelStyle.accent(m.getId()),focused);
+            hits.add(new Hit(494,y,94,43,()->select(m.getId()),""));
+            PanelStyle.icon(g,m,499,y+6,20);
+            g.drawString(mc.font,mc.font.substrByWidth(m.displayName(),64).getString(),521,y+12,PanelStyle.TEXT);
             var entry = GhostComponentDomains.root(host, m.getId());
             if (entry == null) continue;
             var stats = GhostComponentDomains.stats(host,entry).orElse(null);
             if (stats == null) continue;
             var label = Component.translatable("screen.qisplan2.domain.stats", stats.grade(), stats.layers());
-            g.drawCenteredString(mc.font,label,541,y+29,0xffa7d4d5);
+            g.drawCenteredString(mc.font,label,541,y+29,PanelStyle.GOLD);
             if (mx >= 494 && mx < 588 && my >= y && my < y + 43)
                 tooltip = Component.translatable("screen.qisplan2.domain.strength",stats.strength()).getString();
         }
@@ -156,13 +160,13 @@ public final class PossessionDomainRenderer {
         boolean configurable=module!=null && GhostModuleComposition.domain(host,selected).isPresent();
         if(!configurable)tab=0;
         if(configurable)button(g,247,32,235,20,text("configuration"),tab==1,()->{tab=1;cancelFocus();});
-        if(module==null){g.drawCenteredString(mc.font,text("empty"),245,150,0xffaaaaaa);return;}
+        if(module==null){g.drawCenteredString(mc.font,text("empty"),245,150,PanelStyle.MUTED);return;}
         if(tab==0 && directoryName!=null)renderDirectory(g,module.directory(),mx,my,partial);
         else if(tab==0)renderControls(g);else renderConfiguration(g,module);
-        if(tab==1)for(EditBox box:fields)box.render(g,(int)mx,(int)my,partial);
+        if(tab==1)for(EditBox box:fields)PanelStyle.field(g,box,(int)mx,(int)my,partial);
         renderDropdown(g,mx,my);
         if(dropdown<0)for(Hit hit:hits)if(hit.contains(mx,my)&&!hit.tip.isBlank())tooltip=hit.tip;
-        if(tooltip!=null&&!tooltip.isBlank())g.drawString(mc.font,mc.font.plainSubstrByWidth(tooltip,565),12,310,0xffacbec7);
+        if(tooltip!=null&&!tooltip.isBlank())g.drawString(mc.font,mc.font.plainSubstrByWidth(tooltip,565),12,310,PanelStyle.MUTED);
     }
 
     /** 通用眼形只是可选控件样式，位置和开闭逻辑完全来自模块声明。 */
@@ -175,9 +179,9 @@ public final class PossessionDomainRenderer {
             rowNames=packet.extra().split("\n");
             if(!List.of(rowKeys).contains(rowKey))rowKey=rowKeys.length==0?"":rowKeys[0];
         }
-        g.fill(10,57,222,306,0xff18212a);
-        g.fill(226,57,482,306,0xff18212a);
-        g.drawCenteredString(mc.font,text("directory"),116,66,0xffa7d4d5);
+        PanelStyle.pane(g,10,57,212,249);
+        PanelStyle.pane(g,226,57,256,249);
+        g.drawCenteredString(mc.font,text("directory"),116,66,PanelStyle.GOLD);
         button(g,161,60,55,18,text("refresh"),false,()->send("directory","",pageIndex,"",""));
         for(int i=0;i<rowKeys.length;i++){
             String key=rowKeys[i],name=rowNames[i];
@@ -186,14 +190,14 @@ public final class PossessionDomainRenderer {
             });
         }
         if(pageIndex>0)button(g,16,273,48,22,Component.literal("<"),false,()->send("directory","",pageIndex-1,"",""));
-        g.drawCenteredString(mc.font,(pageIndex+1)+" / "+pageCount,116,280,0xffbbd6d8);
+        g.drawCenteredString(mc.font,(pageIndex+1)+" / "+pageCount,116,280,PanelStyle.GOLD);
         if(pageIndex+1<pageCount)button(g,168,273,48,22,Component.literal(">"),false,()->send("directory","",pageIndex+1,"",""));
         if(rowKey.isEmpty())return;
         int row=List.of(rowKeys).indexOf(rowKey);
         // 用较淡的小字单独显示稳定编号，不挤占列表和标题的名称宽度。
-        g.drawString(mc.font,mc.font.plainSubstrByWidth(rowKey,230),233,63,0xff80949f,false);
-        g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(GhostDirectory.Row.label(rowNames[row]).getString(),224),353,79,0xffe5eeee);
-        directoryName.render(g,(int)mx,(int)my,partial);
+        g.drawString(mc.font,mc.font.plainSubstrByWidth(rowKey,230),233,63,PanelStyle.MUTED,false);
+        g.drawCenteredString(mc.font,mc.font.plainSubstrByWidth(GhostDirectory.Row.label(rowNames[row]).getString(),224),353,79,PanelStyle.LIGHT);
+        PanelStyle.field(g,directoryName,(int)mx,(int)my,partial);
         int i=0;
         var host = new PlayerGhostModuleHost(mc.player);
         var context = new GhostModuleContext(host,selected);
@@ -230,7 +234,7 @@ public final class PossessionDomainRenderer {
         var revival = context.progress();
         var available = GhostAbilityDefinitions.abilities(playerHost,GhostModuleRegistry.get(selected)).stream()
                 .filter(a -> GhostAbilityDefinitions.unlocked(playerHost,selected,a,revival)).map(GhostAbility::getId).collect(java.util.stream.Collectors.toSet());
-        if(panel.controls().isEmpty()){g.drawCenteredString(mc.font,text("no_controls"),245,160,0xff91a3af);return;}
+        if(panel.controls().isEmpty()){g.drawCenteredString(mc.font,text("no_controls"),245,160,PanelStyle.MUTED);return;}
         for(int i=0;i<panel.controls().size();i++){
             final int index=i;var control=panel.controls().get(i);int x=20+(int)(control.x()*450),y=63+(int)(control.y()*225);
             boolean unlocked=control.unlocked().test(context);
@@ -238,7 +242,7 @@ public final class PossessionDomainRenderer {
             boolean active=usable && control.active().test(context);Component label=Component.translatable(control.label());
             if(control.style()==GhostDomainPanel.Style.EYE){
                 for(int dx=-22;dx<=22;dx++){
-                    int h=(int)(9*Math.sin(Math.PI*(dx+22)/44));int color=active?0xffdfb4ac:unlocked?0xff99aeb6:0xff39434b;
+                    int h=(int)(9*Math.sin(Math.PI*(dx+22)/44));int color=active?0xffdfb4ac:unlocked?PanelStyle.GOLD:PanelStyle.TRACK;
                     g.fill(x+dx,y-h,x+dx+1,y-h+2,color);
                     g.fill(x+dx,active?y+h-1:y-h,x+dx+1,active?y+h+1:y-h+2,color);
                 }
@@ -250,8 +254,8 @@ public final class PossessionDomainRenderer {
 
     /** 常规能力、进出策略和自动化各自拥有明确的操作区域。 */
     private void renderConfiguration(GuiGraphics g,GhostModule module){
-        g.fill(10,57,114,306,0xff18212a);g.fill(118,57,263,306,0xff18212a);g.fill(268,57,483,306,0xff18212a);
-        g.drawCenteredString(mc.font,text("abilities"),62,62,0xffa7d4d5);
+        PanelStyle.pane(g,10,57,104,249);PanelStyle.pane(g,118,57,145,249);PanelStyle.pane(g,268,57,215,249);
+        g.drawCenteredString(mc.font,text("abilities"),62,62,PanelStyle.GOLD);
         var host = new PlayerGhostModuleHost(mc.player);
         var progress = new GhostModuleContext(host,selected).progress();
         var abilities = GhostAbilityDefinitions.abilities(host,module).stream()
@@ -269,15 +273,15 @@ public final class PossessionDomainRenderer {
             button(g,15,by,94,25,Component.translatable(ability.translationKey()),false,()->send("ability",id.toString(),0,"",""));by+=29;
         }
         access(g,true,62);access(g,false,184);
-        g.drawCenteredString(mc.font,text("automation"),375,62,0xffa7d4d5);
+        g.drawCenteredString(mc.font,text("automation"),375,62,PanelStyle.GOLD);
         for(int i=ruleScroll;i<Math.min(settings.rules().size(),ruleScroll+5);i++){
             int index=i,y=79+(i-ruleScroll)*22;var rule=settings.rules().get(i);
             String label=panel.automations().stream().filter(a->a.ability().equals(rule.ability())).map(a->Component.translatable(a.label()).getString()).findFirst().orElse(rule.ability().toString());
             button(g,273,y,201,20,Component.literal((rule.enabled()?"● ":"○ ")+label+" → "+rule.targets()),selectedRule==i,()->selectedRule=index);
         }
         scrollbar(g,477,79,110,ruleScroll,settings.rules().size(),5);
-        if(settings.rules().isEmpty())g.drawCenteredString(mc.font,text("no_rules"),375,115,0xff7e919e);
-        g.drawString(mc.font,text("function"),273,195,0xffa7bfc7);
+        if(settings.rules().isEmpty())g.drawCenteredString(mc.font,text("no_rules"),375,115,PanelStyle.MUTED);
+        g.drawString(mc.font,text("function"),273,195,PanelStyle.GOLD);
         Component function=panel.automations().isEmpty()?text("no_functions"):Component.translatable(panel.automations().get(selectedFunction).label());
         button(g,273,207,207,20,function,false,()->openDropdown(0));
         button(g,273,233,207,20,text("target_presets"),false,()->openDropdown(1));
@@ -288,7 +292,7 @@ public final class PossessionDomainRenderer {
 
     /** 分类勾选与名单组成一侧完整策略，点击保存后提交服务端。 */
     private void access(GuiGraphics g,boolean entering,int top){
-        g.drawCenteredString(mc.font,text(entering?"enter":"leave"),190,top,0xffa7d4d5);
+        g.drawCenteredString(mc.font,text(entering?"enter":"leave"),190,top,PanelStyle.GOLD);
         int groups=entering?enterGroups:leaveGroups;
         for(int i = 0; i < 4; i++){
             final int bit = 1 << i;
@@ -324,14 +328,14 @@ public final class PossessionDomainRenderer {
         g.pose().translate(0,0,200);
         try {
             // 整个弹出区完全不透明，连选项间的缝隙也不能透出原有文字。
-            g.fill(271, top - 2, 482, top + visible * 19 + 2, 0xff080e15);
-            g.fill(272, top - 1, 481, top + visible * 19 + 1, 0xff080e15);
+            g.fill(271, top - 2, 482, top + visible * 19 + 2, 0xff10101a);
+            g.fill(272, top - 1, 481, top + visible * 19 + 1, 0xff10101a);
             for(int i = dropScroll; i < Math.min(count, dropScroll + visible); i++){
                 int y = top + (i - dropScroll) * 19;
                 Component label = dropdown == 0 ? Component.translatable(panel.automations().get(i).label()) : text(GhostDomainSettings.GROUPS.get(i));
                 boolean hovered = mx >= 273 && mx < 480 && my >= y && my < y + 19;
-                g.fill(273,y,480,y+18,hovered?0xff42616b:0xff25353e);
-                g.drawString(mc.font,mc.font.substrByWidth(label,194).getString(),278,y + 5,0xffedf1f2);
+                PanelStyle.button(g,273,y,207,18,false,hovered);
+                g.drawString(mc.font,mc.font.substrByWidth(label,194).getString(),278,y + 5,PanelStyle.TEXT);
             }
             g.flush();
         } finally {

@@ -5,6 +5,8 @@ import com.qidate.qisplan2.ghost.module.environment.GhostEnvironmentalEffect;
 
 /** 红色鬼烛：持有点燃实例时吸引厉鬼。 */
 public final class RedGhostCandleModule extends GhostCandleModule {
+    @Override public int panelColor() { return 0xff7355; }
+
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("qisplan2", "red_ghost_candle");
 
     /**

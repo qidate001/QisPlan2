@@ -17,6 +17,8 @@ import net.minecraft.resources.ResourceLocation;
 
 /** 同一个定义产生源头和衍生形态。世界编号属于实例，名称属于世界目录。 */
 public final class GhostPaintingModule implements GhostModule, GhostDirectory {
+    @Override public int panelColor() { return 0xe0d8c9; }
+
     public static final ResourceLocation ID=ResourceLocation.parse("qisplan2:ghost_painting");
     public static final String WORLD="PaintingWorld";
     private static final double DERIVATIVE_INTENSITY=10;

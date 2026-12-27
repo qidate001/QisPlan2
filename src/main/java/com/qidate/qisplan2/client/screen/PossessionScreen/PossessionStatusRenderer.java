@@ -523,7 +523,21 @@ public class PossessionStatusRenderer {
         // 左侧：基础状态
         // =====================================================
 
-        int leftX = 14;
+        PanelStyle.pane(graphics,9,36,161,82);
+        for (int row=0;row<4;row++) {
+            int y=48+row*18;
+            PanelStyle.gradient(graphics,11,y,157,16,0x1dd4bd8a,0x0424201b);
+            PanelStyle.jewel(graphics,16,y+8,1.45,PanelStyle.GOLD);
+        }
+        PanelStyle.glow(graphics,300,163,125,139,0x26e1ba73);
+        for (int side : new int[]{-1,1}) {
+            int x=300+side*118;
+            PanelStyle.stroke(graphics,x,55,x,274,.6,0x11d7bb78,0x66d7bb78);
+            PanelStyle.stroke(graphics,x,274,x-side*26,300,.7,0x66d7bb78,0x13d7bb78);
+            PanelStyle.jewel(graphics,x,274,2,PanelStyle.GOLD);
+        }
+        graphics.flush();
+        int leftX = 22;
         int topY = 52;
 
         graphics.drawString(
@@ -531,7 +545,7 @@ public class PossessionStatusRenderer {
                 Component.translatable("screen.qisplan2.possession.ghost_count").getString(),
                 leftX,
                 topY,
-                0xFFAAAAAA
+                PanelStyle.GOLD
         );
 
         graphics.drawString(
@@ -539,7 +553,7 @@ public class PossessionStatusRenderer {
                 String.valueOf(ghosts.size()),
                 leftX + 110,
                 topY,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
 
         topY += 18;
@@ -549,7 +563,7 @@ public class PossessionStatusRenderer {
                 Component.translatable("screen.qisplan2.possession.corrosion").getString(),
                 leftX,
                 topY,
-                0xFFAAAAAA
+                PanelStyle.GOLD
         );
 
         graphics.drawString(
@@ -560,7 +574,7 @@ public class PossessionStatusRenderer {
                 ),
                 leftX + 110,
                 topY,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
 
         topY += 18;
@@ -570,7 +584,7 @@ public class PossessionStatusRenderer {
                 Component.translatable("screen.qisplan2.possession.damage_reduction").getString(),
                 leftX,
                 topY,
-                0xFFAAAAAA
+                PanelStyle.GOLD
         );
 
         graphics.drawString(
@@ -581,7 +595,7 @@ public class PossessionStatusRenderer {
                 ),
                 leftX + 110,
                 topY,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
 
         topY += 18;
@@ -591,7 +605,7 @@ public class PossessionStatusRenderer {
                 Component.translatable("screen.qisplan2.possession.health_bonus").getString(),
                 leftX,
                 topY,
-                0xFFAAAAAA
+                PanelStyle.GOLD
         );
 
         graphics.drawString(
@@ -602,7 +616,7 @@ public class PossessionStatusRenderer {
                 ),
                 leftX + 110,
                 topY,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
 
         // 左下方诅咒列表
@@ -867,43 +881,10 @@ public class PossessionStatusRenderer {
         // 卡片背景
         // =====================================================
 
-        graphics.fill(
-                x,
-                y,
-                x + CARD_WIDTH,
-                y + CARD_HEIGHT,
-                0xD0181820
-        );
+        int accent = PanelStyle.accent(ghostId);
+        PanelStyle.card(graphics,x,y,CARD_WIDTH,CARD_HEIGHT,accent,false);
+        PanelStyle.icon(graphics,GhostModuleRegistry.get(ghostId),x+5,y+5,ICON_SIZE);
 
-        // 顶部高光
-        graphics.fill(
-                x + 6,
-                y + 1,
-                x + CARD_WIDTH - 6,
-                y + 2,
-                0x40FFFFFF
-        );
-
-
-        // =====================================================
-        // 鬼图标
-        // =====================================================
-
-        GhostModule ability =
-                GhostModuleRegistry.get(
-                        ghostId
-                );
-
-        drawGhostIcon(
-                graphics,
-                ability,
-                x + 5,
-                y + 5,
-                ICON_SIZE
-        );
-
-
-        // =====================================================
         // 鬼名称
         // =====================================================
 
@@ -912,7 +893,7 @@ public class PossessionStatusRenderer {
                 getGhostName(ghostId),
                 x + 28,
                 y + 5,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
 
 
@@ -925,7 +906,7 @@ public class PossessionStatusRenderer {
                 Component.translatable(state.revival()<0?"screen.qisplan2.possession.dormant":"screen.qisplan2.possession.revival").getString(),
                 x + 28,
                 y + 20,
-                0xFFCCCCCC
+                PanelStyle.MUTED
         );
 
         drawProgressBar(
@@ -935,7 +916,7 @@ public class PossessionStatusRenderer {
                 58,
                 3,
                 Math.max(0,state.revival()),
-                0xFFB44AFF
+                accent
         );
 
         graphics.drawString(
@@ -946,7 +927,7 @@ public class PossessionStatusRenderer {
                 ),
                 x + 114,
                 y + 17,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
 
 
@@ -1015,7 +996,7 @@ public class PossessionStatusRenderer {
                 Component.translatable("screen.qisplan2.possession.deadlock").getString(),
                 x + 28,
                 y + 35,
-                0xFFCCCCCC
+                PanelStyle.MUTED
         );
 
         drawProgressBar(
@@ -1033,7 +1014,7 @@ public class PossessionStatusRenderer {
                 value,
                 x + 114,
                 y + 32,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
 
 
@@ -1052,7 +1033,7 @@ public class PossessionStatusRenderer {
                 Component.translatable("screen.qisplan2.possession.suppression").getString(),
                 x + 28,
                 y + 50,
-                0xFFCCCCCC
+                PanelStyle.MUTED
         );
 
         drawProgressBar(
@@ -1062,7 +1043,7 @@ public class PossessionStatusRenderer {
                 58,
                 3,
                 suppression,
-                0xFF8E6BFF
+                PanelStyle.GOLD
         );
 
         graphics.drawString(
@@ -1073,71 +1054,7 @@ public class PossessionStatusRenderer {
                 ),
                 x + 114,
                 y + 47,
-                0xFFFFFFFF
-        );
-    }
-
-
-    /**
-     * 绘制鬼的图标。
-     *
-     * <p>
-     * 根据鬼能力是否存在以及是否拥有自定义图标，
-     * 决定显示正常图标还是对应的占位图。
-     *
-     * @param graphics GUI 绘制上下文
-     * @param ability  鬼能力
-     * @param x        图标 X 坐标
-     * @param y        图标 Y 坐标
-     * @param size     图标尺寸
-     */
-    private void drawGhostIcon(
-            GuiGraphics graphics,
-            GhostModule ability,
-            int x,
-            int y,
-            int size
-    ) {
-
-        if (ability == null) {
-
-            graphics.fill(
-                    x,
-                    y,
-                    x + size,
-                    y + size,
-                    0xFF555565
-            );
-
-            return;
-        }
-
-        ResourceLocation texture =
-                ability.iconTexture();
-
-        if (texture == null) {
-
-            graphics.fill(
-                    x,
-                    y,
-                    x + size,
-                    y + size,
-                    0xFF884444
-            );
-
-            return;
-        }
-
-        graphics.blit(
-                texture,
-                x,
-                y,
-                0,
-                0,
-                size,
-                size,
-                size,
-                size
+                PanelStyle.TEXT
         );
     }
 
@@ -1173,7 +1090,7 @@ public class PossessionStatusRenderer {
                 y,
                 x + width,
                 y + height,
-                0xFF202027
+                PanelStyle.TRACK
         );
 
         int filled =
@@ -1326,23 +1243,8 @@ public class PossessionStatusRenderer {
 
 
             // 卡片背景
-            graphics.fill(
-                    x,
-                    cardY,
-                    x + CURSE_CARD_WIDTH,
-                    cardY + CURSE_CARD_HEIGHT,
-                    0xD0181820
-            );
-
-            // 顶部高光
-            graphics.fill(
-                    x + 6,
-                    cardY + 1,
-                    x + CURSE_CARD_WIDTH - 6,
-                    cardY + 2,
-                    0x40FFFFFF
-            );
-
+            PanelStyle.card(graphics,x,cardY,CURSE_CARD_WIDTH,CURSE_CARD_HEIGHT,0xffc47867,false);
+            graphics.flush();
 
             // 诅咒图标
             graphics.blit(
@@ -1364,7 +1266,7 @@ public class PossessionStatusRenderer {
                     name,
                     x + 30,
                     cardY + 6,
-                    0xFFFFFFFF
+                    PanelStyle.TEXT
             );
 
 
@@ -1374,7 +1276,7 @@ public class PossessionStatusRenderer {
                     Component.translatable("screen.qisplan2.possession.intensity").getString(),
                     x + 30,
                     cardY + 24,
-                    0xFFAAAAAA
+                    PanelStyle.GOLD
             );
 
             graphics.drawString(
@@ -1384,7 +1286,7 @@ public class PossessionStatusRenderer {
                     ),
                     x + 90,
                     cardY + 24,
-                    0xFFFFFFFF
+                    PanelStyle.TEXT
             );
 
 
@@ -1394,7 +1296,7 @@ public class PossessionStatusRenderer {
                     Component.translatable("screen.qisplan2.possession.duration").getString(),
                     x + 30,
                     cardY + 39,
-                    0xFFAAAAAA
+                    PanelStyle.GOLD
             );
 
             graphics.drawString(
@@ -1404,7 +1306,7 @@ public class PossessionStatusRenderer {
                     ),
                     x + 90,
                     cardY + 39,
-                    0xFFFFFFFF
+                    PanelStyle.TEXT
             );
 
 
@@ -1518,13 +1420,8 @@ public class PossessionStatusRenderer {
     ) {
 
         // 引导横线
-        graphics.fill(
-                Math.min(x1, x2),
-                y1,
-                Math.max(x1, x2),
-                y1 + 1,
-                0xFFFFFFFF
-        );
+        PanelStyle.stroke(graphics,x1,y1,x2,y1,.7,0x60dbbd75,PanelStyle.GOLD);
+        PanelStyle.jewel(graphics,x1,y1,1.7,PanelStyle.LIGHT);
 
 
         /*
@@ -1565,7 +1462,7 @@ public class PossessionStatusRenderer {
                 text,
                 textX,
                 textY,
-                0xFFFFFFFF
+                PanelStyle.TEXT
         );
     }
 

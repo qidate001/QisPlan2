@@ -18,6 +18,8 @@ import java.util.Optional;
 
 /** 鬼雨伞的完整定义：撑开鬼域，鬼雨袭击与反噬均属于模块能力。 */
 public final class GhostUmbrellaModule implements GhostModule {
+    @Override public int panelColor() { return 0x9e8fc7; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_umbrella");
     private static final ResourceLocation RAIN = ResourceLocation.parse("qisplan2:ghost_umbrella/rain");
     private static final ResourceLocation STILL = ResourceLocation.parse("qisplan2:ghost_umbrella/still");

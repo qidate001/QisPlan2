@@ -19,6 +19,8 @@ import net.minecraft.resources.ResourceLocation;
 import static com.qidate.qisplan2.QisPlan2.MODID;
 
 public final class UntouchableGhostModule implements GhostModule {
+    @Override public int panelColor() { return 0xcd95df; }
+
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "untouchable_ghost");
     private static final ResourceLocation TOUCH_MEDIUM_ID = ResourceLocation.fromNamespaceAndPath(MODID, "untouchable_ghost/touch_medium");

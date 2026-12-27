@@ -15,6 +15,8 @@ import java.util.List;
 
 /** 完整鬼书：保留既有问答功能，使用事实与主动技能共用同一个阅览能力。 */
 public final class GhostBookModule implements ImmediateGhostModule {
+    @Override public int panelColor() { return 0xd39460; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_book");
     public static final ResourceLocation READ = ResourceLocation.parse("qisplan2:ghost_book/read");
     /** 返回鬼书身份；不附加旧版不存在的杀人规则。 */

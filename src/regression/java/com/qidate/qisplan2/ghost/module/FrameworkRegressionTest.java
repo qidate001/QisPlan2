@@ -72,6 +72,7 @@ public final class FrameworkRegressionTest {
         GhostBearingTest.run();
         ModuleCommandTextTest.run();
         BalancePlanTest.run();
+        com.qidate.qisplan2.client.screen.PossessionScreen.BalanceFlowsTest.run();
         AbilityWheelTest.run();
         ActiveInfluenceTest.run();
         AttackResponseTest.run();

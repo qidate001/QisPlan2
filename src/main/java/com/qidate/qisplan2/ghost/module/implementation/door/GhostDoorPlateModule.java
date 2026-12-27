@@ -16,6 +16,8 @@ import java.util.List;
 
 /** 完整鬼门牌：按模块中的号码连接门，传送与危险后果共用同一个能力。 */
 public final class GhostDoorPlateModule implements GhostModule {
+    @Override public int panelColor() { return 0xdcac74; }
+
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_door_plate");
     public static final ResourceLocation TRAVEL = ResourceLocation.parse("qisplan2:ghost_door_plate/travel");
     public static final ResourceLocation NUMBER = ResourceLocation.parse("qisplan2:ghost_door_plate/set_number");
