@@ -76,8 +76,8 @@ public final class GhostRuleRuntime {
     /** 只执行订阅计划中的规则；不再请求模块全部规则或逐条检查事件类型。 */
     static void dispatchSubscribed(GhostModuleHost host,GhostModuleData.Entry entry,GhostEvent event,
             GhostInfluenceSession session,List<GhostRule> rules) {
-        if(rules.isEmpty()||entry.dormant()||!host.allowsRules())return;
-        boolean observingSleep = entry.sleeping() && !entry.deadlocked() && host.carriesModule(entry.id());
+        if (rules.isEmpty() || entry.manualSleeping() || entry.deadlocked() || !host.allowsRules()) return;
+        boolean observingSleep = entry.dormant() && host.carriesModule(entry.id());
         if (!observingSleep && !canRunRules(host, entry.id())) {
             return;
         }
@@ -88,7 +88,7 @@ public final class GhostRuleRuntime {
             }
 
             var revival = GhostRevival.of(host, entry.id());
-            if (!revival.allows(host,entry.id()) || !rule.unlocked(revival) || !rule.matches(event)) {
+            if (!rule.matches(event) || !observingSleep && (!revival.allows(host,entry.id()) || !rule.unlocked(revival))) {
                 continue;
             }
 
@@ -101,7 +101,10 @@ public final class GhostRuleRuntime {
                     );
 
             if (observingSleep) {
-                if (rule.disturbedWhileSleeping(context, event)) GhostModuleCombatState.disturbed(host, entry.id());
+                if (rule.disturbedWhileSleeping(context, event)) {
+                    GhostModuleCombatState.disturbed(host, entry.id());
+                    break;
+                }
                 continue;
             }
             if (!rule.canTrigger(context, event)) continue;

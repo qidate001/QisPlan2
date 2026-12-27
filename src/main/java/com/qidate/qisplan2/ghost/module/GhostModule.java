@@ -60,8 +60,8 @@ public interface GhostModule {
     /** 本完整厉鬼拥有的诅咒定义；随模块注册，不再独立注册诅咒类型。 */
     default List<CurseType> curses() { return List.of(); }
 
-    /** 完全压制入睡后每 tick 增加的沉睡深度；默认压制两秒积累一秒，独立于入睡门槛。 */
-    default double suppressionSleepAccumulationRate() { return 0.5D; }
+    /** 连续完全压制达到门槛后，每秒实际扣除的复苏值。 */
+    default double suppressedRevivalLossPerSecond() { return 0.5D; }
 
     /** 身体效果由完整模块统一声明，各宿主共用；没有对应物理属性的宿主忽略投影。 */
     default GhostBodyEffects bodyEffects(GhostModuleContext context) { return GhostBodyEffects.NONE; }
@@ -245,7 +245,7 @@ public interface GhostModule {
         return getMaxRevival() * (1.0 / 1200 - 1.0 / 5000) * layers;
     }
 
-    /** 休眠期单独倒计时，默认每秒恢复一点。 */
+    /** 负复苏期间每秒恢复的复苏值。 */
     default double dormantRecoveryPerSecond() { return 1; }
 
     /** 返回当前可用层数，0 表示尚未解锁开域。 */

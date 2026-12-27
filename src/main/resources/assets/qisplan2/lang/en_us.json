@@ -101,7 +101,7 @@
   "hud.qisplan2.debug.estimate": "%s   Estimated %s   Suppression permits %s",
   "hud.qisplan2.debug.strength": "Essence %s   Actual %s   Usable %s   Power %s",
   "hud.qisplan2.debug.revival": "Revival %s/%s   Reserve %s%%",
-  "hud.qisplan2.debug.sleep": "Sleep progress %s/6000   Sleep left %st",
+  "hud.qisplan2.debug.pressure_progress": "Continuous full suppression %s/%s",
   "hud.qisplan2.debug.sampling": "Waiting for pressure evaluation",
   "hud.qisplan2.debug.pressure": "Pressure %s → %s   Ext %s   Int %s",
   "hud.qisplan2.debug.permissions": "Permitted   Act %s   Rules %s   Ordinary skills %s",
@@ -330,7 +330,6 @@
   "command.qisplan2.module.player_remove": "Release %s — %s succeeded, %s skipped.",
 
 
-  "command.qisplan2.sleep.success": "%s has entered sleep for %s seconds.",
 
   "command.qisplan2.corrosion.title": "§6========== Corrosion System ==========",
   "command.qisplan2.corrosion.part": "\n\n§e【%s】§r\n§fTotal Corrosion: §r%s",
@@ -381,7 +380,7 @@
   "command.qisplan2.module.domain_stats": "§7  Domain strength §b%s§7  ·  Grade §b%s§7  ·  Layers §b%s§r",
   "command.qisplan2.module.values": "§7  Intensity: §b%s§7; revival: §d%s§7 / §d%s§7.§r",
   "command.qisplan2.module.bearing": "§7  Form: §d%s§7; required part: §b%s§7; occupied part: §b%s§7; bearing: §a%s§7.§r",
-  "command.qisplan2.module.states": "§7  Sleeping: §e%s§7; adjudication deadlock: §e%s§7; natural awakening remaining: §e%s§7 ticks; rules ready: §b%s§7 (media checked separately).§r",
+  "command.qisplan2.module.states": "§7  Manual sleep §e%s§7  Deadlock §e%s§7  Dormant §e%s§7  Rules ready §b%s§7 (media checked separately).§r",
   "command.qisplan2.module.custom_data": "§8  Custom data: §b%s§8 top-level fields (hover for full NBT).§r",
   "command.qisplan2.module.conflict.header": "§6Supernatural conflicts: §e%s§6 module relations§r",
   "command.qisplan2.module.conflict.empty": "§7  No current suppression relations.§r",
@@ -504,12 +503,11 @@
   "screen.qisplan2.possession.damage_reduction": "Damage reduction",
   "screen.qisplan2.possession.health_bonus": "Max health bonus",
   "screen.qisplan2.possession.revival": "Revival",
-  "screen.qisplan2.possession.deadlock": "Sleep",
+  "screen.qisplan2.possession.condition": "State",
   "screen.qisplan2.possession.suppression": "Suppression",
   "screen.qisplan2.possession.intensity": "Strength",
   "screen.qisplan2.possession.duration": "Duration",
   "screen.qisplan2.possession.suppression_quota": "Suppression quota",
-  "screen.qisplan2.possession.seconds": "%.1fs",
 
   "hud.qisplan2.ability_wheel.title": "Ghost Abilities",
   "hud.qisplan2.ability_wheel.empty": "No active abilities",

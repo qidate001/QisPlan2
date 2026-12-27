@@ -15,8 +15,8 @@ import net.minecraft.network.codec.StreamCodec;
  * </p>
  *
  * <p>
- * 这些数据全部属于玩家的持久化 Attachment，
- * 因此玩家下线、重新上线以及服务器重启后都会保留。
+ * 当前状态由玩家模块即时投影，legacyStunTicks 仅在读取旧附件时临时保存，
+ * 迁移到具体模块时按该模块的恢复速度折算为负复苏。
  * </p>
  */
 public record PossessedGhostState(
@@ -26,7 +26,7 @@ public record PossessedGhostState(
          * 复苏
          * ============================================================
          *
-         * 0.0 = 尚未复苏
+         * 负值 = 休眠期，0.0 = 进入复苏期
          * 1.0 = 完全复苏
          */
         double revival,
@@ -54,10 +54,10 @@ public record PossessedGhostState(
 
         /*
          * ============================================================
-         * 沉睡剩余 Tick
+         * 手动沉睡，负复苏另外强制沉睡
          * ============================================================
          */
-        long sleepTicks,
+        boolean manualSleeping,
 
         /*
          * ============================================================
@@ -73,7 +73,8 @@ public record PossessedGhostState(
          *
          * 使用 Minecraft GameTime。
          */
-        long lastAbilityUseTick
+        long lastAbilityUseTick,
+        long legacyStunTicks
 
 ) {
 
@@ -111,11 +112,7 @@ public record PossessedGhostState(
                         MAX_SHALLOW_STUN
                 );
 
-        sleepTicks =
-                Math.max(
-                        0L,
-                        sleepTicks
-                );
+        legacyStunTicks = Math.max(0L, legacyStunTicks);
     }
 
 
@@ -147,14 +144,8 @@ public record PossessedGhostState(
                                             PossessedGhostState::shallowStun
                                     ),
 
-                            Codec.LONG
-                                    .optionalFieldOf(
-                                            "stun_ticks",
-                                            0L
-                                    )
-                                    .forGetter(
-                                            PossessedGhostState::sleepTicks
-                                    ),
+                            Codec.BOOL.optionalFieldOf("manualSleeping", false)
+                                    .forGetter(PossessedGhostState::manualSleeping),
 
                             Codec.BOOL
                                     .optionalFieldOf(
@@ -172,7 +163,9 @@ public record PossessedGhostState(
                                     )
                                     .forGetter(
                                             PossessedGhostState::lastAbilityUseTick
-                                    )
+                                    ),
+                            Codec.LONG.optionalFieldOf("stun_ticks", 0L)
+                                    .forGetter(PossessedGhostState::legacyStunTicks)
 
                     ).apply(
                             instance,
@@ -203,8 +196,8 @@ public record PossessedGhostState(
                     ByteBufCodecs.DOUBLE,
                     PossessedGhostState::shallowStun,
 
-                    ByteBufCodecs.VAR_LONG,
-                    PossessedGhostState::sleepTicks,
+                    ByteBufCodecs.BOOL,
+                    PossessedGhostState::manualSleeping,
 
                     ByteBufCodecs.BOOL,
                     PossessedGhostState::permanentStun,
@@ -212,7 +205,8 @@ public record PossessedGhostState(
                     ByteBufCodecs.VAR_LONG,
                     PossessedGhostState::lastAbilityUseTick,
 
-                    PossessedGhostState::new
+                    (revival, strength, reserve, sleeping, deadlocked, lastUse) ->
+                            new PossessedGhostState(revival, strength, reserve, sleeping, deadlocked, lastUse, 0)
             );
 
 
@@ -235,9 +229,9 @@ public record PossessedGhostState(
                 0.0D,
                 initialStrength,
                 0.0D,
-                0L,
                 false,
-                Long.MIN_VALUE
+                false,
+                Long.MIN_VALUE, 0
         );
     }
 
@@ -253,8 +247,7 @@ public record PossessedGhostState(
      */
     public boolean isSleeping() {
 
-        return !permanentStun
-                && sleepTicks > 0;
+        return manualSleeping || revival < 0;
     }
 
 
@@ -273,6 +266,6 @@ public record PossessedGhostState(
     public boolean isAnyStun() {
 
         return permanentStun
-                || sleepTicks > 0;
+                || isSleeping();
     }
 }

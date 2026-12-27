@@ -10,7 +10,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.form.GhostPower;
-import com.qidate.qisplan2.ghost.module.GhostModuleOperations;
 import com.qidate.qisplan2.ghost.module.GhostHostProperties;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -289,69 +288,6 @@ public final class GhostCommands {
         else context.getSource().sendSuccess(() -> message, true);
         return changed;
     }
-
-    /*
-     * ============================================================
-     * 沉睡
-     * ============================================================
-     */
-
-    private static int sleep(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        ServerPlayer player = specified(context, "targets") ? EntityArgument.getPlayer(context, "targets")
-                : context.getSource().getPlayerOrException();
-
-        ResourceLocation ghost =
-                ResourceLocationArgument.getId(
-                        context,
-                        "ghost"
-                );
-
-        String ghostName =
-                Component.translatable(
-                        "module."
-                                + ghost.getNamespace()
-                                + "."
-                                + ghost.getPath()
-                ).getString();
-
-        int seconds =
-                IntegerArgumentType.getInteger(
-                        context,
-                        "seconds"
-                );
-
-        boolean success =
-                GhostModuleOperations.sleep(new PlayerGhostModuleHost(player),
-                        ghost,
-                        seconds * 20L
-                );
-
-        if (!success) {
-
-            context.getSource()
-                    .sendFailure(
-                            Component.translatable(
-                                    "command.qisplan2.not_possessed",
-                                    ghostName
-                            )
-                    );
-
-            return 0;
-        }
-
-        context.getSource()
-                .sendSuccess(
-                        () -> Component.translatable(
-                                "command.qisplan2.sleep.success",
-                                ghostName,
-                                seconds
-                        ),
-                        true
-                );
-
-        return 1;
-    }
-
 
     /*
      * ============================================================
@@ -925,7 +861,7 @@ public final class GhostCommands {
 
     /**
      * 全部宿主共用详细信息输出。占位来自承载分配结果，不能将模块要求的皮肤误报为物品实际占据的部位。
-     * 沉睡剩余 tick 与裁决死机分别显示；规则就绪不代表当前能力媒介已经满足。
+     * 手动沉睡、休眠与裁决死机分别显示；规则就绪不代表当前能力媒介已经满足。
      * 独有数据放在悬浮文本里，避免较大的 NBT 直接刷满聊天栏。
      */
     private static int printModuleInfo(CommandContext<CommandSourceStack> context, GhostModuleHost host, Component header) {
@@ -968,8 +904,8 @@ public final class GhostCommands {
                         ? Component.literal(String.format(Locale.ROOT, "%.2f", GhostPower.remaining(entry))) : moduleText("existence.immutable");
                 source.sendSuccess(() -> moduleText("existence", origin, power),false);
             }
-            source.sendSuccess(() -> moduleText("states", moduleBoolean(entry.sleeping()),
-                    moduleBoolean(entry.deadlocked()), GhostModuleCombatState.sleepTicks(entry),
+            source.sendSuccess(() -> moduleText("states", moduleBoolean(entry.manualSleeping()),
+                    moduleBoolean(entry.deadlocked()), moduleBoolean(entry.dormant()),
                     moduleBoolean(carried && GhostRevival.of(host,entry.id()).allows(host,entry.id())
                             && GhostModuleCombatState.available(entry) && host.suppression(entry.id()).canRunRules())), false);
             source.sendSuccess(() -> moduleText("custom_data", entry.customData().getAllKeys().size())

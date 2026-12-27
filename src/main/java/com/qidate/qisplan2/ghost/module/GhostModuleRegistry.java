@@ -90,6 +90,7 @@ public final class GhostModuleRegistry {
 
         if (!Double.isFinite(module.unlockPercent()) || module.unlockPercent() < 0 || module.unlockPercent() > 100
                 || !Double.isFinite(module.getMaxRevival()) || module.getMaxRevival() <= 0
+                || !Double.isFinite(module.suppressedRevivalLossPerSecond()) || module.suppressedRevivalLossPerSecond() < 0
                 || !Double.isFinite(module.dormantRecoveryPerSecond()) || module.dormantRecoveryPerSecond() <= 0
                 || !Double.isFinite(module.getNaturalRevivalRate()) || module.getNaturalRevivalRate() < 0)
             throw new IllegalArgumentException("Invalid revival settings for " + id);

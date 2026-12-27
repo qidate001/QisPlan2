@@ -28,14 +28,14 @@ public final class GhostModuleData {
      * id：模块标识。
      * intensity：保存的基数，多部分形态只计一次单体，融合则累加各组成基数。
      * revival：当前复苏值。
-     * sleeping：当前是否处于沉睡状态。
+     * manualSleeping：独立的手动沉睡开关，负复苏强制沉睡不写入此开关。
      * customData：当前模块实例的专属数据。
      */
     public record Entry(
             ResourceLocation id,
             double intensity,
             double revival,
-            boolean sleeping,
+            boolean manualSleeping,
             boolean deadlocked,
             CompoundTag customData
     ) {
@@ -45,7 +45,15 @@ public final class GhostModuleData {
             return GhostModuleComponents.essence(this);
         }
 
+        public boolean sleeping() { return manualSleeping || dormant(); }
+
         public boolean dormant() { return revival < 0; }
+
+        /** 旧 sleeping 混合了强制休眠、限时沉睡和手动开关，不能将前两者固化为手动开关。 */
+        public static boolean legacyManualSleep(boolean sleeping, double revival, CompoundTag data) {
+            var combat = data.getCompound("qisplan2:combat");
+            return sleeping && revival >= 0 && combat.getDouble("sleepTicks") <= 0 && combat.getDouble("stunTicks") <= 0;
+        }
 
         public Entry {
             Objects.requireNonNull(id, "id");
@@ -55,7 +63,17 @@ public final class GhostModuleData {
                     : customData.copy();
             id=GhostModuleRegistry.migrate(id,customData);
             GhostModuleComponents.migrate(id,customData);
-            if (revival < 0) sleeping = true;
+            // 旧计时只在载入时折算一次，原本更深的休眠不被覆盖。
+            if (customData.get("qisplan2:combat") instanceof CompoundTag combat) {
+                double ticks = Math.max(combat.getDouble("sleepTicks"), combat.getDouble("stunTicks"));
+                if (ticks > 0 && Double.isFinite(ticks))
+                    revival = GhostRevival.fromLegacySleep(id, revival, ticks);
+                if (combat.getBoolean("permanentStun")) deadlocked = true;
+                combat.remove("sleepTicks");
+                combat.remove("stunTicks");
+                combat.remove("permanentStun");
+                if (combat.isEmpty()) customData.remove("qisplan2:combat");
+            }
             // 旧玩家缓冲只是历史字段名；迁移到通用模块字段，跨宿主转移不丢失。
             var legacy = customData.getCompound("qisplan2:player");
             if (!customData.contains("revivalReserve") && legacy.contains("shallowStun"))
@@ -125,14 +143,14 @@ public final class GhostModuleData {
                 ResourceLocation id,
                 double intensity,
                 double revival,
-                boolean sleeping,
+                boolean manualSleeping,
                 CompoundTag customData
         ) {
             this(
                     id,
                     intensity,
                     revival,
-                    sleeping,
+                    manualSleeping,
                     false,
                     customData
             );
@@ -195,7 +213,7 @@ public final class GhostModuleData {
 
         /** 组成执行时仅改变定义选择，所有属性仍来自这一主快照；不用于持久化。 */
         public Entry withDefinition(ResourceLocation definition) {
-            return new Entry(definition,intensity,revival,sleeping,deadlocked,customData);
+            return new Entry(definition,intensity,revival,manualSleeping,deadlocked,customData);
         }
 
         /** 创建业务数据更新后的不可变快照。 */
@@ -204,7 +222,7 @@ public final class GhostModuleData {
                     id,
                     intensity,
                     revival,
-                    sleeping,
+                    manualSleeping,
                     deadlocked,
                     newCustomData
             );
@@ -234,7 +252,7 @@ public final class GhostModuleData {
                     id,
                     intensity,
                     revival,
-                    sleeping,
+                    manualSleeping,
                     newDeadlocked,
                     customData
             );
@@ -264,7 +282,7 @@ public final class GhostModuleData {
         /**
          * 单个模块实例的序列化格式。
          *
-         * 旧存档缺少 sleeping 字段时，默认不处于沉睡状态。
+         * 旧 sleeping 字段仅用于迁移；以后只保存独立的手动开关。
          * 已废弃的 shutdown 字段不会参与新状态的恢复。
          */
         public static final Codec<Entry> CODEC =
@@ -284,7 +302,10 @@ public final class GhostModuleData {
 
                                 Codec.BOOL
                                         .optionalFieldOf("sleeping", false)
-                                        .forGetter(Entry::sleeping),
+                                        .forGetter(entry -> false),
+
+                                Codec.BOOL.optionalFieldOf("manualSleeping", false)
+                                        .forGetter(Entry::manualSleeping),
 
                                 Codec.BOOL
                                         .optionalFieldOf("deadlocked", false)
@@ -296,9 +317,9 @@ public final class GhostModuleData {
                                                 new CompoundTag()
                                         )
                                         .forGetter(Entry::customData)
-                        ).apply(instance, (id, strength, revival, sleeping, deadlocked, data) ->
+                        ).apply(instance, (id, strength, revival, sleeping, manual, deadlocked, data) ->
                                 new Entry(id, strength, new GhostRevival(revival, GhostRevival.maximum(id)).value(),
-                                        sleeping, deadlocked, data))
+                                        manual || legacyManualSleep(sleeping, revival, data), deadlocked, data))
                 );
     }
 

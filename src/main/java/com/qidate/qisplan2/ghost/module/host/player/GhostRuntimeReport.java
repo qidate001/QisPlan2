@@ -191,8 +191,8 @@ public final class GhostRuntimeReport {
         add(false, VALUE, "revival", number(entry.revival()), type == null ? "?" : number(type.getMaxRevival()),
                 number(data.getDouble(GhostModuleOperations.REVIVAL_RESERVE)));
         var combat = data.getCompound(GhostModuleCombatState.KEY);
-        if (entry.sleeping() || combat.getDouble("pressureProgress") > 0)
-            add(false, ALERT, "sleep", number(combat.getDouble("pressureProgress")), GhostModuleCombatState.sleepTicks(entry));
+        if (combat.getDouble("pressureProgress") > 0)
+            add(false, ALERT, "pressure_progress", number(combat.getDouble("pressureProgress")), number(GhostModuleCombatState.PRESSURE_THRESHOLD));
         var progress = GhostRevival.of(entry);
         describeParts(entry, id, progress);
         boolean unlocked = progress.allows(host,id);

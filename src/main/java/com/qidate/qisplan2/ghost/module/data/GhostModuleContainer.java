@@ -114,7 +114,7 @@ public final class GhostModuleContainer {
                                 moduleId,
                                 intensity,
                                 current.revival(),
-                                current.sleeping(),
+                                current.manualSleeping(),
                                 current.deadlocked(),
                                 current.customData()
                         );
@@ -178,7 +178,7 @@ public final class GhostModuleContainer {
                         current.id(),
                         intensity,
                         current.revival(),
-                        current.sleeping(),
+                        current.manualSleeping(),
                         current.deadlocked(),
                         current.customData()
                 )
@@ -211,8 +211,7 @@ public final class GhostModuleContainer {
                         current.id(),
                         current.intensity(),
                         revival,
-                        current.sleeping() && (!current.dormant()
-                                || current.customDataKeys("qisplan2:combat").getCompound("qisplan2:combat").getDouble("sleepTicks") > 0),
+                        current.manualSleeping(),
                         current.deadlocked(),
                         current.customData()
                 )
@@ -224,7 +223,7 @@ public final class GhostModuleContainer {
     /**
      * 设置模块实例的沉睡状态。
      *
-     * 普通沉睡独立计时，负复苏期间不能手动唤醒。
+     * 手动开关不改复苏，关闭后负复苏仍然强制沉睡。
      */
     public boolean setSleeping(
             ResourceLocation moduleId,
@@ -234,18 +233,8 @@ public final class GhostModuleContainer {
 
         GhostModuleData.Entry current = getModule(moduleId);
 
-        if (current == null
-                || current.dormant() && !sleeping || current.sleeping() == sleeping) {
-            return false;
-        }
-
-        var updated = current.withSleeping(sleeping);
-        var custom = updated.customData().copy();
-        var combat = custom.getCompound("qisplan2:combat").copy();
-        if (sleeping && combat.getDouble("sleepTicks") <= 0) combat.putDouble("sleepTicks", 1200);
-        if (!sleeping) { combat.remove("sleepTicks"); combat.remove("lastDisturbed"); }
-        custom.put("qisplan2:combat", combat);
-        putEntry(updated.withCustomData(custom));
+        if (current == null || current.manualSleeping() == sleeping) return false;
+        putEntry(current.withSleeping(sleeping));
         return true;
     }
 
@@ -339,7 +328,7 @@ public final class GhostModuleContainer {
             double max = GhostRevival.maximum(entry.id());
             // Entry 的 NBT 读写边界已有防御性复制，普通加载共享不可变条目。
             putEntry(entry.revival() <= max ? entry : new GhostModuleData.Entry(
-                    entry.id(), entry.intensity(), max, entry.sleeping(), entry.deadlocked(), entry.customData()));
+                    entry.id(), entry.intensity(), max, entry.manualSleeping(), entry.deadlocked(), entry.customData()));
         }
     }
 

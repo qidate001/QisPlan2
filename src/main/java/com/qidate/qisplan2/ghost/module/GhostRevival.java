@@ -12,6 +12,14 @@ public record GhostRevival(double value, double maximum) {
         value = Math.min(value, maximum);
     }
 
+    /** 从旧计时迁移时以原自然恢复速度折算，不再持有倒计时。 */
+    public static double fromLegacySleep(ResourceLocation id, double current, double ticks) {
+        if (ticks <= 0 || !Double.isFinite(ticks)) return current;
+        var module = GhostModuleRegistry.get(id);
+        double recovery = module == null ? 1 : module.dormantRecoveryPerSecond();
+        return Math.min(current, -Math.min(Double.MAX_VALUE, ticks / 20 * recovery));
+    }
+
     public static double maximum(ResourceLocation id) {
         var module = GhostModuleRegistry.get(id);
         return module == null ? 100 : module.getMaxRevival();

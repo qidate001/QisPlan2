@@ -848,6 +848,15 @@ public class PossessionStatusRenderer {
     }
 
 
+    /** 为负复苏百分比和本地化状态名预留实际文本宽度，避免溢出卡片。 */
+    private void drawStateRow(GuiGraphics graphics, int x, int y, String label, String value, double progress, int color) {
+        int start = x + Math.max(52, 32 + font.width(label));
+        int end = x + Math.min(114, CARD_WIDTH - 4 - font.width(value));
+        graphics.drawString(font, label, x + 28, y + 3, PanelStyle.MUTED);
+        if (end > start + 4) drawProgressBar(graphics, start, y + 5, end - start - 4, 3, progress, color);
+        graphics.drawString(font, value, end, y, PanelStyle.TEXT);
+    }
+
     /**
      * 绘制一张已驾驭的鬼卡片。
      *
@@ -901,37 +910,11 @@ public class PossessionStatusRenderer {
         // 复苏
         // =====================================================
 
-        graphics.drawString(
-                this.font,
-                Component.translatable(state.revival()<0?"screen.qisplan2.possession.dormant":"screen.qisplan2.possession.revival").getString(),
-                x + 28,
-                y + 20,
-                PanelStyle.MUTED
-        );
+        String revivalLabel = Component.translatable(state.revival() < 0
+                ? "screen.qisplan2.possession.dormant" : "screen.qisplan2.possession.revival").getString();
+        String revivalValue = String.format(state.revival() < 0 ? "%.2f%%" : "%.0f%%", state.revival() * 100);
+        drawStateRow(graphics, x, y + 17, revivalLabel, revivalValue, Math.max(0,state.revival()), accent);
 
-        drawProgressBar(
-                graphics,
-                x + 52,
-                y + 22,
-                58,
-                3,
-                Math.max(0,state.revival()),
-                accent
-        );
-
-        graphics.drawString(
-                this.font,
-                String.format(
-                        state.revival()<0 ? "%.0fs" : "%.0f%%",
-                        state.revival()<0 ? state.sleepTicks()/20.0 : state.revival() * 100
-                ),
-                x + 114,
-                y + 17,
-                PanelStyle.TEXT
-        );
-
-
-        // =====================================================
         // 死机
         // =====================================================
 
@@ -956,22 +939,9 @@ public class PossessionStatusRenderer {
 
         } else if (state.isSleeping()) {
 
-            double sec =
-                    state.sleepTicks() / 20.0D;
-
-            progress =
-                    Math.min(
-                            1.0D,
-                            sec / 10.0D
-                    );
-
+            progress = 1.0D;
             color = STUN_COLOR;
-
-            value =
-                    String.format(
-                            Component.translatable("screen.qisplan2.possession.seconds").getString(),
-                            sec
-                    );
+            value = Component.translatable("hud.qisplan2.debug.sleeping").getString();
 
         } else {
 
@@ -991,34 +961,9 @@ public class PossessionStatusRenderer {
                     );
         }
 
-        graphics.drawString(
-                this.font,
-                Component.translatable("screen.qisplan2.possession.deadlock").getString(),
-                x + 28,
-                y + 35,
-                PanelStyle.MUTED
-        );
+        drawStateRow(graphics, x, y + 32, Component.translatable("screen.qisplan2.possession.condition").getString(),
+                value, progress, color);
 
-        drawProgressBar(
-                graphics,
-                x + 52,
-                y + 37,
-                58,
-                3,
-                progress,
-                color
-        );
-
-        graphics.drawString(
-                this.font,
-                value,
-                x + 114,
-                y + 32,
-                PanelStyle.TEXT
-        );
-
-
-        // =====================================================
         // 当前压制
         // =====================================================
 

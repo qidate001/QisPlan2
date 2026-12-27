@@ -185,16 +185,10 @@ public List<GhostMedium> media(GhostAbilityContext context) { return List.of(new
             }); }
         });
         Host host = new Host();
-        CompoundTag timed = new CompoundTag();
-        CompoundTag combat = new CompoundTag();
-        combat.putDouble("sleepTicks", 200);
-        timed.put("qisplan2:combat", combat);
-        CompoundTag permanent = timed.copy();
-        permanent.getCompound("qisplan2:combat").putBoolean("permanentStun", true);
         for (var entry : List.of(
                 new GhostModuleData.Entry(ID, 10, 5, false, true, new CompoundTag()),
-                new GhostModuleData.Entry(ID, 10, 5, true, false, timed),
-                new GhostModuleData.Entry(ID, 10, 5, false, true, permanent))) {
+                new GhostModuleData.Entry(ID, 10, 5, true, false, new CompoundTag()),
+                new GhostModuleData.Entry(ID, 10, 5, true, true, new CompoundTag()))) {
             host.entries = List.of(entry);
             int before = effects;
             var active = new GhostAbilityContext(host, ID, ID, GhostAbilityContext.Source.POSSESSION, null);

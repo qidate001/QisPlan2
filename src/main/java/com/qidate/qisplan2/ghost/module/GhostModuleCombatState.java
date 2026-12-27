@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * 通用模块的压制入睡、沉睡恢复与短时袭击状态。
  * 数据跟随模块迁移，逻辑只依赖宿主接口，不识别实体、玩家、方块或物品。
- * 沉睡深度使用剩余自然苏醒 tick 表示，不占用玩家原有的失控复苏值。
+ * 只记录连续完全压制进度；负复苏决定休眠，手动沉睡与死机另行控制。
  */
 public final class GhostModuleCombatState {
     public static final String KEY = "qisplan2:combat";
@@ -24,46 +24,20 @@ public final class GhostModuleCombatState {
     public static boolean available(GhostModuleData.Entry entry) {
         return !entry.sleeping() && !entry.deadlocked();
     }
-    /** 返回持久化沉睡深度，供命令和兼容视图展示。 */
-    public static int sleepTicks(GhostModuleData.Entry entry) {
-        if (!entry.sleeping()) return 0;
-        var data = entry.customDataKeys(KEY).getCompound(KEY);
-        double ticks = data.contains("sleepTicks") ? data.getDouble("sleepTicks") : entry.dormant() ? 0 : 1200;
-        if (entry.dormant()) {
-            var type = GhostModuleRegistry.get(entry.id());
-            double rate = type == null ? 1 : type.dormantRecoveryPerSecond();
-            ticks = Math.max(ticks, -entry.revival() * 20 / rate);
-        }
-        return (int)Math.clamp(Math.ceil(ticks), 0, Integer.MAX_VALUE);
-    }
+    public static final double PRESSURE_THRESHOLD = 6000;
+
     /** 基准 1.5 倍约五分钟；平方加速不设倍率上限，无解压制用独立的二十倍速度。 */
-    public static double sleepRate(double pressure, double intensity) {
+    private static double pressureRate(double pressure, double intensity) {
         if (pressure == Double.POSITIVE_INFINITY) return 20;
         double ratio = Math.max(1, pressure / Math.max(0.001, intensity) / 1.5);
         return Math.min(1e100, ratio * ratio);
     }
-    /** 基础十分钟上限随倍率平方增长；无解压制最多累积二十四小时。 */
-    public static double sleepCap(double pressure, double intensity) {
-        return pressure == Double.POSITIVE_INFINITY ? 24D * 60 * 60 * 20 : 12000D * sleepRate(pressure, intensity);
+    /** 沿用原压制深度上限，按模块的负值恢复速度换算为复苏单位。 */
+    public static double dormancyLimit(double pressure, double intensity, double recovery) {
+        double seconds = pressure == Double.POSITIVE_INFINITY ? 86400 : 600 * pressureRate(pressure, intensity);
+        return Math.min(Double.MAX_VALUE, seconds * recovery);
     }
-    /** 独立读取模块的深度积累声明；不能让无解压制的入睡加速倍率污染积累速度。 */
-    private static double accumulationRate(ResourceLocation moduleId) {
-        var module = GhostModuleRegistry.get(moduleId);
-        double value = module == null ? 0.5D : module.suppressionSleepAccumulationRate();
-        if (!Double.isFinite(value) || value < 0) throw new IllegalStateException("Invalid sleep accumulation rate: " + moduleId);
-        return value;
-    }
-    /** 初始化沉睡，供命令、破体及旧存档迁移使用；不修改裁决死机。 */
-    public static void sleep(GhostModuleHost host, GhostModuleData.Entry entry, double ticks) {
-        if (!(host instanceof GhostModuleDataModifier state) || !(host instanceof GhostModuleCustomDataModifier data)) return;
-        var custom = data.getModuleCustomData(entry.id());
-        var combat = custom.getCompound(KEY).copy();
-        combat.putDouble("sleepTicks", Math.max(0, ticks));
-        combat.putDouble("pressureProgress", 0);
-        combat.remove("stunTicks"); combat.remove("permanentStun");
-        custom.put(KEY, combat); data.setModuleCustomData(entry.id(), custom);
-        state.setSleeping(entry.id(), ticks > 0);
-    }
+
     /** 显式的一秒普通压制；纯袭击入口不得调用。每次命中替换强度并刷新到期，不累加持续时间。 */
     public static void suppressForOneSecond(GhostModuleHost host, double strength) {
         if (!(host instanceof GhostModuleCustomDataModifier data) || !Double.isFinite(strength) || strength <= 0) return;
@@ -97,95 +71,82 @@ public final class GhostModuleCombatState {
             var suppression = host.suppression(entry.id());
             boolean complete = suppression.external() == GhostSuppression.Level.COMPLETE
                     || suppression.internal() == GhostSuppression.Level.COMPLETE;
-            boolean legacyState = entry.hasCustomKey(KEY,"stunTicks") || entry.hasCustomKey(KEY,"permanentStun");
-            // 满复苏的静置宿主仍检查外部压制和过期状态；没有变化时不复制战斗 NBT。
-            if (!complete && !legacyState && !entry.sleeping() && !entry.dormant()
-                    && (entry.deadlocked() || definition == null || entry.revival() >= definition.getMaxRevival())
-                    && entry.customNumber(KEY,"pressureProgress") == 0 && !entry.hasCustomKey(KEY,"attackUntil")) continue;
-            var combat = entry.customDataKeys(KEY).getCompound(KEY);
-            boolean sleeping = entry.dormant() ? combat.getDouble("sleepTicks") > 0 : entry.sleeping();
-            boolean deadlocked = entry.deadlocked() || combat.getBoolean("permanentStun");
+            double previous = entry.customNumber(KEY, "pressureProgress");
+            boolean attack = entry.hasCustomKey(KEY, "attackUntil");
+            boolean ticking = definition != null && !entry.deadlocked() && host.allowsAbilityRevivalStimulation();
+            if (!complete && previous == 0 && !attack && (!ticking || entry.revival() >= definition.getMaxRevival())) continue;
 
-            // 旧状态只迁移一次：有限停滞变为沉睡，永久停滞统一进入模块裁决死机。
-            if (legacyState) {
-                double legacy = Math.max(0, combat.getInt("stunTicks"));
-                if (legacy > 0) { combat.putDouble("sleepTicks", Math.max(legacy, combat.getDouble("sleepTicks"))); sleeping = true; }
-                if (combat.getBoolean("permanentStun")) state.setDeadlocked(entry.id(), true);
-                combat.remove("stunTicks"); combat.remove("permanentStun");
-            }
             long now = host.moduleWorld(entry.id()).gameTime();
-            if (combat.contains("lastTick") && combat.getLong("lastTick") == now) continue;
             boolean second = now > 0 && now % 20 == 0;
-            // 死机冻结复苏（含负值倒计时及鬼域维持），其他战斗状态照常推进。
-            boolean recover = !deadlocked && definition != null
-                    && (entry.dormant() || second && entry.revival() < definition.getMaxRevival())
-                    && host.allowsAbilityRevivalStimulation() && host.carriesModule(entry.id());
-            if (!recover && !sleeping && !complete && combat.getDouble("pressureProgress") == 0 && !combat.contains("attackUntil")
-                    && !legacyState) continue;
-            double essence = entry.essence();
-            // 已到稳定上限且没有待清理短时关系时，不反复修改 NBT 或触发同步。
-            if (!recover && sleeping && complete && !combat.contains("attackUntil")
-                    && combat.getDouble("sleepTicks") == sleepCap(suppression.pressure(), essence)
-                    && !legacyState) continue;
-            combat.putLong("lastTick", now);
-            if (combat.contains("attackUntil") && combat.getLong("attackUntil") <= now) {
-                combat.remove("attackUntil"); combat.remove("attackStrength");
-            }
-            double rate = sleepRate(suppression.pressure(), essence);
-            if (!sleeping) {
-                double progress = complete ? combat.getDouble("pressureProgress") + rate : 0;
-                if (progress >= 6000) {
-                    sleeping = true; progress = 0; combat.putDouble("sleepTicks", 1200);
+            if (!complete && previous == 0 && !attack && !entry.dormant() && !second) continue;
+            if (entry.hasCustomKey(KEY,"lastTick") && entry.customNumber(KEY,"lastTick") == now) continue;
+
+            // 多部分形态全部休眠时有效本质可能为零，不能据此把压制倍率放大到近乎无穷。
+            double basis = complete ? entry.essence() : 0;
+            if (basis <= 0) basis = entry.intensity();
+            double progress = complete ? Math.min(PRESSURE_THRESHOLD, previous + pressureRate(suppression.pressure(), basis)) : 0;
+            boolean draining = progress >= PRESSURE_THRESHOLD;
+            boolean changeRevival = ticking && host.carriesModule(entry.id());
+            double next = entry.revival();
+            boolean stimulate = false;
+            if (changeRevival && draining) {
+                double floor = -dormancyLimit(suppression.pressure(), basis, definition.dormantRecoveryPerSecond());
+                // 已经更深的休眠不会被较弱的压制抬高。压制期间不同时结算自然增长。
+                if (next > floor) {
+                    next = Math.max(floor, next - definition.suppressedRevivalLossPerSecond() / 20);
+                    if (Math.abs(next) < 1e-10) next = 0;
                 }
-                combat.putDouble("pressureProgress", progress);
-            } else {
-                double remaining = combat.contains("sleepTicks") ? combat.getDouble("sleepTicks") : 1200;
-                if (complete) {
-                    double cap = sleepCap(suppression.pressure(), essence);
-                    // 较弱来源接管不会突然截断已经积累的深度；超过新上限时继续自然恢复。
-                    remaining = remaining > cap ? Math.max(cap, remaining - 1) : Math.min(cap, remaining + accumulationRate(entry.id()));
-                } else {
-                    var body=GhostEnvironmentAdapters.bearer(host);
-                    double recovery=body==null?1:CurseManager.revivalMultiplier(body);
-                    remaining = Math.max(0, remaining - recovery);
-                }
-                combat.putDouble("sleepTicks", remaining);
-                sleeping = remaining > 0;
+            } else if (changeRevival && entry.dormant()) {
+                var body = GhostEnvironmentAdapters.bearer(host);
+                double multiplier = body == null ? 1 : CurseManager.revivalMultiplier(body);
+                next += definition.dormantRecoveryPerSecond() * multiplier / 20;
+                if (next >= -1e-10) next = 0;
+            } else if (changeRevival && second && next < definition.getMaxRevival()) {
+                stimulate = true;
             }
+            boolean expire = attack && entry.customNumber(KEY, "attackUntil") <= now;
+            if (!expire && previous == progress && next == entry.revival() && !stimulate) continue;
             var custom = data.getModuleCustomData(entry.id());
+            var combat = custom.getCompound(KEY);
+            combat.putLong("lastTick", now);
+            if (progress > 0) combat.putDouble("pressureProgress", progress);
+            else combat.remove("pressureProgress");
+            if (expire) {
+                combat.remove("attackUntil");
+                combat.remove("attackStrength");
+            }
             custom.put(KEY, combat);
             data.setModuleCustomData(entry.id(), custom);
-            if (sleeping != entry.sleeping() && !entry.dormant()) state.setSleeping(entry.id(), sleeping);
-            if (recover) {
-                if (entry.dormant()) {
-                    double next = entry.revival() + definition.dormantRecoveryPerSecond() / 20;
-                    state.setRevival(entry.id(), next >= -1e-10 ? 0 : next);
-                } else {
-                    // 一秒一次按实际展开的共享空间收费，融合组成、覆盖目标不重复收取维持费。
-                    var domain = ModuleGhostDomains.current(host, entry.id());
-                    double gain = definition.getNaturalRevivalRate();
-                    if (domain != null) gain += definition.domainRevivalPerSecond(domain.getLayer());
-                    if (gain > 0) new GhostModuleContext(host, entry.id()).addRevival(gain);
-                }
+            if (next != entry.revival()) state.setRevival(entry.id(), next);
+            if (stimulate) {
+                var domain = ModuleGhostDomains.current(host, entry.id());
+                double gain = definition.getNaturalRevivalRate();
+                if (domain != null) gain += definition.domainRevivalPerSecond(domain.getLayer());
+                if (gain > 0) new GhostModuleContext(host, entry.id()).addRevival(gain);
             }
         }
     }
-    /**
-     * 沉睡规则被触犯只削减深度，不执行规则效果；每秒最多结算一次，避免接触采样数量放大速度。
-     * 每次削减 5×sqrt(自身强度) 秒，强度越高越容易被惊醒；当前事件即使唤醒也不反击。
-     */
+
+    /** 触犯休眠规则只推进负复苏，最多到零；手动沉睡、死机和持续压制不能靠触犯解除。 */
     public static void disturbed(GhostModuleHost host, ResourceLocation id) {
+        if (host instanceof com.qidate.qisplan2.ghost.module.composition.GhostCompositionView view) {
+            disturbed(view.parent(), view.rootId());
+            return;
+        }
         if (!(host instanceof GhostModuleCustomDataModifier data) || !(host instanceof GhostModuleDataModifier state)) return;
-        var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
-        if (entry == null || entry.dormant() || !entry.sleeping()) return;
-        var custom = data.getModuleCustomData(id);
-        var combat = custom.getCompound(KEY).copy();
+        var entry = host.moduleEntry(id);
+        var type = GhostModuleRegistry.get(id);
+        if (type == null || entry == null || !entry.dormant() || entry.manualSleeping() || entry.deadlocked()
+                || entry.customNumber(KEY, "pressureProgress") > 0 || !host.allowsAbilityRevivalStimulation()) return;
         long now = host.moduleWorld(id).gameTime();
-        if (combat.contains("lastDisturbed") && now >= combat.getLong("lastDisturbed") && now - combat.getLong("lastDisturbed") < 20) return;
-        double remaining = combat.contains("sleepTicks") ? combat.getDouble("sleepTicks") : 1200;
-        remaining = Math.max(0, remaining - 100 * Math.sqrt(Math.max(1, entry.essence())));
-        combat.putDouble("sleepTicks", remaining); combat.putLong("lastDisturbed", now);
-        custom.put(KEY, combat); data.setModuleCustomData(id, custom);
-        if (remaining == 0) state.setSleeping(id, false);
+        double elapsed = now - entry.customNumber(KEY,"lastDisturbed");
+        if (entry.hasCustomKey(KEY,"lastDisturbed") && elapsed >= 0 && elapsed < 20) return;
+        var custom = data.getModuleCustomData(id);
+        var combat = custom.getCompound(KEY);
+        combat.putLong("lastDisturbed", now);
+        custom.put(KEY, combat);
+        data.setModuleCustomData(id, custom);
+        double gain = 5 * Math.sqrt(Math.max(1, entry.intensity())) * type.dormantRecoveryPerSecond();
+        state.setRevival(id, Math.min(0, entry.revival() + gain));
     }
 }

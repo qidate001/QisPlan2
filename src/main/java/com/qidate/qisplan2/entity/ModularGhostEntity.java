@@ -53,7 +53,7 @@ public class ModularGhostEntity extends PathfinderMob
 
     private static final String NBT_MODULE_ID = "id";
     private static final String NBT_MODULE_INTENSITY = "intensity";
-    private static final String NBT_MODULE_SLEEPING = "sleeping";
+    private static final String NBT_MODULE_SLEEPING = "manualSleeping";
     private static final String NBT_MODULE_CUSTOM_DATA = "customData";
     private static final String NBT_MODULE_DEADLOCKED = "deadlocked";
 
@@ -74,7 +74,7 @@ public class ModularGhostEntity extends PathfinderMob
             moduleTag.putString(NBT_MODULE_ID, entry.id().toString());
             moduleTag.putDouble(NBT_MODULE_INTENSITY, entry.intensity());
             moduleTag.putDouble(NBT_MODULE_REVIVAL, entry.revival());
-            moduleTag.putBoolean(NBT_MODULE_SLEEPING, entry.sleeping());
+            moduleTag.putBoolean(NBT_MODULE_SLEEPING, entry.manualSleeping());
             moduleTag.putBoolean(NBT_MODULE_DEADLOCKED, entry.deadlocked());
             moduleTag.put(NBT_MODULE_CUSTOM_DATA, entry.customData().copy());
             modulesTag.add(moduleTag);
@@ -529,7 +529,7 @@ public class ModularGhostEntity extends PathfinderMob
 
             moduleTag.putBoolean(
                     NBT_MODULE_SLEEPING,
-                    entry.sleeping()
+                    entry.manualSleeping()
             );
 
             moduleTag.putBoolean(
@@ -618,7 +618,7 @@ public class ModularGhostEntity extends PathfinderMob
                             moduleId,
                             intensity,
                             revival,
-                            sleeping,
+                            sleeping || GhostModuleData.Entry.legacyManualSleep(moduleTag.getBoolean("sleeping"), revival, customData),
                             deadlocked,
                             customData
                     )
@@ -631,7 +631,7 @@ public class ModularGhostEntity extends PathfinderMob
             int legacyTicks = Math.max(0, tag.getInt("QisPlan2SupernaturalStunTicks"));
             boolean legacyPermanent = tag.getBoolean("QisPlan2PermanentSupernaturalStun");
             for (var entry : List.copyOf(getModules())) {
-                if (legacyTicks > 0) GhostModuleCombatState.sleep(this, entry, legacyTicks);
+                if (legacyTicks > 0) setRevival(entry.id(), com.qidate.qisplan2.ghost.module.GhostRevival.fromLegacySleep(entry.id(), entry.revival(), legacyTicks));
                 if (legacyPermanent) setDeadlocked(entry.id(), true);
             }
         }

@@ -100,7 +100,7 @@
   "hud.qisplan2.debug.estimate": "%s   预计强度 %s   压制许可 %s",
   "hud.qisplan2.debug.strength": "本质 %s   实际 %s   技能可用 %s   力量 %s",
   "hud.qisplan2.debug.revival": "复苏 %s/%s   缓冲 %s%%",
-  "hud.qisplan2.debug.sleep": "入睡进度 %s/6000   沉睡剩余 %st",
+  "hud.qisplan2.debug.pressure_progress": "连续完全压制 %s/%s",
   "hud.qisplan2.debug.sampling": "压制许可   等待下一次判定",
   "hud.qisplan2.debug.pressure": "压力 %s → %s   外来 %s   体内 %s",
   "hud.qisplan2.debug.permissions": "压制许可   行动 %s   规则 %s   普通技能 %s",
@@ -327,7 +327,6 @@
   "command.qisplan2.module.player_remove": "解除驾驭 %s，成功 %s 人，跳过 %s 人。",
 
 
-  "command.qisplan2.sleep.success": "%s 已进入沉睡 %s 秒。",
 
   "command.qisplan2.corrosion.title": "§6========== 侵蚀系统 ==========",
   "command.qisplan2.corrosion.part": "\n\n§e【%s】§r\n§f总侵蚀：§r%s",
@@ -378,7 +377,7 @@
   "command.qisplan2.module.domain_stats": "§7  鬼域强度 §b%s§7  ·  §b%s§7 级  ·  §b%s§7 层§r",
   "command.qisplan2.module.values": "§7  灵异强度：§b%s§7；复苏：§d%s§7 / §d%s§7。§r",
   "command.qisplan2.module.bearing": "§7  形式：§d%s§7；所需部位：§b%s§7；实际占位：§b%s§7；承载状态：§a%s§7。§r",
-  "command.qisplan2.module.states": "§7  沉睡：§e%s§7；裁决死机：§e%s§7；自然苏醒剩余：§e%s§7 tick；规则状态就绪：§b%s§7（媒介另行检查）。§r",
+  "command.qisplan2.module.states": "§7  手动沉睡 §e%s§7  裁决死机 §e%s§7  休眠期 §e%s§7  规则状态就绪 §b%s§7（媒介另行检查）。§r",
   "command.qisplan2.module.custom_data": "§8  独有数据：§b%s§8 个顶层字段（悬停查看完整 NBT）。§r",
   "command.qisplan2.module.conflict.header": "§6灵异对抗关系：§e%s§6 条模块关系§r",
   "command.qisplan2.module.conflict.empty": "§7  当前没有持续压制关系。§r",
@@ -500,12 +499,11 @@
   "screen.qisplan2.possession.damage_reduction": "非灵异减伤",
   "screen.qisplan2.possession.health_bonus": "生命上限加成",
   "screen.qisplan2.possession.revival": "复苏",
-  "screen.qisplan2.possession.deadlock": "沉睡",
+  "screen.qisplan2.possession.condition": "状态",
   "screen.qisplan2.possession.suppression": "压制",
   "screen.qisplan2.possession.intensity": "强度",
   "screen.qisplan2.possession.duration": "持续时间",
   "screen.qisplan2.possession.suppression_quota": "压制额度",
-  "screen.qisplan2.possession.seconds": "%.1f秒",
 
   "hud.qisplan2.ability_wheel.title": "厉鬼能力",
   "hud.qisplan2.ability_wheel.empty": "暂无主动能力",

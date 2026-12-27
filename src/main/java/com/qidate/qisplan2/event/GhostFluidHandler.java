@@ -509,9 +509,9 @@ public final class GhostFluidHandler {
                             newRevival,
                             state.strength(),
                             state.shallowStun(),
-                            state.sleepTicks(),
+                            state.manualSleeping(),
                             state.permanentStun(),
-                            state.lastAbilityUseTick()
+                            state.lastAbilityUseTick(), 0
                     );
 
 

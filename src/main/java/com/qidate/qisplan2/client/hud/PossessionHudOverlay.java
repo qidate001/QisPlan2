@@ -213,21 +213,7 @@ public class PossessionHudOverlay {
 
         } else if (state.isSleeping()) {
 
-            /*
-             * 沉睡
-             *
-             * 10 秒 = 满条
-             */
-
-            double seconds =
-                    state.sleepTicks()
-                            / 20.0D;
-
-            stunProgress =
-                    Math.min(
-                            1.0D,
-                            seconds / 10.0D
-                    );
+            stunProgress = 1.0D;
 
             stunColor =
                     STUN_COLOR;

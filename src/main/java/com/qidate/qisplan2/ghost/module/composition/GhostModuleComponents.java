@@ -52,7 +52,7 @@ public final class GhostModuleComponents {
             // 仅投影共用状态，绝不把复苏、死机、压制账本保存回组成数据。
             var shared=root.customDataKeys("domainOpen","domainLayer","qisplan2:combat","spiritualPower","revivalReserve");
             for(var name:shared.getAllKeys())custom.put(name,shared.get(name).copy());
-            value=new GhostModuleData.Entry(definition,Math.max(0,strength),root.revival(),root.sleeping(),root.deadlocked(),custom);
+            value=new GhostModuleData.Entry(definition,Math.max(0,strength),root.revival(),root.manualSleeping(),root.deadlocked(),custom);
         }
         views.put(definition,value);return value;
     }

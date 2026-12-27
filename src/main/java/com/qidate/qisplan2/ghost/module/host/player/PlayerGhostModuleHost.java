@@ -84,7 +84,7 @@ public final class PlayerGhostModuleHost
         }
     }
 
-    /** 死亡时释放当前身体驾驭的模块；成功生成实体后才移除承载，保留原有沉睡换算。 */
+    /** 死亡时释放当前身体驾驭的模块；成功生成实体后才移除承载，直接继承复苏值与手动沉睡状态。 */
     public void releaseOnDeath() {
         if (!(player instanceof ServerPlayer server)) return;
         var host = new PlayerGhostModuleHost(player);
@@ -93,11 +93,6 @@ public final class PlayerGhostModuleHost
             var ghost = ModEntities.MODULAR_GHOST.get().create(server.serverLevel());
             if (ghost == null) continue;
             if (!ghost.importGhostModule(entry)) continue;
-            var module = GhostModuleRegistry.get(entry.id());
-            double max = module == null ? 100 : Math.max(1, module.getMaxRevival());
-            int delay = (int)Math.max(0, Math.round((1 - entry.revival() / max) * 1000L));
-            int previous = GhostModuleCombatState.sleepTicks(entry);
-            GhostModuleCombatState.sleep(ghost, entry, Math.max(previous, delay));
             ghost.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
             if (server.serverLevel().addFreshEntity(ghost)) {
                 // 成功放入世界后才从玩家移除，避免创建失败时丢失模块。

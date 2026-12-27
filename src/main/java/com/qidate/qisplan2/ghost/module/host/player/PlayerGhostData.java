@@ -17,12 +17,11 @@ import net.minecraft.world.entity.player.Player;
 /**
  * 玩家模块的唯一持久化入口。
  * 旧 UI、压制和鬼域接口所需的 DTO 均由模块即时投影，不再保存另一份厉鬼状态。
- * 复苏的模块单位为 0..maxRevival，旧视图为 0..1，只在这个边界转换。
+ * 模块使用复苏点数，旧视图使用相对上限的比例，均保留负值。
  */
 public final class PlayerGhostData {
     private static final String MIGRATED = "QisPlan2PlayerModulesMigrated";
     private static final String PLAYER_STATE = "qisplan2:player";
-    private static final String COMBAT = "qisplan2:combat";
     private PlayerGhostData() {}
     public static List<GhostModuleData.Entry> getModules(Player player) {
         if (!player.level().isClientSide && !player.getPersistentData().getBoolean(MIGRATED)) {
@@ -76,8 +75,8 @@ public final class PlayerGhostData {
         var custom = entry.customData();
         var player = custom.getCompound(PLAYER_STATE);
         var state = new PossessedGhostState(entry.revival() / maximum(entry.id()), entry.intensity(),
-                custom.contains(GhostModuleOperations.REVIVAL_RESERVE) ? custom.getDouble(GhostModuleOperations.REVIVAL_RESERVE) : player.getDouble("shallowStun"), GhostModuleCombatState.sleepTicks(entry),
-                entry.deadlocked(), player.getLong("lastAbilityUseTick"));
+                custom.contains(GhostModuleOperations.REVIVAL_RESERVE) ? custom.getDouble(GhostModuleOperations.REVIVAL_RESERVE) : player.getDouble("shallowStun"), entry.manualSleeping(),
+                entry.deadlocked(), player.getLong("lastAbilityUseTick"), 0);
         Optional<PossessedGhostDomainData> domain = Optional.empty();
         var key = GhostModuleComposition.dominantDomain(host, entry, entry.id()).orElse(null);
         if (key != null) domain = GhostModuleComposition.declaredDomain(entry, key).map(definition ->
@@ -103,20 +102,16 @@ public final class PlayerGhostData {
         player.remove("shallowStun");
         player.putLong("lastAbilityUseTick", state.lastAbilityUseTick());
         custom.put(PLAYER_STATE, player);
-        if (previous == null) {
-            // 仅旧存档迁移读取旧死机字段；运行时死机始终由模块接口修改。
-            CompoundTag combat = new CompoundTag();
-            combat.putInt("stunTicks", (int)Math.clamp(state.sleepTicks(), 0, Integer.MAX_VALUE));
-            custom.put(COMBAT, combat);
-        }
+        double revival = state.revival() * maximum(id);
+        if (previous == null) revival = GhostRevival.fromLegacySleep(id, revival, state.legacyStunTicks());
         value.domain().ifPresent(domain -> {
             custom.putBoolean("domainOpen", domain.open());
             custom.remove("domainStrength");
             custom.putDouble("domainRadius", domain.radius());
             custom.putInt("domainLayer", domain.open() ? domain.layer() : 1);
         });
-        return new GhostModuleData.Entry(id, state.strength(), state.revival() * maximum(id),
-                previous != null && previous.sleeping(),
+        return new GhostModuleData.Entry(id, state.strength(), revival,
+                previous == null ? state.manualSleeping() : previous.manualSleeping(),
                 previous == null ? state.permanentStun() : previous.deadlocked(), custom);
     }
 }
