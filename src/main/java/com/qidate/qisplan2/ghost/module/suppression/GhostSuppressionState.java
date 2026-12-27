@@ -17,6 +17,7 @@ public record GhostSuppressionState(GhostSuppression.Level external, GhostSuppre
             GhostSuppression.Level.COMPLETE, GhostSuppression.Level.NONE, Double.POSITIVE_INFINITY);
     /** 不同媒介来源取最强限制；保留体内/外来区别，不能用体内豁免覆盖外部压制。 */
     public GhostSuppressionState merge(GhostSuppressionState other) {
+        if (this == NONE && other == NONE) return NONE;
         return new GhostSuppressionState(external.ordinal() >= other.external.ordinal() ? external : other.external,
                 internal.ordinal() >= other.internal.ordinal() ? internal : other.internal, Math.max(pressure, other.pressure),
                 Math.max(externalPressure, other.externalPressure));

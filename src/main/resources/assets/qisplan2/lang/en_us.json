@@ -423,7 +423,7 @@
   "command.qisplan2.composition.missing_child": "§cUnknown component module %s.",
   "command.qisplan2.composition.same_module": "§cA root module instance cannot be fused into itself.",
   "command.qisplan2.composition.unborne": "§cModule %s is stored but not successfully borne. Resolve its part or capacity conflict first.",
-  "command.qisplan2.profile.start": "§aStarted %s seconds of server sampling. Share [QisProfile] BEGIN through END in latest.log afterwards.",
+  "command.qisplan2.profile.start": "§aStarted %s seconds of profiling. Singleplayer also records frame times. Share [QisProfile] BEGIN through END in latest.log afterwards.",
   "command.qisplan2.profile.busy": "§eSampling is already active. Use /qisplan2 profile stop to finish early.",
 
   "command.qisplan2.city.reset.warning": "This permanently clears the Mortal City dimension directory (chunks, entities, POI and dimension data) and stops the world/server. Run /qisplan2 city reset confirm. Deletion happens before the next world load. Player files and other dimensions are preserved.",

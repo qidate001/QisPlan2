@@ -59,6 +59,13 @@ public final class GhostBearingTest {
                 && !HostComposition.HUMANOID.capacities().containsKey(SpiritualPart.GLOBAL), "人形必须只有21部位");
         check(new SpiritualPart(SpiritualPart.SKIN.id()).equals(SpiritualPart.SKIN), "动态重建的部位必须按标识相等");
 
+        for (var shape : List.of(HostComposition.HUMANOID, HostComposition.UNIVERSAL, new HostComposition(Map.of()))) {
+            for (var id : List.of(skin, free, engineGhost, ResourceLocation.parse("bearing_test:missing"))) {
+                var host = new Host(shape, List.of(new GhostModuleData.Entry(id, 10)));
+                check(host.carriesModule(id) == host.bearing().accepted().contains(id), "单实例承载结果必须与全量分配相同");
+                check(!host.carriesModule(heart), "不能接受未安装模块");
+            }
+        }
         var humanoid = new GhostModuleContainer(() -> HostComposition.HUMANOID);
         check(humanoid.addModule(skin, 30), "人形可安装皮肤替换");
         check(humanoid.addModule(heart, 10), "不同部位可同时替换");
@@ -84,6 +91,18 @@ public final class GhostBearingTest {
         check(allocation.occupants().get(SpiritualPart.UNIVERSAL).equals(List.of(skin)), "万能部位占位应明确可查询");
         item.removeModule(skin);
         check(item.addModule(engineGhost, 5), "万能部位应兼容自定义目标");
+
+        var snapshot = item.getModules();
+        check(snapshot == item.getModules(), "未改变的容器应复用只读快照");
+        check(item.setIntensity(engineGhost, 8) && item.getModules() != snapshot
+                && snapshot.getLast().intensity() == 5 && item.getModules().getLast().intensity() == 8,
+                "更新强度不得修改已有快照");
+        item.removeModule(engineGhost);
+        check(item.getModules().size() == 1, "移除必须使快照失效");
+        item.loadEntries(snapshot);
+        check(item.getModules().equals(snapshot), "重新加载必须刷新快照");
+        item.clear();
+        check(item.getModules().isEmpty(), "清空必须刷新快照");
 
         var machine = new HostComposition(Map.of(engine, 1));
         var custom = new GhostModuleContainer(() -> machine);

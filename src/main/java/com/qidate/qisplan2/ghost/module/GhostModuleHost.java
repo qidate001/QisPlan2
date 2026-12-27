@@ -52,7 +52,13 @@ public interface GhostModuleHost {
     default GhostBearing.Allocation bearing() { return GhostBearing.allocate(composition(), getModules()); }
 
     /** 是否真正承载此模块；旧存档中的冲突实例保留数据，但禁止规则和能力运行。 */
-    default boolean carriesModule(ResourceLocation id) { return bearing().accepted().contains(id); }
+    default boolean carriesModule(ResourceLocation id) {
+        var entries = getModules();
+        if (entries.isEmpty()) return false;
+        if (entries.size() == 1)
+            return entries.getFirst().id().equals(id) && GhostBearing.acceptsSingle(composition(), id);
+        return bearing().accepted().contains(id);
+    }
 
     /** 安装前统一检查指定部位是否存在、是否有容量。 */
     default boolean canInstallModule(ResourceLocation id) {
@@ -85,8 +91,13 @@ public interface GhostModuleHost {
      * 判断宿主是否携带指定模块。
      */
     default boolean hasModule(ResourceLocation moduleId) {
-        return getModules().stream()
-                .anyMatch(entry -> entry.id().equals(moduleId));
+        return moduleEntry(moduleId) != null;
+    }
+
+    /** 查询当前不可变条目，不构造 Stream 或复制标签。 */
+    default GhostModuleData.Entry moduleEntry(ResourceLocation id) {
+        for (var entry : getModules()) if (entry.id().equals(id)) return entry;
+        return null;
     }
 
     /**

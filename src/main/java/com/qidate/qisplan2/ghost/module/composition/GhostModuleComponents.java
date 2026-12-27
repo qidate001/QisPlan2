@@ -69,7 +69,7 @@ public final class GhostModuleComponents {
     }
     /** 读取唯一实例；声明视图由调用方显式转换为主模块。 */
     public static GhostModuleData.Entry root(GhostModuleHost host,ResourceLocation id) {
-        return host.getModules().stream().filter(e->e.id().equals(id)).findFirst().orElse(null);
+        return host.moduleEntry(id);
     }
     /**
      * 旧树在 Entry 的持久化边界迁移。父数值是唯一权威，不累加旧贡献、复苏或死机。

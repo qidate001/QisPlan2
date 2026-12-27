@@ -16,6 +16,7 @@ public final class GhostModuleComposition {
     public static List<GhostCompositionView> components(GhostModuleHost host,ResourceLocation root){
         if(host instanceof GhostCompositionView)return List.of();
         var entry=GhostModuleComponents.root(host,root);if(entry==null)return List.of();
+        if (!entry.hasCustomKey(GhostModuleComponents.KEY)) return List.of();
         return GhostModuleComponents.read(entry).stream().map(id->new GhostCompositionView(host,root,id)).toList();
     }
     /** 返回原宿主及组成声明视图；视图自身不再次展开，避免重复运行。 */

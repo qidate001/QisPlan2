@@ -420,7 +420,7 @@
   "command.qisplan2.composition.missing_child": "§c未知的组成模块 %s。",
   "command.qisplan2.composition.same_module": "§c不能将同一个顶层模块实例融合到自身。",
   "command.qisplan2.composition.unborne": "§c模块 %s 已保存，但没有成功承载。请先解决其部位或容量冲突。",
-  "command.qisplan2.profile.start": "§a已开始 %s 秒服务端性能采样；自动结束后请提供 latest.log 中 [QisProfile] BEGIN 到 END 的内容。",
+  "command.qisplan2.profile.start": "§a已开始 %s 秒性能采样，单人游戏同时记录客户端帧耗时；自动结束后请提供 latest.log 中 [QisProfile] BEGIN 到 END 的内容。",
   "command.qisplan2.profile.busy": "§e性能采样正在进行，可使用 /qisplan2 profile stop 提前停止。",
 
   "command.qisplan2.city.reset.warning": "§c此操作将永久清空人间都市维度目录（区块、实体、POI、维度数据），并关闭当前存档/服务器。输入 /qisplan2 city reset confirm 确认；下次启动时删除并重新生成。不会删除玩家存档或其他维度。",

@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.client.event;
 
 import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.command.GhostPerformanceCommands;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.api.distmarker.Dist;
 import com.qidate.qisplan2.client.curse.ClientCurseState;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,9 +19,21 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  * </p>
  */
 @EventBusSubscriber(
-        modid = QisPlan2.MODID
+        modid = QisPlan2.MODID, value = Dist.CLIENT
 )
 public final class GhostClientTickHandler {
+
+    @SubscribeEvent
+    public static void beforeFrame(RenderFrameEvent.Pre event) {
+        if (GhostPerformanceCommands.sampling())
+            GhostPerformanceCommands.clientFrame(true, Minecraft.getInstance().level != null);
+    }
+
+    @SubscribeEvent
+    public static void afterFrame(RenderFrameEvent.Post event) {
+        if (GhostPerformanceCommands.sampling())
+            GhostPerformanceCommands.clientFrame(false, Minecraft.getInstance().level != null);
+    }
 
     private GhostClientTickHandler() {
     }

@@ -138,6 +138,139 @@
 
 ---
 
+## 命令
+所有命令以 /qisplan2 开头
+
+### Module 模块
+| 命令 | 作用 |
+| :--- | :--- |
+| `/qisplan2 module list` | 展示所有注册的厉鬼模块 |
+
+---
+
+| 命令 | 作用 |
+| :--- | :--- |
+| `/qisplan2 module block add <x> <y> <z> <模块> <模块参数>` | 为方块宿主添加厉鬼模块 |
+| `/qisplan2 module block remove <x> <y> <z> <模块>` | 为方块宿主移除厉鬼模块 |
+| `/qisplan2 module block info <x> <y> <z> [模块]` | 查看某方块上承载的厉鬼模块的数据 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <deadlocked> <true/false>` | 设置某方块上的某厉鬼模块是否死机 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <sleeping> <true/false>` | 设置某方块上的某厉鬼模块是否沉睡 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <intensity> <数字>` | 设置某方块上的某厉鬼模块的强度值 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <revival> <数字>` | 设置某方块上的某厉鬼模块的复苏值 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <custom> <get> <data>` | 获取某方块上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <custom> <merge> <data tree>` | 修改某方块上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <custom> <remove> <data>` | 移除某方块上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <custom> <replace> <data>` | 替换某方块上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module block property <x> <y> <z> <模块> <custom> <set> <data> <value>` | 设置某方块上的某厉鬼模块的自定义数据的值 |
+| `/qisplan2 module block composition <x> <y> <z> [父模块] fuse [子模块] ` | 为方块上的某个模块增加子模块 |
+| `/qisplan2 module block composition <x> <y> <z> [父模块] info ` | 查看方块上的某个模块的子模块数据 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <deadlocked> <true/false>` | 设置某方块上的某厉鬼模块的某个子模块是否死机 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <sleeping> <true/false>` | 设置某方块上的某厉鬼模块的某个子模块是否沉睡 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <intensity> <数字>` | 设置某方块上的某厉鬼模块的某个子模块的强度值 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <revival> <数字>` | 设置某方块上的某厉鬼模块的某个子模块的复苏值 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <custom> <get> <data>` | 获取某方块上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <custom> <merge> <data tree>` | 修改某方块上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <custom> <remove> <data>` | 移除某方块上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <custom> <replace> <data>` | 替换某方块上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module block composition <x> <y> <z> property <模块> <custom> <set> <data> <value>` | 设置某方块上的某厉鬼模块的某个子模块的自定义数据的值 |
+
+---
+
+| 命令 | 作用 |
+| :--- | :--- |
+| `/qisplan2 module entity add <实体选择器> <模块> <模块参数>` | 为实体宿主添加厉鬼模块 |
+| `/qisplan2 module entity remove <实体选择器> <模块>` | 为实体宿主移除厉鬼模块 |
+| `/qisplan2 module entity info <实体选择器> [模块]` | 查看某实体上承载的厉鬼模块的数据 |
+| `/qisplan2 module entity property <实体选择器> <模块> <deadlocked> <true/false>` | 设置某实体上的某厉鬼模块是否死机 |
+| `/qisplan2 module entity property <实体选择器> <模块> <sleeping> <true/false>` | 设置某实体上的某厉鬼模块是否沉睡 |
+| `/qisplan2 module entity property <实体选择器> <模块> <intensity> <数字>` | 设置某实体上的某厉鬼模块的强度值 |
+| `/qisplan2 module entity property <实体选择器> <模块> <revival> <数字>` | 设置某实体上的某厉鬼模块的复苏值 |
+| `/qisplan2 module entity property <实体选择器> <模块> <custom> <get> <data>` | 获取某实体上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module entity property <实体选择器> <模块> <custom> <merge> <data tree>` | 修改某实体上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module entity property <实体选择器> <模块> <custom> <remove> <data>` | 移除某实体上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module entity property <实体选择器> <模块> <custom> <replace> <data>` | 替换某实体上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module entity property <实体选择器> <模块> <custom> <set> <data> <value>` | 设置某实体上的某厉鬼模块的自定义数据的值 |
+| `/qisplan2 module entity composition <实体选择器> [父模块] fuse [子模块] ` | 为实体上的某个模块增加子模块 |
+| `/qisplan2 module entity composition <实体选择器> [父模块] info ` | 查看实体上的某个模块的子模块数据 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <deadlocked> <true/false>` | 设置某实体上的某厉鬼模块的某个子模块是否死机 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <sleeping> <true/false>` | 设置某实体上的某厉鬼模块的某个子模块是否沉睡 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <intensity> <数字>` | 设置某实体上的某厉鬼模块的某个子模块的强度值 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <revival> <数字>` | 设置某实体上的某厉鬼模块的某个子模块的复苏值 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <custom> <get> <data>` | 获取某实体上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <custom> <merge> <data tree>` | 修改某实体上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <custom> <remove> <data>` | 移除某实体上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <custom> <replace> <data>` | 替换某实体上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module entity composition <实体选择器> property <模块> <custom> <set> <data> <value>` | 设置某实体上的某厉鬼模块的某个子模块的自定义数据的值 |
+
+---
+
+| 命令 | 作用 |
+| :--- | :--- |
+| `/qisplan2 module item add [实体选择器] <模块> <模块参数>` | 为某实体手上的物品宿主添加厉鬼模块 |
+| `/qisplan2 module item remove [实体选择器] <模块>` | 为实体手上的物品宿主移除厉鬼模块 |
+| `/qisplan2 module item info [实体选择器] [模块]` | 查看某实体手上的物品上承载的厉鬼模块的数据 |
+| `/qisplan2 module item property [实体选择器] <模块> <deadlocked> <true/false>` | 设置某实体手上的物品上的某厉鬼模块是否死机 |
+| `/qisplan2 module item property [实体选择器] <模块> <sleeping> <true/false>` | 设置某实体手上的物品上的某厉鬼模块是否沉睡 |
+| `/qisplan2 module item property [实体选择器] <模块> <intensity> <数字>` | 设置某实体手上的物品上的某厉鬼模块的强度值 |
+| `/qisplan2 module item property [实体选择器] <模块> <revival> <数字>` | 设置某实体手上的物品上的某厉鬼模块的复苏值 |
+| `/qisplan2 module item property [实体选择器] <模块> <custom> <get> <data>` | 获取某实体手上的物品上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module item property [实体选择器] <模块> <custom> <merge> <data tree>` | 修改某实体手上的物品上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module item property [实体选择器] <模块> <custom> <remove> <data>` | 移除某实体手上的物品上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module item property [实体选择器] <模块> <custom> <replace> <data>` | 替换某实体手上的物品上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module item property [实体选择器] <模块> <custom> <set> <data> <value>` | 设置某实体手上的物品上的某厉鬼模块的自定义数据的值 |
+| `/qisplan2 module item composition [实体选择器] [父模块] fuse [子模块] ` | 为实体手上的物品上的某个模块增加子模块 |
+| `/qisplan2 module item composition [实体选择器] [父模块] info ` | 查看实体手上的物品上的某个模块的子模块数据 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <deadlocked> <true/false>` | 设置某实体手上的物品上的某厉鬼模块的某个子模块是否死机 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <sleeping> <true/false>` | 设置某实体手上的物品上的某厉鬼模块的某个子模块是否沉睡 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <intensity> <数字>` | 设置某实体手上的物品上的某厉鬼模块的某个子模块的强度值 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <revival> <数字>` | 设置某实体手上的物品上的某厉鬼模块的某个子模块的复苏值 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <custom> <get> <data>` | 获取某实体手上的物品上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <custom> <merge> <data tree>` | 修改某实体手上的物品上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <custom> <remove> <data>` | 移除某实体手上的物品上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <custom> <replace> <data>` | 替换某实体手上的物品上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module item composition [实体选择器] property <模块> <custom> <set> <data> <value>` | 设置某实体手上的物品上的某厉鬼模块的某个子模块的自定义数据的值 |
+
+---
+
+| 命令 | 作用 |
+| :--- | :--- |
+| `/qisplan2 module player add [实体选择器] <模块> <模块参数>` | 为某玩家宿主添加厉鬼模块 |
+| `/qisplan2 module player remove [实体选择器] <模块>` | 为玩家宿主移除厉鬼模块 |
+| `/qisplan2 module player info [实体选择器] [模块]` | 查看某玩家上承载的厉鬼模块的数据 |
+| `/qisplan2 module player property [实体选择器] <模块> <deadlocked> <true/false>` | 设置某玩家上的某厉鬼模块是否死机 |
+| `/qisplan2 module player property [实体选择器] <模块> <sleeping> <true/false>` | 设置某玩家上的某厉鬼模块是否沉睡 |
+| `/qisplan2 module player property [实体选择器] <模块> <intensity> <数字>` | 设置某玩家上的某厉鬼模块的强度值 |
+| `/qisplan2 module player property [实体选择器] <模块> <revival> <数字>` | 设置某玩家上的某厉鬼模块的复苏值 |
+| `/qisplan2 module player property [实体选择器] <模块> <custom> <get> <data>` | 获取某玩家上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module player property [实体选择器] <模块> <custom> <merge> <data tree>` | 修改某玩家上的某厉鬼模块的自定义数据集 |
+| `/qisplan2 module player property [实体选择器] <模块> <custom> <remove> <data>` | 移除某玩家上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module player property [实体选择器] <模块> <custom> <replace> <data>` | 替换某玩家上的某厉鬼模块的自定义数据 |
+| `/qisplan2 module player property [实体选择器] <模块> <custom> <set> <data> <value>` | 设置某玩家上的某厉鬼模块的自定义数据的值 |
+| `/qisplan2 module player composition [实体选择器] [父模块] fuse [子模块] ` | 为玩家上的某个模块增加子模块 |
+| `/qisplan2 module player composition [实体选择器] [父模块] info ` | 查看玩家上的某个模块的子模块数据 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <deadlocked> <true/false>` | 设置某玩家上的某厉鬼模块的某个子模块是否死机 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <sleeping> <true/false>` | 设置某玩家上的某厉鬼模块的某个子模块是否沉睡 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <intensity> <数字>` | 设置某玩家上的某厉鬼模块的某个子模块的强度值 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <revival> <数字>` | 设置某玩家上的某厉鬼模块的某个子模块的复苏值 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <custom> <get> <data>` | 获取某玩家上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <custom> <merge> <data tree>` | 修改某玩家上的某厉鬼模块的某个子模块的自定义数据集 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <custom> <remove> <data>` | 移除某玩家上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <custom> <replace> <data>` | 替换某玩家上的某厉鬼模块的某个子模块的自定义数据 |
+| `/qisplan2 module player composition [实体选择器] property <模块> <custom> <set> <data> <value>` | 设置某玩家上的某厉鬼模块的某个子模块的自定义数据的值 |
+
+
+### City 人间都市
+| 命令 | 作用 |
+| :--- | :--- |
+| `/qisplan2 city info` | 查看城市信息 |
+| `/qisplan2 city locate <建筑ID>` | 查找某个建筑 |
+| `/qisplan2 city nearest` | 查找最近城市 |
+| `/qisplan2 city reset [confirm]` | 重置人间都市 |
+
+> 以上内容处于设计或开发阶段，后续版本逐步加入。
+
+---
+
 ## 技术信息
 
 | 项目 | 内容 |

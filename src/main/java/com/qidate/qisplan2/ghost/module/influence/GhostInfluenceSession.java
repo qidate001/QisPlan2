@@ -31,8 +31,7 @@ public final class GhostInfluenceSession {
     private final List<GhostInfluenceSubmission> submissions =
             new ArrayList<>();
 
-    private final Map<GhostModuleHost, Map<ResourceLocation, UUID>>
-            sourceIds = new IdentityHashMap<>();
+    private Map<GhostModuleHost, Map<ResourceLocation, UUID>> sourceIds;
 
     private boolean finished;
     private final Set<UUID> collectedCurses = new HashSet<>();
@@ -79,6 +78,7 @@ public final class GhostInfluenceSession {
             );
         }
 
+        if (sourceIds == null) sourceIds = new IdentityHashMap<>();
         return sourceIds
                 .computeIfAbsent(
                         host,
@@ -166,6 +166,8 @@ public final class GhostInfluenceSession {
         }
 
         finished = true;
+        // 静置时绝大多数 tick 没有提交任何影响，无需分配裁决表。
+        if (submissions.isEmpty()) return 0;
 
         List<GhostInfluence> influences = batch.getInfluences();
         List<GhostInfluenceOutcome> outcomes = batch.resolveDetailed();

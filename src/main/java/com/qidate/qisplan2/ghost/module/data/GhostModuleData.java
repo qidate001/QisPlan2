@@ -148,6 +148,15 @@ public final class GhostModuleData {
         /** 只检查键是否存在，不创建临时 NBT，供未融合模块的快速判断使用。 */
         public boolean hasCustomKey(String key){return customData.contains(key);}
 
+        /** 只读检查子标签，不将可变 CompoundTag 交给调用方。 */
+        public boolean hasCustomKey(String parent, String key) {
+            return customData.get(parent) instanceof CompoundTag group && group.contains(key);
+        }
+
+        public double customNumber(String parent, String key) {
+            return customData.get(parent) instanceof CompoundTag group ? group.getDouble(key) : 0;
+        }
+
         /** 仅投影顶层数值，诊断不复制组成树、目标列表或任意文本。 */
         public java.util.Map<String, Number> numericState() {
             var values = new java.util.TreeMap<String, Number>();

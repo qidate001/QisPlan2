@@ -46,19 +46,43 @@ public final class GhostPerformanceCommands {
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void after(ServerTickEvent.Post event){var c=active;if(c!=null&&Thread.currentThread()==c.thread&&c.begin!=0){
         synchronized(c){long ns=System.nanoTime()-c.begin;c.total+=ns;c.maximum=Math.max(c.maximum,ns);c.ticks++;c.begin=0;}
     }}
-    /** 退出存档立即停止，后台线程不会持续引用旧服务器。 */
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event){var c=active;if(c!=null)c.stop.set(true);}
+    /** 单人退出后可在剩余采样时间内观察菜单，不再读取旧服务端栈。 */
+    @SubscribeEvent public static void stopped(ServerStoppedEvent event){
+        var c=active;
+        if(c!=null && c.thread==Thread.currentThread()) {
+            c.serverStopped=true;
+            if(c.frames.thread==null)c.stop.set(true);
+        }
+    }
+
+    public static boolean sampling(){return active!=null;}
+    public static void clientFrame(boolean begin, boolean world) {
+        var c=active;
+        if(c!=null)c.frames.frame(begin,world);
+    }
+
     private static final class Capture {
+        final FrameSamples frames=new FrameSamples();
+        volatile boolean serverStopped;
         final Thread thread;final int seconds;final AtomicBoolean stop=new AtomicBoolean();
         final Map<String,Integer> stacks=new HashMap<>(),leaves=new HashMap<>(),inclusive=new HashMap<>();
         long begin,total,maximum,ticks;int samples,runnable;
         Capture(Thread thread,int seconds){this.thread=thread;this.seconds=seconds;}
         /** 每约20毫秒抽样一次，只统计运行态热点；占比是抽样命中率，并非精确CPU时间。 */
         void run() throws InterruptedException {
-            long until=System.nanoTime()+seconds*1_000_000_000L;
+            long started=System.nanoTime(), until=started+seconds*1_000_000_000L;
+            long serverEnd=started;
+            long gc=FrameSamples.gcMillis();
             QisPlan2.LOGGER.info("[QisProfile] BEGIN duration={}s interval=20ms thread={}",seconds,thread.getName());
-            while(!stop.get()&&thread.isAlive()&&System.nanoTime()<until){
-                Thread.sleep(20);samples++;
+            while(!stop.get() && System.nanoTime()<until){
+                Thread.sleep(20);
+                frames.sample();
+                if(serverStopped || !thread.isAlive()) {
+                    if(frames.thread==null || !frames.thread.isAlive())break;
+                    continue;
+                }
+                serverEnd=System.nanoTime();
+                samples++;
                 if(thread.getState()!=Thread.State.RUNNABLE)continue;
                 var trace=thread.getStackTrace();if(trace.length==0)continue;runnable++;
                 leaves.merge(trace[0].toString(),1,Integer::sum);
@@ -70,6 +94,9 @@ public final class GhostPerformanceCommands {
                 stacks.merge(path.toString(),1,Integer::sum);
             }
             synchronized(this){QisPlan2.LOGGER.info("[QisProfile] SUMMARY samples={} runnable={} ticks={} tickAvgMs={} tickMaxMs={}",samples,runnable,ticks,ticks==0?0:total/1e6/ticks,maximum/1e6);}
+            QisPlan2.LOGGER.info("[QisProfile] serverElapsedMs={} totalElapsedMs={} gcTimeMs={}",
+                    (serverEnd-started)/1_000_000,(System.nanoTime()-started)/1_000_000,FrameSamples.gcMillis()-gc);
+            frames.report();
             report("SELF",leaves,20);report("INCLUSIVE (overlapping, do not sum)",inclusive,30);report("STACK",stacks,15);
             QisPlan2.LOGGER.info("[QisProfile] END. Sampling adds overhead; percentages are runnable sample hits, not exact CPU timings.");
         }

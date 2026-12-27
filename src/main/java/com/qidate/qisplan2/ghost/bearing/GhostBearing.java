@@ -54,6 +54,14 @@ public final class GhostBearing {
         return new Allocation(accepted, occupants, rejected);
     }
 
+    /** 单模块没有占位竞争，无需创建所有部位的占位表。 */
+    public static boolean acceptsSingle(HostComposition composition, ResourceLocation id) {
+        var module = GhostModuleRegistry.get(id);
+        if (module == null) return false;
+        var form = module.form().existence().bearing();
+        return form.kind() == GhostModuleForm.Kind.INDEPENDENT || composition.resolve(form.part()) != null;
+    }
+
     /** 安装前验证新模块不会失配或挤掉任何已有效的模块，已有同 ID 更新不重新占位。 */
     public static boolean canInstall(HostComposition composition, List<GhostModuleData.Entry> entries,
             ResourceLocation id) {

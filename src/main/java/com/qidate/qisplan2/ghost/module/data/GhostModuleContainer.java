@@ -49,11 +49,15 @@ public final class GhostModuleContainer {
     private final List<GhostModuleData.Entry> modules =
             new ArrayList<>();
 
+    // Entry 不可变，变更只经 putEntry、removeModule、clear；读取时共享同一份快照。
+    private List<GhostModuleData.Entry> snapshot = List.of();
+
     /**
      * 返回模块列表的不可变快照。
      */
     public List<GhostModuleData.Entry> getModules() {
-        return List.copyOf(modules);
+        if (snapshot == null) snapshot = List.copyOf(modules);
+        return snapshot;
     }
 
     /**
@@ -146,9 +150,9 @@ public final class GhostModuleContainer {
     public boolean removeModule(ResourceLocation moduleId) {
         Objects.requireNonNull(moduleId, "moduleId");
 
-        return modules.removeIf(
-                entry -> entry.id().equals(moduleId)
-        );
+        if (!modules.removeIf(entry -> entry.id().equals(moduleId))) return false;
+        snapshot = null;
+        return true;
     }
 
     public boolean setIntensity(
@@ -312,6 +316,7 @@ public final class GhostModuleContainer {
      */
     public void clear() {
         modules.clear();
+        snapshot = List.of();
     }
 
     /**
@@ -319,7 +324,7 @@ public final class GhostModuleContainer {
      * 重复 ID 只保留最后出现的条目。
      */
     public void loadEntries(List<GhostModuleData.Entry> entries) {
-        modules.clear();
+        clear();
 
         for (GhostModuleData.Entry entry : entries) {
             if (entry == null || entry.id() == null) {
@@ -340,6 +345,7 @@ public final class GhostModuleContainer {
 
     /** 更新既有条目时保持顺序，承载占位不会因普通数据更新而重新分配。 */
     private void putEntry(GhostModuleData.Entry replacement) {
+        snapshot = null;
         for (int index = 0; index < modules.size(); index++) {
             if (modules.get(index).id().equals(replacement.id())) {
                 modules.set(index, replacement);

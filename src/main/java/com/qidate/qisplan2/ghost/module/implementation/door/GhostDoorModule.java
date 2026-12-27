@@ -62,11 +62,13 @@ public final class GhostDoorModule implements GhostModule {
             /** 沉睡期间只维护开门计时；到点且射线上有人才惊醒，不关门、不袭击。 */
             public boolean disturbedWhileSleeping(GhostRuleContext c, GhostEvent event) {
                 var m = c.getModuleContext(); var doors = m.world().doors(); var pos = doors.frontDoor();
-                var data = m.getCustomData();
                 if (pos == null || !doors.open(pos)) {
-                    if (data.contains("closeAt")) { data.remove("closeAt"); data.remove("timedDoor"); m.setCustomData(data); }
+                    if (!m.getData().hasCustomKey("closeAt")) return false;
+                    var data = m.getCustomData();
+                    data.remove("closeAt"); data.remove("timedDoor"); m.setCustomData(data);
                     return false;
                 }
+                var data = m.getCustomData();
                 long now = m.world().gameTime();
                 if (!data.contains("closeAt") || data.getLong("timedDoor") != pos.asLong()) {
                     data.putLong("timedDoor", pos.asLong());
@@ -80,11 +82,13 @@ public final class GhostDoorModule implements GhostModule {
             /** 新门或新一轮开启重新随机计时；手动关闭会清除本轮，避免旧延迟误关新一轮。 */
             public void onTrigger(GhostRuleContext c, GhostEvent e) {
                 var m = c.getModuleContext(); var doors = m.world().doors(); var pos = doors.frontDoor();
-                var data = m.getCustomData();
                 if (pos == null || !doors.open(pos)) {
-                    if (data.contains("closeAt")) { data.remove("closeAt"); data.remove("timedDoor"); m.setCustomData(data); }
+                    if (!m.getData().hasCustomKey("closeAt")) return;
+                    var data = m.getCustomData();
+                    data.remove("closeAt"); data.remove("timedDoor"); m.setCustomData(data);
                     return;
                 }
+                var data = m.getCustomData();
                 long now = m.world().gameTime();
                 if (!data.contains("closeAt") || data.getLong("timedDoor") != pos.asLong()) {
                     data.putLong("timedDoor", pos.asLong());

@@ -44,14 +44,16 @@ public final class GhostPersistentSuppression {
      * 有位置的方块从已缓存鬼域几何查询，不遍历世界中的厉鬼或方块。
      */
     public static GhostSuppressionState environment(GhostModuleHost host,ResourceLocation id){
-        double strength=host.getModules().stream().filter(e->e.id().equals(id)).mapToDouble(e->e.intensity()).findFirst().orElse(0);
+        var entry = host.moduleEntry(id);
+        double strength = entry == null ? 0 : entry.intensity();
         var bearer=GhostEnvironmentAdapters.bearer(host);
         if(bearer!=null)return protect(bearer,curseState(bearer,new UUID(0,0),id,strength),strength);
         var level=ModuleGhostDomains.level(host);if(level==null)return GhostSuppressionState.NONE;
+        var manager=GhostDomainManager.get(level);
+        if (!manager.hasDomains()) return GhostSuppressionState.NONE;
         var point=host.moduleWorld(id).position();
         // 隔绝裁剪已包含在空间归属中；同一隔绝区内的方块仍应受到域内压制。
         if(point==null)return GhostSuppressionState.NONE;
-        var manager=GhostDomainManager.get(level);
         var result=GhostSuppressionState.NONE;
         for(var domain:manager.getDomains())if(domain.getBehavior() instanceof ModuleGhostDomainBehavior behavior && !behavior.belongsTo(host)){
             var offer=behavior.suppressionAt(domain,manager.conflict().weight(domain.getId(),point));

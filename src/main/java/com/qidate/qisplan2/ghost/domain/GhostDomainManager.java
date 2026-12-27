@@ -549,6 +549,8 @@ public final class GhostDomainManager {
         );
     }
 
+    public boolean hasDomains() { return !domains.isEmpty(); }
+
     public Collection<GhostDomain> getDomains() {
         return Collections.unmodifiableCollection(
                 domains.values()

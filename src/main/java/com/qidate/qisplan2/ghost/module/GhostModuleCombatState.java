@@ -77,8 +77,8 @@ public final class GhostModuleCombatState {
     }
     /** 查询短时袭击权限；时间到即失效，不依赖下一轮清理 tick。 */
     public static GhostSuppressionState attackSuppression(GhostModuleHost host, ResourceLocation id) {
-        var entry = host.getModules().stream().filter(e -> e.id().equals(id)).findFirst().orElse(null);
-        if (entry == null) return GhostSuppressionState.NONE;
+        var entry = host.moduleEntry(id);
+        if (entry == null || !entry.hasCustomKey(KEY, "attackUntil")) return GhostSuppressionState.NONE;
         var data = entry.customDataKeys(KEY).getCompound(KEY);
         if (!data.contains("attackUntil") || data.getLong("attackUntil") <= host.moduleWorld(id).gameTime()) return GhostSuppressionState.NONE;
         double strength = data.getDouble("attackStrength");
@@ -93,10 +93,17 @@ public final class GhostModuleCombatState {
     public static void tick(GhostModuleHost host) {
         if (!(host instanceof GhostModuleDataModifier state) || !(host instanceof GhostModuleCustomDataModifier data)) return;
         for (var entry : List.copyOf(host.getModules())) {
-            var combat = entry.customDataKeys(KEY).getCompound(KEY);
-            boolean legacyState = combat.contains("stunTicks") || combat.contains("permanentStun");
-            boolean sleeping = entry.dormant() ? combat.getDouble("sleepTicks") > 0 : entry.sleeping();
             var definition = GhostModuleRegistry.get(entry.id());
+            var suppression = host.suppression(entry.id());
+            boolean complete = suppression.external() == GhostSuppression.Level.COMPLETE
+                    || suppression.internal() == GhostSuppression.Level.COMPLETE;
+            boolean legacyState = entry.hasCustomKey(KEY,"stunTicks") || entry.hasCustomKey(KEY,"permanentStun");
+            // 满复苏的静置宿主仍检查外部压制和过期状态；没有变化时不复制战斗 NBT。
+            if (!complete && !legacyState && !entry.sleeping() && !entry.dormant()
+                    && (entry.deadlocked() || definition == null || entry.revival() >= definition.getMaxRevival())
+                    && entry.customNumber(KEY,"pressureProgress") == 0 && !entry.hasCustomKey(KEY,"attackUntil")) continue;
+            var combat = entry.customDataKeys(KEY).getCompound(KEY);
+            boolean sleeping = entry.dormant() ? combat.getDouble("sleepTicks") > 0 : entry.sleeping();
             boolean deadlocked = entry.deadlocked() || combat.getBoolean("permanentStun");
 
             // 旧状态只迁移一次：有限停滞变为沉睡，永久停滞统一进入模块裁决死机。
@@ -106,9 +113,6 @@ public final class GhostModuleCombatState {
                 if (combat.getBoolean("permanentStun")) state.setDeadlocked(entry.id(), true);
                 combat.remove("stunTicks"); combat.remove("permanentStun");
             }
-            var suppression = host.suppression(entry.id());
-            boolean complete = suppression.external() == GhostSuppression.Level.COMPLETE
-                    || suppression.internal() == GhostSuppression.Level.COMPLETE;
             long now = host.moduleWorld(entry.id()).gameTime();
             if (combat.contains("lastTick") && combat.getLong("lastTick") == now) continue;
             boolean second = now > 0 && now % 20 == 0;

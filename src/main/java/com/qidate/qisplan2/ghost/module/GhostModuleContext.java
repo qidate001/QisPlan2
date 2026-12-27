@@ -133,12 +133,9 @@ public final class GhostModuleContext {
      * 获取当前模块的实时数据。
      */
     public GhostModuleData.Entry getData() {
-        return host.getModules().stream()
-                .filter(entry -> entry.id().equals(moduleId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Module data disappeared: " + moduleId
-                ));
+        var entry = host.moduleEntry(moduleId);
+        if (entry == null) throw new IllegalStateException("Module data disappeared: " + moduleId);
+        return entry;
     }
 
     /**
