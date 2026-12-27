@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.google.gson.JsonParser;
+import com.qidate.qisplan2.network.GhostDebugNetwork;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import com.mojang.serialization.JsonOps;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
@@ -23,6 +26,22 @@ final class BalancePlanTest {
         if (!(Math.abs(got-want)<1e-9)) throw new AssertionError(got+" != "+want);
     }
 
+    /** 文本组件编解码依赖原版注册表，由已启动注册表的回归进程调用。 */
+    static void debugStrengthRoundTrip(RegistryAccess registries) {
+        var dimension = ResourceLocation.parse("minecraft:overworld");
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),registries);
+        try {
+            String[] values = {"2147483647","2147483648","3000000000","∞"};
+            var line = new GhostDebugNetwork.Line(false, GhostDebugNetwork.Tone.VALUE,
+                    Component.translatable("hud.qisplan2.debug.strength", (Object[])values));
+            var report = new GhostDebugNetwork.Report(1,dimension,1,List.of(line));
+            GhostDebugNetwork.Report.CODEC.encode(buf,report);
+            var decoded = GhostDebugNetwork.Report.CODEC.decode(buf).lines().getFirst().text();
+            check(decoded.getContents() instanceof TranslatableContents text &&
+                    java.util.Arrays.equals(values,text.getArgs()));
+        } finally { buf.release(); }
+    }
+
     static void run() {
         var a=ResourceLocation.parse("qisplan2:a");
         var b=ResourceLocation.parse("qisplan2:b");
@@ -32,6 +51,32 @@ final class BalancePlanTest {
         var power=Map.of(a,100d,b,100d,c,50d);
         var arrow=new Link(a,b,true,100,zero,0);
         var circle=new Link(a,a,false,40,zero,5);
+        // 实际存档：鬼画 90% + 旧版滑条算出的 9.999999999999993%，原来会残留 1.82e-12。
+        double painting = 30000 * (32.18513120330468 / 100);
+        var splitFull = new BalancePlan(cards,List.of(arrow.budget(true,90),
+                new Link(a,c,true,9.999999999999993,zero,0),arrow));
+        for (double total : new double[]{painting, Math.nextUp(painting), Math.nextDown(painting),
+                1e-16, 1_968_300, 3_000_000_000d, 1e100}) {
+            var full = splitFull.evaluate(Map.of(a,total));
+            check(full.remaining(a)==0 && full.abilityFraction(a)==0 && full.spent().get(a)==total);
+            check(splitFull.castingFraction(a,full)==0 && full.shares().getLast().funded()==0);
+            check(!full.shares().get(1).insufficient());
+        }
+        var two = new BalancePlan(cards,splitFull.links().subList(0,2));
+        var capped = two.evaluate(Map.of(a,painting));
+        check(two.maximum(1,true,capped)==10 && two.castingFraction(a,capped)==0);
+        var precise = new BalancePlan(cards,List.of(arrow.budget(true,99.99999999)));
+        check(precise.evaluate(Map.of(a,1e-16)).remaining(a)>0);
+        var numerous = new BalancePlan(cards,java.util.Collections.nCopies(1000,arrow.budget(true,.1)));
+        check(numerous.evaluate(Map.of(a,painting)).remaining(a)==0);
+        var recoveryPlan = new BalancePlan(cards,List.of(arrow.budget(true,30,90),
+                new Link(a,c,true,9.999999999999993,zero,0)));
+        for (int tick=0; tick<=60; tick++) {
+            double t=tick/60d;
+            var snapshot=recoveryPlan.evaluate(Map.of(a,painting),id -> t);
+            check(tick==60 ? snapshot.remaining(a)==0 : snapshot.remaining(a)>0);
+            close(recoveryPlan.castingFraction(a,snapshot),.6);
+        }
         var first=new BalancePlan(cards,List.of(arrow,circle));
         var r=first.evaluate(power);
         close(r.suppression(b),.8);

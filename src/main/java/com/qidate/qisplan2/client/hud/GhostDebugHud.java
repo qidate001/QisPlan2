@@ -7,6 +7,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import com.qidate.qisplan2.QisPlan2;
+import java.util.regex.Pattern;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -20,6 +23,9 @@ public final class GhostDebugHud {
     private static final int MARGIN = 5;
     private static final List<Row> LEFT = new ArrayList<>(), RIGHT = new ArrayList<>();
     private static boolean enabled;
+    // 只检查 F4 收到的参数。异常瞬间记录字段名与数值，不记录玩家文本或完整 NBT。
+    private static final Pattern LARGE_NEGATIVE = Pattern.compile("(?<![0-9])-\\d{10,}");
+    private static boolean reportedNegative;
     private static int session, wait, stale, page, pages = 1, lastWidth, lastHeight;
     private static Report current, laidOut;
     private static Object connection;
@@ -29,6 +35,7 @@ public final class GhostDebugHud {
 
     private static void reset() {
         current = laidOut = null;
+        reportedNegative = false;
         header = null;
         page = wait = stale = 0;
         pages = 1;
@@ -72,6 +79,24 @@ public final class GhostDebugHud {
                 || !report.dimension().equals(mc.level.dimension().location())) return;
         current = report;
         stale = 0;
+        if (!reportedNegative) checkNumbers(report);
+    }
+
+    private static void checkNumbers(Report report) {
+        for (var line : report.lines()) {
+            if (!(line.text().getContents() instanceof TranslatableContents values)) continue;
+            var args = values.getArgs();
+            for (int i = 0; i < args.length; i++) {
+                if (!(args[i] instanceof String || args[i] instanceof Number)) continue;
+                String value = args[i].toString();
+                if (value.length() < 11 || value.indexOf('-') < 0) continue;
+                var match = LARGE_NEGATIVE.matcher(value);
+                if (!match.find()) continue;
+                QisPlan2.LOGGER.warn("[QisF4] tick={} key={} arg={} value={}", report.tick(), values.getKey(), i, match.group());
+                reportedNegative = true;
+                return;
+            }
+        }
     }
 
     private static Component label(String key, Object... args) {

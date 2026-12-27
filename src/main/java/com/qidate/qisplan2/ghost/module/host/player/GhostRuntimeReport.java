@@ -113,9 +113,12 @@ public final class GhostRuntimeReport {
                 module(recent.loser()), recent.loserId(), number(recent.resistance()));
         var bearing = host.bearing();
         var strengths = GhostSuppressionSystem.strengths(player);
+        var plan = GhostSuppressionAllocationHandler.get(player).layout(strengths.keySet());
+        var recovery = GhostSuppressionSystem.recovery(player);
+        var result = plan.evaluate(strengths, id -> recovery.progress(id,player.level().getGameTime()));
         for (var entry : entries) {
             if (lines.size() >= GhostDebugNetwork.LIMIT) break;
-            describe(entry, bearing.accepted().contains(entry.id()), strengths.getOrDefault(entry.id(), 0d));
+            describe(entry, bearing.accepted().contains(entry.id()), strengths.getOrDefault(entry.id(), 0d), result.remaining(entry.id()));
             domain(entry);
         }
         // 没有自己的鬼域时也可查看所在空间，已在自身段展示过的域不重复列出。
@@ -139,9 +142,6 @@ public final class GhostRuntimeReport {
                         curse.getStrength(), curse.getRemainingTicks() < 0 ? "∞" : curse.getRemainingTicks() + "t");
             }
         }
-        var plan = GhostSuppressionAllocationHandler.get(player).layout(strengths.keySet());
-        var recovery = GhostSuppressionSystem.recovery(player);
-        var result = plan.evaluate(strengths, id -> recovery.progress(id,player.level().getGameTime()));
         for (int i = 0; i < plan.links().size(); i++) {
             var link = plan.links().get(i);
             var share = result.shares().get(i);
@@ -180,12 +180,12 @@ public final class GhostRuntimeReport {
                 parts.used(), number(parts.stacked()), parts.awake() - parts.used(), number(parts.free()));
     }
 
-    private void describe(GhostModuleData.Entry entry, boolean carried, double actual) {
+    private void describe(GhostModuleData.Entry entry, boolean carried, double actual, double usable) {
         var id = entry.id();
         var type = GhostModuleRegistry.get(id);
         add(false, HEADER, "module", module(id), text(carried ? "carried" : "inactive"),
                 text(entry.dormant() ? "dormant" : entry.deadlocked() ? "deadlocked" : entry.sleeping() ? "sleeping" : "awake"));
-        add(false, VALUE, "strength", number(entry.essence()), number(actual), number(GhostHostProperties.effectiveStrength(host, id)),
+        add(false, VALUE, "strength", number(entry.essence()), number(actual), number(usable),
                 number(GhostPower.remaining(entry)));
         var data = entry.customDataKeys(GhostModuleOperations.REVIVAL_RESERVE, GhostModuleCombatState.KEY);
         add(false, VALUE, "revival", number(entry.revival()), type == null ? "?" : number(type.getMaxRevival()),

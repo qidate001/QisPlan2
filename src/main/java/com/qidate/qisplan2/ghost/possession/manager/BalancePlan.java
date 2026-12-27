@@ -116,10 +116,41 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
         public double each() { return count == 0 ? 0 : funded / count; }
     }
 
+    // 仅消除预算相减带来的末位误差，不能按固定的小数位数吞掉真正很小的强度。
+    private static double remainder(double total, double used) {
+        if (used <= 0) return total;
+        double left = total - used;
+        return left <= Math.min(4 * Math.ulp(total), total * 1e-12) ? 0 : left;
+    }
+
+    /** 每个来源独立补偿累加误差。最后一笔耗尽预算时把尾差结给该笔，后续分配严格为零。 */
+    private static final class Budget {
+        final double total;
+        double used, correction;
+
+        Budget(double total) { this.total = total; }
+        double left() { return remainder(total, used); }
+
+        double take(double requested) {
+            double left = left();
+            if (requested <= 0 || left == 0) return 0;
+            double delta = requested - correction;
+            double next = used + delta;
+            if (requested >= left || remainder(total, next) == 0) {
+                used = total;
+                correction = 0;
+                return left;
+            }
+            correction = (next - used) - delta;
+            used = next;
+            return requested;
+        }
+    }
+
     public record Result(List<Share> shares, Map<ResourceLocation, Double> incoming,
                          Map<ResourceLocation, Double> spent, Map<ResourceLocation, Double> strengths) {
         public double remaining(ResourceLocation id) {
-            return Math.max(0, strengths.getOrDefault(id, 0d) - spent.getOrDefault(id, 0d));
+            return remainder(strengths.getOrDefault(id, 0d), spent.getOrDefault(id, 0d));
         }
 
         /** 配平以原始实际强度为预算。普通能力和各组成鬼域只使用剩余比例。 */
@@ -138,30 +169,28 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
     public double castingFraction(ResourceLocation source, Result result) {
         double total = result.strengths.getOrDefault(source, 0d);
         if (total <= 0) return 1;
-        double spent = 0;
+        var budget = new Budget(total);
         for (int i=0; i<links.size(); i++) {
             Link link = links.get(i);
             if (!link.source.equals(source) || result.shares.get(i).count == 0) continue;
-            spent += link.percent ? total * (link.amount / 100) : link.amount;
-            if (spent >= total) return 0;
+            budget.take(link.percent ? total * (link.amount / 100) : link.amount);
         }
-        return (total - spent) / total;
+        return budget.left() / total;
     }
 
     /** 编辑时保留其他分配，当前项可用余额包含它自己原先占用的部分。 */
     public double maximum(int index, boolean percent, Result result) {
         var source = links.get(index).source;
         double total = result.strengths.getOrDefault(source, 0d);
-        double left = total > 0 ? total : 100;
+        // 同单位直接相减，避免 100% - 90% 经强度往返换算后被存成 9.999999999999993%。
+        var budget = new Budget(percent ? 100 : total);
         for (int i=0; i<links.size(); i++) {
             Link other = links.get(i);
             if (i == index || !other.source.equals(source) || result.shares.get(i).count == 0) continue;
-            if (total > 0) left -= other.percent ? total * (other.daily / 100) : other.daily;
-            else if (other.percent) left -= other.daily;
+            if (percent == other.percent) budget.take(other.daily);
+            else if (total > 0) budget.take(percent ? other.daily / total * 100 : total * (other.daily / 100));
         }
-        if (left <= 0 || left < Math.ulp(total) * 4) return 0;
-        if (total == 0) return percent ? left : 0;
-        return percent ? Math.min(100, left / total * 100) : left;
+        return budget.left();
     }
 
     public BalancePlan capped(int index, Map<ResourceLocation, Double> strengths) {
@@ -180,30 +209,34 @@ public record BalancePlan(Map<ResourceLocation, Point> cards, List<Link> links) 
     /** 每个来源共同恢复，按每条分配自己的两个端点插值，再统一扣除余额。 */
     public Result evaluate(Map<ResourceLocation, Double> strengths, java.util.function.ToDoubleFunction<ResourceLocation> recovery) {
         var shares = new ArrayList<Share>(links.size());
-        Map<ResourceLocation, Double> spent = new HashMap<>(), incoming = new HashMap<>();
+        Map<ResourceLocation, Budget> budgets = new HashMap<>();
+        Map<ResourceLocation, Double> incoming = new HashMap<>();
         for (Link l : links) {
             double total = strengths.getOrDefault(l.source, 0d);
-            double used = spent.getOrDefault(l.source, 0d);
+            var budget = budgets.computeIfAbsent(l.source, id -> new Budget(total));
             double amount = l.amount == l.daily ? l.amount : l.allocation(recovery.applyAsDouble(l.source));
             double requested = l.percent ? total * (amount / 100) : amount;
             int count = 0;
             if (l.area()) {
                 for (var e : cards.entrySet()) if (l.includes(e.getKey(), e.getValue())) count++;
             } else if (cards.containsKey(l.target)) count = 1;
-            double left = Math.max(0, total - used);
+            double left = budget.left();
             boolean shortfall = count > 0 && requested > left && (left == 0 || requested - left > 4 * Math.ulp(total));
             // 复苏变化或移动卡片可能让原方案临时超额。只占用余额，恢复后仍遵循原配置。
-            double funded = count == 0 ? 0 : Math.min(left, requested);
+            double funded = count == 0 ? 0 : budget.take(requested);
             Share share = new Share(requested, funded, count, shortfall);
             shares.add(share);
             if (funded == 0) continue;
-            spent.put(l.source, used + funded);
             if (l.area()) {
                 cards.forEach((id, pos) -> {
                     if (l.includes(id, pos)) incoming.merge(id, share.each(), Double::sum);
                 });
             } else incoming.merge(l.target, funded, Double::sum);
         }
+        Map<ResourceLocation, Double> spent = new HashMap<>();
+        budgets.forEach((source, budget) -> {
+            if (budget.used > 0) spent.put(source, budget.used);
+        });
         return new Result(List.copyOf(shares), Map.copyOf(incoming), Map.copyOf(spent), Map.copyOf(strengths));
     }
 

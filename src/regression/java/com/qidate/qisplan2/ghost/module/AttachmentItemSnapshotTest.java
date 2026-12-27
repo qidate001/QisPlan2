@@ -50,6 +50,7 @@ public final class AttachmentItemSnapshotTest {
         var sword = Registry.register(BuiltInRegistries.ITEM, ResourceLocation.parse("qisplan2:ghost_blank_sword"),
                 new GhostBlankSwordItem(new Item.Properties().durability(600)));
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        BalancePlanTest.debugStrengthRoundTrip(registries);
         var definition = new CoffinNailModule();
         GhostModuleRegistry.register(definition);
         GhostModuleRegistry.register(new GhostBookModule());
