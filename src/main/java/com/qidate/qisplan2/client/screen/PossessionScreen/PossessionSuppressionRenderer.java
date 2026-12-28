@@ -28,7 +28,7 @@ import static com.qidate.qisplan2.client.screen.PossessionScreen.PanelStyle.*;
 
 /** 所有几何数据都在画布坐标系中，缩放和窗口大小不参与压制判定。 */
 final class PossessionSuppressionRenderer {
-    private static final int LEFT=5, TOP=56, RIGHT=443, W=50, H=22;
+    private static final int LEFT=54, TOP=30, RIGHT=443, W=50, H=22;
     private int bottom=296;
 
     void resize(int height) {
@@ -167,8 +167,8 @@ final class PossessionSuppressionRenderer {
             x0=min(x0,l.center().x()-r); x1=max(x1,l.center().x()+r);
             y0=min(y0,l.center().y()-r); y1=max(y1,l.center().y()+r);
         }
-        zoom = clamp(min(438d/(x1-x0),(double)(bottom-TOP)/(y1-y0)),.12,1);
-        panX=219-(x0+x1)*zoom/2; panY=(bottom-TOP)*.5-(y0+y1)*zoom/2;
+        zoom = clamp(min((RIGHT-LEFT)/(x1-x0),(double)(bottom-TOP)/(y1-y0)),.12,1);
+        panX=(RIGHT-LEFT)*.5-(x0+x1)*zoom/2; panY=(bottom-TOP)*.5-(y0+y1)*zoom/2;
     }
 
     private boolean canvas(double x,double y) {
@@ -191,13 +191,8 @@ final class PossessionSuppressionRenderer {
         sync();
         mx=x; my=y;
         time=(Util.getMillis()%2400L)/2400d;
-        drawProfiles(g);
-        PanelStyle.pane(g,5,30,438,24);
-        label(g,tr("mode"),12,38,103,DIM);
-        button(g,116,33,81,tr("arrow"),preview==null && !circles);
-        button(g,200,33,81,tr("circle"),preview==null && circles);
-        button(g,284,33,81,tr("auto"),preview!=null);
-        button(g,368,33,70,tr("fit"),false);
+        if (!collapsed) drawProfiles(g);
+        drawTools(g);
         PanelStyle.gradient(g,LEFT,TOP,RIGHT-LEFT,bottom-TOP,0x840d0c16,0xb5080811);
         PanelStyle.glow(g,237,166,201,121,0x168076ad);
         g.flush();
@@ -217,7 +212,7 @@ final class PossessionSuppressionRenderer {
         if (badges.containsKey(active)) badge(g,active,badges.get(active));
         g.pose().popPose();
         g.disableScissor();
-        if (plan.cards().isEmpty()) g.drawCenteredString(font,tr("empty"),224,(bottom+TOP)/2-4,DIM);
+        if (plan.cards().isEmpty()) g.drawCenteredString(font,tr("empty"),(LEFT+RIGHT)/2,(bottom+TOP)/2-4,DIM);
         PanelStyle.pane(g,5,bottom+2,438,17);
         boolean full=plan.links().size()>=BalancePlan.MAX_LINKS;
         if (preview != null) {
@@ -226,6 +221,76 @@ final class PossessionSuppressionRenderer {
         } else {
             label(g,tr(pending!=null?"target":full?"full":"hint"),11,bottom+7,427,full?RED:pending!=null?GOLD:DIM);
             inspector(g);
+        }
+    }
+
+    // 折叠只影响本地视图，不写入玩家的配平方案。开关固定在共享标题栏。
+    private static boolean collapsed;
+    int profileRow() { return collapsed ? 0 : 21; }
+    private boolean toggleHit(double x,double y) {
+        return x>=155 && x<210 && y>=4 && y<22;
+    }
+    private boolean canFold() {
+        return dialog==null && preview==null && drag==Drag.NONE && !waiting();
+    }
+    boolean clickToggle(double x,double y) {
+        if (!toggleHit(x,y)) return false;
+        if (canFold()) collapsed=!collapsed;
+        return true;
+    }
+    void drawToggle(GuiGraphics g,double x,double y) {
+        boolean enabled=canFold();
+        int color=enabled?GOLD:DIM, dy=collapsed?2:-2;
+        PanelStyle.button(g,155,4,55,18,false,enabled && toggleHit(x,y));
+        PanelStyle.stroke(g,159,13-dy,163,13+dy,1,color,color);
+        PanelStyle.stroke(g,163,13+dy,167,13-dy,1,color,color);
+        centered(g,tr(collapsed?"expand":"collapse"),188,9,40,color);
+    }
+
+    // 侧栏绘制与命中共用同一组边界。按钮之间的留白不接收画布操作。
+    private enum Tool {
+        ARROW("arrow"), AREA("circle"), AUTO("auto"), FIT("fit");
+        final String key;
+        Tool(String key) { this.key=key; }
+        int top() { return TOP+ordinal()*37; }
+        boolean hit(double x,double y) { return x>=5 && x<50 && y>=top() && y<top()+34; }
+    }
+    private void drawTools(GuiGraphics g) {
+        for (Tool tool:Tool.values()) {
+            int y=tool.top(), cx=27, cy=y+11;
+            boolean enabled=preview==null || tool==Tool.AUTO || tool==Tool.FIT;
+            boolean on=switch (tool) {
+                case ARROW -> preview==null && !circles;
+                case AREA -> preview==null && circles;
+                case AUTO -> preview!=null;
+                case FIT -> false;
+            };
+            boolean hover=enabled && tool.hit(mx,my);
+            int c=!enabled?DIM:on || hover?LIGHT:GOLD;
+            PanelStyle.button(g,5,y,45,34,on,hover);
+            centered(g,tr(tool.key),cx,y+20,42,c);
+            switch (tool) {
+                case ARROW -> {
+                    PanelStyle.jewel(g,cx-7,cy,2,c);
+                    PanelStyle.stroke(g,cx-5,cy,cx+7,cy,1,c,c);
+                    for (int sign:new int[]{-1,1})
+                        PanelStyle.stroke(g,cx+3,cy+4*sign,cx+7,cy,1,c,c);
+                }
+                case AREA -> {
+                    PanelStyle.wave(g,cx,cy,6,1.2,c);
+                    PanelStyle.jewel(g,cx,cy,2,c);
+                }
+                case AUTO -> {
+                    PanelStyle.jewel(g,cx,cy,4,c);
+                    PanelStyle.jewel(g,cx-6,cy+4,2,c);
+                    PanelStyle.jewel(g,cx+6,cy-4,2,c);
+                }
+                case FIT -> {
+                    PanelStyle.wave(g,cx,cy,5,1.1,c);
+                    PanelStyle.stroke(g,cx-8,cy,cx+8,cy,1,c,c);
+                    PanelStyle.stroke(g,cx,cy-8,cx,cy+8,1,c,c);
+                }
+            }
         }
     }
 
@@ -561,6 +626,9 @@ final class PossessionSuppressionRenderer {
         g.drawCenteredString(font,text,0,-4,color);
         g.pose().popPose();
     }
+    // 右侧操作行随画布底边移动，展开方案时给提示文字留出一行。
+    private int actionY() { return min(285,bottom-3); }
+
     private void button(GuiGraphics g,int x,int y,int w,String text,boolean on) {
         boolean hover=mx>=x && mx<x+w && my>=y && my<y+18;
         PanelStyle.button(g,x,y,w,18,on,hover);
@@ -645,10 +713,10 @@ final class PossessionSuppressionRenderer {
             centered(g,tr("average",num(100*mean/preview.choices().size())),521,218,131,INK);
             centered(g,tr(selected==null?"minimum":"focused",num(100*(selected==null?low:result.suppression(selected)))),
                     521,234,131,LIGHT);
-            centered(g,tr("replace",plan.links().size()),521,262,132,DIM);
-            button(g,457,285,61,tr("apply"),true);
+            centered(g,tr("replace",plan.links().size()),521,actionY()-20,132,DIM);
+            button(g,457,actionY(),61,tr("apply"),true);
         }
-        button(g,521,285,62,tr("cancel"),false);
+        button(g,521,actionY(),62,tr("cancel"),false);
     }
 
     private void autoSlide(double x) {
@@ -657,9 +725,7 @@ final class PossessionSuppressionRenderer {
     }
 
     private boolean previewClick(double x,double y,int button) {
-        if (button==0 && y>=33 && y<51 && x>=368 && x<438) fit();
-        else if (button==0 && y>=33 && y<51 && x>=284 && x<365) closePreview(false);
-        else if (canvas(x,y)) {
+        if (canvas(x,y)) {
             var id=card(worldX(x),worldY(y));
             if (button==0 && id!=null && preview.choices().contains(id)) {
                 selected=id.equals(selected)?null:id;
@@ -686,7 +752,7 @@ final class PossessionSuppressionRenderer {
             } else if (y>=187 && y<205) {
                 showDaily=x>=520;
                 evaluated=null;
-            } else if (y>=285 && y<303) closePreview(x<520);
+            } else if (y>=actionY() && y<actionY()+18) closePreview(x<520);
         }
         return true;
     }
@@ -748,9 +814,9 @@ final class PossessionSuppressionRenderer {
             label(g,tr("each",num(share.each())),457,251,128,DIM);
         }
         String state=invalid?"invalid":share.insufficient()?"short":share.count()==0?"vacant":"order";
-        centered(g,tr(state),521,268,134,invalid?RED:DIM);
-        button(g,457,285,61,tr("apply"),true);
-        button(g,521,285,62,tr("delete"),false);
+        centered(g,tr(state),521,actionY()-11,134,invalid?RED:DIM);
+        button(g,457,actionY(),61,tr("apply"),true);
+        button(g,521,actionY(),62,tr("delete"),false);
     }
 
     private void handle(GuiGraphics g,int x,double limit) {
@@ -896,7 +962,7 @@ final class PossessionSuppressionRenderer {
         else if (y>=120 && y<138) changeMode(x<520);
         else if (x>=454 && x<=586 && y>=173 && y<=191) beginSlide(x);
         else if (area && y>=205 && y<223) { infinite=x>=520; routed=null; }
-        else if (y>=285 && y<303 && x>=457 && x<583) {
+        else if (y>=actionY() && y<actionY()+18 && x>=457 && x<583) {
             if (x<520) apply(); else delete();
         }
         return true;
@@ -931,18 +997,21 @@ final class PossessionSuppressionRenderer {
     boolean mouseClicked(double x,double y,int button) {
         blur();
         if (drag!=Drag.NONE || waiting()) return true;
+        if (!collapsed && (dialog!=null || y<30)) return preview==null && profileClick(x,y,button);
+        if (button==0) for (Tool tool:Tool.values()) {
+            if (!tool.hit(x,y)) continue;
+            pending=null;
+            switch (tool) {
+                case ARROW, AREA -> { if (preview==null) circles=tool==Tool.AREA; }
+                case AUTO -> { if (preview==null) openPreview(); else closePreview(false); }
+                case FIT -> fit();
+            }
+            return true;
+        }
         if (preview!=null) return previewClick(x,y,button);
-        if (dialog!=null || y<30) return profileClick(x,y,button);
         if (button==0 && x>=447 && y>=30) {
             pending=null;
             return inspectorClick(x,y);
-        }
-        if (button==0 && y>=33 && y<51) {
-            pending=null;
-            if (x>=116 && x<281) circles=x>=200;
-            if (x>=284 && x<365) openPreview();
-            if (x>=368 && x<438) fit();
-            return true;
         }
         if (!canvas(x,y)) return false;
         beforeDrag=plan;

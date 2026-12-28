@@ -472,6 +472,8 @@
   "balance.qisplan2.confirm_delete": "Delete %s and all its allocations?",
   "balance.qisplan2.syncing": "Updating configuration…",
   "balance.qisplan2.wave": "Waves from %s",
+  "balance.qisplan2.collapse": "Collapse",
+  "balance.qisplan2.expand": "Expand",
   "balance.qisplan2.mode": "Right click",
   "balance.qisplan2.arrow": "Arrow",
   "balance.qisplan2.circle": "Area",
