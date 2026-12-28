@@ -461,6 +461,13 @@
 
   "screen.qisplan2.possession.title": "驭鬼面板",
   "screen.qisplan2.possession.status": "状态",
+  "balance.qisplan2.profile": "配置 %s",
+  "balance.qisplan2.add": "＋ 新建",
+  "balance.qisplan2.copy": "复制",
+  "balance.qisplan2.rename": "重命名",
+  "balance.qisplan2.confirm_delete": "确定删除「%s」及其全部配平设置？",
+  "balance.qisplan2.syncing": "正在切换配置…",
+  "balance.qisplan2.wave": "以%s为中心扩散",
   "balance.qisplan2.mode": "右键模式",
   "balance.qisplan2.arrow": "定向压制",
   "balance.qisplan2.circle": "范围压制",

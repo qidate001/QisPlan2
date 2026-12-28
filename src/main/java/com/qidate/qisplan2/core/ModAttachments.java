@@ -6,7 +6,7 @@ import com.qidate.qisplan2.ghost.layer.GhostLayerData;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.partition.PartitionReturnData;
 import com.qidate.qisplan2.ghost.possession.data.PossessedGhostData;
-import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
+import com.qidate.qisplan2.ghost.possession.manager.BalanceProfiles;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
 import java.util.HashMap;
 import java.util.List;
@@ -165,10 +165,10 @@ public class ModAttachments {
                             ByteBufCodecs.VAR_LONG, 512).map(BalanceRecovery::new, r -> new HashMap<>(r.states())))
                     .build());
 
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<BalancePlan>> GHOST_SUPPRESSION_ALLOCATION =
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<BalanceProfiles>> GHOST_SUPPRESSION_ALLOCATION =
             ATTACHMENT_TYPES.register("ghost_suppression_allocation",
-                    () -> AttachmentType.builder((Supplier<BalancePlan>) () -> BalancePlan.EMPTY)
-                            .serialize(BalancePlan.CODEC)
-                            .sync(BalancePlan.STREAM_CODEC)
+                    () -> AttachmentType.builder((Supplier<BalanceProfiles>) () -> BalanceProfiles.DEFAULT)
+                            .serialize(BalanceProfiles.CODEC)
+                            .sync((holder, recipient) -> holder == recipient, BalanceProfiles.STREAM_CODEC)
                             .copyOnDeath().build());
 }

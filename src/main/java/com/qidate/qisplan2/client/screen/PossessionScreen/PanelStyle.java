@@ -93,9 +93,31 @@ final class PanelStyle {
         }
     }
 
-    static void background(GuiGraphics g) {
+    /** 柔光波峰两侧渐隐，覆盖画布时没有固定的范围边线。 */
+    static void wave(GuiGraphics g, double x, double y, double radius, double halfWidth, int color) {
+        var v=g.bufferSource().getBuffer(RenderType.gui());
+        int clear=tint(color,0);
+        int steps=80;
+        double cs=cos(2*PI/steps), sn=sin(2*PI/steps), dx=1, dy=0;
+        double inner=max(0,radius-halfWidth), outer=radius+halfWidth;
+        for(int i=0;i<steps;i++){
+            double nx=cs*dx-sn*dy,ny=sn*dx+cs*dy;
+            vertex(g,v,x+inner*dx,y+inner*dy,clear);
+            vertex(g,v,x+inner*nx,y+inner*ny,clear);
+            vertex(g,v,x+radius*nx,y+radius*ny,color);
+            vertex(g,v,x+radius*dx,y+radius*dy,color);
+            vertex(g,v,x+radius*dx,y+radius*dy,color);
+            vertex(g,v,x+radius*nx,y+radius*ny,color);
+            vertex(g,v,x+outer*nx,y+outer*ny,clear);
+            vertex(g,v,x+outer*dx,y+outer*dy,clear);
+            dx=nx;dy=ny;
+        }
+    }
+
+    static void background(GuiGraphics g, double left, double top, double width, double height) {
         double phase=Util.getMillis()%8000*PI/4000;
-        gradient(g,0,0,600,320,0xec10101e,0xe8090913);
+        double bottom = top+height-1;
+        gradient(g,left,top,width,height,0xec10101e,0xe8090913);
         glow(g,310,103,280,208,0x203f354e);
         glow(g,102,29,202,155,0x25c08c43);
         glow(g,498,288,212,136,0x16ad7f4e);
@@ -107,12 +129,12 @@ final class PanelStyle {
         }
         gradient(g,0,0,600,26,0xf01c1b28,0xe60f0e18);
         stroke(g,0,26,600,26,.65,0xccddbc74,0x555d4d35);
-        stroke(g,0,319,600,319,.6,0x456f6047,0xa0c9a567);
+        stroke(g,0,bottom,600,bottom,.6,0x456f6047,0xa0c9a567);
         for (int x:new int[]{1,599}) {
-            stroke(g,x,0,x,320,.6,0x905f553e,0x375f553e);
+            stroke(g,x,top,x,bottom+1,.6,0x905f553e,0x375f553e);
             int end=x==1?20:580;
-            stroke(g,x,1,end,1,1,LIGHT,tint(GOLD,0));
-            stroke(g,x,319,end,319,1,LIGHT,tint(GOLD,0));
+            stroke(g,x,top+1,end,top+1,1,LIGHT,tint(GOLD,0));
+            stroke(g,x,bottom,end,bottom,1,LIGHT,tint(GOLD,0));
         }
         glow(g,18,13,22,12,tint(GOLD,(int)(54+12*sin(phase))));
         for (int sign:new int[]{-1,1}) {

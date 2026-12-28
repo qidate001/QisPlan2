@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.network.possession;
 
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
+import com.qidate.qisplan2.ghost.possession.manager.BalanceProfiles.Action;
 import com.qidate.qisplan2.client.GhostPossessionClientState;
 import com.qidate.qisplan2.client.screen.GhostScreenInputs;
 import com.qidate.qisplan2.ghost.possession.manager.GhostPossessionManager;
@@ -215,7 +216,7 @@ public final class GhostPossessionNetwork {
     private static void handleSuppressionAllocation(GhostSuppressionAllocationPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player)
-                GhostSuppressionAllocationHandler.update(player, payload.plan());
+                GhostSuppressionAllocationHandler.update(player, payload.active(), payload.action(), payload.index(), payload.name(), payload.plan());
         });
     }
 
@@ -299,7 +300,11 @@ public final class GhostPossessionNetwork {
      * ========================================================
      */
 
-    public static void sendSuppressionAllocation(BalancePlan plan) {
-        PacketDistributor.sendToServer(new GhostSuppressionAllocationPayload(plan));
+    public static void sendSuppressionAllocation(int active, BalancePlan plan) {
+        PacketDistributor.sendToServer(new GhostSuppressionAllocationPayload(active, Action.EDIT, 0, "", plan));
+    }
+
+    public static void manageBalance(int active, Action action, int index, String name) {
+        PacketDistributor.sendToServer(new GhostSuppressionAllocationPayload(active, action, index, name, BalancePlan.EMPTY));
     }
 }

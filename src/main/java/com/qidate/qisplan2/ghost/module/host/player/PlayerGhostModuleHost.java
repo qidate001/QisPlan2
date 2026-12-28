@@ -6,7 +6,6 @@ import com.qidate.qisplan2.ghost.module.form.GhostPower;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
-import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
 import com.qidate.qisplan2.ghost.possession.suppression.GhostSuppressionSystem;
 import com.qidate.qisplan2.core.ModEntities;
 import com.qidate.qisplan2.death.QisDeathHandler;
@@ -72,7 +71,6 @@ public final class PlayerGhostModuleHost
         if(!hasModule(id))return false;
         ModuleGhostDomains.closeRuntime(this,id);
         if(!removeModule(id))return false;
-        if(player instanceof ServerPlayer server)GhostSuppressionAllocationHandler.removeByGhost(server,id);
         return true;
     }
 
@@ -167,7 +165,6 @@ public final class PlayerGhostModuleHost
             if(!GhostBearing.allocate(composition(),next).rejected().isEmpty())return false;
             if(replacing){
                 ModuleGhostDomains.closeRuntime(this,replaced);
-                if(player instanceof ServerPlayer server)GhostSuppressionAllocationHandler.removeByGhost(server,replaced);
             }
             PlayerGhostData.setModules(player,next);
             return true;

@@ -7,7 +7,6 @@ import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
-import com.qidate.qisplan2.ghost.possession.manager.GhostSuppressionAllocationHandler;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -89,7 +88,6 @@ public final class QisDeathHandler {
             }
         }
         if (entity instanceof ServerPlayer player) {
-            GhostSuppressionAllocationHandler.clear(player);
             ((PlayerGhostModuleHost) host).releaseOnDeath();
         }
     }

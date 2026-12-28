@@ -7,6 +7,9 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import com.mojang.serialization.JsonOps;
 import com.qidate.qisplan2.ghost.possession.manager.AutoBalance;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
+import com.qidate.qisplan2.ghost.possession.manager.BalanceProfiles;
+import com.qidate.qisplan2.ghost.possession.manager.BalanceProfiles.Action;
+import com.qidate.qisplan2.network.payload.GhostSuppressionAllocationPayload;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery.Event;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan.Link;
@@ -101,6 +104,52 @@ final class BalancePlanTest {
                 for (var id:power.keySet()) check(Math.abs(daily.incoming().getOrDefault(id,0d)-power.get(id))<1e-5);
         }
         System.out.println("Automatic balance budgets, priority, placement and transport checks passed");
+    }
+
+    /** 旧档落在 A。复制、改名和隐藏卡片恢复只修改各自方案，客户端只收生效方案和目录。 */
+    private static void profiles(BalancePlan original) {
+        var old = BalancePlan.CODEC.encodeStart(NbtOps.INSTANCE,original).getOrThrow();
+        var a = BalanceProfiles.CODEC.parse(NbtOps.INSTANCE,old).getOrThrow();
+        check(a.active()==0 && a.slots().size()==3 && a.current().plan().equals(original));
+        var b = a.manage(Action.SELECT,1,"").manage(Action.RENAME,0,"  日常  ");
+        check(b.active()==1 && b.current().plan().equals(BalancePlan.EMPTY) && b.current().name().equals("日常"));
+        var c = b.manage(Action.ADD,0,"");
+        check(c.active()==3 && c.slots().size()==4);
+        var copy = c.manage(Action.SELECT,0,"").manage(Action.COPY,0,"").manage(Action.RENAME,0,"战斗");
+        check(copy.active()==4 && copy.current().plan().equals(original));
+        var first = original.links().getLast();
+        var source = first.source();
+        var only = new BalancePlan(Map.of(source,new Point(161,82)), List.of());
+        var edited = copy.edit(only);
+        check(edited.slots().getFirst().plan().equals(original));
+        check(edited.current().plan().layout(only.cards().keySet()).equals(only));
+        check(edited.current().plan().cards().get(source).equals(new Point(161,82)));
+        check(edited.current().plan().links().contains(first));
+        check(edited.current().plan().layout(Set.of()).equals(BalancePlan.EMPTY));
+        var nbt = BalanceProfiles.CODEC.encodeStart(NbtOps.INSTANCE,edited).getOrThrow();
+        check(BalanceProfiles.CODEC.parse(NbtOps.INSTANCE,nbt).getOrThrow().equals(edited));
+
+        var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            BalanceProfiles.STREAM_CODEC.encode(buf,edited);
+            var client=BalanceProfiles.STREAM_CODEC.decode(buf);
+            check(client.active()==4 && client.current().equals(edited.current()) && !buf.isReadable());
+            check(client.slots().getFirst().plan().equals(BalancePlan.EMPTY) && client.slots().get(1).name().equals("日常"));
+            for (var action:Action.values()) {
+                var packet=new GhostSuppressionAllocationPayload(4,action,action==Action.SELECT?1:0,
+                        action==Action.RENAME?"防御":"",action==Action.EDIT?original:BalancePlan.EMPTY);
+                GhostSuppressionAllocationPayload.STREAM_CODEC.encode(buf,packet);
+                check(GhostSuppressionAllocationPayload.STREAM_CODEC.decode(buf).equals(packet) && !buf.isReadable());
+            }
+        } finally { buf.release(); }
+        var last=edited.manage(Action.DELETE,0,"");
+        check(last.equals(c));
+        while (last.slots().size()>1) last=last.manage(Action.DELETE,0,"");
+        check(last.manage(Action.DELETE,0,"")==last);
+        check(last.manage(Action.SELECT,-1,"")==last);
+        for(int i=1;i<BalanceProfiles.MAX;i++) last=last.manage(Action.ADD,0,"");
+        check(last.manage(Action.COPY,0,"")==last);
+        System.out.println("Balance profiles: migration, switching, hidden links, independent copies and packet round trips passed");
     }
 
     static void run() {
@@ -242,6 +291,7 @@ final class BalancePlanTest {
         var fixedNbt=BalancePlan.CODEC.encodeStart(NbtOps.INSTANCE,plan).getOrThrow();
         check(plan.equals(BalancePlan.CODEC.parse(NbtOps.INSTANCE,fixedNbt).getOrThrow()));
         plan=mixed;
+        profiles(mixed);
         var nbt=BalancePlan.CODEC.encodeStart(NbtOps.INSTANCE,plan).getOrThrow();
         check(plan.equals(BalancePlan.CODEC.parse(NbtOps.INSTANCE,nbt).getOrThrow()));
         var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
@@ -254,6 +304,7 @@ final class BalancePlanTest {
                 {"qisplan2:a":{"qisplan2:b":[{"slot":0,"x":2,"y":3}],"qisplan2:c":[{"slot":1,"x":2,"y":3}]}}
                 """);
         var migrated=BalancePlan.CODEC.parse(JsonOps.INSTANCE,old).getOrThrow();
+        check(BalanceProfiles.CODEC.parse(JsonOps.INSTANCE,old).getOrThrow().current().plan().equals(migrated));
         close(migrated.evaluate(power).incoming().get(b),50);
         close(migrated.evaluate(power).incoming().get(c),50);
     }

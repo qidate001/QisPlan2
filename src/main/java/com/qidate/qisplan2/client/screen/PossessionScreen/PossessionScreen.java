@@ -13,6 +13,7 @@ public class PossessionScreen extends Screen {
     private static final int PANEL_WIDTH = 600, PANEL_HEIGHT = 320;
     private float panelScale = 1;
     private int panelX, panelY, currentPage;
+    private static final int PROFILE_ROW = 21;
     private final PossessionStatusRenderer statusRenderer = new PossessionStatusRenderer();
     private final PossessionSuppressionRenderer suppressionRenderer = new PossessionSuppressionRenderer();
     private final PossessionDomainRenderer domainRenderer = new PossessionDomainRenderer();
@@ -36,12 +37,19 @@ public class PossessionScreen extends Screen {
         currentPage = Math.clamp(page, 0, 3);
     }
 
-    /** 按窗口计算整体缩放，所有子页使用统一的六百乘三百二十坐标。 */
     @Override protected void init() {
-        panelScale = Math.min((float)width / (PANEL_WIDTH + 2), (float)height / (PANEL_HEIGHT + 2));
-        panelX = (width - Math.round(PANEL_WIDTH * panelScale)) / 2;
-        panelY = (height - Math.round(PANEL_HEIGHT * panelScale)) / 2;
         abilityRenderer.cancelDrag();
+        suppressionRenderer.cancelDrag();
+        layoutPanel();
+    }
+
+    /** 配平页按可用高度扩展画布。文字、图标和圆形仍等比缩放。 */
+    private void layoutPanel() {
+        boolean balance = currentPage == 1;
+        panelScale = Math.min((float)width / PANEL_WIDTH, (float)height / (PANEL_HEIGHT + (balance ? PROFILE_ROW : 0)));
+        panelX = (width - Math.round(PANEL_WIDTH * panelScale)) / 2;
+        panelY = balance ? 0 : (height - Math.round(PANEL_HEIGHT * panelScale)) / 2;
+        if (balance) suppressionRenderer.resize(Math.round(height / panelScale) - PROFILE_ROW);
     }
 
     /** 局部 X 坐标转换，命中区域与视觉缩放一致。 */
@@ -57,7 +65,7 @@ public class PossessionScreen extends Screen {
         g.pose().translate(panelX, panelY, 0);
         g.pose().scale(panelScale, panelScale, 1);
         double xMouse=localX(mx), yMouse=localY(my);
-        PanelStyle.background(g);
+        PanelStyle.background(g, -panelX/panelScale, -panelY/panelScale, width/panelScale, height/panelScale);
         for (int page=0;page<PAGES.length;page++) {
             int x=214+page*96;
             PanelStyle.tab(g,x,page==currentPage,xMouse>=x && xMouse<x+92 && yMouse>=3 && yMouse<23);
@@ -74,7 +82,10 @@ public class PossessionScreen extends Screen {
                     x+46,9,page==currentPage?PanelStyle.LIGHT:PanelStyle.GOLD);
         }
         if (currentPage == 0) statusRenderer.render(g, panelX, panelY, panelScale);
-        else if (currentPage == 1) suppressionRenderer.render(g, localX(mx), localY(my), panelX, panelY, panelScale);
+        else if (currentPage == 1) {
+            g.pose().translate(0,PROFILE_ROW,0);
+            suppressionRenderer.render(g, localX(mx), localY(my)-PROFILE_ROW, panelX, panelY+Math.round(PROFILE_ROW*panelScale), panelScale);
+        }
         else if(currentPage == 3) domainRenderer.render(g, localX(mx), localY(my), partial);
         else abilityRenderer.render(g, panelX, panelY, panelScale, localX(mx), localY(my));
         g.pose().popPose();
@@ -87,6 +98,7 @@ public class PossessionScreen extends Screen {
         suppressionRenderer.cancelDrag();
         domainRenderer.cancelFocus();
         currentPage = page;
+        layoutPanel();
     }
 
     /** 标题栏按钮优先命中，随后路由当前页交互。 */
@@ -98,13 +110,13 @@ public class PossessionScreen extends Screen {
         if (currentPage == 3 && domainRenderer.mouseClicked(lx, ly, button)) return true;
         if (currentPage == 2 && abilityRenderer.mouseClicked(lx, ly, button)) return true;
         if (button == 0 && currentPage == 0 && statusRenderer.mouseClicked(lx, ly)) return true;
-        if (currentPage == 1 && suppressionRenderer.mouseClicked(lx, ly, button)) return true;
+        if (currentPage == 1 && suppressionRenderer.mouseClicked(lx, ly-PROFILE_ROW, button)) return true;
         return super.mouseClicked(x, y, button);
     }
 
     /** 滚轮按当前页的局部区域分发。 */
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (currentPage == 1 && suppressionRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
+        if (currentPage == 1 && suppressionRenderer.mouseScrolled(localX(x), localY(y)-PROFILE_ROW, dy)) return true;
         if (currentPage == 3 && domainRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
         if (currentPage == 0 && statusRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
         if (currentPage == 2 && abilityRenderer.mouseScrolled(localX(x), localY(y), dy)) return true;
@@ -113,7 +125,7 @@ public class PossessionScreen extends Screen {
 
     /** 技能和压制各自拥有拖动状态。 */
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (currentPage == 1 && suppressionRenderer.mouseDragged(localX(x), localY(y))) return true;
+        if (currentPage == 1 && suppressionRenderer.mouseDragged(localX(x), localY(y)-PROFILE_ROW)) return true;
         if (button == 0) {
             if (currentPage == 3 && domainRenderer.mouseDragged(localX(x), localY(y))) return true;
             if (currentPage == 0 && statusRenderer.mouseDragged(localX(x), localY(y))) return true;
@@ -124,7 +136,7 @@ public class PossessionScreen extends Screen {
 
     /** 松开只完成当前页面的交互，编辑页绝不释放技能。 */
     @Override public boolean mouseReleased(double x, double y, int button) {
-        if (currentPage == 1 && suppressionRenderer.mouseReleased(localX(x), localY(y), button)) return true;
+        if (currentPage == 1 && suppressionRenderer.mouseReleased(localX(x), localY(y)-PROFILE_ROW, button)) return true;
         if (button == 0) {
             if (currentPage == 3 && domainRenderer.mouseReleased()) return true;
             if (currentPage == 0 && statusRenderer.mouseReleased()) return true;

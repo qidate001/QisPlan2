@@ -13,17 +13,37 @@ public final class GhostSuppressionAllocationHandler {
     private GhostSuppressionAllocationHandler() {}
 
     public static BalancePlan get(Player player) {
+        return profiles(player).current().plan();
+    }
+
+    public static BalanceProfiles profiles(Player player) {
         return player.getData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION);
     }
 
-    public static void update(ServerPlayer player, BalancePlan plan) {
+    public static void update(ServerPlayer player, int active, BalanceProfiles.Action action,
+                              int index, String name, BalancePlan plan) {
+        var profiles = profiles(player);
+        if (active != profiles.active()) {
+            player.syncData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION);
+            return;
+        }
+        if (action != BalanceProfiles.Action.EDIT) {
+            if (action == BalanceProfiles.Action.RENAME && !BalanceProfiles.validName(name)) {
+                player.syncData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION);
+                return;
+            }
+            var next = profiles.manage(action, index, name);
+            if (next == profiles) player.syncData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION);
+            else player.setData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION, next);
+            return;
+        }
         var owned = new LinkedHashSet<ResourceLocation>();
         for (var entry : PlayerGhostData.getModules(player)) owned.add(entry.id());
         if (!plan.validFor(owned)) {
             player.syncData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION);
             return;
         }
-        var old = get(player).links();
+        var old = profiles.current().plan().layout(owned).links();
         var next = plan.links();
         // 客户端一次编辑一项。位置变动和删除不改写已有的固定值。
         int edited = -1;
@@ -38,16 +58,8 @@ public final class GhostSuppressionAllocationHandler {
             }
         }
         if (edited >= 0) plan = plan.capped(edited, GhostSuppressionSystem.strengths(player));
-        player.setData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION, plan);
-    }
-
-    public static void clear(Player player) {
-        player.setData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION, BalancePlan.EMPTY);
-    }
-
-    public static void removeByGhost(Player player, ResourceLocation id) {
-        var plan = get(player);
-        var remaining = new LinkedHashSet<>(plan.cards().keySet());
-        if (remaining.remove(id)) player.setData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION, plan.layout(remaining));
+        var updated = profiles.edit(plan);
+        if (updated == profiles) player.syncData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION);
+        else player.setData(ModAttachments.GHOST_SUPPRESSION_ALLOCATION, updated);
     }
 }
