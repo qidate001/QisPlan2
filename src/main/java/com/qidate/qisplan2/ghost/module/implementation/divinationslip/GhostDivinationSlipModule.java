@@ -320,6 +320,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
      * 复苏刺激仍由 GhostAbilityExecutor 负责。
      */
     private record DivinationSlipAbility(int result, String name) implements GhostAbility {
+        @Override public boolean needsRecipient() { return true; }
             /** 本能力无持续前摇，显式声明瞬时行为。 */
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){
                 return (context,progress)->{sendResultIfPlayer(recipient(context),result);return GhostAbilityBehavior.Step.READY;};
@@ -353,11 +354,8 @@ public final class GhostDivinationSlipModule implements GhostModule {
             var target = recipient(c);
             return target != null && target.isAlive() && target.level() instanceof ServerLevel;
         }
-        /** 主动使用的复苏代价归模块声明，统一执行器负责结算。 */
-        public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
-            return c.source() == GhostAbilityContext.Source.POSSESSION
-                    ? new GhostAbilityStimulation(20, GhostAbilityStimulation.Timing.ON_ACCEPTED)
-                    : GhostAbilityStimulation.standard(c);
+        @Override public GhostAbilityStimulation.Activation activationCost() {
+            return new GhostAbilityStimulation.Activation(20);
         }
 
         /** 每个实例只执行自己声明的结果，没有中央技能预设。 */

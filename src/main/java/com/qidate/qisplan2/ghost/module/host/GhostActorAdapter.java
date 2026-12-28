@@ -57,6 +57,7 @@ final class GhostActorAdapter implements GhostActor {
     public UUID getUUID() { return body == null ? origin : body.getUUID(); }
     public boolean canBlink() { return mob != null; }
     public boolean isAnchor(net.minecraft.core.BlockPos pos) { return body == null && blockPosition().equals(pos); }
+    ResourceLocation moduleId() { return module; }
     public float grip() { return host.controlsIntrinsicModules() ? GhostRuleControl.grip(GhostRevival.of(host,module)) : 1; }
     public boolean canSteer() { return !host.controlsIntrinsicModules() || grip() > 0; }
     public boolean beginFollowing() {

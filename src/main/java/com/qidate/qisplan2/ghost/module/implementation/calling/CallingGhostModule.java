@@ -87,8 +87,14 @@ public final class CallingGhostModule implements GhostModule {
         if (data.getBoolean("manualCalling")) {
             var target = context.world().target();
             if (target == null || !context.world().canTrack(target) || !context.world().canMove()) { finish(context, target); return; }
-            context.continueAbility(FOLLOW, null);
+            context.continueAbility(FOLLOW, null, new GhostTargetParameters(target));
         }
+    }
+
+    /** 已经锁定的追踪步骤使用绑定目标，新一轮追踪从准星获取目标，空放可取消。 */
+    private static LivingEntity followTarget(GhostAbilityContext c) {
+        return c.parameters() instanceof GhostTargetParameters bound ? bound.target()
+                : c.getModuleContext().world().aimedTarget(32);
     }
 
     /** 对外提供喊名和取消追踪；空放喊名同样取消，袭击始终私有。 */
@@ -99,24 +105,31 @@ public final class CallingGhostModule implements GhostModule {
             /** 当前能力的作用范围由此阶段声明。 */
             @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
                 var world=context.getModuleContext().world();
-                var target=context.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();
+                var target = followTarget(context);
                 return target==null?List.of(GhostAbilityFlow.LOCAL):GhostAbilityTargets.one(world.effectTarget(target));
             }
 
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(FOLLOW,c -> {var world=c.getModuleContext().world();var target=c.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();if(c.source()==GhostAbilityContext.Source.POSSESSION && target==null)return true;return world.present() && world.canTrack(target) && world.canMove();})); }
+        @Override public List<GhostMedium> media(GhostAbilityContext context) {
+            return List.of(GhostMedium.of(FOLLOW, c -> {
+                var world = c.getModuleContext().world();
+                var target = followTarget(c);
+                if (target == null) return !(c.parameters() instanceof GhostTargetParameters);
+                return world.present() && world.canTrack(target) && world.canMove();
+            }));
+        }
 
         /** 返回能力或模块的稳定标识。 */
         public ResourceLocation getId() { return FOLLOW; }
         /** 声明技能使用的图标纹理。 */
         public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/name_tag.png"); }
         /** 检查本次执行所需的环境与语义条件。 */
-        public boolean canExecute(GhostAbilityContext c) { return c.source() == GhostAbilityContext.Source.POSSESSION || c.getModuleContext().world().canMove(); }
+        public boolean canExecute(GhostAbilityContext c) { return true; }
         /** 在通过统一执行器后更新本能力的状态与效果。 */
         @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 var context=c.getModuleContext();
             if(resolvedTarget==GhostAbilityFlow.LOCAL){finish(context,context.world().target());return true;}
-            if(c.source()==GhostAbilityContext.Source.POSSESSION){
+            if (!(c.parameters() instanceof GhostTargetParameters)) {
                 if(!(resolvedTarget.identity() instanceof UUID id))return false;
                 var data=context.getCustomData();data.putUUID("target",id);data.putBoolean("manualCalling",true);
                 data.putBoolean("callInitialized",false);data.remove("lastFollowTick");context.setCustomData(data);
@@ -152,7 +165,15 @@ public final class CallingGhostModule implements GhostModule {
             }
 
         /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-        @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();var target=c.source()==GhostAbilityContext.Source.POSSESSION?world.aimedTarget(32):world.target();return world.present() && world.canTrack(target) && c.event() instanceof SourceSeenEvent seen && seen.observer()==target && world.sourceVisibleTo(target) && world.validTarget(target);})); }
+        @Override public List<GhostMedium> media(GhostAbilityContext context) {
+            return List.of(GhostMedium.of(ATTACK, c -> {
+                var world = c.getModuleContext().world();
+                var target = world.target();
+                return world.present() && target != null && world.canTrack(target)
+                        && c.event() instanceof SourceSeenEvent seen && seen.observer() == target
+                        && world.sourceVisibleTo(target) && world.validTarget(target);
+            }));
+        }
 
         /** 返回能力或模块的稳定标识。 */
         public ResourceLocation getId() { return ATTACK; }
@@ -218,8 +239,7 @@ public final class CallingGhostModule implements GhostModule {
         if (!target.seesSource()) return false;
         context.setCustomData(data);
         var event=target.sourceSeenEvent();if(event==null)return false;
-        if (data.getBoolean("manualCalling")) context.continueAbility(ATTACK, event);
-        else context.dispatchEvent(event);
+        context.respondTo(event, ATTACK, Runnable::run);
         finishResolved(context,target);
         return true;
     }

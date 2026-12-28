@@ -10,6 +10,8 @@ import java.util.EnumSet;
 public abstract class GhostRuleTask {
     private GhostRule rule;
     public final GhostRuleTask bind(GhostRule owner) { rule = owner; return this; }
+    /** 只读诊断使用绑定的规则 ID，不能重新创建任务或探测 canUse。 */
+    final net.minecraft.resources.ResourceLocation ruleId() { return rule == null ? null : rule.getId(); }
     public final boolean unlocked(GhostRevival revival) {
         return !revival.dormant() && (rule == null || rule.unlocked(revival));
     }

@@ -104,8 +104,6 @@ public interface GhostWorldAccess {
     default BlockPos normalizeDoor(BlockPos pos) { return pos; }
     /** 查询直接听见当前敲门的目标数量，计费策略由模块决定。 */
     default int hearingTargets(BlockPos pos) { return 0; }
-    /** 查询是否属于可传播敲门的特殊门。 */
-    default boolean supernaturalDoor(BlockPos pos) { return false; }
     /** 摧毁指定方块，不附加技能规则。 */
     default void destroyBlock(BlockPos pos,double intensity) {}
 

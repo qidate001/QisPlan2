@@ -37,7 +37,15 @@ public final class GhostAbilityContext {
     GhostModuleHost host() { return host; }
     public ResourceLocation moduleId() { return moduleId; }
     public ResourceLocation abilityId() { return abilityId; }
-    public Source source() { return source; }
+    // 调用凭据只供执行器使用。组成转发时原样继承，模块拿不到来源枚举。
+    Source source() { return source; }
+
+    public GhostAbilityContext forComponent(com.qidate.qisplan2.ghost.module.composition.InheritedGhostAbility inherited) {
+        var child = inherited.child();
+        var entry = child.entry();
+        return entry == null ? null : new GhostAbilityContext(child, entry.id(), inherited.original().getId(),
+                source, event, () -> {}, parameters);
+    }
     public GhostEvent event() { return event; }
     public GhostAbilityParameters parameters() { return parameters; }
 
@@ -109,7 +117,6 @@ public final class GhostAbilityContext {
         this.source = source;
         this.event = event;
         this.stimulationCheckpoint = stimulationCheckpoint;
-        this.parameters = parameters;
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(moduleId, "moduleId");
         Objects.requireNonNull(abilityId, "abilityId");
@@ -133,14 +140,20 @@ public final class GhostAbilityContext {
             );
         }
 
-        boolean abilityExists = GhostAbilityDefinitions.abilities(host,module).stream()
-                .anyMatch(ability -> ability.getId().equals(abilityId));
+        var definition = GhostAbilityDefinitions.abilities(host,module).stream()
+                .filter(ability -> ability.getId().equals(abilityId)).findFirst().orElse(null);
 
-        if (!abilityExists) {
+        if (definition == null) {
             throw new IllegalArgumentException(
                     "Module does not define ability: "
                             + moduleId + "/" + abilityId
             );
+        }
+        // 输入桥知道请求者，能力只取得声明过的交互对象和数值。无参技能连空包装也不保留。
+        if (parameters instanceof GhostInvocationParameters input && !definition.needsRecipient()) {
+            this.parameters = input.number() == null ? null : new GhostInvocationParameters(null, input.number());
+        } else {
+            this.parameters = parameters;
         }
     }
 

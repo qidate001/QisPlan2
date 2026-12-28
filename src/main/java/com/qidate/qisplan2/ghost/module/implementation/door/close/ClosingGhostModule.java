@@ -222,13 +222,9 @@ public final class ClosingGhostModule implements GhostModule {
          * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
          */
         @Override public ResourceLocation getId() { return ABILITY_ID; }
-        /** 主动追袭保留五点复苏代价，规则触发不重复结算。 */
-        @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext context) {
-            return context.source() == GhostAbilityContext.Source.POSSESSION
-                    ? new GhostAbilityStimulation(5, GhostAbilityStimulation.Timing.ON_ACCEPTED)
-                    : GhostAbilityStimulation.standard(context);
+        @Override public GhostAbilityStimulation.Activation activationCost() {
+            return new GhostAbilityStimulation.Activation(5);
         }
-
 
         /**
          * 检查本次能力调用的事件、参数或环境是否可用于执行。

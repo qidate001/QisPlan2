@@ -19,6 +19,24 @@ public final class GhostRuntimeMonitor {
     private final Map<ResourceLocation, Sample> samples = new HashMap<>();
     private int lastRequest;
     private Break recent;
+    private final Map<ResourceLocation, Trigger> triggers = new HashMap<>();
+
+    public record Trigger(ResourceLocation rule, int tick, ResourceLocation dimension) {}
+
+    /** 仅旁听实际触发的事件，避免瞬时规则在两次 F4 刷新之间消失。 */
+    public static void observeRule(com.qidate.qisplan2.ghost.module.GhostModuleHost host,
+                                   ResourceLocation module, ResourceLocation rule) {
+        if (OPEN.isEmpty() || !host.controlsIntrinsicModules()) return;
+        var physical = com.qidate.qisplan2.ghost.module.composition.GhostCompositionView.physical(host);
+        if (!(physical instanceof PlayerGhostModuleHost owner) || !(owner.player() instanceof ServerPlayer player)) return;
+        var monitor = OPEN.get(player);
+        if (monitor == null) return;
+        int tick = player.getServer().getTickCount();
+        if (tick - monitor.lastRequest <= 24)
+            monitor.triggers.put(module, new Trigger(rule, tick, player.level().dimension().location()));
+    }
+
+    Trigger recentTrigger(ResourceLocation module) { return triggers.get(module); }
     public record Break(int tick, ResourceLocation dimension, ResourceLocation winner, String winnerId,
                         double power, ResourceLocation loser, String loserId, double resistance) {}
 
@@ -54,6 +72,8 @@ public final class GhostRuntimeMonitor {
             monitor = new GhostRuntimeMonitor(tick);
             OPEN.put(player, monitor);
         }
+        if (tick - monitor.lastRequest > 24) monitor.triggers.clear();
+        monitor.triggers.values().removeIf(t -> tick - t.tick() >= 100 || !player.level().dimension().location().equals(t.dimension()));
         monitor.lastRequest = tick;
         monitor.samples.values().removeIf(sample -> tick - sample.tick() > 12);
         return monitor;

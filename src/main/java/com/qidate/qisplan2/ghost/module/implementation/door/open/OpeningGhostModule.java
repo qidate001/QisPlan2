@@ -225,11 +225,8 @@ public final class OpeningGhostModule implements GhostModule {
          */
         @Override public ResourceLocation getId() { return ABILITY_ID; }
 
-        /** 主动追袭保留五点复苏代价，规则触发不重复结算。 */
-        @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext context) {
-            return context.source() == GhostAbilityContext.Source.POSSESSION
-                    ? new GhostAbilityStimulation(5, GhostAbilityStimulation.Timing.ON_ACCEPTED)
-                    : GhostAbilityStimulation.standard(context);
+        @Override public GhostAbilityStimulation.Activation activationCost() {
+            return new GhostAbilityStimulation.Activation(5);
         }
 
         /**

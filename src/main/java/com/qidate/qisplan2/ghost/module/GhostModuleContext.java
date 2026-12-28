@@ -119,10 +119,26 @@ public final class GhostModuleContext {
                 GhostAbilityContext.Source.CONTINUATION, event, () -> {}, parameters));
     }
 
-    /** 准备内部延迟能力；到期仍重新检查媒介、对抗状态与来源有效性。 */
-    public Runnable prepareContinuation(ResourceLocation abilityId, GhostEvent event) {
-        return GhostAbilityExecutor.prepareDeferred(new GhostAbilityContext(host, moduleId, abilityId,
-                GhostAbilityContext.Source.CONTINUATION, event));
+    /**
+     * 让同一事实触发后续能力。自主行为在事件会话中裁决，不能借延续权限绕过沉睡。
+     * 已获准的技能链无需唤醒规则，延迟到期仍由执行器重新校验媒介和灵异裁决。
+     */
+    public void respondTo(GhostEvent fact, ResourceLocation ability, java.util.function.Consumer<Runnable> schedule) {
+        if (autonomous) {
+            // 这是本次能力的私有事实。只投递给原实例，避免同一身体的其他组成重复响应。
+            var entry = host.moduleEntry(moduleId);
+            if (entry == null) return;
+            var session = new com.qidate.qisplan2.ghost.module.influence.GhostInfluenceSession();
+            try {
+                GhostRuleRuntime.dispatchModule(host, entry, fact, session);
+            } finally {
+                session.resolveAndApply();
+            }
+            return;
+        }
+        Runnable task = GhostAbilityExecutor.prepareDeferred(new GhostAbilityContext(host, moduleId, ability,
+                GhostAbilityContext.Source.CONTINUATION, fact));
+        if (task != null) schedule.accept(task);
     }
 
     /** 获取当前模块的世界操作接口，不返回具体载体。 */

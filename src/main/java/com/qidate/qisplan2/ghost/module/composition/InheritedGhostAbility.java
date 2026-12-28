@@ -13,9 +13,10 @@ public record InheritedGhostAbility(GhostCompositionView child,GhostAbility orig
     public ResourceLocation getId(){return ResourceLocation.fromNamespaceAndPath("qisplan2","inherited/"+
         child.componentId().getNamespace()+"/"+child.componentId().getPath()+"/"+original.getId().getNamespace()+"/"+original.getId().getPath());}
     /** 调用时选择组成的能力声明，所有结算写入主模块。 */
-    public GhostAbilityContext resolve(GhostAbilityContext c){var e=child.entry();return e==null?null:new GhostAbilityContext(child,e.id(),original.getId(),c.source(),c.event(),()->{},c.parameters());}
+    public GhostAbilityContext resolve(GhostAbilityContext c){return c.forComponent(this);}
     public GhostStrengthEstimate strengthEstimate(){return original.strengthEstimate();}
     public boolean unlocked(GhostRevival revival){return original.unlocked(revival);}
+    public boolean needsRecipient(){return original.needsRecipient();}
     public boolean isPublicSkill(){return original.isPublicSkill();}
     public String translationKey(){return original.translationKey();}
     public ResourceLocation iconTexture(){return original.iconTexture();}

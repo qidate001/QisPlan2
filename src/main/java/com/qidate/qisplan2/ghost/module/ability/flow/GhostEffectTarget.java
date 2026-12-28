@@ -64,8 +64,6 @@ public interface GhostEffectTarget {
     default void curseChanged(Curse curse){}
     /** 对所选表面执行敲击，听声事实由传播层产生。 */
     default boolean knock(double intensity,BooleanSupplier valid,Consumer<DoorKnockHeardEvent> heard){return false;}
-    /** 普通可破坏表面的后续破坏，由目标自行解释。 */
-    default void breakOrdinaryDoor(double intensity){}
     /** 目标可提供共享叠层端口，模块不获取其物理对象。 */
     default GhostDeathCurseAccess.Subject deathCurse(){return null;}
     /** 持续跟踪所需的感知和空间出口；不返回来源或目标载体。 */

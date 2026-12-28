@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.calling;
 
 import com.qidate.qisplan2.ghost.module.environment.GhostActor;
+import com.qidate.qisplan2.ghost.module.ability.GhostTargetParameters;
 import com.qidate.qisplan2.ghost.module.GhostRuleTask;
 import net.minecraft.world.phys.Vec3;
 import java.util.EnumSet;
@@ -93,6 +94,6 @@ public final class CallingGhostBehavior extends GhostRuleTask {
             CallingGhostState.bind(host, player);
             data = CallingGhostState.read(host);
         }
-        host.execute(CallingGhostModule.FOLLOW,null);
+        host.execute(CallingGhostModule.FOLLOW, new GhostTargetParameters(player));
     }
 }

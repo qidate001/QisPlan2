@@ -29,14 +29,31 @@ public final class GhostBodyGoals {
     private GhostActorAdapter walker, observer, follower;
     private Vec3 destination, focus;
     private float speed;
-    private boolean steering;
-    private float hold;
+    private ResourceLocation controller, holdOwner;
+    private String motion;
+    private float weight, hold;
     private Vec3 holdFocus;
 
-    void hold(float grip, Vec3 point) {
-        hold = Math.max(hold,grip);
+    /** 仅在 F4 请求时读取运行中的任务和最后一次下发的输入，不给空闲玩家创建附件。 */
+    public record Snapshot(ResourceLocation controller, float weight, String motion, List<GhostRuleExecution.Activity> tasks) {
+        private static final Snapshot IDLE = new Snapshot(null,0,null,List.of());
+    }
+    public static Snapshot snapshot(ServerPlayer player) {
+        if (!player.hasData(ModAttachments.GHOST_BODY_GOALS) || !player.isAlive() || player.isSpectator()) return Snapshot.IDLE;
+        var goals = player.getData(ModAttachments.GHOST_BODY_GOALS);
+        if (player.level().getGameTime() - goals.lastTick > 1) return Snapshot.IDLE;
+        var running = goals.tasks.stream().map(ModuleScheduledGoal::activity).filter(java.util.Objects::nonNull).toList();
+        return new Snapshot(goals.controller,goals.weight,goals.motion,running);
+    }
+
+    void hold(ResourceLocation owner, float grip, Vec3 point) {
+        if (grip < hold) return;
+        if (!owner.equals(holdOwner)) holdFocus = null;
+        holdOwner = owner;
+        hold = grip;
         if (point != null) holdFocus = point;
     }
+
     private long lastTick = Long.MIN_VALUE;
     private long nextRelease;
     private final GhostWalkingPath path = new GhostWalkingPath();
@@ -161,10 +178,9 @@ public final class GhostBodyGoals {
     /** 没有动作时立即释放输入，不能因一个 MOVE 声明就持续锁住玩家。 */
     private void steer(ServerPlayer player) {
         if (hold > 0 && player.isAlive() && !player.isSpectator()) {
-            GhostSteering.send(player,hold,null,holdFocus,0);
+            drive(player,holdOwner,hold,"hold",null,holdFocus,0);
             hold = 0;
             holdFocus = null;
-            steering = true;
             return;
         }
         hold = 0;
@@ -176,13 +192,21 @@ public final class GhostBodyGoals {
             if (step == null) walker = null;
         }
         var actor = walker != null ? walker : observer != null ? observer : follower;
-        if (actor != null && actor.grip() > 0) {
+        float grip = actor == null ? 0 : actor.grip();
+        if (grip > 0) {
             var aim = observer == null ? null : focus;
-            GhostSteering.send(player,actor.grip(),step,aim,speed);
-            steering = true;
-        } else if (steering) {
-            GhostSteering.send(player,0,null,null,0);
-            steering = false;
+            String action = walker != null ? "walk" : observer != null ? "look" : "follow";
+            drive(player,actor.moduleId(),grip,action,step,aim,speed);
+        } else if (controller != null) {
+            drive(player,null,0,null,null,null,0);
         }
+    }
+
+    /** 控制权取实际下发的混合权重，避免把达到夺舍门槛的空闲模块当成当前操作者。 */
+    private void drive(ServerPlayer player, ResourceLocation owner, float grip, String action, Vec3 step, Vec3 aim, float speed) {
+        GhostSteering.send(player,grip,step,aim,speed);
+        controller = owner;
+        motion = action;
+        weight = grip;
     }
 }

@@ -80,6 +80,7 @@ public final class GhostDoorPlateModule implements GhostModule {
 
             /** 返回传送标识。 */
             public ResourceLocation getId() { return TRAVEL; }
+            @Override public boolean needsRecipient() { return true; }
             /** 声明传送图标。 */
             public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/ender_pearl.png"); }
             /** 只有站在关联门洞且门开启时，才满足传送媒介。 */

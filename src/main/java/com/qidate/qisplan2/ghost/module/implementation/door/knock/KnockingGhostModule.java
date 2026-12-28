@@ -5,7 +5,6 @@ import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
 import java.util.Set;
-import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityInfluence;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityStimulation;
 import net.minecraft.core.BlockPos;
@@ -38,7 +37,6 @@ public final class KnockingGhostModule implements GhostModule {
     public static final ResourceLocation KNOCK = ResourceLocation.fromNamespaceAndPath(MODID, "knocking_ghost/knock");
     public static final ResourceLocation ATTACK = ResourceLocation.fromNamespaceAndPath(MODID, "knocking_ghost/attack");
     private static final ResourceLocation RULE = ResourceLocation.fromNamespaceAndPath(MODID, "knocking_ghost/hearing");
-    private static final ResourceLocation MEDIUM = ResourceLocation.fromNamespaceAndPath(MODID, "knocking_ghost/door_sound");
     public static final double INITIAL_INTENSITY = 5.0D;
 
     /**
@@ -85,8 +83,7 @@ public final class KnockingGhostModule implements GhostModule {
                      * 返回 false 时跳过本规则，不提交能力或灵异影响。
                      */
                     @Override public boolean canTrigger(GhostRuleContext c, GhostEvent e) {
-                        return c.getModuleContext().world().present()
-                                && e instanceof DoorKnockHeardEvent heard && c.getModuleContext().world().isOrigin(heard.source());
+                        return e instanceof DoorKnockHeardEvent && c.getModuleContext().world().present();
                     }
 
                     /**
@@ -129,14 +126,8 @@ public final class KnockingGhostModule implements GhostModule {
              */
             @Override public ResourceLocation getId() { return KNOCK; }
 
-            /** 主动使用复苏代价由模块声明；规则与行为调用不重复收取。 */
-            @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
-                if (c.source() != GhostAbilityContext.Source.POSSESSION) return GhostAbilityStimulation.standard(c);
-                var data = c.getModuleContext().getCustomData();
-                long last = data.getLong("lastDirectUse");
-                long now = c.getModuleContext().world().gameTime();
-                double gain = data.contains("lastDirectUse") && now >= last && now - last < 200 ? 30 : 10;
-                return new GhostAbilityStimulation(gain + c.getModuleContext().world().hearingTargets(door(c)) * 2, GhostAbilityStimulation.Timing.ON_ACCEPTED);
+            @Override public GhostAbilityStimulation.Activation activationCost() {
+                return new GhostAbilityStimulation.Activation(10, 30, 200, c -> c.getModuleContext().world().hearingTargets(door(c)) * 2);
             }
 
             /**
@@ -172,21 +163,9 @@ public final class KnockingGhostModule implements GhostModule {
              */
             @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 var world = c.getModuleContext().world();
-                boolean knocked=resolvedTarget.knock(resolvedIntensity, c::isModuleAvailable, heard -> {
-                    // 延续主动释放的能力链；自动行为仍发布听声事实，由规则决定是否袭击。
-                    if (c.source() == GhostAbilityContext.Source.POSSESSION) {
-                        Runnable attack = c.getModuleContext().prepareContinuation(ATTACK, heard);
-                        if (attack != null) world.scheduleKnockAttack(attack);
-                    } else c.getModuleContext().dispatchEvent(heard);
-                });
-                if (c.source() == GhostAbilityContext.Source.POSSESSION) {
-                    var state = c.getModuleContext().getCustomData();
-                    state.putLong("lastDirectUse", world.gameTime());
-                    c.getModuleContext().setCustomData(state);
-                    resolvedTarget.breakOrdinaryDoor(resolvedIntensity);
-                }
-
-                return knocked;
+                // 每次只敲击一次。门只传递声音，既不破门，也不自行决定调用权限。
+                return resolvedTarget.knock(resolvedIntensity, c::isModuleAvailable,
+                        heard -> c.getModuleContext().respondTo(heard, ATTACK, world::scheduleKnockAttack));
             }
         }, new GhostAbility() {
             /** 本能力无持续前摇，显式声明瞬时行为。 */
@@ -199,7 +178,7 @@ public final class KnockingGhostModule implements GhostModule {
             }
 
             /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-            @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();return world.present() && c.isModuleAvailable() && c.event() instanceof DoorKnockHeardEvent heard && world.isOrigin(heard.source()) && heard.target().isAlive() && world.sameWorld(heard.target().level());})); }
+            @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();return world.present() && c.isModuleAvailable() && c.event() instanceof DoorKnockHeardEvent heard && heard.target().isAlive() && world.sameWorld(heard.target().level());})); }
 
             /** 技能图标由所属模块直接声明。 */
             @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }

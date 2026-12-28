@@ -46,6 +46,27 @@ public record GhostAbilityStimulation(
         }
     }
 
+    /** 额外点选代价。短时间连用和受影响目标数等附加量均在执行器接受时结算。 */
+    public record Activation(double base, double repeated, int interval,
+                             java.util.function.ToDoubleFunction<GhostAbilityContext> extra) {
+        public Activation(double base) { this(base, base, 0, c -> 0); }
+
+        GhostAbilityStimulation accepted(GhostAbilityContext context) {
+            double amount = base + extra.applyAsDouble(context);
+            if (interval > 0) {
+                var module = context.getModuleContext();
+                var state = module.getCustomData();
+                long now = module.world().gameTime();
+                long last = state.getLong("lastDirectUse");
+                if (state.contains("lastDirectUse") && now >= last && now - last < interval)
+                    amount += repeated - base;
+                state.putLong("lastDirectUse", now);
+                module.setCustomData(state);
+            }
+            return new GhostAbilityStimulation(amount, Timing.ON_ACCEPTED);
+        }
+    }
+
     /** 每次成功调用的基础代价，持续一秒的逐刻行为合计一次。 */
     public static GhostAbilityStimulation standard(GhostAbilityContext context) {
         boolean ticking = context != null && (context.event() instanceof ModuleTickEvent

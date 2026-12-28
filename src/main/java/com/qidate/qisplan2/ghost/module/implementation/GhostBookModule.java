@@ -45,6 +45,7 @@ public final class GhostBookModule implements ImmediateGhostModule {
             }
             /** 返回能力标识。 */
             public ResourceLocation getId() { return READ; }
+            @Override public boolean needsRecipient() { return true; }
             /** 使用原有书本物品图标。 */
             public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/book.png"); }
             /** 阅读必须有能够交互的读者和暴露到世界的来源。 */

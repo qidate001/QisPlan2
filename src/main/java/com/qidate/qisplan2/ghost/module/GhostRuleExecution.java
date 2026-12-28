@@ -39,6 +39,12 @@ public final class GhostRuleExecution {
         this.available=available;this.strength=strength;this.clock=clock;this.peers=peers;
     }
 
+    /** 采样已经运行的任务，不调用条件探测，不推进冷却和状态机。 */
+    public record Activity(ResourceLocation module, ResourceLocation rule, int index, long ticks) {}
+    public Activity activity(ResourceLocation owner) {
+        return running ? new Activity(owner, delegate.ruleId(), order + 1, Math.max(0, clock.getAsLong()-startedAt)) : null;
+    }
+
     /** 严格要求强者更强，避免零对零也被当作两倍优势。 */
     public static boolean dominates(double stronger, double weaker) {
         return stronger > weaker && (stronger >= weaker * 2.0D || stronger - weaker >= 100.0D);

@@ -117,7 +117,9 @@ public final class GhostAbilityExecutor {
         double powerCost=ability.powerCost(context);
         if (!GhostPower.canSpend(context.getModuleContext(),powerCost)) return false;
 
-        var declared = Objects.requireNonNull(ability.getStimulation(context), "Ability stimulation");
+        var activation = context.source() == GhostAbilityContext.Source.POSSESSION ? ability.activationCost() : null;
+        var declared = activation == null ? Objects.requireNonNull(ability.getStimulation(context), "Ability stimulation")
+                : activation.accepted(context);
         var stimulation = declared.revivalAmount() > 0 ? declared : GhostAbilityStimulation.standard(context);
         var timing = stimulation.timing();
 

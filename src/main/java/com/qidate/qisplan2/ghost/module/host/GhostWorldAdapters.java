@@ -168,7 +168,7 @@ public final class GhostWorldAdapters {
                 if(entity==null || grip() <= 0) return false;
                 if (autonomous && entity instanceof ServerPlayer) {
                     var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
-                    if (goals != null) goals.hold(grip(),entity.getEyePosition().add(direction));
+                    if (goals != null) goals.hold(id,grip(),entity.getEyePosition().add(direction));
                     return goals != null;
                 }
                 float yaw=direction.horizontalDistanceSqr()<1.0E-12 ? entity.getYRot()
@@ -286,11 +286,8 @@ public final class GhostWorldAdapters {
             /** 实际声音传播范围由敲门系统决定。 */
             public int hearingTargets(BlockPos pos) {
                 return level() instanceof ServerLevel server && source() != null && pos != null
-                        ? KnockingGhostDoorSystem.countHearingTargets(server, source(), pos) : 0;
+                        ? KnockingGhostDoorSystem.countHearingTargets(server, source().getUUID(), pos) : 0;
             }
-
-            /** 查询特殊门世界状态。 */
-            public boolean supernaturalDoor(BlockPos pos) { return level() != null && pos != null && KnockingGhostDoorSystem.isGhostDoor(level(), pos); }
 
             /** 普通方块操作经过原世界销毁入口。 */
             public void destroyBlock(BlockPos pos,double intensity) { if (level() instanceof ServerLevel server && pos != null && server.hasChunkAt(pos)
@@ -553,7 +550,7 @@ public final class GhostWorldAdapters {
                 if (present() && pos != null) {
                     facePosition(Vec3.atCenterOf(pos).add(0,0.5,0));
                     KnockingGhostDoorSystem.knock((ServerLevel)level(),
-                            new KnockingGhostDoorSystem.Source(source(), source() != null ? source().getUUID() : UUID.nameUUIDFromBytes((level().dimension().location()+":"+position()).getBytes(StandardCharsets.UTF_8)),
+                            new KnockingGhostDoorSystem.Source(source() != null ? source().getUUID() : UUID.nameUUIDFromBytes((level().dimension().location()+":"+position()).getBytes(StandardCharsets.UTF_8)),
                                     () -> present() && valid.getAsBoolean(), heard),pos,intensity);
                 }
             }
@@ -614,7 +611,7 @@ public final class GhostWorldAdapters {
                 // 自主敲门前摇只占用本刻输入，不能用两秒缓慢药水越过争夺阶段。
                 if (autonomous && entity instanceof ServerPlayer) {
                     var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
-                    if (goals != null) goals.hold(grip(),null);
+                    if (goals != null) goals.hold(id,grip(),null);
                     return;
                 }
                 entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,40,255,false,false,false));

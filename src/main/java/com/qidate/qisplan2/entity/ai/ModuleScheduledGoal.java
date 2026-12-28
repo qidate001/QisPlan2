@@ -19,6 +19,8 @@ import java.util.function.Supplier;
 /** 实体与通用规则调度器之间的薄适配层，不实现厉鬼行为或强度竞争算法。 */
 public final class ModuleScheduledGoal extends Goal {
     private final GhostRuleExecution execution;
+    private final ResourceLocation owner;
+    public GhostRuleExecution.Activity activity() { return execution.activity(owner); }
 
     private static boolean taskUnlocked(GhostModuleHost host, ResourceLocation module, GhostRuleTask task) {
         var revival = GhostRevival.of(host,module);
@@ -34,6 +36,7 @@ public final class ModuleScheduledGoal extends Goal {
     /** 玩家和方块也沿用同一套 Goal 竞争、停止回调与复苏检查。 */
     public ModuleScheduledGoal(GhostModuleHost logical, ResourceLocation module, int order,
             GhostRuleTask task, Supplier<List<ModuleScheduledGoal>> peers, BooleanSupplier ready, LongSupplier clock) {
+        owner = module;
         var flags=EnumSet.noneOf(Goal.Flag.class);
         for(var flag:task.getFlags())flags.add(Goal.Flag.valueOf(flag.name()));
         setFlags(flags);

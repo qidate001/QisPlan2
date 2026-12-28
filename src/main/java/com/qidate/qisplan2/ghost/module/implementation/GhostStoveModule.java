@@ -119,6 +119,7 @@ public final class GhostStoveModule implements GhostModule {
             }
             /** 返回工作台能力标识。 */
             public ResourceLocation getId() { return WORKSTATION; }
+            @Override public boolean needsRecipient() { return true; }
             /** 使用已有物品图标。 */
             public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/blaze_powder.png"); }
             /** 工作台出口判断交互者、距离和实际承载状态。 */

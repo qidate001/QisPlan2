@@ -100,7 +100,7 @@ public final class KnockingGhostDoorSystem {
      */
 
     /** 传播来源只提供有效性与听声回调，不识别实体、玩家或模块种类。 */
-    public record Source(LivingEntity origin, UUID identity,
+    public record Source(UUID identity,
                          java.util.function.BooleanSupplier valid,
                          java.util.function.Consumer<DoorKnockHeardEvent> heard) { }
 
@@ -426,7 +426,7 @@ public final class KnockingGhostDoorSystem {
             /*
              * 敲门者自己不受攻击。
              */
-            if (entity == source.origin()) {
+            if (entity.getUUID().equals(source.identity())) {
                 continue;
             }
 
@@ -453,7 +453,7 @@ public final class KnockingGhostDoorSystem {
 
             count++;
 
-            source.heard().accept(new DoorKnockHeardEvent(source.origin(), doorPos, entity));
+            source.heard().accept(new DoorKnockHeardEvent(doorPos, entity));
         }
 
         return count;
@@ -920,7 +920,7 @@ public final class KnockingGhostDoorSystem {
      */
     public static int countHearingTargets(
             ServerLevel level,
-            LivingEntity source,
+            UUID source,
             BlockPos doorPos
     ) {
 
@@ -943,7 +943,7 @@ public final class KnockingGhostDoorSystem {
             /*
              * 敲门者自己不算。
              */
-            if (entity == source) {
+            if (entity.getUUID().equals(source)) {
                 continue;
             }
 
@@ -976,7 +976,7 @@ public final class KnockingGhostDoorSystem {
 
 
     /**
-     * 判断指定位置是否为鬼门，供共鸣传播和普通门损坏处理区分使用。
+     * 判断指定位置是否为鬼门，供共鸣传播和寻门优先级使用。
      */
     public static boolean isGhostDoor(
             Level level,

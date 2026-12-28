@@ -93,6 +93,11 @@ public final class GhostEventSubscriptions {
         for(Class<?> parent:type.getInterfaces())collect(parent,visited,builders);
         collect(type.getSuperclass(),visited,builders);
     }
+    /** F4 只读注册表，不能在诊断时重新创建行为或探测触发条件。 */
+    public static synchronized java.util.Collection<GhostRule> registered(ResourceLocation module) {
+        return RULES.getOrDefault(module, Map.of()).values();
+    }
+
     /** 上下文直接按 ID 读取注册时的定义，不重新构造模块规则列表。 */
     public static synchronized GhostRule rule(ResourceLocation module,ResourceLocation rule) {
         return RULES.getOrDefault(module,Map.of()).get(rule);

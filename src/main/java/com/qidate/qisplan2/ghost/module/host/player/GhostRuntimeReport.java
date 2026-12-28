@@ -34,6 +34,7 @@ public final class GhostRuntimeReport {
     private final ServerPlayer player;
     private final PlayerGhostModuleHost host;
     private final GhostRuntimeMonitor monitor;
+    private final GhostBodyGoals.Snapshot control;
     private final GhostDomainEntityTracker tracker;
     private final GhostDomainManager manager;
     private final Set<UUID> reportedDomains = new HashSet<>();
@@ -42,6 +43,7 @@ public final class GhostRuntimeReport {
     private GhostRuntimeReport(ServerPlayer player, GhostRuntimeMonitor monitor) {
         this.player = player;
         this.monitor = monitor;
+        control = GhostBodyGoals.snapshot(player);
         host = new PlayerGhostModuleHost(player);
         tracker = GhostDomainEntityTracker.get(player.serverLevel());
         manager = GhostDomainManager.get(player.serverLevel());
@@ -85,6 +87,13 @@ public final class GhostRuntimeReport {
                 number(GhostHostProperties.maxHealthBonus(host)), number(GhostHostProperties.damageReduction(host) * 100));
         add(false, DETAIL, "body", number(GhostHostProperties.bodyCorrosion(host)), GhostLayerHandler.getLayer(player),
                 region == null ? text("none") : region.toString().substring(0,8));
+        if (control.controller() == null) add(false, VALUE, "control_free");
+        else add(false, control.weight() >= 1 ? ALERT : VALUE, "control_active",
+                module(control.controller()), text("motion." + control.motion()),
+                number(100 * (1d - control.weight())), number(100d * control.weight()));
+        add(false, DETAIL, "tasks", control.tasks().size());
+        for (var task : control.tasks()) add(false, VALUE, "task", module(task.module()),
+                task.rule() == null ? "—" : task.rule().getPath(), task.index(), task.ticks());
         var history = GhostRebootManager.snapshot(player.getUUID());
         if (history.commits() > 0 || history.active()) {
             add(false, DETAIL, "history", history.commits(), history.active() ? text(history.continuous() ? "continuous" : "running") : text("idle"));
@@ -174,6 +183,29 @@ public final class GhostRuntimeReport {
         if (common > 0) add(false, DETAIL, "common", common, global);
     }
 
+    /** 只读实际调度快照。不能为了刷新面板再次探测任务、触发规则或执行压制保护。 */
+    private void rules(GhostModuleData.Entry root, ResourceLocation id, boolean carried, GhostRevival progress,
+                       boolean window, GhostRuntimeMonitor.Sample sample) {
+        var definitions = GhostEventSubscriptions.registered(id);
+        if (definitions.isEmpty()) return;
+        long unlocked = progress.allows(host,id) ? definitions.stream().filter(rule -> rule.unlocked(progress)).count() : 0;
+        boolean running = control.tasks().stream().anyMatch(task -> id.equals(task.module()));
+        String state;
+        if (!carried) state = "inactive";
+        else if (root.dormant()) state = "dormant";
+        else if (root.deadlocked()) state = "deadlocked";
+        else if (root.sleeping()) state = "sleeping";
+        else if (unlocked == 0) state = "rule_locked";
+        else if (!window) state = "rule_window";
+        else if (sample != null && !sample.result().canRunRules()) state = "rule_blocked";
+        else if (running) state = "running";
+        else state = sample == null ? "rule_sampling" : "rule_ready";
+        add(false, running ? VALUE : DETAIL, "rules", module(id), text(state), unlocked, definitions.size());
+        var recent = monitor.recentTrigger(id);
+        if (recent != null) add(false, DETAIL, "rule_recent", recent.rule().getPath(),
+                player.getServer().getTickCount() - recent.tick());
+    }
+
     private void describeParts(GhostModuleData.Entry entry, ResourceLocation id, GhostRevival progress) {
         var parts = GhostHostProperties.parts(host, entry, id, progress);
         if (parts != null) add(false, DETAIL, "awakened_parts", module(id), parts.awake(), parts.total(),
@@ -202,6 +234,8 @@ public final class GhostRuntimeReport {
         if (owner != null && GhostModuleRegistry.get(owner).domainDefinition().orElseThrow().layered())
             add(false, VALUE, "unlocked_layers", GhostComponentDomains.unlockedLayers(entry,owner));
         var sample = monitor.get(id);
+        boolean window = GhostRuleControl.active(host, id);
+        rules(entry, id, carried, progress, window, sample);
         if (type != null) for (var ability : GhostModuleComposition.abilities(host, type)) {
             if (ability.strengthEstimate() == null || !GhostAbilityDefinitions.unlocked(host,id,ability,progress)) continue;
             double estimate = GhostStrengthEstimate.forAbility(host, id, ability);
@@ -216,7 +250,7 @@ public final class GhostRuntimeReport {
                     tier(result.external()), tier(result.internal()));
             for (var blocker : sample.blockers())
                 add(false, VALUE, "blocker", name("curse", blocker.type()), number(blocker.strength()));
-            add(false, DETAIL, "permissions", mark(result.canAct()), mark(unlocked && GhostModuleCombatState.available(entry) && result.canRunRules()), mark(unlocked && result.canUseAbility(true)));
+            add(false, DETAIL, "permissions", mark(result.canAct()), mark(carried && window && unlocked && GhostModuleCombatState.available(entry) && result.canRunRules()), mark(unlocked && result.canUseAbility(true)));
         }
         var children = GhostModuleComponents.read(entry);
         if (!children.isEmpty()) {
@@ -224,6 +258,7 @@ public final class GhostRuntimeReport {
             for (var child : children) {
                 add(false, DETAIL, "base", module(child), number(GhostComponentDomains.essence(entry, child)), number(GhostComponentDomains.base(host,entry, child)));
                 describeParts(entry, child, progress);
+                rules(entry, child, carried, progress, window, sample);
                 showState(GhostModuleComponents.project(entry, child));
             }
         }

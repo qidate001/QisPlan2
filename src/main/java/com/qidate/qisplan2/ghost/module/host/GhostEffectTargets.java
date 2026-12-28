@@ -82,7 +82,6 @@ public final class GhostEffectTargets {
                 var world=source.moduleWorld(module);if(!world.isDoor(pos))return false;
                 world.knock(pos,intensity,valid,heard);return true;
             }
-            public void breakOrdinaryDoor(double intensity){var world=source.moduleWorld(module);if(!world.supernaturalDoor(pos))world.destroyBlock(pos,intensity);}
         };
     }
     /** 输入如何确定认证对象只由交互适配器解释。 */

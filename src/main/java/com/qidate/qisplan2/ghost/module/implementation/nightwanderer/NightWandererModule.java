@@ -176,14 +176,8 @@ public final class NightWandererModule implements GhostModule {
                 return GhostAbilityInfluence.of(attackTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
             }
 
-            /** 主动使用复苏代价由模块声明；规则与行为调用不重复收取。 */
-            @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
-                if (c.source() != GhostAbilityContext.Source.POSSESSION) return GhostAbilityStimulation.standard(c);
-                var data = c.getModuleContext().getCustomData();
-                long last = data.getLong("lastDirectUse");
-                long now = c.getModuleContext().world().gameTime();
-                double gain = data.contains("lastDirectUse") && now >= last && now - last < 200 ? 30 : 10;
-                return new GhostAbilityStimulation(gain, GhostAbilityStimulation.Timing.ON_ACCEPTED);
+            @Override public GhostAbilityStimulation.Activation activationCost() {
+                return new GhostAbilityStimulation.Activation(10, 30, 200, c -> 0);
             }
 
             /**
@@ -198,11 +192,6 @@ public final class NightWandererModule implements GhostModule {
              */
             @Override public boolean result(GhostAbilityContext c, GhostEffectTarget resolvedTarget, double resolvedIntensity) {
                 var context = c.getModuleContext();
-                if (c.source() == GhostAbilityContext.Source.POSSESSION) {
-                    var state = context.getCustomData();
-                    state.putLong("lastDirectUse", context.world().gameTime());
-                    context.setCustomData(state);
-                }
                 boolean killed = resolvedTarget.attack(ModDamageTypes.GHOST_NIGHT_WANDERER, resolvedIntensity);
                 if (killed) addKills(context, 1);
                 var data = context.getCustomData();

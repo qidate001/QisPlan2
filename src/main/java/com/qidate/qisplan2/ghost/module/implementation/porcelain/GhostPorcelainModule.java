@@ -35,7 +35,7 @@ public final class GhostPorcelainModule implements ImmediateGhostModule {
                 data.putUUID(TARGET,(UUID)target.identity());data.putString("certifiedName",target.displayName());
                 data.remove("protectionBudget");data.remove("inscription");
                 return context.setCustomData(data);
-            }, context -> context.getModuleContext().effectiveIntensity())), new GhostAbility(){
+            }, context -> context.getModuleContext().effectiveIntensity())).withRecipient(), new GhostAbility(){
             /** 本能力无持续前摇，显式声明瞬时行为。 */
             @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 

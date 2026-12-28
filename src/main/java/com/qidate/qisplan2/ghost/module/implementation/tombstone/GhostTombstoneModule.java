@@ -114,6 +114,7 @@ public final class GhostTombstoneModule implements GhostModule {
 
 
     private static final class InscriptionAbility implements GhostAbility {
+        @Override public boolean needsRecipient() { return true; }
         /** 本能力无持续前摇，显式声明瞬时行为。 */
         @Override public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
 

@@ -112,7 +112,10 @@ public final class GhostRuleRuntime {
             // canTrigger 也可能改变模块状态。
             if (!host.hasModule(entry.id()) || !canRunRules(host, entry.id())) break;
             revival = GhostRevival.of(host,entry.id());
-            if (revival.allows(host,entry.id()) && rule.unlocked(revival)) rule.onTrigger(context, event);
+            if (revival.allows(host,entry.id()) && rule.unlocked(revival)) {
+                rule.onTrigger(context, event);
+                com.qidate.qisplan2.ghost.module.host.player.GhostRuntimeMonitor.observeRule(host,entry.id(),rule.getId());
+            }
         }
     }
 

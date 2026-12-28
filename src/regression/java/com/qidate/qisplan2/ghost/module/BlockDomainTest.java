@@ -3,6 +3,12 @@ package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.block.entity.AbstractModularGhostBlockEntity;
 import com.qidate.qisplan2.entity.ai.ModuleScheduledGoal;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
+import com.qidate.qisplan2.ghost.module.ability.DoorKnockParameters;
+import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
+import com.qidate.qisplan2.ghost.module.implementation.door.knock.KnockingGhostModule;
+import net.minecraft.nbt.CompoundTag;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityExecutor;
 import com.qidate.qisplan2.ghost.module.ability.GhostDomainShortcut;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
@@ -135,7 +141,67 @@ final class BlockDomainTest {
         item.setSleeping(GhostEyeModule.ID,false);
         host.expect(360,3);
         checkGoalControl();
+        checkKnock();
         System.out.println("Block, controlled and held sword domain rules and Goal control passed");
+    }
+
+    /** 两种入口都跑真实敲门前摇和结果。严格端口只接受敲击，任何额外的破门操作都会报错。 */
+    private static void checkKnock() {
+        GhostModuleRegistry.register(new KnockingGhostModule());
+        for (var method : GhostAbilityContext.class.getMethods())
+            if (method.getReturnType() == GhostAbilityContext.Source.class)
+                throw new AssertionError("能力上下文不能公开调用来源");
+        class DoorHost implements GhostModuleHost, GhostModuleCustomDataModifier {
+            final BlockHost storage = new BlockHost();
+            int knocks;
+            DoorHost() {
+                storage.addModule(KnockingGhostModule.ID, 5);
+                storage.setRevival(KnockingGhostModule.ID, 50);
+            }
+            public List<GhostModuleData.Entry> getModules() { return storage.getModules(); }
+            public boolean controlsIntrinsicModules() { return true; }
+            public GhostSuppressionState suppression(ResourceLocation id) { return GhostSuppressionState.NONE; }
+            public CompoundTag getModuleCustomData(ResourceLocation id) { return storage.getModuleCustomData(id); }
+            public boolean setModuleCustomData(ResourceLocation id, CompoundTag tag) { return storage.setModuleCustomData(id, tag); }
+
+            final GhostEffectTarget door = (GhostEffectTarget) Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{GhostEffectTarget.class}, (proxy, method, args) -> switch (method.getName()) {
+                        case "identity" -> BlockPos.ZERO;
+                        case "available" -> true;
+                        case "receive" -> false;
+                        case "knock" -> { knocks++; yield true; }
+                        default -> throw new AssertionError("意外门操作 " + method.getName());
+                    });
+            public GhostWorldAccess moduleWorld(ResourceLocation id) {
+                return (GhostWorldAccess) Proxy.newProxyInstance(getClass().getClassLoader(),
+                        new Class<?>[]{GhostWorldAccess.class}, (proxy, method, args) -> switch (method.getName()) {
+                            case "present", "isDoor", "facePosition" -> true;
+                            case "aimedBlock" -> BlockPos.ZERO;
+                            case "normalizeDoor" -> args[0];
+                            case "surfaceTarget" -> door;
+                            case "immobilizeSource", "presentAction" -> null;
+                            case "gameTime" -> 20L;
+                            case "hearingTargets" -> 0;
+                            default -> throw new AssertionError("意外世界操作 " + method.getName());
+                        });
+            }
+        }
+        var host = new DoorHost();
+        for (var source : List.of(GhostAbilityContext.Source.POSSESSION, GhostAbilityContext.Source.BEHAVIOR)) {
+            boolean aimed = source == GhostAbilityContext.Source.POSSESSION;
+            host.storage.setSleeping(KnockingGhostModule.ID, aimed);
+            var c = new GhostAbilityContext(host, KnockingGhostModule.ID, KnockingGhostModule.KNOCK,
+                    source, null, () -> {}, aimed ? new GhostInvocationParameters(null) : new DoorKnockParameters(BlockPos.ZERO));
+            if (aimed && c.parameters() != null) throw new AssertionError("敲门不应收到交互者参数");
+            int before = host.knocks;
+            if (!GhostAbilityExecutor.tryExecute(c)) throw new AssertionError("敲门被拒绝 " + source);
+            for (int tick = 0; tick < 9; tick++) GhostAbilityActions.tick(host);
+            if (host.knocks != before) throw new AssertionError("前摇提前敲门");
+            GhostAbilityActions.tick(host);
+            if (host.knocks != before + 1 || GhostAbilityActions.occupied(host))
+                throw new AssertionError("应只敲一次并释放身体 " + source);
+        }
+        System.out.println("Knock invocation isolation and non-destructive wind-up passed");
     }
 
     /** 真实 GoalSelector 需要在活动窗口关闭时停止，重新可用后再启动。 */
@@ -144,23 +210,32 @@ final class BlockDomainTest {
         host.controlled = true;
         host.block.setRevival(GhostEyeModule.ID,80);
         class Counter extends GhostRuleTask {
-            int starts, ticks, stops;
-            public boolean canUse() { return true; }
+            int starts, ticks, stops, probes;
+            public boolean canUse() { probes++; return true; }
             public void start() { starts++; }
             public void tick() { ticks++; }
             public void stop() { stops++; }
         }
         var task = new Counter();
         var selector = new GoalSelector(() -> InactiveProfiler.INSTANCE);
-        selector.addGoal(1, new ModuleScheduledGoal(host,GhostEyeModule.ID,0,task,
-                List::of, () -> true, () -> host.tick));
+        var ruleId = ResourceLocation.parse("qisplan2:test/activity");
+        task.bind(GhostRule.autonomous(ruleId, services -> List.of(task)));
+        var goal = new ModuleScheduledGoal(host,GhostEyeModule.ID,0,task,
+                List::of, () -> true, () -> host.tick);
+        selector.addGoal(1, goal);
+        if (goal.activity() != null) throw new AssertionError("未启动的任务不应显示为运行中");
         for (host.tick = 0; host.tick < 200; host.tick++) selector.tick();
         if (task.ticks != 20 || task.starts != 1) throw new AssertionError("80% 应有一个完整的行动窗口");
         host.block.setRevival(GhostEyeModule.ID,95);
         selector.tick();
+        int probes = task.probes;
+        var snapshot = goal.activity();
+        if (snapshot == null || !ruleId.equals(snapshot.rule()) || !GhostEyeModule.ID.equals(snapshot.module())
+                || !snapshot.equals(goal.activity()) || probes != task.probes)
+            throw new AssertionError("F4 只读任务快照不得探测行为");
         host.block.setDeadlocked(GhostEyeModule.ID,true);
         host.tick++;
         selector.tick();
-        if (task.ticks != 21 || task.starts != task.stops) throw new AssertionError("死机须归还控制");
+        if (goal.activity() != null || task.ticks != 21 || task.starts != task.stops) throw new AssertionError("死机须归还控制");
     }
 }
