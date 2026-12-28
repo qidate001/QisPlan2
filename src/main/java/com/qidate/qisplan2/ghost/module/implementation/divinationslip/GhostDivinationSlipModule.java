@@ -354,8 +354,8 @@ public final class GhostDivinationSlipModule implements GhostModule {
             var target = recipient(c);
             return target != null && target.isAlive() && target.level() instanceof ServerLevel;
         }
-        @Override public GhostAbilityStimulation.Activation activationCost() {
-            return new GhostAbilityStimulation.Activation(20);
+        @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+            return new GhostAbilityStimulation(20, GhostAbilityStimulation.Timing.ON_ACCEPTED);
         }
 
         /** 每个实例只执行自己声明的结果，没有中央技能预设。 */

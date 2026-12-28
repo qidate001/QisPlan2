@@ -145,15 +145,22 @@ final class BlockDomainTest {
         System.out.println("Block, controlled and held sword domain rules and Goal control passed");
     }
 
-    /** 两种入口都跑真实敲门前摇和结果。严格端口只接受敲击，任何额外的破门操作都会报错。 */
+    /** 所有入口都跑真实敲门前摇和结果。严格端口只接受敲击，任何额外的破门操作都会报错。 */
     private static void checkKnock() {
         GhostModuleRegistry.register(new KnockingGhostModule());
         for (var method : GhostAbilityContext.class.getMethods())
             if (method.getReturnType() == GhostAbilityContext.Source.class)
                 throw new AssertionError("能力上下文不能公开调用来源");
-        class DoorHost implements GhostModuleHost, GhostModuleCustomDataModifier {
+        class DoorHost implements GhostModuleDataModifier, GhostModuleCustomDataModifier {
             final BlockHost storage = new BlockHost();
             int knocks;
+            long time;
+            public boolean addModule(ResourceLocation id, double value) { return storage.addModule(id,value); }
+            public boolean removeModule(ResourceLocation id) { return storage.removeModule(id); }
+            public boolean setIntensity(ResourceLocation id, double value) { return storage.setIntensity(id,value); }
+            public boolean setRevival(ResourceLocation id, double value) { return storage.setRevival(id,value); }
+            public boolean setSleeping(ResourceLocation id, boolean value) { return storage.setSleeping(id,value); }
+            public boolean setDeadlocked(ResourceLocation id, boolean value) { return storage.setDeadlocked(id,value); }
             DoorHost() {
                 storage.addModule(KnockingGhostModule.ID, 5);
                 storage.setRevival(KnockingGhostModule.ID, 50);
@@ -180,28 +187,46 @@ final class BlockDomainTest {
                             case "normalizeDoor" -> args[0];
                             case "surfaceTarget" -> door;
                             case "immobilizeSource", "presentAction" -> null;
-                            case "gameTime" -> 20L;
-                            case "hearingTargets" -> 0;
+                            case "gameTime" -> time;
+                            case "hearingTargets" -> 2;
                             default -> throw new AssertionError("意外世界操作 " + method.getName());
                         });
             }
         }
         var host = new DoorHost();
-        for (var source : List.of(GhostAbilityContext.Source.POSSESSION, GhostAbilityContext.Source.BEHAVIOR)) {
+        var sources = GhostAbilityContext.Source.values();
+        // 每个入口各测一次首用和一次跨入口连用，恰好 200 tick 时按首用计算。
+        for (int i = 0; i < sources.length * 2; i++) {
+            boolean reuse = i % 2 != 0;
+            var source = sources[(i / 2 + (reuse ? 1 : 0)) % sources.length];
+            host.time += reuse ? 199 : 200;
+            host.setRevival(KnockingGhostModule.ID, 10);
+            double expected = 10 + (reuse ? 30 : 10) + 2 * 2;
             boolean aimed = source == GhostAbilityContext.Source.POSSESSION;
             host.storage.setSleeping(KnockingGhostModule.ID, aimed);
             var c = new GhostAbilityContext(host, KnockingGhostModule.ID, KnockingGhostModule.KNOCK,
-                    source, null, () -> {}, aimed ? new GhostInvocationParameters(null) : new DoorKnockParameters(BlockPos.ZERO));
+                    source, source == GhostAbilityContext.Source.RULE ? new ModuleTickEvent() : null,
+                    () -> {}, aimed ? new GhostInvocationParameters(null) : new DoorKnockParameters(BlockPos.ZERO));
             if (aimed && c.parameters() != null) throw new AssertionError("敲门不应收到交互者参数");
             int before = host.knocks;
+            var attack = new GhostAbilityContext(host, KnockingGhostModule.ID, KnockingGhostModule.ATTACK,
+                    source, c.event());
+            if (attack.getAbility().getStimulation(attack).revivalAmount() != 0.01)
+                throw new AssertionError("一次性能力不能因为来源或事件变化而被折算成维持消耗 " + source);
+            if (c.getAbility().getStimulation(c).revivalAmount() != expected - 10)
+                throw new AssertionError("预览敲门代价错误 " + source);
             if (!GhostAbilityExecutor.tryExecute(c)) throw new AssertionError("敲门被拒绝 " + source);
+            if (host.moduleEntry(KnockingGhostModule.ID).revival() != expected)
+                throw new AssertionError("敲门应在接受时按同一公式结算 " + source);
             for (int tick = 0; tick < 9; tick++) GhostAbilityActions.tick(host);
             if (host.knocks != before) throw new AssertionError("前摇提前敲门");
             GhostAbilityActions.tick(host);
+            if (host.moduleEntry(KnockingGhostModule.ID).revival() != expected)
+                throw new AssertionError("敲门完成时重复结算 " + source);
             if (host.knocks != before + 1 || GhostAbilityActions.occupied(host))
                 throw new AssertionError("应只敲一次并释放身体 " + source);
         }
-        System.out.println("Knock invocation isolation and non-destructive wind-up passed");
+        System.out.println("Knock isolation, wind-up and shared revival costs across all invocation paths passed");
     }
 
     /** 真实 GoalSelector 需要在活动窗口关闭时停止，重新可用后再启动。 */

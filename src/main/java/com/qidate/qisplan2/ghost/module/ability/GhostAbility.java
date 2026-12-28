@@ -58,9 +58,6 @@ public interface GhostAbility {
     /** 仅阅读、题字等确实需要交互对象的能力声明。普通调用不携带操作者。 */
     default boolean needsRecipient() { return false; }
 
-    /** 额外的点选代价只声明数值，调用渠道和重复使用的计时由框架管理。 */
-    default GhostAbilityStimulation.Activation activationCost() { return null; }
-
     /** 主动调用需要参加的灵异裁决；纯移动、声音、开关等不声明。规则仍使用其事件共享会话。 */
     default GhostAbilityInfluence activeInfluence(GhostAbilityContext context) { return null; }
 
@@ -102,6 +99,6 @@ public interface GhostAbility {
     default GhostAbilityStimulation getStimulation(
             GhostAbilityContext context
     ) {
-        return GhostAbilityStimulation.standard(context);
+        return GhostAbilityStimulation.standard();
     }
 }

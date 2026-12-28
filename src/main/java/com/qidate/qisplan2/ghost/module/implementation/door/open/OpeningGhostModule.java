@@ -56,14 +56,12 @@ public final class OpeningGhostModule implements GhostModule {
         DoorGhostMemory.observe(context,door,true);
         var world=context.world();
         if (!world.present() || !world.isOrigin(door.source())) return;
-        int count=0;
+        // 每个获准的追袭由能力统一结算，触门事件本身不再额外增加复苏。
         for (var target:world.livingEntities(new AABB(-30,-30,-30,30,30,30))) {
             if (!world.present()) break;
             if (!world.validTarget(target) || target.position().distanceToSqr(Vec3.atCenterOf(door.doorPos()))>900) continue;
-            count++;
             context.continueAbility(ABILITY_ID,door,new GhostTargetParameters(target));
         }
-        if (world.present() && !context.getData().deadlocked()) context.addRevival((10+count*2)*getMaxRevival()/100);
     }
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "opening_ghost");
@@ -225,8 +223,8 @@ public final class OpeningGhostModule implements GhostModule {
          */
         @Override public ResourceLocation getId() { return ABILITY_ID; }
 
-        @Override public GhostAbilityStimulation.Activation activationCost() {
-            return new GhostAbilityStimulation.Activation(5);
+        @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+            return new GhostAbilityStimulation(5, GhostAbilityStimulation.Timing.ON_ACCEPTED);
         }
 
         /**

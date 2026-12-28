@@ -1,5 +1,5 @@
 package com.qidate.qisplan2.ghost.module.ability;
-import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
+import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 
 /**
  * 灵异能力的复苏刺激声明。
@@ -9,8 +9,17 @@ import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
  */
 public record GhostAbilityStimulation(
         double revivalAmount,
-        Timing timing
+        Timing timing,
+        boolean trackUse
 ) {
+    public GhostAbilityStimulation(double amount, Timing timing) {
+        this(amount, timing, false);
+    }
+
+    // 沿用旧存档字段。该时间现在记录所有入口的上次使用，每个带连用代价的模块各自计时。
+    private static final String LAST_USE = "lastDirectUse";
+    private static final GhostAbilityStimulation STANDARD = new GhostAbilityStimulation(standardAmount(false), Timing.ON_EFFECT_SUCCESS);
+    private static final GhostAbilityStimulation PER_TICK = new GhostAbilityStimulation(standardAmount(true), Timing.ON_EFFECT_SUCCESS);
 
     /**
      * 复苏刺激的结算时机。
@@ -46,33 +55,29 @@ public record GhostAbilityStimulation(
         }
     }
 
-    /** 额外点选代价。短时间连用和受影响目标数等附加量均在执行器接受时结算。 */
-    public record Activation(double base, double repeated, int interval,
-                             java.util.function.ToDoubleFunction<GhostAbilityContext> extra) {
-        public Activation(double base) { this(base, base, 0, c -> 0); }
-
-        GhostAbilityStimulation accepted(GhostAbilityContext context) {
-            double amount = base + extra.applyAsDouble(context);
-            if (interval > 0) {
-                var module = context.getModuleContext();
-                var state = module.getCustomData();
-                long now = module.world().gameTime();
-                long last = state.getLong("lastDirectUse");
-                if (state.contains("lastDirectUse") && now >= last && now - last < interval)
-                    amount += repeated - base;
-                state.putLong("lastDirectUse", now);
-                module.setCustomData(state);
-            }
-            return new GhostAbilityStimulation(amount, Timing.ON_ACCEPTED);
-        }
+    /** 连用只看上次接受时间。查询代价、预判与准备延迟任务都不能提前刷新计时。 */
+    public static GhostAbilityStimulation repeated(GhostAbilityContext context, int interval,
+                                                    double first, double repeat, double extra) {
+        var module = context.getModuleContext();
+        var data = module.getData().customDataKeys(LAST_USE);
+        long now = module.world().gameTime();
+        long last = data.getLong(LAST_USE);
+        boolean recent = data.contains(LAST_USE) && now >= last && now - last < interval;
+        return new GhostAbilityStimulation((recent ? repeat : first) + extra, Timing.ON_ACCEPTED, true);
     }
 
-    /** 每次成功调用的基础代价，持续一秒的逐刻行为合计一次。 */
-    public static GhostAbilityStimulation standard(GhostAbilityContext context) {
-        boolean ticking = context != null && (context.event() instanceof ModuleTickEvent
-                || context.source() == GhostAbilityContext.Source.CONTINUATION && context.event() == null);
-        return new GhostAbilityStimulation(standardAmount(ticking), Timing.ON_EFFECT_SUCCESS);
+    /** 只有执行器接受了本次使用才落盘，不可写宿主仍能执行能力。 */
+    void recordUse(GhostAbilityContext context) {
+        if (!trackUse || !(context.host() instanceof GhostModuleCustomDataModifier)) return;
+        var module = context.getModuleContext();
+        var data = module.getCustomData();
+        data.putLong(LAST_USE, module.world().gameTime());
+        module.setCustomData(data);
     }
+
+    /** 一次释放和持续维持分别声明。由每刻事件触发的一次性释放仍按整次结算。 */
+    public static GhostAbilityStimulation standard() { return STANDARD; }
+    public static GhostAbilityStimulation perTick() { return PER_TICK; }
 
     public static double standardAmount(boolean ticking) {
         return ticking ? 0.0005 : 0.01;

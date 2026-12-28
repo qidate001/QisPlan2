@@ -121,6 +121,10 @@ public final class CallingGhostModule implements GhostModule {
 
         /** 返回能力或模块的稳定标识。 */
         public ResourceLocation getId() { return FOLLOW; }
+        /** 每次推进一刻，二十刻合计一次基础刺激。 */
+        @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+            return GhostAbilityStimulation.perTick();
+        }
         /** 声明技能使用的图标纹理。 */
         public ResourceLocation iconTexture() { return ResourceLocation.parse("minecraft:textures/item/name_tag.png"); }
         /** 检查本次执行所需的环境与语义条件。 */

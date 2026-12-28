@@ -110,14 +110,12 @@ public final class ClosingGhostModule implements GhostModule {
         DoorGhostMemory.observe(context, door, false);
         var world = context.world();
         if (!world.present() || !world.isOrigin(door.source())) return;
-        int count = 0;
+        // 每个获准的追袭由能力统一结算，触门事件本身不再额外增加复苏。
         for (var target : world.livingEntities(new AABB(-30,-30,-30,30,30,30))) {
             if (!world.present()) break;
             if (!world.validTarget(target) || target.position().distanceToSqr(Vec3.atCenterOf(door.doorPos())) > 900) continue;
-            count++;
             context.continueAbility(ABILITY_ID, door, new GhostTargetParameters(target));
         }
-        if (world.present() && !context.getData().deadlocked()) context.addRevival((10 + count * 2) * getMaxRevival() / 100);
     }
 
     /** 检查环境是否有效、与门同维度，且处于门事件的触发范围内。 */
@@ -222,8 +220,8 @@ public final class ClosingGhostModule implements GhostModule {
          * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
          */
         @Override public ResourceLocation getId() { return ABILITY_ID; }
-        @Override public GhostAbilityStimulation.Activation activationCost() {
-            return new GhostAbilityStimulation.Activation(5);
+        @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+            return new GhostAbilityStimulation(5, GhostAbilityStimulation.Timing.ON_ACCEPTED);
         }
 
         /**

@@ -117,10 +117,9 @@ public final class GhostAbilityExecutor {
         double powerCost=ability.powerCost(context);
         if (!GhostPower.canSpend(context.getModuleContext(),powerCost)) return false;
 
-        var activation = context.source() == GhostAbilityContext.Source.POSSESSION ? ability.activationCost() : null;
-        var declared = activation == null ? Objects.requireNonNull(ability.getStimulation(context), "Ability stimulation")
-                : activation.accepted(context);
-        var stimulation = declared.revivalAmount() > 0 ? declared : GhostAbilityStimulation.standard(context);
+        // 入口只影响调用权限和裁决。相同能力的代价、结算时机与连用窗口始终相同。
+        var declared = Objects.requireNonNull(ability.getStimulation(context), "Ability stimulation");
+        var stimulation = declared.revivalAmount() > 0 ? declared : GhostAbilityStimulation.standard();
         var timing = stimulation.timing();
 
         // ON_ACCEPTED：能力被接受执行后结算。
@@ -128,6 +127,7 @@ public final class GhostAbilityExecutor {
         // 导致已经接受执行的能力无法产生刺激。
         if (timing
                 == GhostAbilityStimulation.Timing.ON_ACCEPTED) {
+            stimulation.recordUse(context);
             applyStimulation(context, stimulation);
         }
 

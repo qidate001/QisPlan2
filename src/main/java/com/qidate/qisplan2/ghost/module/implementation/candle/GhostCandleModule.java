@@ -12,6 +12,7 @@ import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.ghost.module.GhostRule;
 import com.qidate.qisplan2.ghost.module.GhostRuleContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
+import com.qidate.qisplan2.ghost.module.ability.GhostAbilityStimulation;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
@@ -146,6 +147,10 @@ public abstract class GhostCandleModule implements ImmediateGhostModule {
              * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
              */
             public ResourceLocation getId() { return effectId(); }
+            /** 每次推进一刻，二十刻合计一次基础刺激。 */
+            @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+                return GhostAbilityStimulation.perTick();
+            }
 
             /** 吸引或屏蔽只由燃烧过程维持，不能作为独立技能。 */
             @Override public boolean isPublicSkill() { return false; }

@@ -131,6 +131,10 @@ public final class GhostUmbrellaModule implements GhostModule {
 
             /** 返回当前媒介、规则或能力的稳定标识。 */
             public ResourceLocation getId(){return STILL;}
+            /** 每次推进一刻，二十刻合计一次基础刺激。 */
+            @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+                return GhostAbilityStimulation.perTick();
+            }
             /** 内部持续效果不进入技能轮盘。 */
             public boolean isPublicSkill(){return false;}
             /** 检查该能力的环境条件与持续时间限制。 */

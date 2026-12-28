@@ -126,8 +126,9 @@ public final class KnockingGhostModule implements GhostModule {
              */
             @Override public ResourceLocation getId() { return KNOCK; }
 
-            @Override public GhostAbilityStimulation.Activation activationCost() {
-                return new GhostAbilityStimulation.Activation(10, 30, 200, c -> c.getModuleContext().world().hearingTargets(door(c)) * 2);
+            @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+                return GhostAbilityStimulation.repeated(c, 200, 10, 30,
+                        c.getModuleContext().world().hearingTargets(door(c)) * 2);
             }
 
             /**

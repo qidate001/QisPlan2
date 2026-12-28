@@ -176,8 +176,8 @@ public final class NightWandererModule implements GhostModule {
                 return GhostAbilityInfluence.of(attackTarget(context), GhostInfluenceType.ATTACK, context.getModuleContext().effectiveIntensity());
             }
 
-            @Override public GhostAbilityStimulation.Activation activationCost() {
-                return new GhostAbilityStimulation.Activation(10, 30, 200, c -> 0);
+            @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+                return GhostAbilityStimulation.repeated(c, 200, 10, 30, 0);
             }
 
             /**

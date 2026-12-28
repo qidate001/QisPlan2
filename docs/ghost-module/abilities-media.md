@@ -111,7 +111,7 @@ flowchart TD
 输入适配器和调度器创建调用上下文。`GhostAbilityContext.source()` 仅在执行器所在包可见，`verifyModuleIsolation` 会拒绝模块引用 `GhostAbilityContext.Source`。融合能力转发时保留原调用权限。模块按目标、事件和媒介执行，不能根据操作者身份更换效果。
 
 - 敲门接收目标门位置，未指定时才找准星指向的门。喊名用 `GhostTargetParameters` 传递已经锁定的跟随目标，首次瞄准和跟随步骤共用同一套媒介。
-- 能力通过 `activationCost()` 声明点选代价。框架在接受调用时处理连用间隔、额外目标量和复苏结算，其余调用使用原有的刺激声明。敲门和夜游沿用 200 tick 内连用加价的规则。
+- 每个能力只通过 `getStimulation(context)` 声明复苏代价和结算时机。主动点选、规则触发、行为发起和持续调用共享一套公式与连用计时。每刻维持的能力显式返回 `GhostAbilityStimulation.perTick()`。
 - 由能力产生的私有事实使用 `respondTo(事实, 后续能力, 调度器)`。框架把自主事实交给原模块的规则会话，已获准的技能链则以延续权限准备后续能力。两者都保留灵异裁决。需要广播的公共世界事件仍使用 `dispatchEvent`。
 
 ### 状态限制的准确含义
