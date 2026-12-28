@@ -5,6 +5,7 @@ import com.qidate.qisplan2.network.GhostDebugNetwork;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import com.mojang.serialization.JsonOps;
+import com.qidate.qisplan2.ghost.possession.manager.AutoBalance;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery.Event;
@@ -42,7 +43,68 @@ final class BalancePlanTest {
         } finally { buf.release(); }
     }
 
+    /** 通过正式结算器校验自动方案，普通、日常和施放预判应使用同一预算。 */
+    private static void automatic() {
+        var a=ResourceLocation.parse("test:a");
+        var b=ResourceLocation.parse("test:b");
+        var c=ResourceLocation.parse("test:c");
+        check(AutoBalance.generate(Map.of(a,10d,b,0d),60,null).links().isEmpty());
+        var equal=Map.of(a,100d,b,100d,c,100d);
+        var balanced=AutoBalance.generate(equal,60,null);
+        check(balanced.links().size()==3);
+        for (var id:equal.keySet()) {
+            close(balanced.evaluate(equal).suppression(id),.8);
+            close(balanced.evaluate(equal,k->0).incoming().get(id),60);
+        }
+        var focus=AutoBalance.generate(equal,60,c);
+        close(focus.evaluate(equal).incoming().get(c),140);
+        close(focus.evaluate(equal,k->0).incoming().get(c),84);
+        var dominant=Map.of(a,900d,b,80d,c,20d);
+        var star=AutoBalance.generate(dominant,60,null).evaluate(dominant);
+        close(star.incoming().get(a),100);
+        close(star.incoming().get(b),720);
+        close(star.incoming().get(c),180);
+        var random=new java.util.Random(23451);
+        for (int k=0; k<250; k++) {
+            int count=k==0?512:2+random.nextInt(37);
+            var power=new java.util.LinkedHashMap<ResourceLocation,Double>();
+            for (int i=0; i<count; i++) power.put(ResourceLocation.parse("test:m"+i),
+                    i>=2 && i%7==0?0d:1d+random.nextInt(9000));
+            var priority=k%2==0?power.firstEntry().getKey():null;
+            double budget=k%3==0?0:k%3==1?100:63.5;
+            var plan=AutoBalance.generate(power,budget,priority);
+            check(plan.validFor(power.keySet()) && plan.links().size()<=2*count-1);
+            check(plan.equals(AutoBalance.generate(power.reversed(),budget,priority)));
+            check(plan.equals(AutoBalance.withBudget(AutoBalance.withBudget(plan,0),budget)));
+            var daily=plan.evaluate(power);
+            var normal=plan.evaluate(power,id->0);
+            for (var link:plan.links()) {
+                check(!link.area() && link.percent() && link.daily()>0);
+                check(power.get(link.source())>0 && power.get(link.target())>0);
+            }
+            for (var id:power.keySet()) {
+                if (power.get(id)>0) {
+                    close(daily.abilityFraction(id),0);
+                    close(normal.abilityFraction(id),1-budget/100);
+                    close(plan.castingFraction(id,daily),1-budget/100);
+                }
+                var point=plan.cards().get(id);
+                for (var other:plan.cards().entrySet()) {
+                    if (id.equals(other.getKey())) continue;
+                    check(Math.abs(point.x()-other.getValue().x())>=110 || Math.abs(point.y()-other.getValue().y())>=52);
+                }
+            }
+            double total=power.values().stream().mapToDouble(Double::doubleValue).sum();
+            if (priority!=null)
+                check(daily.incoming().get(priority)+1e-5>=(total-power.get(priority))*.7);
+            else if (java.util.Collections.max(power.values())<=total/2)
+                for (var id:power.keySet()) check(Math.abs(daily.incoming().getOrDefault(id,0d)-power.get(id))<1e-5);
+        }
+        System.out.println("Automatic balance budgets, priority, placement and transport checks passed");
+    }
+
     static void run() {
+        automatic();
         var a=ResourceLocation.parse("qisplan2:a");
         var b=ResourceLocation.parse("qisplan2:b");
         var c=ResourceLocation.parse("qisplan2:c");

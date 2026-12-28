@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.client.screen.PossessionScreen;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
+import com.qidate.qisplan2.ghost.possession.manager.AutoBalance;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan;
 import com.qidate.qisplan2.ghost.possession.manager.BalanceRecovery;
 import com.qidate.qisplan2.ghost.possession.manager.BalancePlan.Link;
@@ -33,6 +34,11 @@ final class PossessionSuppressionRenderer {
     private final Font font = mc.font;
     private final EditBox amount = field(457,153,61,"normal"), daily = field(521,153,62,"daily"),
             radius = field(457,228,126,"radius");
+    private final EditBox budget = field(522,63,48,"budget");
+    private record Preview(BalancePlan original, Map<ResourceLocation,Double> values, List<ResourceLocation> choices,
+                           double zoom, double panX, double panY) {}
+    private Preview preview;
+    private boolean showDaily;
     private double anchor, grabOffset;
     private BalanceRecovery recovery = BalanceRecovery.EMPTY;
     private long evaluatedAt;
@@ -44,7 +50,7 @@ final class PossessionSuppressionRenderer {
     private int active = -1;
     private boolean circles, percent, infinite, invalid;
     private double zoom=1, panX, panY, mx, my;
-    private enum Drag { NONE, CARD, PAN, CENTER, RADIUS, BUDGET }
+    private enum Drag { NONE, CARD, PAN, CENTER, RADIUS, BUDGET, AUTO }
     private Drag drag = Drag.NONE;
     private double startX, startY;
     private Object lastHit;
@@ -81,13 +87,23 @@ final class PossessionSuppressionRenderer {
         if (saved == null || changed || (submitted==null && server != saved && drag == Drag.NONE)) {
             saved = server;
             var next = server.layout(values.keySet());
-            if (!next.equals(plan)) {
+            if (!next.equals(preview == null ? plan : preview.original())) {
                 cancelDrag();
                 plan = next;
                 select(-1);
                 selected = null;
             }
             if (changed) fit();
+        }
+        // 预览固定打开时的强度，避免自然复苏让箭头在拖动中跳位。模块增减时上面已撤销预览。
+        if (preview != null) {
+            if (evaluated != plan) {
+                strengths = preview.values();
+                result = plan.evaluate(strengths, id -> showDaily ? 1 : 0);
+                flows = BalanceFlows.incoming(plan,result);
+                evaluated = plan;
+            }
+            return;
         }
         var current = GhostSuppressionSystem.recovery(mc.player);
         long now = mc.player.level().getGameTime();
@@ -147,8 +163,9 @@ final class PossessionSuppressionRenderer {
         time=(Util.getMillis()%2400L)/2400d;
         PanelStyle.pane(g,5,30,438,24);
         label(g,tr("mode"),12,38,103,DIM);
-        button(g,116,33,81,tr("arrow"),!circles);
-        button(g,200,33,81,tr("circle"),circles);
+        button(g,116,33,81,tr("arrow"),preview==null && !circles);
+        button(g,200,33,81,tr("circle"),preview==null && circles);
+        button(g,284,33,81,tr("auto"),preview!=null);
         button(g,368,33,70,tr("fit"),false);
         PanelStyle.gradient(g,LEFT,TOP,RIGHT-LEFT,BOTTOM-TOP,0x840d0c16,0xb5080811);
         PanelStyle.glow(g,237,166,201,121,0x168076ad);
@@ -172,8 +189,13 @@ final class PossessionSuppressionRenderer {
         if (plan.cards().isEmpty()) g.drawCenteredString(font,tr("empty"),224,170,DIM);
         PanelStyle.pane(g,5,298,438,17);
         boolean full=plan.links().size()>=BalancePlan.MAX_LINKS;
-        label(g,tr(pending!=null?"target":full?"full":"hint"),11,303,427,full?RED:pending!=null?GOLD:DIM);
-        inspector(g);
+        if (preview != null) {
+            centered(g,tr("auto_hint"),224,303,427,GOLD);
+            autoInspector(g);
+        } else {
+            label(g,tr(pending!=null?"target":full?"full":"hint"),11,303,427,full?RED:pending!=null?GOLD:DIM);
+            inspector(g);
+        }
     }
 
     private void wires(GuiGraphics g,double wx,double wy) {
@@ -204,6 +226,10 @@ final class PossessionSuppressionRenderer {
         var incoming=flows.getOrDefault(id,Map.of());
         double ratio=result.suppression(id);
         PanelStyle.card(g,x,y,W*2,H*2,accent,source || hover);
+        if (preview!=null && source) {
+            PanelStyle.bloom(g,x+12,y,x+88,y,5,tint(GOLD,128));
+            PanelStyle.jewel(g,p.x(),y,4,LIGHT);
+        }
         PanelStyle.jewel(g,x+9,y+4,1.5,accent);
         if (result.spent().getOrDefault(id,0d)>0) {
             PanelStyle.glow(g,x+16,y+15,22,19,tint(accent,(int)(52+35*sin(time*2*PI))));
@@ -259,7 +285,7 @@ final class PossessionSuppressionRenderer {
             PanelStyle.glow(g,p.x(),p.y()-7,w+6,5,tint(GOLD,95));
             PanelStyle.stroke(g,p.x()-w,p.y()-8,p.x()+w,p.y()-8,.9,GOLD,LIGHT);
         }
-        String value=(l.area() && l.radius()==0?"∞ ":"")+num(l.allocation(recovery.progress(l.source(),evaluatedAt)))+(l.percent()?"%":"");
+        String value=(l.area() && l.radius()==0?"∞ ":"")+num(l.allocation(preview==null ? recovery.progress(l.source(),evaluatedAt) : showDaily ? 1 : 0))+(l.percent()?"%":"");
         centered(g,value,p.x(),p.y()-4,w*2-3,c);
     }
 
@@ -401,6 +427,131 @@ final class PossessionSuppressionRenderer {
         PanelStyle.button(g,x,y,w,18,on,hover);
         centered(g,text,x+w/2,y+5,w-5,on?LIGHT:INK);
     }
+    /** 自动方案只在应用时发送一次。预览期间用原画布的卡片命中、连线、配色和压制度。 */
+    private void openPreview() {
+        select(-1);
+        selected=null;
+        pending=null;
+        lastHit=null;
+        showDaily=false;
+        var choices=strengths.keySet().stream().filter(id -> strengths.get(id)>0).toList();
+        preview=new Preview(plan,Map.copyOf(strengths),choices,zoom,panX,panY);
+        if (budget.getValue().isBlank() || budget.getValue().equals(".")) setAmount(budget,AutoBalance.DEFAULT_BUDGET);
+        generatePreview();
+    }
+
+    private void generatePreview() {
+        plan=AutoBalance.generate(preview.values(),entered(budget),selected);
+        fit();
+    }
+
+    // 各来源采用相同预算，滑动时只需缩放普通端点，复用日常分配和箭头标签的位置。
+    private void updateBudget() {
+        if (entered(budget)>100) setAmount(budget,100);
+        boolean reuseRoutes=routed==plan;
+        plan=AutoBalance.withBudget(plan,entered(budget));
+        if (reuseRoutes) routed=plan;
+    }
+
+    private void closePreview(boolean apply) {
+        if (apply && preview.choices().size()<2) return;
+        if (apply) {
+            if (!plan.equals(preview.original())) save();
+        } else {
+            plan=preview.original();
+            panX=preview.panX();
+            panY=preview.panY();
+            zoom=preview.zoom();
+        }
+        preview=null;
+        selected=null;
+        evaluated=null;
+        routed=null;
+        badges.clear();
+        drag=Drag.NONE;
+        blur();
+    }
+
+    private void autoInspector(GuiGraphics g) {
+        PanelStyle.pane(g,447,30,148,285);
+        centered(g,tr("preview"),521,41,128,LIGHT);
+        PanelStyle.stroke(g,456,55,586,55,1,tint(GOLD,45),GOLD);
+        label(g,tr("budget"),457,68,63,INK);
+        PanelStyle.field(g,budget,(int)mx,(int)my,0);
+        label(g,"%",574,68,12,GOLD);
+        int pos=(int)round(knob(entered(budget),100));
+        g.fill(460,92,580,95,TRACK);
+        if (pos>460) g.fill(460,92,pos,95,GOLD);
+        PanelStyle.glow(g,pos,93,10,10,tint(GOLD,105));
+        PanelStyle.jewel(g,pos,93,5,LIGHT);
+        PanelStyle.jewel(g,pos,93,2,BASE);
+        centered(g,tr("reserve",num(100-entered(budget))),521,106,130,DIM);
+        centered(g,tr("focus"),521,128,130,GOLD);
+        button(g,453,142,18,"<",false);
+        button(g,571,142,18,">",false);
+        centered(g,selected==null?tr("balanced"):name(selected),521,147,94,
+                selected==null?INK:PanelStyle.accent(selected));
+        centered(g,selected==null?tr("equalize"):tr("priority",AutoBalance.PRIORITY),521,168,134,DIM);
+        button(g,457,187,61,tr("normal"),!showDaily);
+        button(g,521,187,62,tr("daily"),showDaily);
+        if (preview.choices().size()<2) {
+            centered(g,tr("insufficient"),521,230,134,RED);
+        } else {
+            double mean=0, low=1;
+            for (var id:preview.choices()) {
+                double ratio=result.suppression(id);
+                mean+=ratio;
+                low=min(low,ratio);
+            }
+            centered(g,tr("average",num(100*mean/preview.choices().size())),521,218,131,INK);
+            centered(g,tr(selected==null?"minimum":"focused",num(100*(selected==null?low:result.suppression(selected)))),
+                    521,234,131,LIGHT);
+            centered(g,tr("replace",plan.links().size()),521,262,132,DIM);
+            button(g,457,285,61,tr("apply"),true);
+        }
+        button(g,521,285,62,tr("cancel"),false);
+    }
+
+    private void autoSlide(double x) {
+        setAmount(budget,round(clamp((x-460)/120,0,1)*100));
+        updateBudget();
+    }
+
+    private boolean previewClick(double x,double y,int button) {
+        if (button==0 && y>=33 && y<51 && x>=368 && x<438) fit();
+        else if (button==0 && y>=33 && y<51 && x>=284 && x<365) closePreview(false);
+        else if (canvas(x,y)) {
+            var id=card(worldX(x),worldY(y));
+            if (button==0 && id!=null && preview.choices().contains(id)) {
+                selected=id.equals(selected)?null:id;
+                generatePreview();
+            } else if (button==2 || button==0 && id==null) {
+                drag=Drag.PAN;
+                startX=x-panX;
+                startY=y-panY;
+            }
+        } else if (button==0 && x>=453 && x<589) {
+            if (budget.mouseClicked(x,y,0)) {
+                budget.setFocused(true);
+                budget.setCursorPosition(0);
+                budget.setHighlightPos(budget.getValue().length());
+            } else if (y>=84 && y<=102) {
+                drag=Drag.AUTO;
+                autoSlide(x);
+            } else if (y>=142 && y<160) {
+                var ids=preview.choices();
+                int current=selected==null?0:ids.indexOf(selected)+1;
+                int index=x>=471 && x<571?0:floorMod(current+(x<471?-1:1),ids.size()+1);
+                selected=index==0?null:ids.get(index-1);
+                generatePreview();
+            } else if (y>=187 && y<205) {
+                showDaily=x>=520;
+                evaluated=null;
+            } else if (y>=285 && y<303) closePreview(x<520);
+        }
+        return true;
+    }
+
     private void inspector(GuiGraphics g) {
         PanelStyle.pane(g,447,30,148,285);
         button(g,453,35,20,"<",false);
@@ -539,9 +690,14 @@ final class PossessionSuppressionRenderer {
     }
 
     private void blur() {
+        if (preview!=null && (budget.getValue().isEmpty() || budget.getValue().equals("."))) {
+            setAmount(budget,AutoBalance.DEFAULT_BUDGET);
+            updateBudget();
+        }
         amount.setFocused(false);
         daily.setFocused(false);
         radius.setFocused(false);
+        budget.setFocused(false);
     }
     private void select(int index) {
         active=index;
@@ -634,6 +790,7 @@ final class PossessionSuppressionRenderer {
     boolean mouseClicked(double x,double y,int button) {
         blur();
         if (drag!=Drag.NONE) return true;
+        if (preview!=null) return previewClick(x,y,button);
         if (button==0 && x>=447 && y>=30) {
             pending=null;
             return inspectorClick(x,y);
@@ -641,6 +798,7 @@ final class PossessionSuppressionRenderer {
         if (button==0 && y>=33 && y<51) {
             pending=null;
             if (x>=116 && x<281) circles=x>=200;
+            if (x>=284 && x<365) openPreview();
             if (x>=368 && x<438) fit();
             return true;
         }
@@ -722,6 +880,7 @@ final class PossessionSuppressionRenderer {
         switch (drag) {
             case NONE -> { return false; }
             case BUDGET -> slide(x);
+            case AUTO -> autoSlide(x);
             case PAN -> { panX=x-startX; panY=y-startY; }
             case CARD -> {
                 var cards=new LinkedHashMap<>(plan.cards());
@@ -747,7 +906,7 @@ final class PossessionSuppressionRenderer {
             return true;
         }
         if (drag==Drag.NONE || button==1) return false;
-        if (drag!=Drag.PAN && !plan.equals(beforeDrag)) save();
+        if (preview==null && drag!=Drag.PAN && !plan.equals(beforeDrag)) save();
         drag=Drag.NONE;
         return true;
     }
@@ -760,6 +919,15 @@ final class PossessionSuppressionRenderer {
     }
 
     boolean keyPressed(int key,int scan,int mods) {
+        if (preview!=null) {
+            if (key==GLFW.GLFW_KEY_ESCAPE) { closePreview(false); return true; }
+            if (budget.isFocused()) {
+                if (key==GLFW.GLFW_KEY_ENTER || key==GLFW.GLFW_KEY_KP_ENTER) blur();
+                else if (budget.keyPressed(key,scan,mods)) updateBudget();
+                return true;
+            }
+            return false;
+        }
         if (key==GLFW.GLFW_KEY_ESCAPE && (pending!=null || drag!=Drag.NONE || active>=0)) {
             cancelDrag();
             select(-1);
@@ -777,6 +945,10 @@ final class PossessionSuppressionRenderer {
         return false;
     }
     boolean charTyped(char c,int mods) {
+        if (preview!=null) {
+            if (budget.isFocused() && budget.charTyped(c,mods)) updateBudget();
+            return budget.isFocused();
+        }
         if ((amount.isFocused() && amount.charTyped(c,mods)) || (daily.isFocused() && daily.charTyped(c,mods))) {
             enforceLimit();
             return true;
@@ -784,6 +956,7 @@ final class PossessionSuppressionRenderer {
         return radius.isFocused() && radius.charTyped(c,mods);
     }
     void cancelDrag() {
+        if (preview!=null) closePreview(false);
         if (drag!=Drag.NONE) {
             plan=beforeDrag;
             select(-1);

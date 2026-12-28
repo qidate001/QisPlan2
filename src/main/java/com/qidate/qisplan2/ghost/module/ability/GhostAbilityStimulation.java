@@ -58,20 +58,26 @@ public record GhostAbilityStimulation(
     /** 连用只看上次接受时间。查询代价、预判与准备延迟任务都不能提前刷新计时。 */
     public static GhostAbilityStimulation repeated(GhostAbilityContext context, int interval,
                                                     double first, double repeat, double extra) {
+        return repeated(context, interval, first, repeat, extra, Timing.ON_ACCEPTED);
+    }
+
+    /** 长前摇可在效果成功时才兑现代价，连用间隔仍按两次启动时间计算。 */
+    public static GhostAbilityStimulation repeated(GhostAbilityContext context, int interval,
+                                                    double first, double repeat, double extra, Timing timing) {
         var module = context.getModuleContext();
         var data = module.getData().customDataKeys(LAST_USE);
         long now = module.world().gameTime();
         long last = data.getLong(LAST_USE);
         boolean recent = data.contains(LAST_USE) && now >= last && now - last < interval;
-        return new GhostAbilityStimulation((recent ? repeat : first) + extra, Timing.ON_ACCEPTED, true);
+        return new GhostAbilityStimulation((recent ? repeat : first) + extra, timing, true);
     }
 
-    /** 只有执行器接受了本次使用才落盘，不可写宿主仍能执行能力。 */
-    void recordUse(GhostAbilityContext context) {
+    /** 到达结算时机才记录启动时刻，不可写宿主仍能执行能力。 */
+    void recordUse(GhostAbilityContext context, long startedAt) {
         if (!trackUse || !(context.host() instanceof GhostModuleCustomDataModifier)) return;
         var module = context.getModuleContext();
         var data = module.getCustomData();
-        data.putLong(LAST_USE, module.world().gameTime());
+        data.putLong(LAST_USE, startedAt);
         module.setCustomData(data);
     }
 

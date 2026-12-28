@@ -224,7 +224,7 @@ public interface GhostWorldAccess {
     /**
      * 发起敲门的世界操作，声音传播与后续听声处理由敲门系统负责。
      */
-    void knock(BlockPos position, double intensity, BooleanSupplier valid, Consumer<DoorKnockHeardEvent> heard);
+    boolean knock(BlockPos position, double intensity, BooleanSupplier valid, Consumer<DoorKnockHeardEvent> heard);
 
     /**
      * 将已准备好的袭击排入敲门延迟队列。

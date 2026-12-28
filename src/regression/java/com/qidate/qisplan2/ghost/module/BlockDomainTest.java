@@ -155,6 +155,14 @@ final class BlockDomainTest {
             final BlockHost storage = new BlockHost();
             int knocks;
             long time;
+            boolean aimedAtDoor = true, doorPresent = true, allowKnock = true;
+            double revivalAtKnock;
+            @Override public void onControlLost(ResourceLocation id) { removeModule(id); }
+
+            GhostAbilityContext behaviorKnock() {
+                return new GhostAbilityContext(this, KnockingGhostModule.ID, KnockingGhostModule.KNOCK,
+                        GhostAbilityContext.Source.BEHAVIOR, null, () -> {}, new DoorKnockParameters(BlockPos.ZERO));
+            }
             public boolean addModule(ResourceLocation id, double value) { return storage.addModule(id,value); }
             public boolean removeModule(ResourceLocation id) { return storage.removeModule(id); }
             public boolean setIntensity(ResourceLocation id, double value) { return storage.setIntensity(id,value); }
@@ -176,14 +184,20 @@ final class BlockDomainTest {
                         case "identity" -> BlockPos.ZERO;
                         case "available" -> true;
                         case "receive" -> false;
-                        case "knock" -> { knocks++; yield true; }
+                        case "knock" -> {
+                            if (!allowKnock) yield false;
+                            revivalAtKnock = moduleEntry(KnockingGhostModule.ID).revival();
+                            knocks++;
+                            yield true;
+                        }
                         default -> throw new AssertionError("意外门操作 " + method.getName());
                     });
             public GhostWorldAccess moduleWorld(ResourceLocation id) {
                 return (GhostWorldAccess) Proxy.newProxyInstance(getClass().getClassLoader(),
                         new Class<?>[]{GhostWorldAccess.class}, (proxy, method, args) -> switch (method.getName()) {
-                            case "present", "isDoor", "facePosition" -> true;
-                            case "aimedBlock" -> BlockPos.ZERO;
+                            case "present", "facePosition" -> true;
+                            case "isDoor" -> doorPresent && BlockPos.ZERO.equals(args[0]);
+                            case "aimedBlock" -> aimedAtDoor ? BlockPos.ZERO : null;
                             case "normalizeDoor" -> args[0];
                             case "surfaceTarget" -> door;
                             case "immobilizeSource", "presentAction" -> null;
@@ -216,17 +230,53 @@ final class BlockDomainTest {
             if (c.getAbility().getStimulation(c).revivalAmount() != expected - 10)
                 throw new AssertionError("预览敲门代价错误 " + source);
             if (!GhostAbilityExecutor.tryExecute(c)) throw new AssertionError("敲门被拒绝 " + source);
-            if (host.moduleEntry(KnockingGhostModule.ID).revival() != expected)
-                throw new AssertionError("敲门应在接受时按同一公式结算 " + source);
-            for (int tick = 0; tick < 9; tick++) GhostAbilityActions.tick(host);
-            if (host.knocks != before) throw new AssertionError("前摇提前敲门");
+            host.aimedAtDoor = false; // 举手转头后准星离开，仍应敲原来选定的门。
+            for (int tick = 0; tick < 9; tick++) { host.time++; GhostAbilityActions.tick(host); }
+            if (host.knocks != before || host.moduleEntry(KnockingGhostModule.ID).revival() != 10)
+                throw new AssertionError("前摇期间不应发声或提前结算 " + source);
+            host.time++;
             GhostAbilityActions.tick(host);
+            host.aimedAtDoor = true;
+            host.time -= 10; // 下一轮的间隔以启动时刻为准。
             if (host.moduleEntry(KnockingGhostModule.ID).revival() != expected)
-                throw new AssertionError("敲门完成时重复结算 " + source);
+                throw new AssertionError("敲门成功时应按同一公式结算一次 " + source);
             if (host.knocks != before + 1 || GhostAbilityActions.occupied(host))
                 throw new AssertionError("应只敲一次并释放身体 " + source);
         }
-        System.out.println("Knock isolation, wind-up and shared revival costs across all invocation paths passed");
+        // 复现死亡释放：在前摇中失去来源，下一刻取消时仍须解除身体占用。
+        var removed = new DoorHost();
+        if (!GhostAbilityExecutor.tryExecute(removed.behaviorKnock()) || !GhostAbilityActions.occupied(removed))
+            throw new AssertionError("应进入敲门前摇");
+        removed.removeModule(KnockingGhostModule.ID);
+        GhostAbilityActions.tick(removed);
+        if (removed.knocks != 0 || GhostAbilityActions.occupied(removed))
+            throw new AssertionError("模块释放后仍在敲门或占用身体");
+
+        var fatal = new DoorHost();
+        fatal.setRevival(KnockingGhostModule.ID, 96);
+        // 门消失、实际敲击被拒绝都不能记作连用或提前使宿主死亡。
+        for (int i = 0; i < 2; i++) {
+            if (!GhostAbilityExecutor.tryExecute(fatal.behaviorKnock())) throw new AssertionError("前摇被拒绝");
+            fatal.doorPresent = i != 0;
+            fatal.allowKnock = false;
+            for (int tick = 0; tick < 10; tick++) GhostAbilityActions.tick(fatal);
+            fatal.doorPresent = true;
+            var next = fatal.behaviorKnock();
+            if (fatal.knocks != 0 || GhostAbilityActions.occupied(fatal)
+                    || fatal.moduleEntry(KnockingGhostModule.ID).revival() != 96
+                    || next.getAbility().getStimulation(next).revivalAmount() != 14)
+                throw new AssertionError("无效敲击不应结算或刷新连用");
+        }
+        fatal.allowKnock = true;
+        if (!GhostAbilityExecutor.tryExecute(fatal.behaviorKnock())) throw new AssertionError("最后一次敲门被拒绝");
+        for (int tick = 0; tick < 10; tick++) GhostAbilityActions.tick(fatal);
+        if (fatal.knocks != 1 || fatal.revivalAtKnock != 96 || fatal.moduleEntry(KnockingGhostModule.ID).revival() != 100)
+            throw new AssertionError("应先敲响一次，再结算至满复苏");
+        GhostModuleRuntime.dispatch(fatal, new ModuleTickEvent());
+        GhostAbilityActions.tick(fatal);
+        if (fatal.hasModule(KnockingGhostModule.ID) || GhostAbilityActions.occupied(fatal) || fatal.knocks != 1)
+            throw new AssertionError("满复苏释放后不应残留会话或重放声音");
+        System.out.println("Knock wind-up, locked aim, cancellation, shared costs and fatal revival release passed");
     }
 
     /** 真实 GoalSelector 需要在活动窗口关闭时停止，重新可用后再启动。 */

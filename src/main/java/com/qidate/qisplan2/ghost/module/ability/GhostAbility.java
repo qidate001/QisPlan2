@@ -24,6 +24,9 @@ public interface GhostAbility {
     /** 可选的抗压上限，只影响该技能的发动与维持，不提高结果强度。 */
     default GhostStrengthEstimate strengthEstimate() { return null; }
 
+    /** 需要前摇的能力可在启动时固定本次输入。媒介有效性仍由执行器逐刻复核。 */
+    default GhostAbilityParameters executionParameters(GhostAbilityContext context) { return context.parameters(); }
+
     /** 所有能力必须显式声明行为，包括瞬时或空行为。 */
     GhostAbilityBehavior<GhostAbilityContext> behavior();
     /** 行为完成后获取目标。无外部目标的管理操作显式返回 LOCAL。 */

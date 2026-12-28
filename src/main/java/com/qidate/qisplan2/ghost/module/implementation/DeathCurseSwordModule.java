@@ -76,7 +76,7 @@ public final class DeathCurseSwordModule implements GhostModule {
                     public Step advance(GhostAbilityContext c,GhostAbilityFlow.Progress progress){return action.advance(c,progress);}
                     public void interrupted(GhostAbilityContext c,GhostAbilityFlow.Progress progress){action.interrupted(c,progress);}
                     public void finish(GhostAbilityContext c,boolean completed){
-                        try{action.finish(c,completed);}finally{if(exhausted.get())c.getModuleContext().world().deathCurses().exhaust();}
+                        try{action.finish(c,completed);}finally{if(exhausted.get())c.ifModulePresent(module -> module.world().deathCurses().exhaust());}
                     }
                 },this::targets,(c,target,strength)->{
                     var subject=target.deathCurse();

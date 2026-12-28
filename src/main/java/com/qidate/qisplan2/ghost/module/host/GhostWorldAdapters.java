@@ -546,13 +546,14 @@ public final class GhostWorldAdapters {
             /**
              * 发起敲门的世界操作，声音传播与后续听声处理由敲门系统负责。
              */
-            public void knock(BlockPos pos, double intensity, BooleanSupplier valid, Consumer<DoorKnockHeardEvent> heard) {
+            public boolean knock(BlockPos pos, double intensity, BooleanSupplier valid, Consumer<DoorKnockHeardEvent> heard) {
                 if (present() && pos != null) {
                     facePosition(Vec3.atCenterOf(pos).add(0,0.5,0));
-                    KnockingGhostDoorSystem.knock((ServerLevel)level(),
+                    return KnockingGhostDoorSystem.knock((ServerLevel)level(),
                             new KnockingGhostDoorSystem.Source(source() != null ? source().getUUID() : UUID.nameUUIDFromBytes((level().dimension().location()+":"+position()).getBytes(StandardCharsets.UTF_8)),
-                                    () -> present() && valid.getAsBoolean(), heard),pos,intensity);
+                                    () -> present() && valid.getAsBoolean(), heard),pos,intensity).success();
                 }
+                return false;
             }
 
             /**

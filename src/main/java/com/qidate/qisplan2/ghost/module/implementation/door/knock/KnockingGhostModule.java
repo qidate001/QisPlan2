@@ -110,7 +110,20 @@ public final class KnockingGhostModule implements GhostModule {
     @Override public List<GhostAbility> getIntrinsicAbilities() {
         return List.of(new GhostAbility() {
             /** 本能力独立声明硬性媒介，所有调用渠道统一检查。 */
-            @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(KNOCK,c -> {var world=c.getModuleContext().world();return world.present() && c.isModuleAvailable() && door(c)!=null && world.isDoor(door(c));})); }
+            @Override public List<GhostMedium> media(GhostAbilityContext context) {
+                return List.of(GhostMedium.of(KNOCK, c -> {
+                    var world = c.getModuleContext().world();
+                    var pos = door(c);
+                    return world.present() && c.isModuleAvailable() && pos != null && world.isDoor(pos);
+                }));
+            }
+
+            /** 举手时就确定门，避免转头动作让下一刻的准星落到地面或另一扇门上。 */
+            @Override public GhostAbilityParameters executionParameters(GhostAbilityContext c) {
+                if (c.parameters() instanceof DoorKnockParameters input) return input;
+                var pos = door(c);
+                return pos == null ? null : new DoorKnockParameters(pos);
+            }
 
             /** 当前能力的作用范围由此阶段声明。 */
             @Override public List<GhostEffectTarget> targets(GhostAbilityContext context){
@@ -127,8 +140,10 @@ public final class KnockingGhostModule implements GhostModule {
             @Override public ResourceLocation getId() { return KNOCK; }
 
             @Override public GhostAbilityStimulation getStimulation(GhostAbilityContext c) {
+                // 先让门发声，再结算这次敲击。否则满复苏会在前摇中释放模块，吞掉最后一声。
                 return GhostAbilityStimulation.repeated(c, 200, 10, 30,
-                        c.getModuleContext().world().hearingTargets(door(c)) * 2);
+                        c.getModuleContext().world().hearingTargets(door(c)) * 2,
+                        GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS);
             }
 
             /**
@@ -153,7 +168,9 @@ public final class KnockingGhostModule implements GhostModule {
                         c.getModuleContext().world().immobilizeSource();
                         c.getModuleContext().world().presentAction("knock_interrupted");
                     }
-                    public void finish(GhostAbilityContext c,boolean completed){c.getModuleContext().world().presentAction(completed?"knock":"action_end");}
+                    public void finish(GhostAbilityContext c, boolean completed) {
+                        c.ifModulePresent(module -> module.world().presentAction(completed ? "knock" : "action_end"));
+                    }
                 };
             }
 

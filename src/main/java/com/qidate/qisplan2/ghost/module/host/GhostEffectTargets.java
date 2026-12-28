@@ -80,7 +80,7 @@ public final class GhostEffectTargets {
             public Vec3 position(){return Vec3.atCenterOf(pos);}
             public boolean knock(double intensity,BooleanSupplier valid,Consumer<DoorKnockHeardEvent> heard){
                 var world=source.moduleWorld(module);if(!world.isDoor(pos))return false;
-                world.knock(pos,intensity,valid,heard);return true;
+                return world.knock(pos,intensity,valid,heard);
             }
         };
     }

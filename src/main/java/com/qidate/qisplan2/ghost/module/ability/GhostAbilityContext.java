@@ -157,6 +157,17 @@ public final class GhostAbilityContext {
         }
     }
 
+    /** 给单次执行绑定输入，复用原调用凭据，不把绑定结果写回预览或延迟请求。 */
+    GhostAbilityContext withParameters(GhostAbilityParameters bound) {
+        return parameters == bound ? this : new GhostAbilityContext(host, moduleId, abilityId, source, event,
+                stimulationCheckpoint, bound);
+    }
+
+    /** 取消时来源可能已经死亡、脱离或被移除。只有仍存在的模块才能执行依赖模块的收尾。 */
+    public void ifModulePresent(java.util.function.Consumer<GhostModuleContext> cleanup) {
+        if (host.hasModule(moduleId)) cleanup.accept(getModuleContext());
+    }
+
     /**
      * 获取当前模块的上下文。
      */

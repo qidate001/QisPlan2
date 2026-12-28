@@ -52,22 +52,23 @@ public final class GhostAbilityExecutor {
     }
 
     /** 裁决获准后通过私有标记重入校验，不再次提交同一影响，也不让调用方绕过裁决。 */
-    private static boolean execute(GhostAbilityContext context, boolean returnEffectResult, boolean adjudicated) {
-        Objects.requireNonNull(context, "context");
+    private static boolean execute(GhostAbilityContext request, boolean returnEffectResult, boolean adjudicated) {
+        Objects.requireNonNull(request, "request");
 
 
         // 同一次同步校验只解析一次能力目录。跨 tick 的行为仍重新读取实例声明。
-        var ability = context.findAbility();
-        if (!context.isModuleAvailable(ability)) {
+        var ability = request.findAbility();
+        if (!request.isModuleAvailable(ability)) {
             return false;
         }
 
         // 继承入口只负责寻址；原能力独立支付代价、检查媒介并使用自己的状态。
         if (ability instanceof InheritedGhostAbility inherited){
-            var child = inherited.resolve(context);
+            var child = inherited.resolve(request);
             return child!=null&&execute(child,returnEffectResult);
         }
 
+        var context = request.withParameters(ability.executionParameters(request));
         GhostModule module = GhostModuleRegistry.get(context.moduleId());
 
         if (module == null) {
@@ -121,13 +122,14 @@ public final class GhostAbilityExecutor {
         var declared = Objects.requireNonNull(ability.getStimulation(context), "Ability stimulation");
         var stimulation = declared.revivalAmount() > 0 ? declared : GhostAbilityStimulation.standard();
         var timing = stimulation.timing();
+        long startedAt = stimulation.trackUse() ? context.getModuleContext().world().gameTime() : 0;
 
         // ON_ACCEPTED：能力被接受执行后结算。
         // 在调用能力效果前结算，避免效果执行失败或提前返回
         // 导致已经接受执行的能力无法产生刺激。
         if (timing
                 == GhostAbilityStimulation.Timing.ON_ACCEPTED) {
-            stimulation.recordUse(context);
+            stimulation.recordUse(context, startedAt);
             applyStimulation(context, stimulation);
         }
 
@@ -154,7 +156,11 @@ public final class GhostAbilityExecutor {
                 context::isActionSuppressed,
                 success -> {
                     use.finish(success);
-                    if (success && timing == GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS) applyStimulation(context,stimulation);
+                    if (success && timing == GhostAbilityStimulation.Timing.ON_EFFECT_SUCCESS
+                            && context.host().hasModule(context.moduleId())) {
+                        stimulation.recordUse(context, startedAt);
+                        applyStimulation(context,stimulation);
+                    }
                     if (success && context.host().hasModule(context.moduleId())) GhostPower.spend(context.getModuleContext(),powerCost);
                 }, returnEffectResult);
         if (accepted) use.started();
