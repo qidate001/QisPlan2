@@ -12,7 +12,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -20,12 +25,13 @@ import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
 
-/** 入画题名。每次只烘焙两行游戏字体，后续在局部矩形内绘制纹饰、显字与溶解。 */
-final class PaintingTitle {
-    private static final Component LABEL=Component.translatable("module.qisplan2.ghost_painting");
+/** 通用双行题名。每次只烘焙两行游戏字体，后续在局部矩形内绘制纹饰、显字与溶解。 */
+@EventBusSubscriber(modid=QisPlan2.MODID,value=Dist.CLIENT)
+public final class TitleCard {
+    private final String label;
     private static final int DURATION_MS=4600;
     private static ShaderInstance shader;
-    private static PaintingTitle current;
+    private static TitleCard current;
 
     private final String name;
     private final ResourceLocation dimension;
@@ -34,12 +40,13 @@ final class PaintingTitle {
     private boolean soundPlayed;
     private float labelScale,nameScale;
 
-    private PaintingTitle(String name,ResourceLocation dimension){
+    private TitleCard(String label,String name,ResourceLocation dimension){
+        this.label=label;
         this.name=name;
         this.dimension=dimension;
     }
 
-    static void registerShader(RegisterShadersEvent event){
+    public static void registerShader(RegisterShadersEvent event){
         clear();
         shader=null;
         if(!DomainRenderQuality.atmosphere())return;
@@ -47,14 +54,15 @@ final class PaintingTitle {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
                     ResourceLocation.parse("qisplan2:painting_title"),DefaultVertexFormat.POSITION),value->shader=value);
         }catch(IOException | RuntimeException ex){
-            QisPlan2.LOGGER.warn("Painting title will use the simple HUD renderer",ex);
+            QisPlan2.LOGGER.warn("Title card will use the simple HUD renderer",ex);
         }
     }
 
-    static void queue(String name){
+    /** 后来的题名替换当前题名，空主标题用于清除。只在客户端主线程调用。 */
+    public static void show(String label,String name){
         clear();
         var level=Minecraft.getInstance().level;
-        if(level!=null && !name.isBlank())current=new PaintingTitle(name,level.dimension().location());
+        if(level!=null && !name.isBlank())current=new TitleCard(label,name,level.dimension().location());
     }
 
     static void clear(){
@@ -69,7 +77,13 @@ final class PaintingTitle {
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 
-    static void render(GuiGraphics graphics){
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event){clear();}
+
+    // 被转场接管的 HUD 没有 Post 事件，恢复绘制时再开始计时和播放音效。
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void afterHud(RenderGuiEvent.Post event){
+        GuiGraphics graphics=event.getGuiGraphics();
         if(current!=null)current.draw(Minecraft.getInstance(),graphics);
     }
 
@@ -100,7 +114,7 @@ final class PaintingTitle {
             }catch(RuntimeException ex){
                 release();
                 shader=null;
-                QisPlan2.LOGGER.warn("Painting title mask unavailable, using simple HUD renderer",ex);
+                QisPlan2.LOGGER.warn("Title card mask unavailable, using simple HUD renderer",ex);
                 simple(mc,g,seconds);
                 return;
             }
@@ -128,7 +142,7 @@ final class PaintingTitle {
 
     /** 两行各占 16 个字体单位，投影保持原版 GUI 坐标系，避免 GUI 缩放影响题名字号。 */
     private void bake(Minecraft mc,GuiGraphics g){
-        int top=mc.font.width(LABEL),bottom=mc.font.width(name);
+        int top=mc.font.width(label),bottom=mc.font.width(name);
         int width=Math.max(top,bottom)+6;
         labelScale=Math.min(2.4f,160f/Math.max(1,top));
         nameScale=Math.min(5f,430f/Math.max(1,bottom));
@@ -143,7 +157,7 @@ final class PaintingTitle {
             mask.bindWrite(true);
             pose.scale((float)(window.getWidth()/window.getGuiScale()/width),
                     (float)(window.getHeight()/window.getGuiScale()/32),1);
-            g.drawString(mc.font,LABEL,(width-top)/2,4,0xffffffff,false);
+            g.drawString(mc.font,label,(width-top)/2,4,0xffffffff,false);
             g.drawString(mc.font,name,(width-bottom)/2,20,0xffffffff,false);
             g.flush();
         }finally{
@@ -166,9 +180,10 @@ final class PaintingTitle {
             int reach=(int)(215*Mth.clamp((t-.35f)/.65f,0,1));
             if(reach>0)g.fill(-reach,25,reach,26,color);
             pose.pushPose();
-            pose.translate(0,-4*2.4f-57*lift,0);
-            pose.scale(2.4f,2.4f,1);
-            g.drawCenteredString(mc.font,LABEL,0,0,color);
+            float small=Math.min(2.4f,160f/Math.max(1,mc.font.width(label)));
+            pose.translate(0,-4*small-57*lift,0);
+            pose.scale(small,small,1);
+            g.drawCenteredString(mc.font,label,0,0,color);
             pose.popPose();
             float scale=Math.min(5f,430f/Math.max(1,mc.font.width(name)));
             int alpha=(int)(255*fade*Mth.clamp((t-1)/.55f,0,1));

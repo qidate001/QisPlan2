@@ -1,6 +1,8 @@
 package com.qidate.qisplan2.network;
 
 import com.qidate.qisplan2.network.payload.OpenGhostScreenPayload;
+import com.qidate.qisplan2.network.payload.TitleCardPayload;
+import com.qidate.qisplan2.client.renderer.TitleCard;
 import com.qidate.qisplan2.network.payload.PaintingTravelPayload;
 import com.qidate.qisplan2.network.payload.PaintingPhotos.*;
 import com.qidate.qisplan2.client.renderer.PaintingTextures;
@@ -22,6 +24,8 @@ public final class GhostScreenNetwork {
     /** 仅注册服务端到客户端的授权通知。 */
     public static void register(RegisterPayloadHandlersEvent event) {
         var photos=event.registrar("1");
+        photos.playToClient(TitleCardPayload.TYPE,TitleCardPayload.CODEC,
+                (p,c)->c.enqueueWork(()->TitleCard.show(p.label(),p.name())));
         photos.playToClient(Photo.TYPE,Photo.CODEC,(p,c)->c.enqueueWork(()->PaintingTextures.receive(p)));
         photos.playToClient(Gallery.TYPE,Gallery.CODEC,(p,c)->c.enqueueWork(()->PaintingTextures.gallery(p.rows())));
         photos.playToServer(Request.TYPE,Request.CODEC,(p,c)->c.enqueueWork(()->PaintingGallery.receive((ServerPlayer)c.player(),p)));

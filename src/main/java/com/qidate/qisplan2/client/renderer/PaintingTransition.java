@@ -42,7 +42,6 @@ public final class PaintingTransition {
 
     public static void registerShader(RegisterShadersEvent event){
         reset();
-        PaintingTitle.registerShader(event);
         shader=null;
         if(!DomainRenderQuality.atmosphere())return;
         try{
@@ -62,7 +61,7 @@ public final class PaintingTransition {
         var mc=Minecraft.getInstance();
         switch(packet.stage()){
             case START -> {
-                PaintingTitle.clear();
+                TitleCard.clear();
                 if(shader==null || mc.level==null || mc.player==null)return;
                 if(texture<0 && capture(mc,false)<0)return;
                 journey=new Journey();
@@ -71,9 +70,10 @@ public final class PaintingTransition {
                 // 同维度切画时原版不会切换屏幕。
                 if(panel(mc.screen))mc.setScreen(null);
                 if(journey!=null)journey.arrived=Util.getMillis();
-                PaintingTitle.queue(GhostDirectory.Row.label(packet.name()).getString());
+                TitleCard.show(net.minecraft.network.chat.Component.translatable("module.qisplan2.ghost_painting").getString(),
+                        GhostDirectory.Row.label(packet.name()).getString());
             }
-            case CANCEL -> {reset();PaintingTitle.clear();}
+            case CANCEL -> {reset();TitleCard.clear();}
         }
     }
 
@@ -178,14 +178,8 @@ public final class PaintingTransition {
         }
     }
 
-    /** 转场接管 HUD 时不会收到 Post。正常 HUD 恢复后再开始计时。 */
-    @SubscribeEvent(priority=EventPriority.LOWEST)
-    public static void afterHud(RenderGuiEvent.Post event){
-        if(journey==null)PaintingTitle.render(event.getGuiGraphics());
-    }
-
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event){reset();PaintingTitle.clear();}
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event){reset();}
 
     private static void reset(){
         journey=null;

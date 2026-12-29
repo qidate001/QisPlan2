@@ -69,6 +69,7 @@ public class QisPlan2Client {
             ModContainer modContainer
     ) {
 
+        modEventBus.addListener(TitleCard::registerShader);
         modEventBus.addListener(PaintingTransition::registerShader);
 
         // 注册配置界面工厂

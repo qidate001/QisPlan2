@@ -85,3 +85,15 @@
 /qisplan2 module player add @p qisplan2:ghost_painting city
 /qisplan2 module player add @p qisplan2:ghost_painting source
 ```
+
+## 播放双行题名
+
+`/qisplan2 title <玩家> <小标题> <主标题>` 可由玩家、控制台或命令方块执行，权限等级为 2。玩家名和玩家选择器均可使用。小标题最长 32，主标题最长 64，按 UTF-16 代码单元计。小标题包含空格时用英文双引号包住，主标题可直接写到行尾。
+
+```text
+/qisplan2 title @s 鬼画 人间都市
+/qisplan2 title @a "第一章 序幕" 夜幕降临
+/qisplan2 title @a clear
+```
+
+题名沿用鬼画入场的音效与约 4.6 秒的动画，不触发传送。新题名替换旧题名。`clear` 仅清除本模组题名。原有入画题名仍按客户端语言显示。其他服务端功能可通过 `PacketDistributor.sendToPlayer(player, new TitleCardPayload(label, name))` 调用，文本长度须遵守同样的上限。

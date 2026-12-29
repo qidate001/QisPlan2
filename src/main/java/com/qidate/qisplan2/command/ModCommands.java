@@ -57,6 +57,7 @@ public final class ModCommands {
          * 世界 / 调试相关命令
          */
         WorldCommands.register(root);
+        TitleCardCommands.register(root);
 
         /*
          * 鬼画世界

@@ -298,6 +298,9 @@
   "death.attack.ghost_mist": "%1$s became part of this thick mist",
   "death.attack.ghost_door": "%1$s was consumed by a closing ghost door",
 
+  "command.qisplan2.title.usage": "Usage /qisplan2 title <players> <label> <title>. Maximum lengths are %s and %s respectively.",
+  "command.qisplan2.title.sent": "Sent title card to %s player(s).",
+  "command.qisplan2.title.cleared": "Cleared title card for %s player(s).",
   "command.qisplan2.player_only": "§cThis command must be executed by a player.",
   "command.qisplan2.entity_only": "§cThis command must be executed by an entity.",
 
