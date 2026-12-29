@@ -1,7 +1,15 @@
 package com.qidate.qisplan2.entity;
 
+import static com.qidate.qisplan2.QisPlan2.MODID;
+import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import com.qidate.qisplan2.ghost.module.host.GhostContactEvents;
-
 import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.ghost.module.host.GhostSoundSuppression;
 import com.qidate.qisplan2.ghost.module.host.GhostPersistentSuppression;
@@ -9,7 +17,6 @@ import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
 import com.qidate.qisplan2.ghost.bearing.HostComposition;
 import com.qidate.qisplan2.ghost.module.host.entity.GhostModuleGoals;
-
 import com.qidate.qisplan2.death.SupernaturalCombatHandler;
 import com.qidate.qisplan2.entity.ai.GhostCandleAttractionGoal;
 import com.qidate.qisplan2.death.SupernaturalEntity;
@@ -21,7 +28,6 @@ import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.sound.GhostModuleSoundManager;
 import com.qidate.qisplan2.ghost.possession.GhostPossessionInteractionSystem;
-import java.util.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -38,7 +44,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import static com.qidate.qisplan2.QisPlan2.MODID;
+
+import java.util.*;
 
 /**
  * 通用模块化厉鬼实体。
@@ -46,7 +53,77 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
  * 实体的具体身份和灵异规则由后续安装的实体模块决定。
  */
 public class ModularGhostEntity extends PathfinderMob
-        implements GhostModuleDataModifier, GhostModuleCustomDataModifier, SupernaturalEntity {
+        implements GhostModuleDataModifier, GhostModuleCustomDataModifier, SupernaturalEntity, GeoEntity {
+
+    private static final EntityDataAccessor<CompoundTag> SHAPE = SynchedEntityData.defineId(
+            ModularGhostEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private List<GhostModuleData.Entry> visualSource;
+    private List<GhostShapePlan.State> visualStates = List.of();
+    private GhostShapePlan shape = GhostShapePlan.EMPTY;
+    private AnimatableInstanceCache animationCache;
+
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SHAPE,new CompoundTag());
+    }
+
+    /** 实体跟踪自动下发当前快照。换域、复苏只在可见状态变化时产生增量。 */
+    private void syncShape() {
+        if (level().isClientSide) return;
+        var entries = getModules();
+        if (entries == visualSource) return;
+        visualSource = entries;
+        var next = GhostShapePlan.snapshot(entries);
+        if (next.equals(visualStates)) return;
+        visualStates = next;
+        entityData.set(SHAPE,GhostShapePlan.encode(next));
+    }
+
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key.equals(SHAPE)) {
+            var next = GhostShapePlan.decode(entityData.get(SHAPE));
+            // 只在更换骨架时重建控制器，睁眼等局部变化不能打断动作。
+            if (!next.body().equals(shape.body())) animationCache = null;
+            shape = next;
+        }
+    }
+
+    public GhostShapePlan shapePlan() { return shape; }
+
+    @Override public AnimatableInstanceCache getAnimatableInstanceCache() {
+        if (animationCache == null) animationCache = GeckoLibUtil.createInstanceCache(this);
+        return animationCache;
+    }
+
+    /** 动作表由当前模型提供。缺少表现不影响实际能力执行。 */
+    public void playVisualAction(String action) {
+        syncShape();
+        if (!level().isClientSide && shape.body().actions().containsKey(action)) triggerAnim("action",action);
+    }
+
+    @Override public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        var idle = RawAnimation.begin().thenLoop("animation.ghost.idle");
+        var move = RawAnimation.begin().thenLoop("animation.ghost.move");
+        var hurt = RawAnimation.begin().thenPlay("animation.ghost.hurt");
+        var attack = RawAnimation.begin().thenPlay("animation.ghost.attack");
+        var actions = new AnimationController<ModularGhostEntity>(this,"action",2,state -> {
+            if (hurtTime>0) return state.setAndContinue(hurt);
+            if (swinging) return state.setAndContinue(attack);
+            return PlayState.STOP;
+        });
+        shape.body().actions().forEach((key,mode) -> {
+            String name = "animation.ghost."+key;
+            actions.triggerableAnim(key,switch (mode) {
+                case ONCE -> RawAnimation.begin().thenPlay(name);
+                case HOLD -> RawAnimation.begin().thenPlayAndHold(name);
+                case LOOP -> RawAnimation.begin().thenLoop(name);
+            });
+        });
+        controllers.add(new AnimationController<>(this,"movement",4,
+                state -> state.setAndContinue(state.isMoving()?move:idle)),actions);
+    }
+
 
     protected static final String NBT_GHOST_MODULES = "QisPlan2GhostModules";
     private static final String NBT_MODULE_REVIVAL = "revival";
@@ -64,9 +141,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 字段格式与实体存档一致，因此新宿主读取数据时
      * 可以直接还原完整的模块实例状态。
      */
-    public static CompoundTag createSpawnData(
-            List<GhostModuleData.Entry> modules
-    ) {
+    public static CompoundTag createSpawnData(List<GhostModuleData.Entry> modules) {
         ListTag modulesTag = new ListTag();
 
         for (GhostModuleData.Entry entry : modules) {
@@ -98,10 +173,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 创建通用厉鬼实体，并交给原版实体构造流程初始化。
      * 具体厉鬼身份、持久状态与行为由后续安装的模块提供。
      */
-    public ModularGhostEntity(
-            EntityType<? extends ModularGhostEntity> entityType,
-            Level level
-    ) {
+    public ModularGhostEntity(EntityType<? extends ModularGhostEntity> entityType, Level level) {
         this(entityType, level, HostComposition.HUMANOID, List.of());
     }
 
@@ -142,10 +214,7 @@ public class ModularGhostEntity extends PathfinderMob
      *
      * 已存在相同 ID 的模块时，更新强度并保留其他属性。
      */
-    public void addGhostModule(
-            ResourceLocation moduleId,
-            double intensity
-    ) {
+    public void addGhostModule(ResourceLocation moduleId, double intensity) {
         ghostModules.addModule(moduleId, intensity);
         refreshModuleBindings();
         syncModuleSounds();
@@ -179,10 +248,8 @@ public class ModularGhostEntity extends PathfinderMob
      * 当前宿主已挂载的模块行为实例。
      * 按模块 ID 管理运行时资源；模块移除时停止行为并释放对应外部资源。
      */
-    private final Map<ResourceLocation, List<Goal>> moduleGoals =
-            new HashMap<>();
-
-    private final Map<ResourceLocation,List<String>> moduleGoalStructure=new HashMap<>();
+    private final Map<ResourceLocation, List<Goal>> moduleGoals = new HashMap<>();
+    private final Map<ResourceLocation, List<String>> moduleGoalStructure=new HashMap<>();
 
     /** 同步模块提供的行为；重新读取存档和重复安装不会重复挂载同一组行为。 */
     private void refreshModuleGoals() {
@@ -231,6 +298,7 @@ public class ModularGhostEntity extends PathfinderMob
      * 刷新当前模块对应的实体行为绑定，保持安装列表与运行时行为一致。
      */
     private void refreshModuleBindings() {
+        syncShape();
         refreshModuleGoals();
         onModuleBindingsChanged();
     }
@@ -433,6 +501,7 @@ public class ModularGhostEntity extends PathfinderMob
         if (!level().isClientSide) {
             // 压制只停止行动，不能停止状态推进和环境事实观察。
             tickGhostAI();
+            syncShape();
             if (isSupernaturallyStunned()) stopGhostMovement();
         }
     }

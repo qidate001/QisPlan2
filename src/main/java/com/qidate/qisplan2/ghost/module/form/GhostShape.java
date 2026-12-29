@@ -1,0 +1,66 @@
+package com.qidate.qisplan2.ghost.module.form;
+
+import net.minecraft.resources.ResourceLocation;
+import java.util.List;
+import java.util.Map;
+
+/** 声明自身的外形、能接收的部位和能提供的部件。这里没有宿主、其他模块或客户端类型。 */
+public record GhostShape(Body body, String stateKey, Body activeBody, List<Part> parts,
+                         String selectionKey, Selection selection) {
+    /** 模块只解释自己的选择值和共享层数。每一位表示同类部件是否使用激活外观。 */
+    @FunctionalInterface
+    public interface Selection {
+        int mask(int awake, boolean active, int layers, int saved);
+    }
+
+    public GhostShape(Body body, String stateKey, Body activeBody, List<Part> parts) {
+        this(body,stateKey,activeBody,parts,"",(awake,active,layers,saved) -> active ? -1 : 0);
+    }
+
+    public static final ResourceLocation HUMANOID = id("humanoid"), GEO = id("geo"),
+            ITEM = id("item"), FLAME = id("flame");
+    public static final ResourceLocation SURFACE = id("surface"), ENERGY = id("energy");
+    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("qisplan2", path); }
+
+    /** 坐标单位为模型像素。Geo 使用骨骼静止时的模型坐标，原版人形使用部位局部坐标。 */
+    public record Socket(ResourceLocation accepts, String bone, float x, float y, float z, float size) {
+        public Socket {
+            if (!(size > 0) || !Float.isFinite(size)) throw new IllegalArgumentException("Invalid socket size");
+        }
+    }
+
+    /** 结构优先级相同时保留主声明。动画键与能力请求使用相同的动作名。 */
+    public record Body(ResourceLocation renderer, ResourceLocation asset, int priority, int color,
+                       List<Socket> sockets, Map<String, Motion> actions) {
+        public Body {
+            sockets = List.copyOf(sockets);
+            actions = Map.copyOf(actions);
+        }
+        public static Body geo(ResourceLocation asset, List<Socket> sockets, Map<String, Motion> actions) {
+            return new Body(GEO, asset, 100, 0xffffff, sockets, actions);
+        }
+    }
+
+    public enum Motion { ONCE, HOLD, LOOP }
+
+    /** 数量可以跟随已复苏部分。onlyWhenMounted 表示本体已经表现此特征，挂到别处才需要生成。 */
+    public record Part(ResourceLocation role, ResourceLocation renderer, ResourceLocation asset,
+                       ResourceLocation activeAsset, int color, int copies, boolean perAwake, boolean onlyWhenMounted) {
+        public Part {
+            if (copies < 1) throw new IllegalArgumentException("Invalid part count");
+        }
+    }
+
+    public static final Body STEVE = new Body(HUMANOID,id("textures/entity/modular_ghost.png"),0,0xffffff,List.of(
+            new Socket(SURFACE,"head",0,6,-4.15f,.72f),
+            new Socket(SURFACE,"body",-2,-3,-2.15f,.8f), new Socket(SURFACE,"body",2,-3,-2.15f,.8f),
+            new Socket(SURFACE,"right_arm",1,-5,-2.15f,.78f), new Socket(SURFACE,"left_arm",-1,-5,-2.15f,.78f),
+            new Socket(SURFACE,"body",0,-8,-2.15f,.9f),
+            new Socket(SURFACE,"right_leg",0,-4,-2.15f,.8f), new Socket(SURFACE,"left_leg",0,-4,-2.15f,.8f),
+            new Socket(SURFACE,"head",-2,3,-4.15f,.6f), new Socket(SURFACE,"head",2,3,-4.15f,.6f),
+            new Socket(ENERGY,"right_arm",1,-9,0,10), new Socket(ENERGY,"left_arm",-1,-9,0,10),
+            new Socket(ENERGY,"body",0,-4,-2.5f,8)), Map.of());
+    public static final GhostShape DEFAULT = new GhostShape(STEVE);
+    public GhostShape(Body body) { this(body, "", null, List.of()); }
+    public GhostShape { parts = List.copyOf(parts); }
+}

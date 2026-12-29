@@ -46,7 +46,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import com.qidate.qisplan2.ghost.module.environment.GhostDomainAccess;
 import com.qidate.qisplan2.death.SupernaturalDeathHandler;
 import com.qidate.qisplan2.ghost.module.environment.BlockSpreadSpec;
-import com.qidate.qisplan2.entity.AnimatedModularGhostEntity;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.GhostAvoidanceSystem;
 import com.qidate.qisplan2.ghost.domain.*;
 import com.qidate.qisplan2.ghost.module.*;
@@ -140,7 +140,7 @@ public final class GhostWorldAdapters {
             public GhostEffectTarget effectTarget(LivingEntity target){return GhostEffectTargets.entity(host,id,target);}
             public GhostEffectTarget surfaceTarget(BlockPos position){return GhostEffectTargets.block(host,id,position);}
             public GhostEffectTarget powerRecipient(boolean shatter){return GhostEffectTargets.powerRecipient(host,id,shatter);}
-            public void presentAction(String action){if(source() instanceof AnimatedModularGhostEntity animated)animated.playVisualAction(action);}
+            public void presentAction(String action){if(source() instanceof ModularGhostEntity animated)animated.playVisualAction(action);}
 
             public GhostActor actor() { return GhostActorAdapter.bind(host,id); }
             /** 坐标转换留在边界，实体以眼睛为旋转原点，静态宿主以位置为原点。 */
@@ -532,7 +532,7 @@ public final class GhostWorldAdapters {
                         || (level() != null && !sameWorld(target.level()))) return false;
                 var damage = new DamageSource(target.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
                         .getHolderOrThrow(type), source());
-                if(source() instanceof AnimatedModularGhostEntity animated) animated.playVisualAction("attack");
+                if(source() instanceof ModularGhostEntity animated) animated.playVisualAction("attack");
                 double strength=intensity * GhostDomainInfluenceScope.weight();
                 return GhostAbilityTargetRouter.deliver(target.getServer(),effectTarget(target),strength,
                         remaining -> SupernaturalDeathHandler.apply(target,damage,remaining,mode));
@@ -575,7 +575,7 @@ public final class GhostWorldAdapters {
                 if (!canHearCall(target)) return;
                 facePosition(target.getEyePosition());
                 // 动作只作为声音的外观反馈，模块无需知道来源是否具有独特模型。
-                if(source() instanceof AnimatedModularGhostEntity animated) animated.playVisualAction("call");
+                if(source() instanceof ModularGhostEntity animated) animated.playVisualAction("call");
                 var sound = target instanceof ServerPlayer player ? CallingGhostSounds.getSound(player) : null;
                 if (sound == null) sound = SoundEvents.ENDERMAN_STARE;
                 level().playSound(null, target.getX(), target.getY(), target.getZ(), sound, SoundSource.HOSTILE, 1, 1);

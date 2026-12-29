@@ -41,10 +41,14 @@ public final class GhostEyeDomainControls {
     /** 叠加和解除叠加也会改变空间层数；保存的眼睛数量不一致时按实际层数重建表现。 */
     public static int mask(GhostModuleContext c) {
         var data = c.getCustomData();
-        boolean open = data.getBoolean("domainOpen");
-        int available = GhostEyeModule.eyes(c.progress());
-        int count = open && available >= 6 ? Math.clamp(data.getInt("domainLayer"), 1, available) : 0;
-        int saved = data.getInt("eyeMask") & ((1 << available) - 1);
+        return mask(GhostEyeModule.eyes(c.progress()),data.getBoolean("domainOpen"),
+                data.getInt("domainLayer"),data.getInt("eyeMask"));
+    }
+
+    /** 面板与外观使用同一套开闭规则，预览和模型不会各自推算。 */
+    static int mask(int available, boolean open, int layers, int selected) {
+        int count = open && available >= 6 ? Math.clamp(layers, 1, available) : 0;
+        int saved = selected & ((1 << available) - 1);
         return Integer.bitCount(saved) == count ? saved : (1 << count) - 1;
     }
 

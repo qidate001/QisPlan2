@@ -5,7 +5,6 @@ import com.qidate.qisplan2.ghost.module.domain.DimensionVisual;
 import com.qidate.qisplan2.ghost.domain.client.renderer.DimensionVisualAdapter;
 
 import com.qidate.qisplan2.client.renderer.CityNpcRenderer;
-import com.qidate.qisplan2.client.renderer.AnimatedModularGhostRenderer;
 
 import com.qidate.qisplan2.ghost.domain.client.renderer.GhostDomainClientEffects;
 import com.qidate.qisplan2.ghost.domain.client.renderer.StandardDomainShaderAdapter;
@@ -265,8 +264,6 @@ public class QisPlan2Client {
     ) {
         // 独特外观宿主复用模块实体渲染基类。
         event.registerEntityRenderer(ModEntities.NPC.get(), CityNpcRenderer::new);
-        event.registerEntityRenderer(ModEntities.CALLING_GHOST.get(),AnimatedModularGhostRenderer::new);
-        event.registerEntityRenderer(ModEntities.KNOCKING_GHOST.get(),AnimatedModularGhostRenderer::new);
 
         // 通用模块化厉鬼
         event.registerEntityRenderer(

@@ -1,5 +1,12 @@
 package com.qidate.qisplan2.entity;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.qidate.qisplan2.client.renderer.AnimatedModularGhostRenderer;
+import com.qidate.qisplan2.client.renderer.GhostShapeRendering;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import org.joml.Matrix4f;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -12,30 +19,42 @@ public class ModularGhostRenderer
         HumanoidModel<ModularGhostEntity>
         > {
 
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(
-                    "qisplan2",
-                    "textures/entity/modular_ghost.png"
-            );
+    private final AnimatedModularGhostRenderer<ModularGhostEntity> animated;
+    private Matrix4f camera;
 
-    public ModularGhostRenderer(
-            EntityRendererProvider.Context context
-    ) {
-        super(
-                context,
-                new HumanoidModel<>(
-                        context.bakeLayer(
-                                ModelLayers.PLAYER
-                        )
-                ),
-                0.5F
-        );
+    public ModularGhostRenderer(EntityRendererProvider.Context context) {
+        super(context,new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER)),.5f);
+        animated=new AnimatedModularGhostRenderer<>(context);
+        addLayer(new RenderLayer<>(this) {
+            @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, ModularGhostEntity entity,
+                    float swing, float amount, float partial, float age, float yaw, float pitch) {
+                if (!entity.isInvisible()) GhostShapeRendering.humanoid(entity.shapePlan(),getParentModel(),
+                        pose,buffers,age,light,camera);
+            }
+        });
     }
 
-    @Override
-    public ResourceLocation getTextureLocation(
-            ModularGhostEntity entity
-    ) {
-        return TEXTURE;
+    /** 同一个实体可热切换骨骼模型、独立特效或黑色人形。渲染选择不修改碰撞与 AI。 */
+    @Override public void render(ModularGhostEntity entity,float yaw,float partial,PoseStack pose,
+                                 MultiBufferSource buffers,int light) {
+        var plan=entity.shapePlan();
+        if (plan.body().renderer().equals(GhostShape.GEO)) {
+            animated.render(entity,yaw,partial,pose,buffers,light);
+            return;
+        }
+        if (!plan.body().renderer().equals(GhostShape.HUMANOID)) {
+            if (entity.isInvisible()) return;
+            if (GhostShapeRendering.body(plan,pose,buffers,entity.tickCount+partial,light)) {
+                if (shouldShowName(entity)) renderNameTag(entity,entity.getDisplayName(),pose,buffers,light,partial);
+                return;
+            }
+        }
+        camera=plan.mounts().isEmpty()?null:GhostShapeRendering.camera(pose.last().pose());
+        super.render(entity,yaw,partial,pose,buffers,light);
+    }
+
+    @Override public ResourceLocation getTextureLocation(ModularGhostEntity entity) {
+        var body=entity.shapePlan().body();
+        return body.renderer().equals(GhostShape.HUMANOID)?body.asset():GhostShape.STEVE.asset();
     }
 }

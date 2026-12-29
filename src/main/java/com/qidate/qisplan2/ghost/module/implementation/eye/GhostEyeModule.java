@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.eye;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
 import com.qidate.qisplan2.ghost.module.GhostRevival;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
@@ -67,6 +69,10 @@ public final class GhostEyeModule implements GhostModule {
     @Override public GhostForm form() { return FORM; }
 
     private static final GhostForm FORM = GhostForm.DEFAULT
+                .withShape(new GhostShape(GhostShape.STEVE, "domainOpen", null, List.of(
+                        new GhostShape.Part(SURFACE,GhostShape.ITEM,ResourceLocation.parse("qisplan2:item/ghost_eye_closed"),
+                                ResourceLocation.parse("qisplan2:item/ghost_eye_open"),0xffffff,10,true,false)),
+                        "eyeMask", GhostEyeDomainControls::mask))
                 .withParts(new GhostParts(10, GhostEyeModule::eyes, true))
                 .withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
                 .withAppearances(List.of(

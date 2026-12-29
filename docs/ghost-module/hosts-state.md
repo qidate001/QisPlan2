@@ -80,19 +80,13 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 
 静态宿主没有实体形体，也不一定保存自身世界坐标。能力不能为了工作而强制向它索取实体来源。本例使用可信接触事件里的目标，并把实际袭击交给世界接口。
 
-### 仅有独特外观的实体宿主
+### 模块决定实体外观
 
-`ModularGhostEntity` 可直接继承，其受保护构造器接受 `HostComposition` 和默认模块列表。使用 GeckoLib 外观时，继承 `AnimatedModularGhostEntity`，子类只在构造器中声明这两项数据；参照 `CallingGhostEntity`。不要在子类复制喊名、袭击或追踪逻辑，也不要根据实体类型决定模块能否使用能力。移除默认模块后实体仍保留模型，空模块列表读档时不会重新补回。
+独立厉鬼统一使用 `qisplan2:modular_ghost`。通过 `GhostForm.withShape` 声明[外观、插槽与部件](composition.md#形态组合)，运行时增删或融合模块无需替换实体。未声明专用外观时使用黑色人形。只有挂墙鬼画等有独立放置和碰撞规则的载体仍需专用子类。
 
-实体类型在 `ModEntities` 注册并使用通用属性；刷怪蛋注册真实实体类型，不添加指向 `modular_ghost` 的 `ENTITY_DATA`。独特外观刷怪蛋排在实体厉鬼创造栏最前，原通用宿主和模块预设蛋继续保留。
+创造栏通过通用蛋的 `ENTITY_DATA` 安装初始模块。旧敲门鬼、喊人鬼实体 ID 通过注册别名读取，保留存档中的模块列表。两个旧物品 ID 作为兼容入口保留，生成通用实体，在创造栏不重复显示。新生成实体使用通用基础属性。
 
-客户端统一注册 `AnimatedModularGhostRenderer`。`AnimatedModularGhostModel` 按实体类型 ID 查找以下资源，例如 `qisplan2:calling_ghost`：
-
-- `geo/calling_ghost.geo.json`
-- `textures/entity/calling_ghost.png`
-- `animations/entity/calling_ghost.animation.json`
-
-具体外观实体自行覆盖 `registerControllers`，注册自己的待机、行走与动作控制器，并通过 `getVisualActions()` 声明支持的动作映射；同一映射用于注册 `action` 控制器的可触发动画。公共基类只提供缓存和 `playVisualAction` 同步入口，不规定动画集合或资源名。世界适配器报告动作时，当前外观未声明的动作直接忽略。例如喊人鬼外观搭载敲门模块时仍正常行走和敲门，但不会播放敲门动画，也不需要补充占位资源。现有资源使用 `animation.ghost.*` 名称，例如敲门使用 `animation.ghost.knock`。动画不会反过来驱动规则或判定能力成功。附着物由 `GhostGeoAttachmentLayer` 读取现有快照，在实体局部躯干锚点渲染。
+`ModularGhostEntity` 同步外观快照并按当前骨架注册控制器。GeckoLib 模型共用 `animation.ghost.idle`、`move`、`hurt`、`attack`（均加 `animation.ghost.` 前缀），额外动作由模型声明单次、保持或循环。世界适配器只发动作请求，未声明的动作不播放，也不影响技能执行。原版生物和玩家的附着展示仍走 `GhostForm.Appearance`。
 
 ### 宿主朝向接口
 

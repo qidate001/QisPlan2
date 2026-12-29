@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.module.implementation.fire;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
+import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
+import static com.qidate.qisplan2.ghost.module.form.GhostShape.ENERGY;
 import com.qidate.qisplan2.ghost.module.GhostModule;
 import com.qidate.qisplan2.ghost.module.GhostRule;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
@@ -21,8 +25,15 @@ public final class GhostFireModule implements GhostModule {
     /** 新鬼火的初始强度为 800，对应三级。 */
     public static final double INITIAL_INTENSITY = 800;
     @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(INITIAL_INTENSITY,0);}
-    /** 源头形态拥有无限力量；图标与效果由宿主和客户端解释。 */
-    @Override public GhostForm form(){return GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ICON,true,List.of()));}
+    // 独立时是一簇全亮火舌。附着时由能量插槽提供尺寸和骨骼位置。
+    private static final ResourceLocation SPRITE = ResourceLocation.parse("qisplan2:textures/particle/domain_flame.png");
+    private static final GhostForm FORM = GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ICON,true,List.of()))
+            .withShape(new GhostShape(new GhostShape.Body(GhostShape.FLAME,SPRITE,50,0x49efbe,List.of(
+                    new Socket(SURFACE,"root",0,14,3,.95f),
+                    new Socket(SURFACE,"root",-2,10,3,.7f), new Socket(SURFACE,"root",2,10,3,.7f)
+            ),java.util.Map.of()),"",null,List.of(
+                    new GhostShape.Part(ENERGY,GhostShape.FLAME,SPRITE,null,0x49efbe,3,false,true))));
+    @Override public GhostForm form(){return FORM;}
     /** 未受控时通过通用行为端口游荡；鬼域常态压制由鬼域声明负责。 */
     @Override public List<GhostRule> getRules() {
         return List.of(GhostRule.autonomous(

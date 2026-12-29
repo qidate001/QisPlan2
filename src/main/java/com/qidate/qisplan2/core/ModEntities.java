@@ -2,8 +2,6 @@ package com.qidate.qisplan2.core;
 
 import com.qidate.qisplan2.entity.CityNpc;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
-import com.qidate.qisplan2.entity.CallingGhostEntity;
-import com.qidate.qisplan2.entity.KnockingGhostEntity;
 import com.qidate.qisplan2.entity.TestGeckoEntity;
 import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
 import net.minecraft.resources.ResourceLocation;
@@ -60,18 +58,11 @@ public class ModEntities {
                             )
             );
 
-    /** 独特外观类型只决定模型与默认模块，不替代通用 modular_ghost 宿主。 */
-    public static final DeferredHolder<EntityType<?>,EntityType<CallingGhostEntity>> CALLING_GHOST =
-            ENTITY_TYPES.register("calling_ghost", () -> EntityType.Builder.<CallingGhostEntity>of(
-                    CallingGhostEntity::new, MobCategory.MONSTER)
-                    .sized(0.6F,1.95F).clientTrackingRange(8).updateInterval(3)
-                    .build(ResourceLocation.fromNamespaceAndPath(MODID,"calling_ghost").toString()));
-
-    public static final DeferredHolder<EntityType<?>,EntityType<KnockingGhostEntity>> KNOCKING_GHOST =
-            ENTITY_TYPES.register("knocking_ghost", () -> EntityType.Builder.<KnockingGhostEntity>of(
-                    KnockingGhostEntity::new, MobCategory.MONSTER)
-                    .sized(0.6F,1.95F).clientTrackingRange(8).updateInterval(3)
-                    .build(ResourceLocation.fromNamespaceAndPath(MODID,"knocking_ghost").toString()));
+    // 旧存档中的两个实体 ID 指向通用类型，原有模块列表（含空列表）仍按原格式读取。
+    static {
+        ENTITY_TYPES.addAlias(ResourceLocation.fromNamespaceAndPath(MODID,"knocking_ghost"),MODULAR_GHOST.getId());
+        ENTITY_TYPES.addAlias(ResourceLocation.fromNamespaceAndPath(MODID,"calling_ghost"),MODULAR_GHOST.getId());
+    }
 
     // 鬼画
     public static final DeferredHolder<EntityType<?>, EntityType<GhostPaintingEntity>> GHOST_PAINTING =

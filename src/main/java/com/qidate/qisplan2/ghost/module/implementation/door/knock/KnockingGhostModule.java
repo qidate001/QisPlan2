@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.module.implementation.door.knock;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
+import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
+import static com.qidate.qisplan2.ghost.module.form.GhostShape.ENERGY;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -51,8 +55,28 @@ public final class KnockingGhostModule implements GhostModule {
      */
     @Override public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(INITIAL_INTENSITY, 0); }
 
-    /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
+    private static final GhostCorrosion CORROSION =
+            GhostCorrosion.builder()
+                    .add(SpiritualPart.GLOBAL, 20)
+                    .add(SpiritualPart.HAND, 20)
+                    .build();
+
+    // 骨骼处于静止姿态时的像素坐标，插槽随所属骨骼一起运动。
+    private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
+            .withShape(new GhostShape(GhostShape.Body.geo(ID,List.of(
+                    new Socket(SURFACE,"Head",0,30,-3.4f,.65f),
+                    new Socket(SURFACE,"Body",-1.7f,21,-2.1f,.72f), new Socket(SURFACE,"Body",1.7f,21,-2.1f,.72f),
+                    new Socket(SURFACE,"RightHand",4.7f,17,-2.1f,.72f), new Socket(SURFACE,"LeftHand",-4.7f,17,-2.1f,.72f),
+                    new Socket(SURFACE,"Body",0,16,-2.25f,.85f),
+                    new Socket(SURFACE,"RightLeg",1.8f,9,-2,.72f), new Socket(SURFACE,"LeftLeg",-1.8f,9,-2,.72f),
+                    new Socket(SURFACE,"RightArm",4.7f,22,-2.1f,.68f), new Socket(SURFACE,"LeftArm",-4.7f,22,-2.1f,.68f),
+                    new Socket(ENERGY,"RightWrist",5.5f,13,-1,10), new Socket(ENERGY,"LeftWrist",-5.5f,13,-1,10),
+                    new Socket(ENERGY,"Body",0,20,-2.3f,8)
+            ),java.util.Map.of("attack",GhostShape.Motion.ONCE,"knock",GhostShape.Motion.ONCE,
+                    "knock_prepare",GhostShape.Motion.HOLD,"knock_interrupted",GhostShape.Motion.LOOP,
+                    "action_end",GhostShape.Motion.ONCE))));
+    @Override public GhostForm form() { return FORM; }
+
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -231,21 +255,6 @@ public final class KnockingGhostModule implements GhostModule {
             }
         });
     }
-
-    /**
-     * 10 秒。
-     */
-    private static final GhostCorrosion CORROSION =
-            GhostCorrosion.builder()
-                    .add(SpiritualPart.GLOBAL, 20)
-                    .add(SpiritualPart.HAND, 20)
-                    .build();
-
-
-    /**
-     * 灵异侵蚀
-     */
-
 
     /**
      * 厉鬼标签

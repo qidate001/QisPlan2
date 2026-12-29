@@ -18,6 +18,11 @@ public final class GhostAttachmentRenderEvents {
     @SubscribeEvent public static void models(ModelEvent.RegisterAdditional event) {
         for (var module : GhostModuleRegistry.getAll()) {
             if (module.attachmentModel() != null) event.register(ModelResourceLocation.standalone(module.attachmentModel()));
+            for (var part:module.form().shape().parts()) {
+                if (!part.renderer().equals(com.qidate.qisplan2.ghost.module.form.GhostShape.ITEM)) continue;
+                event.register(ModelResourceLocation.standalone(part.asset()));
+                if (part.activeAsset()!=null) event.register(ModelResourceLocation.standalone(part.activeAsset()));
+            }
             for(var appearance:module.form().appearances()){
                 if(appearance.closedModel()!=null)event.register(ModelResourceLocation.standalone(appearance.closedModel()));
                 if(appearance.activeModel()!=null)event.register(ModelResourceLocation.standalone(appearance.activeModel()));

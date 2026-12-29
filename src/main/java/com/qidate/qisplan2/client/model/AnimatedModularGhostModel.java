@@ -1,15 +1,14 @@
 package com.qidate.qisplan2.client.model;
 
-import com.qidate.qisplan2.entity.AnimatedModularGhostEntity;
-import net.minecraft.core.registries.BuiltInRegistries;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.model.GeoModel;
 
-/** 按实体外观类型定位资源。模块的增删不会改变模型，也不按所装模块猜测身份。 */
-public final class AnimatedModularGhostModel<T extends AnimatedModularGhostEntity> extends GeoModel<T> {
+/** 使用形态解析结果定位资源，模型切换不需要重新生成实体。 */
+public final class AnimatedModularGhostModel<T extends ModularGhostEntity> extends GeoModel<T> {
     /** 同名资源约定让外观实体无需再声明一套模型定位代码。 */
     private ResourceLocation resource(T entity,String prefix,String suffix) {
-        var id=BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        var id=entity.shapePlan().body().asset();
         return ResourceLocation.fromNamespaceAndPath(id.getNamespace(),prefix+id.getPath()+suffix);
     }
     /** 读取该实体类型的 GeckoLib 骨骼模型。 */

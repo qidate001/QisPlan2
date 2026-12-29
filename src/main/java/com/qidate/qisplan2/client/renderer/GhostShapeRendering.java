@@ -1,0 +1,139 @@
+package com.qidate.qisplan2.client.renderer;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.joml.Matrix4f;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** 只在客户端注册表现适配器。自定义效果可选择自己的 RenderType 和着色器，无法读取宿主。 */
+public final class GhostShapeRendering {
+    private GhostShapeRendering() {}
+
+    @FunctionalInterface
+    public interface Effect {
+        void draw(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
+                  float size, float time, int light, Matrix4f camera);
+    }
+
+    private static final ItemStack MODEL_STACK = new ItemStack(Items.PAPER);
+    private static final Map<ResourceLocation, Effect> EFFECTS = new HashMap<>();
+    static {
+        register(GhostShape.FLAME,GhostShapeRendering::flame);
+        register(GhostShape.ITEM,GhostShapeRendering::item);
+    }
+
+    public static void register(ResourceLocation renderer, Effect effect) {
+        if (EFFECTS.putIfAbsent(renderer,effect)!=null) throw new IllegalArgumentException("Duplicate effect "+renderer);
+    }
+
+    /** 保留入场时的相机坐标系，火舌只跟随变换后的骨骼位置，不随手腕翻面。 */
+    public static Matrix4f camera(Matrix4f base) {
+        return new Matrix4f(base).rotate(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+    }
+
+    public static boolean body(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time, int light) {
+        var body=plan.body();
+        var effect=EFFECTS.get(body.renderer());
+        if (effect==null) return false;
+        var camera=camera(pose.last().pose());
+        pose.pushPose();
+        pose.translate(0,.86,0);
+        effect.draw(pose,buffers,body.asset(),body.color(),23,time,light,camera);
+        pose.popPose();
+        pose.pushPose();
+        pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+        mounts(plan,"root",pose,buffers,time,light,camera);
+        pose.popPose();
+        return true;
+    }
+
+    public static void humanoid(GhostShapePlan plan, HumanoidModel<?> model, PoseStack pose,
+                                MultiBufferSource buffers, float time, int light, Matrix4f camera) {
+        for (var bone:plan.mounts().keySet()) {
+            var part=switch (bone) {
+                case "head" -> model.head;
+                case "body" -> model.body;
+                case "left_arm" -> model.leftArm;
+                case "right_arm" -> model.rightArm;
+                case "left_leg" -> model.leftLeg;
+                case "right_leg" -> model.rightLeg;
+                default -> null;
+            };
+            if (part==null) continue;
+            pose.pushPose();
+            part.translateAndRotate(pose);
+            pose.scale(-1,-1,1);
+            mounts(plan,bone,pose,buffers,time,light,camera);
+            pose.popPose();
+        }
+    }
+
+    static void mounts(GhostShapePlan plan, String bone, PoseStack pose, MultiBufferSource buffers,
+                       float time, int light, Matrix4f camera) {
+        var list=plan.mounts().get(bone);
+        if (list==null) return;
+        for (var mount:list) {
+            var effect=EFFECTS.get(mount.part().renderer());
+            if (effect==null) continue;
+            var point=mount.socket();
+            pose.pushPose();
+            pose.translate(point.x()/16,point.y()/16,point.z()/16);
+            effect.draw(pose,buffers,mount.asset(),mount.part().color(),point.size(),time+point.x(),light,camera);
+            pose.popPose();
+        }
+    }
+
+    private static void item(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
+                             float size, float time, int light, Matrix4f camera) {
+        var mc=Minecraft.getInstance();
+        var model=mc.getModelManager().getModel(ModelResourceLocation.standalone(asset));
+        pose.scale(size,size,size);
+        mc.getItemRenderer().render(MODEL_STACK,ItemDisplayContext.FIXED,false,pose,buffers,
+                light,OverlayTexture.NO_OVERLAY,model);
+    }
+
+    /** 复用鬼域火焰贴图。几层全亮火舌按时间错峰升起，保留深度遮挡，不改世界光照。 */
+    private static void flame(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
+                              float size, float time, int light, Matrix4f camera) {
+        var anchor=pose.last().pose();
+        var matrix=new Matrix4f(camera).setTranslation(anchor.m30(),anchor.m31(),anchor.m32()).scale(size/16);
+        var v=buffers.getBuffer(RenderType.entityTranslucentEmissive(asset));
+        int core=0xff000000 | color;
+        quad(v,matrix,0,-.49f,0,.94f,.91f+(float)Math.sin(time*.31)*.06f,core);
+        for (int i=0;i<6;i++) {
+            float phase=time*.054f+i/6f;
+            float t=phase-(float)Math.floor(phase);
+            float x=(float)Math.sin(i*2.4+time*.16)*(.15f-.07f*t);
+            float y=-.44f+t*.87f;
+            int alpha=(int)(210*Math.sin(t*Math.PI));
+            quad(v,matrix,x,y,.006f*(i+1),.64f-.31f*t,.60f-.23f*t,alpha<<24 | color);
+        }
+        quad(v,matrix,0,-.46f,.05f,.49f,.53f,0xdfffffff);
+    }
+
+    private static void quad(VertexConsumer v, Matrix4f m, float x, float y, float z, float w, float h, int color) {
+        vertex(v,m,x-w/2,y,z,0,1,color);
+        vertex(v,m,x+w/2,y,z,1,1,color);
+        vertex(v,m,x+w/2,y+h,z,1,0,color);
+        vertex(v,m,x-w/2,y+h,z,0,0,color);
+    }
+    private static void vertex(VertexConsumer v, Matrix4f m, float x, float y, float z, float u, float t, int color) {
+        v.addVertex(m,x,y,z).setColor(color).setUv(u,t).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT).setNormal(0,1,0);
+    }
+}

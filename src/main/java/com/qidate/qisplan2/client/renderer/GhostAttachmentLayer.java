@@ -25,12 +25,15 @@ public final class GhostAttachmentLayer<T extends LivingEntity, M extends Entity
     @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, T entity,
             float limbSwing, float limbAmount, float partialTick, float age, float yaw, float pitch) {
         if (entity.isInvisible()) return;
-        for(var projection:GhostFormRendering.collect(entity))
-            GhostFormRendering.render(projection,pose,buffers,light,anchor->{
-                if(getParentModel() instanceof HumanoidModel<?> humanoid && anchor.getPath().equals("forehead")){
-                    humanoid.head.translateAndRotate(pose);pose.translate(0,-.36,-.265);pose.scale(.6F,-.6F,.6F);
-                } else {pose.translate(0,-entity.getBbHeight()*.8,-entity.getBbWidth()*.51);pose.scale(.6F,-.6F,.6F);}
-            });
+        // 模块化实体有自己的骨骼插槽层，避免旧额头投影重复绘制。
+        if (!(entity instanceof com.qidate.qisplan2.entity.ModularGhostEntity)) {
+            for(var projection:GhostFormRendering.collect(entity))
+                GhostFormRendering.render(projection,pose,buffers,light,anchor->{
+                    if(getParentModel() instanceof HumanoidModel<?> humanoid && anchor.getPath().equals("forehead")){
+                        humanoid.head.translateAndRotate(pose);pose.translate(0,-.36,-.265);pose.scale(.6F,-.6F,.6F);
+                    } else {pose.translate(0,-entity.getBbHeight()*.8,-entity.getBbWidth()*.51);pose.scale(.6F,-.6F,.6F);}
+                });
+        }
         int index = 0;
         for (var stack : GhostAttachments.visualItems(entity)) {
             for (var entry : GhostItemData.getModules(stack)) {

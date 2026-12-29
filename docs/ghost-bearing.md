@@ -19,7 +19,7 @@ public GhostForm form() {
     return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN)));
 }
 ```
-特殊模型实体继承 ModularGhostEntity，并在构造器调用：
+只有确实需要特殊物理行为或承载组成的实体才继承 ModularGhostEntity，并在构造器调用：
 ```java
 super(type, level, composition, defaultModules);
 ```
@@ -33,7 +33,7 @@ List<GhostModuleData.Entry> defaultModules =
 ```
 模块需先注册，默认模块不满足组成约束时拒绝错误配置。基础实体仍为空白模块列表。
 新实体进入世界时绑定默认模块行为。读档有明确空列表时，不重新补回已经移除的默认模块；缺少整个模块字段时才保留构造默认值。
-独特模型的渲染注册仍由各实体类型负责。
+独立厉鬼通过 [GhostForm 的形态组合](ghost-module/composition.md#形态组合) 指定模型，无需创建专属实体。
 
 其他宿主可覆盖 GhostModuleHost.composition()；对应可变容器使用 new GhostModuleContainer(this::composition)。
 

@@ -1,8 +1,13 @@
 package com.qidate.qisplan2.ghost.module.implementation.calling;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
+import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
+import static com.qidate.qisplan2.ghost.module.form.GhostShape.ENERGY;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
@@ -25,6 +30,19 @@ public final class CallingGhostModule implements GhostModule {
     public static final ResourceLocation CANCEL = id("calling_ghost/cancel_follow");
     public static final ResourceLocation ATTACK = id("calling_ghost/attack");
     public static final double INITIAL_INTENSITY = 30;
+    // 骨骼处于静止姿态时的像素坐标，插槽随所属骨骼一起运动。
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.geo(ID,List.of(
+                    new Socket(SURFACE,"bone3",0,22.5f,-3.2f,.65f),
+                    new Socket(SURFACE,"bb_main",-2,19,-2.2f,.7f), new Socket(SURFACE,"bb_main",2,19,-2.2f,.7f),
+                    new Socket(SURFACE,"bb_main",0,14,-2.2f,.85f),
+                    new Socket(SURFACE,"bone",5,15,-1.2f,.63f), new Socket(SURFACE,"bone2",-5,19,-1.2f,.63f),
+                    new Socket(SURFACE,"left_leg",-1.5f,8,.7f,.72f), new Socket(SURFACE,"right_leg",1.5f,8,.7f,.72f),
+                    new Socket(SURFACE,"left_leg",-1.5f,4,.7f,.65f), new Socket(SURFACE,"right_leg",1.5f,4,.7f,.65f),
+                    new Socket(ENERGY,"bone",5,12,0,9), new Socket(ENERGY,"bone2",-5,17,0,9),
+                    new Socket(ENERGY,"bb_main",0,18,-2.3f,7)
+            ),java.util.Map.of("attack",GhostShape.Motion.ONCE,"call",GhostShape.Motion.ONCE))));
+    @Override public GhostForm form() { return FORM; }
     /** 标识工具不包含宿主信息。 */
     private static ResourceLocation id(String name) { return ResourceLocation.fromNamespaceAndPath("qisplan2", name); }
     /** 返回能力或模块的稳定标识。 */

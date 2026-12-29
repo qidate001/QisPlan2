@@ -52,6 +52,30 @@ B 已融合 C 后，再把 B 融入 A，得到 A 的组成清单 `[B, C]`。不�
 - 颜色及大气效果：继续使用大气声明合成和批量渲染，不恢复逐组件后处理。
 - 诅咒由能力创建，已有诅咒仍有自身持续运行状态；融合本身不会自动施加所有诅咒。
 
+## 形态组合
+
+`GhostForm.withShape` 为模块声明默认外观。`GhostShapePlan` 将当前模块及平铺组成投影为一套主体与骨骼部件。能力执行与视觉匹配彼此独立，缺少插槽不会阻止技能执行。模块不得查询对方的 ID、宿主或客户端渲染器。
+
+1. `Body` 声明资源、渲染器、优先级、可用插槽和动作。默认黑色人形优先级 0，独立火焰 50，GeckoLib 骨架 100。优先级相同时保留先遇到的主体，每个主声明先于自己的组成，组成按 ID 排序。`stateKey` 为真时可以提供替代主体 `activeBody`。
+2. `Socket` 声明接受的语义、骨骼名、位置和尺寸。Geo 坐标使用骨骼静止时的模型像素，Blockbench 导出坐标的 X 轴取反。原版人形按部位局部坐标定位。自定义语义使用独立的资源 ID。
+3. `Part` 声明自己提供的语义、表现适配器、常态和激活资源、颜色及数量。按匹配顺序消耗空闲插槽，每个插槽只接收一个部件，最终按骨架声明顺序绘制。`onlyWhenMounted` 避免本体重复生成自身。无可用位置的额外部件暂不显示。
+4. `perAwake` 跟随复苏部分数，尚未解锁时保留一个初始外观。`selection` 可以用自身的选择值、已复苏数量、激活状态和共享层数指定前 32 个部件的开闭。鬼眼和面板共用逐眼开闭算法。独立鬼火和骨骼上的火舌均为全亮广告牌，不写入世界光照。
+5. 实体只同步有专用外观的声明 ID、复苏部分数、开关和选择位图。客户端使用本地资源生成表现，部件变化不会重建同一骨架的动画控制器。渲染不写回模块数据。
+
+GeckoLib 的资源按主体资源名查找，如 `geo/knocking_ghost.geo.json`、`textures/entity/knocking_ghost.png`、`animations/entity/knocking_ghost.animation.json`。注册新的特效时，在客户端初始化阶段用 `GhostShapeRendering.register` 提供绘制实现。适配器可使用自己的 RenderType 和已注册着色器，公共模块只引用资源 ID。物品部件尺寸为模型倍率，火焰尺寸为像素。
+
+### 三模块试验
+
+用敲门鬼模块预设蛋生成实体，确认附近最近的通用厉鬼是该实体，依次执行：
+
+```text
+/qisplan2 module entity composition @e[type=qisplan2:modular_ghost,sort=nearest,limit=1] qisplan2:knocking_ghost fuse qisplan2:ghost_eye
+/qisplan2 module entity composition @e[type=qisplan2:modular_ghost,sort=nearest,limit=1] qisplan2:knocking_ghost fuse qisplan2:ghost_fire
+/qisplan2 module entity property @e[type=qisplan2:modular_ghost,sort=nearest,limit=1] qisplan2:knocking_ghost revival 12
+```
+
+检查额头、躯干、手臂的六只眼和双腕、胸前火焰是否跟随敲门动作。再用独立鬼火、喊人鬼和空白通用蛋分别验证广告牌、喊名动作与默认人形。已有挂墙鬼画保留自身画框和画面渲染。
+
 ## 命令与验证
 
 ```mcfunction

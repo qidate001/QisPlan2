@@ -317,14 +317,20 @@ public class ModItems {
                     )
             );
 
-    /** 独特外观刷怪蛋使用真实实体类型；默认模块由实体构造声明，不覆写 ENTITY_DATA。 */
-    public static final DeferredItem<SpawnEggItem> CALLING_GHOST_SPAWN_EGG =
-            ITEMS.register("calling_ghost_spawn_egg", () -> new SpawnEggItem(
-                    CALLING_GHOST.get(),0x666354,0x25231F,new Item.Properties()));
-
-    public static final DeferredItem<SpawnEggItem> KNOCKING_GHOST_SPAWN_EGG =
-            ITEMS.register("knocking_ghost_spawn_egg", () -> new SpawnEggItem(
-                    KNOCKING_GHOST.get(),0x666354,0x25231F,new Item.Properties()));
+    /** 兼容旧物品 ID。实体数据和创造栏动态预设共用同一种通用宿主。 */
+    private static DeferredItem<SpawnEggItem> legacyEgg(String path) {
+        return ITEMS.register(path+"_spawn_egg", () -> {
+            var id = ResourceLocation.fromNamespaceAndPath(MODID,path);
+            var initial = com.qidate.qisplan2.ghost.module.GhostModuleRegistry.get(id).getInitialData();
+            var entry = new com.qidate.qisplan2.ghost.module.data.GhostModuleData.Entry(id,initial.intensity(),initial.revival());
+            var tag = com.qidate.qisplan2.entity.ModularGhostEntity.createSpawnData(List.of(entry));
+            return new SpawnEggItem(MODULAR_GHOST.get(),0x666354,0x25231F,new Item.Properties().component(
+                    net.minecraft.core.component.DataComponents.ENTITY_DATA,
+                    net.minecraft.world.item.component.CustomData.of(tag)));
+        });
+    }
+    public static final DeferredItem<SpawnEggItem> CALLING_GHOST_SPAWN_EGG = legacyEgg("calling_ghost");
+    public static final DeferredItem<SpawnEggItem> KNOCKING_GHOST_SPAWN_EGG = legacyEgg("knocking_ghost");
 
     // 通用模块化厉鬼刷怪蛋
     public static final DeferredItem<SpawnEggItem> MODULAR_GHOST_SPAWN_EGG =
