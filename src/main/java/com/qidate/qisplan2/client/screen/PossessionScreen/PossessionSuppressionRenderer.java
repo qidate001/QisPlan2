@@ -156,6 +156,16 @@ final class PossessionSuppressionRenderer {
 
     private void fit() {
         if (plan.cards().isEmpty()) return;
+        var view=fitView(plan,bottom-TOP);
+        zoom=view.zoom();
+        panX=view.panX();
+        panY=view.panY();
+    }
+
+    record View(double zoom, double panX, double panY) {}
+
+    /** 非空布局的适配结果。宽高都用浮点数，避免内容稍宽于画布时比例被截成零。 */
+    static View fitView(BalancePlan plan, double height) {
         int x0=Integer.MAX_VALUE, y0=x0, x1=Integer.MIN_VALUE, y1=x1;
         for (Point p : plan.cards().values()) {
             x0=min(x0,p.x()-W-14); x1=max(x1,p.x()+W+14);
@@ -167,8 +177,9 @@ final class PossessionSuppressionRenderer {
             x0=min(x0,l.center().x()-r); x1=max(x1,l.center().x()+r);
             y0=min(y0,l.center().y()-r); y1=max(y1,l.center().y()+r);
         }
-        zoom = clamp(min((RIGHT-LEFT)/(x1-x0),(double)(bottom-TOP)/(y1-y0)),.12,1);
-        panX=(RIGHT-LEFT)*.5-(x0+x1)*zoom/2; panY=(bottom-TOP)*.5-(y0+y1)*zoom/2;
+        double width=RIGHT-LEFT;
+        double scale=clamp(min(width/(x1-x0),height/(y1-y0)),.12,1);
+        return new View(scale,(width-(x0+x1)*scale)/2,(height-(y0+y1)*scale)/2);
     }
 
     private boolean canvas(double x,double y) {
