@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "qisplan2:item/life_sign"
-  }
+  "parent": "qisplan2:modules/ghost_divination_slip/life_sign"
 }

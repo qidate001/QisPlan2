@@ -46,7 +46,7 @@ public final class PaintingTransition {
         if(!DomainRenderQuality.atmosphere())return;
         try{
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.parse("qisplan2:painting_transition"),DefaultVertexFormat.POSITION),value->shader=value);
+                    ResourceLocation.parse("qisplan2:modules/ghost_painting/transition"),DefaultVertexFormat.POSITION),value->shader=value);
         }catch(IOException | RuntimeException ex){
             QisPlan2.LOGGER.warn("Painting transition unavailable, using vanilla loading screen",ex);
         }

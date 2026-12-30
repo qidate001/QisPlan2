@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -159,7 +160,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
     public ResourceLocation iconTexture() {
         return ResourceLocation.fromNamespaceAndPath(
                 QisPlan2.MODID,
-                "textures/item/ghost_divination_slip.png"
+                "textures/modules/ghost_divination_slip/icon.png"
         );
     }
 
@@ -170,7 +171,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
     public ResourceLocation suppressionIconTexture() {
         return ResourceLocation.fromNamespaceAndPath(
                 QisPlan2.MODID,
-                "textures/item/death_sign.png"
+                "textures/modules/ghost_divination_slip/death_sign.png"
         );
     }
 
@@ -343,7 +344,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
         /** 每种签文有自己的能力 ID。 */
         public ResourceLocation getId() { return resultAbility(result); }
         /** 各签文直接声明对应图标。 */
-        public ResourceLocation iconTexture() { return ResourceLocation.fromNamespaceAndPath(MODID, "textures/item/" + name + "_sign.png"); }
+        public ResourceLocation iconTexture() { return GhostAssets.texture(GhostAssets.asset(ID,name+"_sign")); }
         /** 规则提供使用事实，主动输入提供作用对象，两者不是宿主引用。 */
         private LivingEntity recipient(GhostAbilityContext c) {
             if (c.event() instanceof GhostUseEvent event) return event.user();

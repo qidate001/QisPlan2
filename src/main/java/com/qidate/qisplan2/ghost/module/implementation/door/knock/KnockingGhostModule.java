@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.door.knock;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
 import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
@@ -63,7 +64,7 @@ public final class KnockingGhostModule implements GhostModule {
 
     // 骨骼处于静止姿态时的像素坐标，插槽随所属骨骼一起运动。
     private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
-            .withShape(new GhostShape(GhostShape.Body.geo(ID,List.of(
+            .withShape(new GhostShape(GhostShape.Body.geo(GhostAssets.asset(ID,"body"),List.of(
                     new Socket(SURFACE,"Head",0,30,-3.4f,.65f),
                     new Socket(SURFACE,"Body",-1.7f,21,-2.1f,.72f), new Socket(SURFACE,"Body",1.7f,21,-2.1f,.72f),
                     new Socket(SURFACE,"RightHand",4.7f,17,-2.1f,.72f), new Socket(SURFACE,"LeftHand",-4.7f,17,-2.1f,.72f),
@@ -166,7 +167,7 @@ public final class KnockingGhostModule implements GhostModule {
             }
 
             /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }
+            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_door/icon.png"); }
 
             /**
              * 获取当前定义的唯一标识。
@@ -234,7 +235,7 @@ public final class KnockingGhostModule implements GhostModule {
             @Override public List<GhostMedium> media(GhostAbilityContext context) { return List.of(GhostMedium.of(ATTACK,c -> {var world=c.getModuleContext().world();return world.present() && c.isModuleAvailable() && c.event() instanceof DoorKnockHeardEvent heard && heard.target().isAlive() && world.sameWorld(heard.target().level());})); }
 
             /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }
+            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_door/icon.png"); }
 
             /**
              * 获取当前定义的唯一标识。

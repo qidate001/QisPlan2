@@ -51,7 +51,7 @@ public final class DomainShaderTest {
             GL20.glDeleteShader(compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,variant),parts.toString()));
         }
         String combined=layout.compose(template,pipeline,layout.fragments());
-        if(name.endsWith("_lite") && (combined.contains("fire.glsl") || combined.contains("effects/mist.glsl")))
+        if(name.endsWith("_lite") && (combined.contains("fire.glsl") || combined.contains("modules/ghost_mist/mist.glsl")))
             throw new AssertionError("Heavy fragments present in lightweight shader");
         return combined;
     }
@@ -97,10 +97,10 @@ public final class DomainShaderTest {
             try { preprocess(core,"#version 150\n#moj_import \"qisplan2:isolation_visibility.glsl\"\n",true); }
             catch(ResourceLocationException expected) { duplicateRejected=true; }
             if(!duplicateRejected)throw new AssertionError("Legacy relative import must reproduce duplicate namespace failure");
-            for(String name:new String[]{"domain_atmosphere","domain_atmosphere_lite","painting_core","painting_transition","painting_title","ghost_isolation_region","ghost_isolation_stencil"}) {
+            for(String name:new String[]{"domain_atmosphere","domain_atmosphere_lite","modules/ghost_painting/core","modules/ghost_painting/transition","painting_title","ghost_isolation_region","ghost_isolation_stencil"}) {
                 String vertexName=switch(name) {
                     case "ghost_isolation_region" -> "ghost_isolation_stencil";
-                    case "domain_atmosphere_lite","painting_core","painting_transition" -> "domain_atmosphere";
+                    case "domain_atmosphere_lite","modules/ghost_painting/core","modules/ghost_painting/transition" -> "domain_atmosphere";
                     default -> name;
                 };
                 int vertex=compile(GL20.GL_VERTEX_SHADER,Files.readString(core.resolve(vertexName+".vsh")),name);
@@ -323,7 +323,7 @@ public final class DomainShaderTest {
         int width=960,height=540;
         String vertexSource="#version 150\nout vec2 texCoord;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);texCoord=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}";
         int vertex=compile(GL20.GL_VERTEX_SHADER,vertexSource,"painting transition vertex");
-        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,source(core,"painting_transition")),"painting transition fragment");
+        int fragment=compile(GL20.GL_FRAGMENT_SHADER,preprocess(core,source(core,"modules/ghost_painting/transition")),"painting transition fragment");
         int program=GL20.glCreateProgram(),vao=GL30.glGenVertexArrays(),fbo=GL30.glGenFramebuffers(),output=GL11.glGenTextures();
         int input=GL11.glGenTextures(),origin=GL11.glGenTextures();
         try {

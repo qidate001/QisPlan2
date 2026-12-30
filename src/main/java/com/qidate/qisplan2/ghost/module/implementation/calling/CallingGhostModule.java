@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.calling;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
 import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
@@ -32,7 +33,7 @@ public final class CallingGhostModule implements GhostModule {
     public static final double INITIAL_INTENSITY = 30;
     // 骨骼处于静止姿态时的像素坐标，插槽随所属骨骼一起运动。
     private static final GhostForm FORM = GhostForm.DEFAULT
-            .withShape(new GhostShape(GhostShape.Body.geo(ID,List.of(
+            .withShape(new GhostShape(GhostShape.Body.geo(GhostAssets.asset(ID,"body"),List.of(
                     new Socket(SURFACE,"bone3",0,22.5f,-3.2f,.65f),
                     new Socket(SURFACE,"bb_main",-2,19,-2.2f,.7f), new Socket(SURFACE,"bb_main",2,19,-2.2f,.7f),
                     new Socket(SURFACE,"bb_main",0,14,-2.2f,.85f),

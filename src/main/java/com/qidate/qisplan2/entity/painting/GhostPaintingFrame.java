@@ -2,7 +2,8 @@ package com.qidate.qisplan2.entity.painting;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -32,9 +33,9 @@ enum GhostPaintingFrame {
 
     GhostPaintingFrame(String orientation, int width, int height, int openingWidth, int openingHeight,
                        int backZ, float paperZ) {
-        String name = "ghost_painting_frame_" + orientation;
-        model = ResourceLocation.fromNamespaceAndPath(QisPlan2.MODID, "geo/" + name + ".geo.json");
-        texture = ResourceLocation.fromNamespaceAndPath(QisPlan2.MODID, "textures/entity/" + name + ".png");
+        var frame = GhostAssets.asset(GhostPaintingModule.ID,"frame_" + orientation);
+        model = GhostAssets.geometry(frame);
+        texture = GhostAssets.texture(frame);
         this.width = width;
         this.height = height;
         this.openingWidth = openingWidth;

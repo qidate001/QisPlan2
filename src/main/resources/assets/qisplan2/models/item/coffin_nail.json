@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "qisplan2:item/coffin_nail"
-  }
+  "parent": "qisplan2:modules/coffin_nail/icon"
 }

@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.entity.painting;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory.Row;
@@ -67,7 +68,7 @@ public final class GhostPaintingVariants {
 
     public static GhostPaintingVariant get(ResourceLocation id) {
         boolean vertical = vertical(id);
-        return new GhostPaintingVariant(id.withPath("textures/entity/ghost_painting/"+id.getPath()+".png"),
+        return new GhostPaintingVariant(GhostAssets.texture(GhostAssets.asset(GhostPaintingModule.ID,"gallery/"+id.getPath())),
                 vertical ? 3 : 13, vertical ? 4 : 7);
     }
 }

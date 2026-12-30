@@ -37,7 +37,7 @@ public final class GhostFireModuleDomain {
             return new DomainFlameOptions(new Vector3f(color.red(),color.green(),color.blue()),trackingId);
         }
 
-        private static final Fragment SHADER=new Fragment(ResourceLocation.fromNamespaceAndPath("qisplan2","effects/fire.glsl"),
+        private static final Fragment SHADER=new Fragment(ResourceLocation.fromNamespaceAndPath("qisplan2","modules/ghost_fire/fire.glsl"),
                 "qisFire",Set.of(Stage.VOLUME,Stage.EMISSION));
 
         @Override public Fragment fragment(){return SHADER;}

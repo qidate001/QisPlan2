@@ -25,7 +25,7 @@ public final class GhostMistModuleDomain {
         private static final Fragment NORMAL=shader("mist"), SIMPLE=shader("mist_lite");
 
         private static Fragment shader(String name){
-            return new Fragment(ResourceLocation.fromNamespaceAndPath("qisplan2","effects/"+name+".glsl"),
+            return new Fragment(ResourceLocation.fromNamespaceAndPath("qisplan2","modules/ghost_mist/"+name+".glsl"),
                     "qisMist",Set.of(Stage.VOLUME,Stage.COMPOSITE));
         }
         public DomainMist {

@@ -2,7 +2,7 @@ package com.qidate.qisplan2.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -22,22 +22,22 @@ public final class GhostShapeMesh {
     public static boolean draw(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time,
                                int light, int overlay, Matrix4f camera) {
         var body = plan.body();
-        return draw(body.asset(),body.renderer().equals(GhostShape.GEO),plan,pose,buffers,time,light,overlay,camera);
+        return draw(body.asset(),plan,pose,buffers,time,light,overlay,camera);
     }
 
     /** 静态部件共享同一套网格绘制，尺寸由挂点提供。传播不跨越子模型。 */
     static void held(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
                      float size, float time, int light, Matrix4f camera) {
         pose.scale(size,size,size);
-        draw(asset,false,GhostShapePlan.EMPTY,pose,buffers,time,light,OverlayTexture.NO_OVERLAY,camera);
+        draw(asset,GhostShapePlan.EMPTY,pose,buffers,time,light,OverlayTexture.NO_OVERLAY,camera);
     }
 
-    private static boolean draw(ResourceLocation asset, boolean animated, GhostShapePlan plan, PoseStack pose,
+    private static boolean draw(ResourceLocation asset, GhostShapePlan plan, PoseStack pose,
                                 MultiBufferSource buffers, float time, int light, int overlay, Matrix4f camera) {
         // 每次从当前资源缓存取烘焙结果，资源包热重载不会残留已失效的骨骼。
-        var model = GeckoLibCache.getBakedModels().get(asset.withPath("geo/"+asset.getPath()+".geo.json"));
+        var model = GeckoLibCache.getBakedModels().get(GhostAssets.geometry(asset));
         if (model == null) return false;
-        var texture = asset.withPath((animated?"textures/entity/":"textures/")+asset.getPath()+".png");
+        var texture = GhostAssets.texture(asset);
         var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
         for (var bone : model.topLevelBones()) geometry(pose,bone,vertices,light,overlay);
         // 附件可能切换 RenderType，必须等主体全部写完后再画，避免复用已提交的顶点缓冲。

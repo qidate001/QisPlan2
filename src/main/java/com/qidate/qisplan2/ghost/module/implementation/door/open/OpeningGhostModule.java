@@ -215,7 +215,7 @@ public final class OpeningGhostModule implements GhostModule {
         }
 
         /** 技能图标由所属模块直接声明。 */
-        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }
+        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_door/icon.png"); }
 
         /**
          * 获取当前定义的唯一标识。

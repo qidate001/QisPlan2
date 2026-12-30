@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.fire;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
 import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
@@ -26,7 +27,7 @@ public final class GhostFireModule implements GhostModule {
     public static final double INITIAL_INTENSITY = 800;
     @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(INITIAL_INTENSITY,0);}
     // 独立时是一簇全亮火舌。只偏好材质性质，具体传播范围完全由接收区域约束。
-    private static final ResourceLocation SPRITE = ResourceLocation.parse("qisplan2:textures/particle/domain_flame.png");
+    private static final ResourceLocation SPRITE = GhostAssets.texture(GhostAssets.asset(ID,"flame"));
     private static final GhostForm FORM = GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ICON,true,List.of()))
             .withShape(new GhostShape(new GhostShape.Body(GhostShape.FLAME,SPRITE,50,0x49efbe,List.of(
                     new Socket(SURFACE,"root",0,14,3,.95f),

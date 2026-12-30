@@ -62,7 +62,27 @@ B 已融合 C 后，再把 B 融入 A，得到 A 的组成清单 `[B, C]`。不�
 4. `perAwake` 跟随复苏部分数，尚未解锁时保留一个初始外观。`selection` 可以用自身的选择值、已复苏数量、激活状态和共享层数指定前 32 个部件的开闭。鬼眼和面板共用逐眼开闭算法。独立鬼火和骨骼上的火舌均为全亮广告牌，不写入世界光照。
 5. 实体只同步有专用外观的声明 ID、复苏部分数、开关和选择位图。客户端使用本地资源生成表现，部件变化不会重建同一骨架的动画控制器。渲染不写回模块数据。
 
-GeckoLib 的资源按主体资源名查找，如 `geo/knocking_ghost.geo.json`、`textures/entity/knocking_ghost.png`、`animations/entity/knocking_ghost.animation.json`。注册新的特效时，在客户端初始化阶段用 `GhostShapeRendering.register` 提供绘制实现。适配器可使用自己的 RenderType 和已注册着色器，公共模块只引用资源 ID。物品部件尺寸为模型倍率，火焰尺寸为像素。
+### 模块资源路径
+
+资源根目录是 `src/main/resources/assets/qisplan2/`。先按 Minecraft 或 GeckoLib 的加载入口区分资源类型，再按 `modules/<模块 ID 的路径部分>/<用途>` 归档。每个模块的同一外观在不同目录使用相同的相对路径。物品、方块和实体共用这一套资源。没有专属外观的模块沿用 `textures/modules/_shared/humanoid.png`。
+
+| 用途 | 示例 |
+| --- | --- |
+| 基岩几何、贴图和动画 | `geo/modules/knocking_ghost/body.geo.json`、`textures/modules/knocking_ghost/body.png`、`animations/modules/knocking_ghost/body.animation.json` |
+| 形态开合 | `geo/modules/ghost_umbrella/open.geo.json` 和 `closed.geo.json`，对应 `textures/modules/ghost_umbrella/` 下的同名 PNG |
+| 共用静态形态 | `geo/modules/ghost_porcelain/body.geo.json` 和 `textures/modules/ghost_porcelain/body.png` |
+| 原版 JSON 模型与部件 | `models/modules/ghost_door/bottom_left.json`、`models/modules/ghost_eye/open.json`、`models/modules/coffin_nail/embedded.json` |
+| 图标、穿戴、界面 | `textures/modules/ghost_shroud/icon.png`、`worn.png`、`textures/modules/ghost_book/screen.png` |
+| 预设画面与画框 | `textures/modules/ghost_painting/gallery/<世界编号>_horizontal.png` 和 `_vertical.png`，画框用 `frame_horizontal` 与 `frame_vertical` |
+| 音效、粒子和着色器 | `sounds/modules/knocking_ghost/knock.ogg`、`textures/modules/ghost_fire/flame.png`、`shaders/include/modules/ghost_fire/fire.glsl`、`shaders/core/modules/ghost_painting/core.json` |
+
+声明模型时用 `GhostAssets.asset(ID, "body")` 或 `GhostAssets.asset(ID, "open")`。`GhostAssets.geometry`、`texture` 和 `animation` 按这个标识推导文件位置，保留模块命名空间。修改路径不改变物品注册名、声音事件、鬼画世界编号或存档数据。
+
+- `models/item/<注册名>.json`、`blockstates/<注册名>.json`、`particles/<注册名>.json` 和 `sounds.json` 保留规定的入口。物品入口引用模块模型，红白鬼烛的 `overrides` 必须留在物品入口，父模型的覆盖规则不会被继承。
+- 放进模型的精灵贴图要在 `assets/minecraft/atlases/blocks.json` 声明，粒子和状态图标分别在 `particles.json` 和 `mob_effects.json` 声明。直接采样的 Geo 贴图、界面和大幅画面无需加入图集。
+- 旧材质包在 `resourcepacks/qisplan2_old_assets/assets/qisplan2/` 下覆盖同一路径。第三方材质包需要同步改名。执行 `gradlew check` 会核对两套资源的模型依赖、图集、音效和骨骼挂点。
+
+注册新的特效时，在客户端初始化阶段用 `GhostShapeRendering.register` 提供绘制实现。适配器可使用自己的 RenderType 和已注册着色器，公共模块只引用资源 ID。物品部件尺寸为模型倍率，火焰尺寸为像素。
 
 ### 性质与传播
 
@@ -72,7 +92,7 @@ GeckoLib 的资源按主体资源名查找，如 `geo/knocking_ghost.geo.json`�
 
 ### 跨宿主模型
 
-`Body.rigid` 用同一个资源名查找 `geo/<路径>.geo.json` 与 `textures/<路径>.png`，路径里的 `item/`、`block/` 只表示目录。鬼伞用共享的 `domainOpen` 切换开合模型。`Part.grip` 让带握位的骨架能拿起相应模型，握点高度由部件提供。手持、掉落、背包和展示框的变换写在物品 `display` 中。鬼瓷方块适配器只处理朝向和刻字。独立厉鬼使用相同的形态，动作骨架在独立实体上播放动画，物品及方块展示它的静止姿态。
+`Body.rigid` 和 `Body.geo` 共用模型与贴图命名规则。鬼伞用共享的 `domainOpen` 切换开合模型。`Part.grip` 让带握位的骨架能拿起相应模型，握点高度由部件提供。手持、掉落、背包和展示框的变换写在物品 `display` 中。鬼瓷方块适配器只处理朝向和刻字。独立厉鬼使用相同的形态，动作骨架在独立实体上播放动画，物品及方块展示它的静止姿态。
 
 新形态物品用 `GhostShapeItems.bind` 连接默认空壳，模型 JSON 继承 `builtin/entity`。模块耗尽后空壳不会重新生成业务数据。手持组件只更新复苏等灵异状态时保留抬手高度，换槽、改变物品种类、数量、耐久或普通组件仍交给原版处理。两套资源包通过 GeckoLib 烘焙并逐一校验挂点。
 

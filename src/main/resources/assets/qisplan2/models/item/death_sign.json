@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "qisplan2:item/death_sign"
-  }
+  "parent": "qisplan2:modules/ghost_divination_slip/death_sign"
 }

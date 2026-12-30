@@ -17,7 +17,7 @@ public class GhostBookScreen extends Screen {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(
                     "qisplan2",
-                    "textures/gui/ghost_book.png"
+                    "textures/modules/ghost_book/screen.png"
             );
 
     /*

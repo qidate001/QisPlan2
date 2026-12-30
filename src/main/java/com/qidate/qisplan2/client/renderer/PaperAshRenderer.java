@@ -22,7 +22,7 @@ import java.util.*;
 
 /** 纸灰和天气共用渲染时机，双面纸灰沿用原版雨雪的深度规则，同一帧所有鬼画共用一个批次。 */
 public final class PaperAshRenderer {
-    private static final ResourceLocation ASH=ResourceLocation.fromNamespaceAndPath(QisPlan2.MODID,"textures/particle/paper_ash.png");
+    private static final ResourceLocation ASH=ResourceLocation.fromNamespaceAndPath(QisPlan2.MODID,"textures/modules/ghost_painting/paper_ash.png");
     private static final Set<ResourceLocation> PERMANENT=new HashSet<>();
     private PaperAshRenderer(){}
 

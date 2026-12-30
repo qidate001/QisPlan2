@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.candle;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -140,7 +141,7 @@ public abstract class GhostCandleModule implements ImmediateGhostModule {
         @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
             /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/item/" + id.getPath() + ".png"); }
+            @Override public ResourceLocation iconTexture() { return GhostAssets.texture(GhostAssets.asset(id,"icon")); }
 
             /**
              * 获取当前定义的唯一标识。
@@ -203,7 +204,7 @@ public abstract class GhostCandleModule implements ImmediateGhostModule {
             /** 返回能力或模块的稳定标识。 */
             public ResourceLocation getId() { return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + (start ? "/ignite" : "/extinguish")); }
             /** 声明技能使用的图标纹理。 */
-            public ResourceLocation iconTexture() { return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/item/" + id.getPath() + ".png"); }
+            public ResourceLocation iconTexture() { return GhostAssets.texture(GhostAssets.asset(id,"icon")); }
             /** 开始燃烧要求暴露，结束燃烧允许随时执行。 */
             public List<GhostMedium> media(GhostAbilityContext context) { return start ? abilityMedia() : List.of(); }
             /** 检查本次执行所需的环境与语义条件。 */

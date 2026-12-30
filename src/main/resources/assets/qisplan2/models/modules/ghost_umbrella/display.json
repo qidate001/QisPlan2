@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:builtin/entity",
+  "textures": { "particle": "qisplan2:modules/ghost_umbrella/closed" },
+  "display": {
+    "gui": { "rotation": [16, 25, -26], "translation": [-2.5, -5.1, 0], "scale": [0.25, 0.25, 0.25] },
+    "ground": { "translation": [0, 1, 0], "scale": [0.25, 0.25, 0.25] },
+    "fixed": { "translation": [0, -6, 0], "scale": [0.28, 0.28, 0.28] },
+    "thirdperson_righthand": { "rotation": [25, 0, 0], "translation": [0, -4, -2], "scale": [0.8, 0.8, 0.8] },
+    "thirdperson_lefthand": { "rotation": [25, 0, 0], "translation": [0, -4, -2], "scale": [0.8, 0.8, 0.8] },
+    "firstperson_righthand": { "rotation": [-12, 0, -4], "translation": [-2, -5, -2], "scale": [0.68, 0.68, 0.68] },
+    "firstperson_lefthand": { "rotation": [-12, 0, -4], "translation": [-2, -5, -2], "scale": [0.68, 0.68, 0.68] }
+  }
+}

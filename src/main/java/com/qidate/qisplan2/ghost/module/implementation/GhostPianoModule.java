@@ -128,7 +128,7 @@ public final class GhostPianoModule implements GhostModule {
             public ResourceLocation getId() { return ResourceLocation.fromNamespaceAndPath(MODID, "ghost_piano/" + (playing ? "play" : "stop")); }
 
             /** 声明技能使用的图标纹理。 */
-            public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_piano.png"); }
+            public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_piano/icon.png"); }
 
             /** 检查本次执行所需的环境与语义条件。 */
             public boolean canExecute(GhostAbilityContext c) { return c.getModuleContext().world().present(); }
@@ -225,7 +225,7 @@ public final class GhostPianoModule implements GhostModule {
             }
 
             /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_piano.png"); }
+            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_piano/icon.png"); }
 
             @Override public ResourceLocation getId() {return MUSIC_INTERRUPTION_ABILITY_ID;}
 

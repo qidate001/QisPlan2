@@ -143,7 +143,7 @@ public final class GhostGrassModule implements GhostModule {
             }
 
             /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/block/ghost_grass.png"); }
+            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_grass/body.png"); }
 
             /** 返回草丛袭击能力标识。 */
             public ResourceLocation getId() { return ATTACK; }

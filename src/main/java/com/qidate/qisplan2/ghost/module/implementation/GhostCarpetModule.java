@@ -137,7 +137,7 @@ public final class GhostCarpetModule implements GhostModule {
             }
 
             /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/block/ghost_carpet.png"); }
+            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_carpet/body.png"); }
 
             /** 返回灵异袭击能力标识。 */
             public ResourceLocation getId() { return ATTACK; }

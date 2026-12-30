@@ -12,13 +12,13 @@ public class GhostStoveScreen
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(
                     "qisplan2",
-                    "textures/gui/ghost_stove.png"
+                    "textures/modules/ghost_stove/screen.png"
             );
 
     private static final ResourceLocation ARROW_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(
                     "qisplan2",
-                    "textures/gui/ghost_stove_arrow.png"
+                    "textures/modules/ghost_stove/arrow.png"
             );
 
     /*

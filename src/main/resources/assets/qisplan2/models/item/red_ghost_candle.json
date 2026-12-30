@@ -1,14 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "qisplan2:item/red_ghost_candle"
-  },
+  "parent": "qisplan2:modules/red_ghost_candle/icon",
   "overrides": [
     {
       "predicate": {
         "custom_model_data": 1
       },
-      "model": "qisplan2:item/red_ghost_candle_lit"
+      "model": "qisplan2:modules/red_ghost_candle/lit"
     }
   ]
 }

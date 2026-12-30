@@ -26,7 +26,7 @@ public final class GhostPorcelainModule implements ImmediateGhostModule {
     // 瓷质表面只允许局部附着，不会沿整个雕像传播。
     private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000))
             .withRepresentation(GhostForm.TEXT).withShape(new GhostShape(GhostShape.Body.rigid(
-                    ID.withPath("block/ghost_porcelain"),List.of(
+                    GhostAssets.asset(ID,"body"),List.of(
                             new GhostShape.Socket(GhostShape.SURFACE,"torso",0,16,-2.8f,.75f)))
                     .withRegions(GhostShape.Region.local(GhostShape.SURFACE,
                             new GhostShape.Socket(GhostShape.ENERGY,"sky_arm",-5,32,0,8)))));

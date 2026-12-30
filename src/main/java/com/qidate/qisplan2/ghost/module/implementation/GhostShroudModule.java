@@ -52,7 +52,7 @@ public final class GhostShroudModule implements ImmediateGhostModule {
     @Override public GhostModuleInitialData getInitialData() { return new GhostModuleInitialData(30, 0); }
 
     /** 使用既有物品纹理作为模块图标。 */
-    @Override public ResourceLocation iconTexture() { return id("textures/item/ghost_shroud.png"); }
+    @Override public ResourceLocation iconTexture() { return id("textures/modules/ghost_shroud/icon.png"); }
 
     /** 按实际抵挡量支付最大生命，最低一点；非有限强度不能形成合法代价。 */
     public static double protectionCost(double intensity) {
@@ -129,7 +129,7 @@ public final class GhostShroudModule implements ImmediateGhostModule {
             @Override public List<GhostMedium> media(GhostAbilityContext context) { return abilityMedia(); }
 
             /** 技能图标由所属模块直接声明。 */
-            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_shroud.png"); }
+            @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_shroud/icon.png"); }
 
             /** 返回保护能力标识。 */
             public ResourceLocation getId() { return PROTECT; }

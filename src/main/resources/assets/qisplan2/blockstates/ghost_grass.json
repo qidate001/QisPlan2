@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "qisplan2:block/ghost_grass"
+      "model": "qisplan2:modules/ghost_grass/body"
     }
   }
 }

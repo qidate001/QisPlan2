@@ -2,7 +2,7 @@
   "ghost_painting.title": {
     "sounds": [
       {
-        "name": "qisplan2:ghost_painting/title",
+        "name": "qisplan2:modules/ghost_painting/title",
         "preload": true
       }
     ]
@@ -10,7 +10,7 @@
   "ghost_piano_music": {
     "sounds": [
       {
-        "name": "qisplan2:ghost_piano_music",
+        "name": "qisplan2:modules/ghost_piano/music",
         "stream": true
       }
     ]
@@ -18,7 +18,7 @@
   "ghost_knock": {
     "sounds": [
       {
-        "name": "qisplan2:ghost_knock"
+        "name": "qisplan2:modules/knocking_ghost/knock"
       }
     ]
   },
@@ -26,37 +26,37 @@
 
   "calling_ghost.player": {
     "sounds": [
-      "qisplan2:calling_ghost/player"
+      "qisplan2:modules/calling_ghost/player"
     ]
   },
 
   "calling_ghost.special_qi": {
     "sounds": [
-      "qisplan2:calling_ghost/special_qi"
+      "qisplan2:modules/calling_ghost/special_qi"
     ]
   },
 
   "calling_ghost.special_south_town": {
     "sounds": [
-      "qisplan2:calling_ghost/special_south_town"
+      "qisplan2:modules/calling_ghost/special_south_town"
     ]
   },
 
   "calling_ghost.special_jia_nan": {
     "sounds": [
-      "qisplan2:calling_ghost/special_jia_nan"
+      "qisplan2:modules/calling_ghost/special_jia_nan"
     ]
   },
 
   "calling_ghost.special_m_js": {
     "sounds": [
-      "qisplan2:calling_ghost/special_m_js"
+      "qisplan2:modules/calling_ghost/special_m_js"
     ]
   },
 
   "calling_ghost.special_uzjhf_836": {
     "sounds": [
-      "qisplan2:calling_ghost/special_uzjhf_836"
+      "qisplan2:modules/calling_ghost/special_uzjhf_836"
     ]
   },
 
@@ -64,7 +64,7 @@
 
   "ghost_tombstone.inscribe": {
     "sounds": [
-      "qisplan2:ghost_tombstone/inscribe"
+      "qisplan2:modules/ghost_tombstone/inscribe"
     ]
   }
 }

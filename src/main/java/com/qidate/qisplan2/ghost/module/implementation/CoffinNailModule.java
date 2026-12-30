@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -24,7 +25,7 @@ public final class CoffinNailModule implements ImmediateGhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:coffin_nail");
     public static final ResourceLocation EMBED = ResourceLocation.parse("qisplan2:coffin_nail/embed");
     /** 立体外观独立于背包物品模型。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withAppearances(List.of(new GhostForm.Appearance(ResourceLocation.parse("qisplan2:embedded"),ResourceLocation.parse("qisplan2:item/coffin_nail_embedded"),null,""))); }
+    @Override public GhostForm form() { return GhostForm.DEFAULT.withAppearances(List.of(new GhostForm.Appearance(ResourceLocation.parse("qisplan2:embedded"),GhostAssets.asset(ID,"embedded"),null,""))); }
     /** 返回模块类型，不表示具体插入来源的身份。 */
     @Override public ResourceLocation getId() { return ID; }
     /** 交互是手动调用，死机不阻止手动使用，但压制及媒介仍由执行器检查。 */
@@ -54,7 +55,7 @@ public final class CoffinNailModule implements ImmediateGhostModule {
 
     /** 插入能力与具体物品无关，能否实施由世界端口决定。 */
     @Override public List<GhostAbility> getIntrinsicAbilities() {
-        return List.of(new DefinedGhostAbility(EMBED, ResourceLocation.parse("qisplan2:textures/item/coffin_nail.png"),
+        return List.of(new DefinedGhostAbility(EMBED, ResourceLocation.parse("qisplan2:textures/modules/coffin_nail/icon.png"),
                 c -> c.getModuleContext().world().attachments().canEmbed(target(c)),
                 new GhostAbilityFlow<>(
                         GhostAbilityBehavior.instant(),

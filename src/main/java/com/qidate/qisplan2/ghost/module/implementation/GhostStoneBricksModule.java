@@ -86,7 +86,7 @@ public final class GhostStoneBricksModule implements ImmediateGhostModule {
     public ResourceLocation iconTexture() {
         return ResourceLocation.fromNamespaceAndPath(
                 QisPlan2.MODID,
-                "textures/block/ghost_stone_bricks.png"
+                "textures/modules/ghost_stone_bricks/body.png"
         );
     }
 
@@ -97,7 +97,7 @@ public final class GhostStoneBricksModule implements ImmediateGhostModule {
     public ResourceLocation suppressionIconTexture() {
         return ResourceLocation.fromNamespaceAndPath(
                 QisPlan2.MODID,
-                "textures/block/ghost_stone_bricks.png"
+                "textures/modules/ghost_stone_bricks/body.png"
         );
     }
 
@@ -158,7 +158,7 @@ public final class GhostStoneBricksModule implements ImmediateGhostModule {
         }
 
         /** 技能图标由所属模块直接声明。 */
-        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/block/ghost_stone_bricks.png"); }
+        @Override public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_stone_bricks/body.png"); }
 
         /**
          * 获取当前定义的唯一标识。

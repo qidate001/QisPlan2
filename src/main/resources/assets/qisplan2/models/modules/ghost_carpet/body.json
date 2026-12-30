@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/carpet",
+  "textures": {
+    "wool": "qisplan2:modules/ghost_carpet/body"
+  }
+}

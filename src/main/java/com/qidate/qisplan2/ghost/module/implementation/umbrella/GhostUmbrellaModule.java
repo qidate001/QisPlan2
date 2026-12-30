@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.umbrella;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -27,8 +28,8 @@ public final class GhostUmbrellaModule implements GhostModule {
     private static final ResourceLocation RAIN = ResourceLocation.parse("qisplan2:ghost_umbrella/rain");
     private static final ResourceLocation STILL = ResourceLocation.parse("qisplan2:ghost_umbrella/still");
 
-    private static final ResourceLocation CLOSED = ID.withPath("item/ghost_umbrella_closed");
-    private static final ResourceLocation OPEN = ID.withPath("item/ghost_umbrella_open");
+    private static final ResourceLocation CLOSED = GhostAssets.asset(ID,"closed");
+    private static final ResourceLocation OPEN = GhostAssets.asset(ID,"open");
     private static final GhostForm FORM = GhostForm.DEFAULT.withShape(new GhostShape(
             canopy(false), "domainOpen", canopy(true), List.of(
                     GhostShape.Part.grip(CLOSED,OPEN,6))));

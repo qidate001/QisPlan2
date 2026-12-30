@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "qisplan2:item/ghost_painting"
-  }
+  "parent": "qisplan2:modules/ghost_painting/icon"
 }

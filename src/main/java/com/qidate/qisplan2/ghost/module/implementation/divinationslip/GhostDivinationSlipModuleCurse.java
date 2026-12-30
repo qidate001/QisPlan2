@@ -38,7 +38,7 @@ public class GhostDivinationSlipModuleCurse implements CurseType {
             (execution,event)->execution.execute(PROTECT),Set.of(PROTECT))));
 
     /** HUD 图标也随模块定义提供。 */
-    @Override public GhostForm form(){return GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ResourceLocation.fromNamespaceAndPath("qisplan2","textures/item/life_sign.png"),true,List.of()));}
+    @Override public GhostForm form(){return GhostForm.DEFAULT.withVisual(new GhostForm.Visual(ResourceLocation.fromNamespaceAndPath("qisplan2","textures/modules/ghost_divination_slip/life_sign.png"),true,List.of()));}
 
     /** 生签只有受到袭击或压制才调用保护能力；持续时间仍由生命周期推进。 */
     @Override public GhostComponentProgram<CurseAbilityContext> program() { return PROGRAM; }

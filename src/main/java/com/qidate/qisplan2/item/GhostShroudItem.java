@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.item;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.core.ModDataComponents;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.host.item.GhostModuleItemSupport;
@@ -17,6 +18,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public class GhostShroudItem extends ArmorItem implements GhostModuleItemSupport {
+    /** 穿戴层与图标归同一模块，跳过默认的护甲目录推导。 */
+    @Override public net.minecraft.resources.ResourceLocation getArmorTexture(ItemStack stack, Entity entity,
+            net.minecraft.world.entity.EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+        return GhostAssets.texture(GhostAssets.asset(GhostShroudModule.ID,"worn"));
+    }
+
     /** 声明默认模块；模块被驾驭移除后不会由物品 tick 重新补回。 */
     private static List<GhostModuleData.Entry> defaultModules() {
         var initial = new GhostShroudModule().getInitialData();

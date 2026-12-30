@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.eye;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import static com.qidate.qisplan2.ghost.module.form.GhostShape.SURFACE;
 import com.qidate.qisplan2.ghost.module.GhostRevival;
@@ -70,16 +71,16 @@ public final class GhostEyeModule implements GhostModule {
 
     private static final GhostForm FORM = GhostForm.DEFAULT
                 .withShape(new GhostShape(GhostShape.STEVE, "domainOpen", null, List.of(
-                        new GhostShape.Part(SURFACE,GhostShape.ITEM,ResourceLocation.parse("qisplan2:item/ghost_eye_closed"),
-                                ResourceLocation.parse("qisplan2:item/ghost_eye_open"),0xffffff,10,true,false)),
+                        new GhostShape.Part(SURFACE,GhostShape.ITEM,GhostAssets.asset(ID,"closed"),
+                                GhostAssets.asset(ID,"open"),0xffffff,10,true,false)),
                         "eyeMask", GhostEyeDomainControls::mask))
                 .withParts(new GhostParts(10, GhostEyeModule::eyes, true))
                 .withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
                 .withAppearances(List.of(
                         new GhostForm.Appearance(
                                 ResourceLocation.parse("qisplan2:forehead"),
-                                ResourceLocation.parse("qisplan2:item/ghost_eye_closed"),
-                                ResourceLocation.parse("qisplan2:item/ghost_eye_open"),
+                                GhostAssets.asset(ID,"closed"),
+                                GhostAssets.asset(ID,"open"),
                                 "domainOpen")
                         )
                 );

@@ -96,7 +96,7 @@ public record GhostShape(Body body, String stateKey, Body activeBody, List<Part>
         }
     }
 
-    public static final Body STEVE = new Body(HUMANOID,id("textures/entity/modular_ghost.png"),0,0xffffff,List.of(
+    public static final Body STEVE = new Body(HUMANOID,id("textures/modules/_shared/humanoid.png"),0,0xffffff,List.of(
             new Socket(SURFACE,"head",0,6,-4.15f,.72f),
             new Socket(SURFACE,"body",-2,-3,-2.15f,.8f), new Socket(SURFACE,"body",2,-3,-2.15f,.8f),
             new Socket(SURFACE,"right_arm",1,-5,-2.15f,.78f), new Socket(SURFACE,"left_arm",-1,-5,-2.15f,.78f),

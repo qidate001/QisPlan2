@@ -123,13 +123,13 @@ import com.qidate.qisplan2.ghost.module.implementation.example.ContactEchoModule
 本例使用原版纹理，无需新增资源。自定义图标例如：
 
 ```java
-ResourceLocation.parse("qisplan2:textures/gui/ability/contact_echo.png");
+ResourceLocation.parse("qisplan2:textures/modules/contact_echo/icon.png");
 ```
 
 对应文件：
 
 ```text
-src/main/resources/assets/qisplan2/textures/gui/ability/contact_echo.png
+src/main/resources/assets/qisplan2/textures/modules/contact_echo/icon.png
 ```
 
 这是完整纹理路径，不是物品注册 ID，也不是模型 ID。技能图标应返回非空资源位置；模块卡片的 `GhostModule.iconTexture()` 允许为空，不代表技能图标也可以为空。

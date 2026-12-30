@@ -94,6 +94,7 @@ public final class FrameworkRegressionTest {
         GhostFormTest.run();
         ModuleCompositionTest.run();
         GhostShapeTest.run();
+        ModuleAssetTest.run();
         GhostModuleRegistry.register(new GhostModule() {
             /**
              * 获取当前定义的唯一标识。

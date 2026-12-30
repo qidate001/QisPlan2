@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -49,11 +50,15 @@ final class GhostShapeTest {
     /** 通过实际的 GeckoLib 烘焙器校验两个资源包，防止骨骼改名后附件静默丢失。 */
     private static void bake(GhostShape.Body body, boolean legacy) {
         var prefix = legacy ? "/resourcepacks/qisplan2_old_assets" : "";
-        var file = prefix+"/assets/qisplan2/geo/"+body.asset().getPath()+".geo.json";
+        var file = prefix+"/assets/qisplan2/"+GhostAssets.geometry(body.asset()).getPath();
         try (var stream = GhostShapeTest.class.getResourceAsStream(file)) {
             check(stream!=null,"Missing "+file);
             var raw = KeyFramesAdapter.GEO_GSON.fromJson(new InputStreamReader(stream,StandardCharsets.UTF_8),Model.class);
             var baked = BakedModelFactory.DEFAULT_FACTORY.constructGeoModel(GeometryTree.fromModel(raw));
+            if (body.renderer().equals(GhostShape.GEO)) {
+                var animation = prefix+"/assets/qisplan2/"+GhostAssets.animation(body.asset()).getPath();
+                check(GhostShapeTest.class.getResource(animation)!=null,"Missing "+animation);
+            }
             var points = new java.util.ArrayList<>(body.sockets());
             for (var region : body.regions()) points.addAll(region.points());
             for (var p : points) check(baked.getBone(p.bone()).isPresent(),file+" missing "+p.bone());
@@ -78,7 +83,7 @@ final class GhostShapeTest {
         check(fused.body().actions().containsKey("knock") && !fused.body().actions().containsKey("call"),"Wrong action set");
         var mounts=fused.mounts().values().stream().flatMap(List::stream).toList();
         check(mounts.size()==25 && mounts.stream().map(GhostShapePlan.Mount::socket).distinct().count()==25,"Duplicate sockets");
-        check(mounts.stream().filter(m->m.asset().getPath().endsWith("_open")).count()==6,"Six open eyes");
+        check(mounts.stream().filter(m->m.asset().getPath().endsWith("/open")).count()==6,"Six open eyes");
         check(mounts.stream().filter(m->m.part().role().equals(GhostShape.ENERGY)).count()==19,"全身覆盖");
         var umbrella = GhostUmbrellaModule.ID;
         var spread = plan(umbrella,12,true,fire);
@@ -109,13 +114,13 @@ final class GhostShapeTest {
         selected.putInt("domainLayer",2);
         selected.putInt("eyeMask",6);
         var pair=GhostShapePlan.resolve(GhostShapePlan.snapshot(List.of(new GhostModuleData.Entry(eye,100,12,selected))));
-        check(pair.mounts().get("head").getFirst().asset().getPath().endsWith("_closed")
-                && pair.mounts().get("body").stream().filter(m->m.asset().getPath().endsWith("_open")).count()==2,
+        check(pair.mounts().get("head").getFirst().asset().getPath().endsWith("/closed")
+                && pair.mounts().get("body").stream().filter(m->m.asset().getPath().endsWith("/open")).count()==2,
                 "Individual active parts");
         var closed=plan(call,99,false,eye,fire);
         check(closed.body().actions().containsKey("call") && closed.mounts().values().stream()
-                .flatMap(List::stream).filter(m->m.asset().getPath().endsWith("_closed")).count()==10,"Calling body");
-        check(plan(call,12,false,knock).body().asset().equals(call),"Primary wins ties");
+                .flatMap(List::stream).filter(m->m.asset().getPath().endsWith("/closed")).count()==10,"Calling body");
+        check(plan(call,12,false,knock).body().asset().equals(GhostAssets.asset(call,"body")),"Primary wins ties");
 
         // 使用从未出现在内置模块中的语义和模型，证明不需要给组合写配方。
         var id=ResourceLocation.parse("test:receptacle");

@@ -94,7 +94,7 @@ import java.util.Set;
 
 public record Pulse(float intensity) implements GhostDomainVisualEffect {
     private static final Fragment PART = new Fragment(
-            ResourceLocation.parse("qisplan2:effects/pulse.glsl"),
+            ResourceLocation.parse("qisplan2:modules/contact_echo/pulse.glsl"),
             "examplePulse", Set.of(Stage.EMISSION));
 
     public Pulse { GhostDomainVisualEffect.validate(intensity); }
@@ -107,7 +107,7 @@ public record Pulse(float intensity) implements GhostDomainVisualEffect {
 }
 ```
 
-在 `assets/qisplan2/shaders/include/effects/pulse.glsl` 中实现相应入口。片段不写版本、主函数或单独的 JSON。
+在 `assets/qisplan2/shaders/include/modules/contact_echo/pulse.glsl` 中实现相应入口。片段不写版本、主函数或单独的 JSON。
 
 ```glsl
 void examplePulseEmission(DomainView view, vec4 p, vec4 state, inout vec3 result) {

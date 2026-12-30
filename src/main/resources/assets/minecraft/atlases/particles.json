@@ -1,0 +1,14 @@
+{
+  "sources": [
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_0"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_1"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_2"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_3"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_4"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_5"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_6"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/burn_7"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_fire/flame"},
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_umbrella/black_rain"}
+  ]
+}

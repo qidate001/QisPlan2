@@ -1,0 +1,5 @@
+{
+  "sources": [
+    {"type": "minecraft:single", "resource": "qisplan2:modules/ghost_divination_slip/life_sign_protection", "sprite": "qisplan2:life_sign_protection"}
+  ]
+}

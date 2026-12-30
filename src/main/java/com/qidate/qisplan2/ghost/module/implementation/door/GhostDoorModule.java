@@ -134,7 +134,7 @@ public final class GhostDoorModule implements GhostModule {
             /** 返回独立技能标识。 */
             public ResourceLocation getId() { return CLOSE; }
             /** 使用原版门图标，避免依赖不存在的纹理。 */
-            public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/item/ghost_door.png"); }
+            public ResourceLocation iconTexture() { return ResourceLocation.parse("qisplan2:textures/modules/ghost_door/icon.png"); }
             /** 媒介负责门状态校验。 */
             public boolean canExecute(GhostAbilityContext c) { return true; }
             /** 先完成一次关门，再为每位目标分别收集保护并进行灵异裁决。 */

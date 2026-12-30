@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/door_top_left",
+  "textures": {
+    "bottom": "qisplan2:modules/ghost_door/bottom",
+    "top": "qisplan2:modules/ghost_door/top"
+  }
+}
