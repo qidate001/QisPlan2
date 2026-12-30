@@ -39,9 +39,13 @@ public final class CallingGhostModule implements GhostModule {
                     new Socket(SURFACE,"bone",5,15,-1.2f,.63f), new Socket(SURFACE,"bone2",-5,19,-1.2f,.63f),
                     new Socket(SURFACE,"left_leg",-1.5f,8,.7f,.72f), new Socket(SURFACE,"right_leg",1.5f,8,.7f,.72f),
                     new Socket(SURFACE,"left_leg",-1.5f,4,.7f,.65f), new Socket(SURFACE,"right_leg",1.5f,4,.7f,.65f),
-                    new Socket(ENERGY,"bone",5,12,0,9), new Socket(ENERGY,"bone2",-5,17,0,9),
-                    new Socket(ENERGY,"bb_main",0,18,-2.3f,7)
-            ),java.util.Map.of("attack",GhostShape.Motion.ONCE,"call",GhostShape.Motion.ONCE))));
+                    new Socket(GhostShape.GRIP,"bone2",-5,12,-2,.75f)
+            ),java.util.Map.of("attack",GhostShape.Motion.ONCE,"call",GhostShape.Motion.ONCE))
+                    .withRegions(GhostShape.Region.cover(GhostShape.FLESH,
+                            new Socket(ENERGY,"bone3",0,28,0,11),
+                            new Socket(ENERGY,"bone",5,12,0,9), new Socket(ENERGY,"bone2",-5,17,0,9),
+                            new Socket(ENERGY,"bb_main",0,18,-2.3f,10), new Socket(ENERGY,"bb_main",0,20,2.3f,11),
+                            new Socket(ENERGY,"left_leg",-1.5f,6,2,10), new Socket(ENERGY,"right_leg",1.5f,6,2,10)))));
     @Override public GhostForm form() { return FORM; }
     /** 标识工具不包含宿主信息。 */
     private static ResourceLocation id(String name) { return ResourceLocation.fromNamespaceAndPath("qisplan2", name); }

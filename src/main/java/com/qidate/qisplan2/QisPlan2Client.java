@@ -16,7 +16,7 @@ import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaMod
 
 import com.qidate.qisplan2.client.BlackRainParticle;
 import com.qidate.qisplan2.client.DomainFlameParticle;
-import com.qidate.qisplan2.client.GhostUmbrellaClient;
+import com.qidate.qisplan2.client.GhostShapeItems;
 import com.qidate.qisplan2.entity.ModularGhostRenderer;
 import com.qidate.qisplan2.entity.painting.GhostPaintingRenderer;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainEvents;
@@ -100,7 +100,7 @@ public class QisPlan2Client {
         modEventBus.addListener(QisPlan2Client::registerFluidClientExtensions);
 
         // 鬼雨伞
-        modEventBus.register(GhostUmbrellaClient.class);
+        modEventBus.register(GhostShapeItems.class);
 
         // 鬼黑雨
         modEventBus.addListener(QisPlan2Client::registerParticleProviders);

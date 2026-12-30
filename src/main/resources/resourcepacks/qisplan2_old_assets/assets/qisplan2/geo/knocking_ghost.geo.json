@@ -597,6 +597,8 @@
 				{"name": "LeftHand", "parent": "hand_left", "pivot": [0, 0, 0]},
 				{"name": "RightWrist", "parent": "hand_right", "pivot": [0, 0, 0]},
 				{"name": "LeftWrist", "parent": "hand_left", "pivot": [0, 0, 0]},
+				{"name": "RightShin", "parent": "foot_right", "pivot": [0, 0, 0]},
+				{"name": "LeftShin", "parent": "foot_left", "pivot": [0, 0, 0]},
 				{"name": "RightLeg", "parent": "foot_right", "pivot": [0, 0, 0]},
 				{"name": "LeftLeg", "parent": "foot_left", "pivot": [0, 0, 0]},
 				{"name": "RightArm", "parent": "hand_right", "pivot": [0, 0, 0]},

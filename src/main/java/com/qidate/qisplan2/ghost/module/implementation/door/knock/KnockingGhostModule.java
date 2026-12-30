@@ -70,11 +70,22 @@ public final class KnockingGhostModule implements GhostModule {
                     new Socket(SURFACE,"Body",0,16,-2.25f,.85f),
                     new Socket(SURFACE,"RightLeg",1.8f,9,-2,.72f), new Socket(SURFACE,"LeftLeg",-1.8f,9,-2,.72f),
                     new Socket(SURFACE,"RightArm",4.7f,22,-2.1f,.68f), new Socket(SURFACE,"LeftArm",-4.7f,22,-2.1f,.68f),
-                    new Socket(ENERGY,"RightWrist",5.5f,13,-1,10), new Socket(ENERGY,"LeftWrist",-5.5f,13,-1,10),
-                    new Socket(ENERGY,"Body",0,20,-2.3f,8)
+                    new Socket(GhostShape.GRIP,"LeftWrist",-6,12,-2,.78f)
             ),java.util.Map.of("attack",GhostShape.Motion.ONCE,"knock",GhostShape.Motion.ONCE,
                     "knock_prepare",GhostShape.Motion.HOLD,"knock_interrupted",GhostShape.Motion.LOOP,
-                    "action_end",GhostShape.Motion.ONCE))));
+                    "action_end",GhostShape.Motion.ONCE))
+                    // 皮肤连续，前后两面及各运动骨骼都提供采样点。手中的物件属于另一个区域。
+                    .withRegions(GhostShape.Region.cover(GhostShape.FLESH,
+                            new Socket(ENERGY,"Head",0,33,0,12),
+                            new Socket(ENERGY,"Head",3.6f,30,-1,8), new Socket(ENERGY,"Head",-3.6f,30,1,9),
+                            new Socket(ENERGY,"Body",0,23,2,13), new Socket(ENERGY,"Body",0,18,-2.4f,12),
+                            new Socket(ENERGY,"Body",2,15,2,10), new Socket(ENERGY,"Body",-2,15,2,10),
+                            new Socket(ENERGY,"RightArm",5,24,0,11), new Socket(ENERGY,"LeftArm",-5,24,0,11),
+                            new Socket(ENERGY,"RightHand",5,18,-2,9), new Socket(ENERGY,"LeftHand",-5,18,-2,9),
+                            new Socket(ENERGY,"RightWrist",5.5f,13,0,9), new Socket(ENERGY,"LeftWrist",-5.5f,13,0,9),
+                            new Socket(ENERGY,"RightLeg",2,10,-2,9), new Socket(ENERGY,"LeftLeg",-2,10,-2,9),
+                            new Socket(ENERGY,"RightLeg",2,8,2,9), new Socket(ENERGY,"LeftLeg",-2,8,2,9),
+                            new Socket(ENERGY,"RightShin",2,4,0,10), new Socket(ENERGY,"LeftShin",-2,4,0,10)))));
     @Override public GhostForm form() { return FORM; }
 
 

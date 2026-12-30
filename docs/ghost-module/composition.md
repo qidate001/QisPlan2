@@ -56,13 +56,25 @@ B 已融合 C 后，再把 B 融入 A，得到 A 的组成清单 `[B, C]`。不�
 
 `GhostForm.withShape` 为模块声明默认外观。`GhostShapePlan` 将当前模块及平铺组成投影为一套主体与骨骼部件。能力执行与视觉匹配彼此独立，缺少插槽不会阻止技能执行。模块不得查询对方的 ID、宿主或客户端渲染器。
 
-1. `Body` 声明资源、渲染器、优先级、可用插槽和动作。默认黑色人形优先级 0，独立火焰 50，GeckoLib 骨架 100。优先级相同时保留先遇到的主体，每个主声明先于自己的组成，组成按 ID 排序。`stateKey` 为真时可以提供替代主体 `activeBody`。
+1. `Body` 声明资源、渲染器、优先级、可用插槽和动作。默认黑色人形优先级 0，独立火焰 50，静态基岩模型 80，动作骨架 100。优先级相同时保留先遇到的主体，每个主声明先于自己的组成，组成按 ID 排序。`stateKey` 为真时可以提供替代主体 `activeBody`。
 2. `Socket` 声明接受的语义、骨骼名、位置和尺寸。Geo 坐标使用骨骼静止时的模型像素，Blockbench 导出坐标的 X 轴取反。原版人形按部位局部坐标定位。自定义语义使用独立的资源 ID。
 3. `Part` 声明自己提供的语义、表现适配器、常态和激活资源、颜色及数量。按匹配顺序消耗空闲插槽，每个插槽只接收一个部件，最终按骨架声明顺序绘制。`onlyWhenMounted` 避免本体重复生成自身。无可用位置的额外部件暂不显示。
 4. `perAwake` 跟随复苏部分数，尚未解锁时保留一个初始外观。`selection` 可以用自身的选择值、已复苏数量、激活状态和共享层数指定前 32 个部件的开闭。鬼眼和面板共用逐眼开闭算法。独立鬼火和骨骼上的火舌均为全亮广告牌，不写入世界光照。
 5. 实体只同步有专用外观的声明 ID、复苏部分数、开关和选择位图。客户端使用本地资源生成表现，部件变化不会重建同一骨架的动画控制器。渲染不写回模块数据。
 
 GeckoLib 的资源按主体资源名查找，如 `geo/knocking_ghost.geo.json`、`textures/entity/knocking_ghost.png`、`animations/entity/knocking_ghost.animation.json`。注册新的特效时，在客户端初始化阶段用 `GhostShapeRendering.register` 提供绘制实现。适配器可使用自己的 RenderType 和已注册着色器，公共模块只引用资源 ID。物品部件尺寸为模型倍率，火焰尺寸为像素。
+
+### 性质与传播
+
+`Body.withRegions` 在主体上划分材质区域。每个 `Region` 包含开放的性质 ID、一组接收点和区域容量。`Part.affinities` 声明部件对各性质的偏好。框架先确定主体，再从接收该部件语义的区域中挑选分数最高的一处。同分采用声明顺序。区域容量由所有进入的部件共用，点位还受各自的独占限制。只有没有匹配区域时才尝试主体的普通插槽。高优先级区域装满后，多出的效果不会转入其他区域或跨到握持部件上。
+
+鬼火偏好灯芯 100、内腔 90、血肉 80、边沿 70、普通表面 60。敲门鬼的皮肤覆盖头身和四肢，鬼伞张开时边沿有 16 个点，收起时只有伞尖可接收，瓷像只在高举的手上提供一个点。未来容器可以用 `Region.local(CHAMBER, ...)` 声明腔内位置，火焰无需知道容器名称。传播只影响外观，不改变鬼域、强度和袭击范围。
+
+### 跨宿主模型
+
+`Body.rigid` 用同一个资源名查找 `geo/<路径>.geo.json` 与 `textures/<路径>.png`，路径里的 `item/`、`block/` 只表示目录。鬼伞用共享的 `domainOpen` 切换开合模型。`Part.grip` 让带握位的骨架能拿起相应模型，握点高度由部件提供。手持、掉落、背包和展示框的变换写在物品 `display` 中。鬼瓷方块适配器只处理朝向和刻字。独立厉鬼使用相同的形态，动作骨架在独立实体上播放动画，物品及方块展示它的静止姿态。
+
+新形态物品用 `GhostShapeItems.bind` 连接默认空壳，模型 JSON 继承 `builtin/entity`。模块耗尽后空壳不会重新生成业务数据。手持组件只更新复苏等灵异状态时保留抬手高度，换槽、改变物品种类、数量、耐久或普通组件仍交给原版处理。两套资源包通过 GeckoLib 烘焙并逐一校验挂点。
 
 ### 三模块试验
 
@@ -74,7 +86,15 @@ GeckoLib 的资源按主体资源名查找，如 `geo/knocking_ghost.geo.json`�
 /qisplan2 module entity property @e[type=qisplan2:modular_ghost,sort=nearest,limit=1] qisplan2:knocking_ghost revival 12
 ```
 
-检查额头、躯干、手臂的六只眼和双腕、胸前火焰是否跟随敲门动作。再用独立鬼火、喊人鬼和空白通用蛋分别验证广告牌、喊名动作与默认人形。已有挂墙鬼画保留自身画框和画面渲染。
+检查额头、躯干、手臂的六只眼和头部、前胸、后背、手脚的火焰是否跟随敲门动作。再用独立鬼火、喊人鬼和空白通用蛋分别验证广告牌、喊名动作与默认人形。已有挂墙鬼画保留自身画框和画面渲染。
+
+主手拿鬼伞时执行以下命令，开关鬼域对照伞尖和伞沿。另一只手和快捷栏切换也要检查。再用鬼伞预设蛋生成独立实体，用最后一条命令对比独立形态。
+
+```mcfunction
+/qisplan2 module item composition qisplan2:ghost_umbrella fuse qisplan2:ghost_fire
+/qisplan2 module item property qisplan2:ghost_umbrella revival 12
+/qisplan2 module entity composition @e[type=qisplan2:modular_ghost,sort=nearest,limit=1] qisplan2:ghost_umbrella fuse qisplan2:ghost_fire
+```
 
 ## 命令与验证
 

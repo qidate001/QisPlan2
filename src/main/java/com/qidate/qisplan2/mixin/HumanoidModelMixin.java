@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.mixin;
 
-import com.qidate.qisplan2.client.renderer.GhostUmbrellaPlayerRenderer;
+import com.qidate.qisplan2.client.renderer.GhostShapeArmPose;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,7 +29,7 @@ public class HumanoidModelMixin<T extends LivingEntity> {
             return;
         }
 
-        GhostUmbrellaPlayerRenderer.afterSetupAnim(
+        GhostShapeArmPose.afterSetupAnim(
                 player,
                 (HumanoidModel<?>) (Object) this
         );

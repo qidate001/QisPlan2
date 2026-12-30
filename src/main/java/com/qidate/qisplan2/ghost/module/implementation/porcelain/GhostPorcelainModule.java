@@ -23,7 +23,14 @@ public final class GhostPorcelainModule implements ImmediateGhostModule {
     private static final List<GhostProcessInterceptor> INTERCEPTORS=List.of(new Protection());
 
     /** 鬼瓷默认是有限力量的独立式厉鬼；储量与强度是不同的数值。 */
-    @Override public GhostForm form(){return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)).withRepresentation(GhostForm.TEXT);}
+    // 瓷质表面只允许局部附着，不会沿整个雕像传播。
+    private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000))
+            .withRepresentation(GhostForm.TEXT).withShape(new GhostShape(GhostShape.Body.rigid(
+                    ID.withPath("block/ghost_porcelain"),List.of(
+                            new GhostShape.Socket(GhostShape.SURFACE,"torso",0,16,-2.8f,.75f)))
+                    .withRegions(GhostShape.Region.local(GhostShape.SURFACE,
+                            new GhostShape.Socket(GhostShape.ENERGY,"sky_arm",-5,32,0,8)))));
+    @Override public GhostForm form(){return FORM;}
     @Override public ResourceLocation getId(){return ID;}
     @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(30,0);}
 

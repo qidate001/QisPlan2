@@ -3,6 +3,9 @@ package com.qidate.qisplan2.ghost.module.implementation.umbrella;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.ghost.domain.shape.CylinderDomainShape;
 import com.qidate.qisplan2.ghost.module.*;
@@ -23,6 +26,28 @@ public final class GhostUmbrellaModule implements GhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_umbrella");
     private static final ResourceLocation RAIN = ResourceLocation.parse("qisplan2:ghost_umbrella/rain");
     private static final ResourceLocation STILL = ResourceLocation.parse("qisplan2:ghost_umbrella/still");
+
+    private static final ResourceLocation CLOSED = ID.withPath("item/ghost_umbrella_closed");
+    private static final ResourceLocation OPEN = ID.withPath("item/ghost_umbrella_open");
+    private static final GhostForm FORM = GhostForm.DEFAULT.withShape(new GhostShape(
+            canopy(false), "domainOpen", canopy(true), List.of(
+                    GhostShape.Part.grip(CLOSED,OPEN,6))));
+    @Override public GhostForm form() { return FORM; }
+
+    /** 伞面各瓣自带旋转，只需描述一瓣上的局部位置。伞杆和吊坠不属于边缘。 */
+    private static GhostShape.Body canopy(boolean open) {
+        var sockets = new java.util.ArrayList<Socket>();
+        var edge = new java.util.ArrayList<Socket>();
+        for (int i=1;i<=16;i++) {
+            String bone = "leaf_" + (i<10 ? "0" : "") + i;
+            if (open) edge.add(new Socket(GhostShape.ENERGY,bone,0,35,25,8));
+            if (open || i%4==1)
+                sockets.add(new Socket(GhostShape.SURFACE,bone,0,open?36:25,open?22:5.5f,.55f));
+        }
+        return GhostShape.Body.rigid(open?OPEN:CLOSED,sockets).withRegions(open
+                ? new GhostShape.Region(GhostShape.RIM,edge.size(),edge)
+                : GhostShape.Region.local(GhostShape.RIM,new Socket(GhostShape.ENERGY,"ferrule",0,45,0,11)));
+    }
 
     /** 模块身份也是鬼域类型和渲染资源身份。 */
     @Override public ResourceLocation getId(){return ID;}

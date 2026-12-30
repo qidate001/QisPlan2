@@ -3,6 +3,9 @@ package com.qidate.qisplan2.entity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.qidate.qisplan2.client.renderer.AnimatedModularGhostRenderer;
 import com.qidate.qisplan2.client.renderer.GhostShapeRendering;
+import com.qidate.qisplan2.client.renderer.GhostShapeMesh;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -44,7 +47,15 @@ public class ModularGhostRenderer
         }
         if (!plan.body().renderer().equals(GhostShape.HUMANOID)) {
             if (entity.isInvisible()) return;
-            if (GhostShapeRendering.body(plan,pose,buffers,entity.tickCount+partial,light)) {
+            boolean rendered;
+            if (plan.body().renderer().equals(GhostShape.RIGID)) {
+                var facing = GhostShapeRendering.camera(pose.last().pose());
+                pose.pushPose();
+                pose.mulPose(Axis.YP.rotationDegrees(180-yaw));
+                rendered = GhostShapeMesh.draw(plan,pose,buffers,entity.tickCount+partial,light,OverlayTexture.NO_OVERLAY,facing);
+                pose.popPose();
+            } else rendered = GhostShapeRendering.body(plan,pose,buffers,entity.tickCount+partial,light);
+            if (rendered) {
                 if (shouldShowName(entity)) renderNameTag(entity,entity.getDisplayName(),pose,buffers,light,partial);
                 return;
             }

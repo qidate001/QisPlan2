@@ -35,6 +35,7 @@ public final class GhostShapeRendering {
     static {
         register(GhostShape.FLAME,GhostShapeRendering::flame);
         register(GhostShape.ITEM,GhostShapeRendering::item);
+        register(GhostShape.RIGID,GhostShapeMesh::held);
     }
 
     public static void register(ResourceLocation renderer, Effect effect) {
@@ -92,8 +93,8 @@ public final class GhostShapeRendering {
             if (effect==null) continue;
             var point=mount.socket();
             pose.pushPose();
-            pose.translate(point.x()/16,point.y()/16,point.z()/16);
-            effect.draw(pose,buffers,mount.asset(),mount.part().color(),point.size(),time+point.x(),light,camera);
+            pose.translate(point.x()/16,(point.y()-mount.part().pivotY()*point.size())/16,point.z()/16);
+            effect.draw(pose,buffers,mount.asset(),mount.part().color(),point.size(),time+point.x()+Math.floorMod(bone.hashCode()*31,97)*.37f,light,camera);
             pose.popPose();
         }
     }

@@ -1,10 +1,6 @@
 package com.qidate.qisplan2.block.entity;
 
 import com.qidate.qisplan2.ghost.module.form.GhostTextSurface;
-import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.util.GeckoLibUtil;
 import com.qidate.qisplan2.block.GhostPorcelainBlock;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -16,12 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 /** 瓷像方块只负责保存模块快照；认证与保护均在模块中。 */
-public final class GhostPorcelainBlockEntity extends AbstractModularGhostBlockEntity implements GhostTextSurface, GeoBlockEntity {
-    private final AnimatableInstanceCache animationCache=GeckoLibUtil.createInstanceCache(this);
-    /** 静态瓷像无需虚构动作，Geo 只负责呈现用户提供的骨骼模型。 */
-    @Override public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {}
-    /** 每个方块实例独立缓存，不能跨宿主共享动画状态。 */
-    @Override public AnimatableInstanceCache getAnimatableInstanceCache(){return animationCache;}
+public final class GhostPorcelainBlockEntity extends AbstractModularGhostBlockEntity implements GhostTextSurface {
 
     /** 瓷像把模块产生的文字投影到胸前，不执行诅咒或保护逻辑。 */
     @Override public String text(){return getModules().stream().map(e->e.customData().getString("inscription")).filter(t->!t.isEmpty()).findFirst().orElse("");}

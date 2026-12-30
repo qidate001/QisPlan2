@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
 import com.qidate.qisplan2.core.ModDataComponents;
+import com.qidate.qisplan2.client.GhostHeldItemUpdate;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -81,6 +82,13 @@ public final class AttachmentItemSnapshotTest {
         egg.remove(ModDataComponents.GHOST_MODULES.get());
         check(GhostItemData.getModules(egg).isEmpty(),"新刷怪蛋仅保存实体数据");
         original.set(ModDataComponents.GHOST_MODULES.get(), modules);
+        var ticking = original.copy();
+        ticking.set(ModDataComponents.GHOST_MODULES.get(),List.of(
+                new GhostModuleData.Entry(CoffinNailModule.ID,73,26.1),modules.get(1)));
+        check(GhostHeldItemUpdate.continuous(original,ticking),"复苏更新不触发换手");
+        ticking.setDamageValue(138);
+        check(!GhostHeldItemUpdate.continuous(original,ticking),"真实耐久变化保留原版判定");
+        check(!GhostHeldItemUpdate.continuous(original,plain),"换物品必须保留动画");
         original.remove(DataComponents.ATTRIBUTE_MODIFIERS);
         var originId = UUID.randomUUID();
         var record = new GhostAttachmentRecord(originId, GhostAttachedItemSnapshot.save(original.copyWithCount(1), registries), true);
