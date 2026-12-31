@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.event;
+import com.qidate.qisplan2.block.ModularGhostBlock;
 
 import com.qidate.qisplan2.ghost.module.host.GhostLivingHosts;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
@@ -77,8 +78,7 @@ public final class DoorGhostTriggerHandler {
                         doorPos
                 );
 
-        if (!(doorState.getBlock()
-                instanceof DoorBlock)) {
+        if (!(ModularGhostBlock.door(doorState))) {
             return;
         }
 
@@ -132,8 +132,7 @@ public final class DoorGhostTriggerHandler {
         /*
          * 必须是 DoorBlock。
          */
-        if (!(state.getBlock()
-                instanceof DoorBlock)) {
+        if (!(ModularGhostBlock.door(state))) {
             return null;
         }
 
@@ -162,8 +161,7 @@ public final class DoorGhostTriggerHandler {
                             lower
                     );
 
-            if (lowerState.getBlock()
-                    instanceof DoorBlock) {
+            if (ModularGhostBlock.door(lowerState)) {
 
                 return lower;
             }

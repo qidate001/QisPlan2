@@ -146,7 +146,7 @@ public final class GhostInscriptionSystem {
     ) {
 
         if (!(GhostBlockHosts.blockEntity(inscriber.level(), task.pos())
-                instanceof GhostTextSurface blockEntity)) {
+                instanceof GhostTextSurface blockEntity) || (blockEntity instanceof com.qidate.qisplan2.block.entity.ModularGhostBlockEntity host && !host.canInscribe())) {
 
             return;
         }

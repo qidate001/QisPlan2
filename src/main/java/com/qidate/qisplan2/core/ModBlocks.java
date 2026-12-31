@@ -1,7 +1,6 @@
 package com.qidate.qisplan2.core;
 
 import com.qidate.qisplan2.block.*;
-import com.qidate.qisplan2.item.GhostPorcelainItem;
 import com.qidate.qisplan2.item.MonitoringPoleItem;
 import com.qidate.qisplan2.item.StreetFixtureItem;
 import java.util.EnumMap;
@@ -33,7 +32,6 @@ public class ModBlocks {
             () -> new SlabBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SAND)));
     public static final DeferredItem<BlockItem> SAND_SLAB_ITEM = ITEMS.register("sand_slab",
             () -> new BlockItem(SAND_SLAB.get(), new Item.Properties()));
-
 
     /** 沙砾岸与水底的半格坡面，普通台阶行为，不受重力影响。 */
     public static final DeferredBlock<SlabBlock> GRAVEL_SLAB = BLOCKS.register("gravel_slab",
@@ -69,13 +67,20 @@ public class ModBlocks {
         }
     }
 
-    public static final DeferredBlock<GhostPorcelainBlock> GHOST_PORCELAIN =
-            BLOCKS.register("ghost_porcelain",()->new GhostPorcelainBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion().sound(SoundType.DECORATED_POT).pushReaction(PushReaction.BLOCK)));
-    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<GhostPorcelainBlockEntity>> GHOST_PORCELAIN_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register("ghost_porcelain",()->BlockEntityType.Builder.of(GhostPorcelainBlockEntity::new,GHOST_PORCELAIN.get()).build(null));
-    public static final DeferredItem<GhostPorcelainItem> GHOST_PORCELAIN_ITEM =
-            ITEMS.register("ghost_porcelain",()->new GhostPorcelainItem(GHOST_PORCELAIN.get(),new Item.Properties().stacksTo(1)
-                .component(ModDataComponents.GHOST_MODULES.get(),java.util.List.of(new GhostModuleData.Entry(GhostPorcelainModule.ID,30)))));
+    public static final DeferredBlock<ModularGhostBlock> MODULAR_GHOST_BLOCK =
+            BLOCKS.register("modular_ghost_block", () -> new ModularGhostBlock(BlockBehaviour.Properties.of()
+                    .strength(2,6).noOcclusion().pushReaction(PushReaction.BLOCK)));
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<ModularGhostBlockEntity>> MODULAR_GHOST_BLOCK_ENTITY =
+            BLOCK_ENTITY_TYPES.register("modular_ghost_block", () -> BlockEntityType.Builder.of(
+                    ModularGhostBlockEntity::new,MODULAR_GHOST_BLOCK.get()).build(null));
+
+    static {
+        for (var preset:com.qidate.qisplan2.item.GhostPreset.values()) {
+            if (!preset.placeable() || preset==com.qidate.qisplan2.item.GhostPreset.EMPTY_BLOCK) continue;
+            BLOCKS.addAlias(preset.id(),MODULAR_GHOST_BLOCK.getId());
+            BLOCK_ENTITY_TYPES.addAlias(preset.id(),MODULAR_GHOST_BLOCK_ENTITY.getId());
+        }
+    }
 
     private ModBlocks() {}
 
@@ -279,49 +284,6 @@ public class ModBlocks {
             );
 
 
-    // 鬼灶台
-    public static final DeferredBlock<Block> GHOST_STOVE =
-            BLOCKS.register(
-                    "ghost_stove",
-                    () -> new GhostStoveBlock(
-                            BlockBehaviour.Properties.of()
-                                    .strength(1.5F, 6.0F)
-                    )
-            );
-
-    public static final DeferredHolder<
-            BlockEntityType<?>,
-            BlockEntityType<GhostStoveBlockEntity>
-            > GHOST_STOVE_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register(
-                    "ghost_stove",
-                    () -> BlockEntityType.Builder.of(
-                            GhostStoveBlockEntity::new,
-                            GHOST_STOVE.get()
-                    ).build(null)
-            );
-
-    public static final DeferredItem<BlockItem> GHOST_STOVE_ITEM =
-            ITEMS.registerSimpleBlockItem(GHOST_STOVE);
-
-    // 鬼门
-    public static final DeferredBlock<Block> GHOST_DOOR =
-            BLOCKS.register(
-                    "ghost_door",
-                    () -> new GhostDoorBlock(
-                            BlockSetType.OAK,
-                            BlockBehaviour.Properties.of()
-                                    .strength(-1.0F, 3600000.0F)
-                                    .noOcclusion()
-                    )
-            );
-
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GhostDoorBlockEntity>> GHOST_DOOR_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register("ghost_door", () -> BlockEntityType.Builder.of(GhostDoorBlockEntity::new, GHOST_DOOR.get()).build(null));
-
-    public static final DeferredItem<BlockItem> GHOST_DOOR_ITEM =
-            ITEMS.registerSimpleBlockItem(GHOST_DOOR);
-
     // 鬼草丛
     public static final DeferredBlock<GhostGrassBlock> GHOST_GRASS =
             BLOCKS.registerBlock(
@@ -336,38 +298,6 @@ public class ModBlocks {
 
     public static final DeferredItem<BlockItem> GHOST_GRASS_ITEM =
             ITEMS.registerSimpleBlockItem(GHOST_GRASS);
-
-    // 鬼钢琴
-    public static final DeferredHolder<Block, GhostPianoBlock> GHOST_PIANO_BLOCK =
-            BLOCKS.register(
-                    "ghost_piano",
-                    () -> new GhostPianoBlock(
-                            BlockBehaviour.Properties.of()
-                                    .strength(2.0F)
-                                    .noOcclusion()
-                    )
-            );
-
-    public static final DeferredItem<BlockItem> GHOST_PIANO =
-            ITEMS.register(
-                    "ghost_piano",
-                    () -> new BlockItem(
-                            GHOST_PIANO_BLOCK.get(),
-                            new Item.Properties()
-                    )
-            );
-
-    public static final DeferredHolder<
-            BlockEntityType<?>,
-            BlockEntityType<GhostPianoBlockEntity>
-            > GHOST_PIANO_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register(
-                    "ghost_piano",
-                    () -> BlockEntityType.Builder.of(
-                            GhostPianoBlockEntity::new,
-                            GHOST_PIANO_BLOCK.get()
-                    ).build(null)
-            );
 
     // 鬼皮箱
     public static final DeferredBlock<GhostLeatherBoxBlock>
@@ -427,68 +357,5 @@ public class ModBlocks {
                     new Item.Properties()
             );
 
-    // 鬼门牌
-    public static final DeferredBlock<GhostDoorPlateBlock>
-            GHOST_DOOR_PLATE =
-            BLOCKS.registerBlock(
-                    "ghost_door_plate",
-                    GhostDoorPlateBlock::new,
-                    net.minecraft.world.level.block.state.BlockBehaviour.Properties
-                            .of()
-                            .strength(2.0F)
-                            .noOcclusion()
-            );
 
-    public static final DeferredHolder<
-            BlockEntityType<?>,
-            BlockEntityType<GhostDoorPlateBlockEntity>
-            > GHOST_DOOR_PLATE_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register(
-                    "ghost_door_plate",
-                    () ->
-                            BlockEntityType.Builder.of(
-                                    GhostDoorPlateBlockEntity::new,
-                                    GHOST_DOOR_PLATE.get()
-                            ).build(null)
-            );
-
-    public static final DeferredItem<BlockItem>
-            GHOST_DOOR_PLATE_ITEM =
-            ITEMS.registerSimpleBlockItem(
-                    GHOST_DOOR_PLATE,
-                    new Item.Properties()
-            );
-
-    // 鬼墓碑
-    public static final DeferredHolder<Block, GhostTombstoneBlock>
-            GHOST_TOMBSTONE =
-            BLOCKS.register(
-                    "ghost_tombstone",
-                    () -> new GhostTombstoneBlock(
-                            BlockBehaviour.Properties.of()
-                                    .strength(2.0F, 6.0F)
-                                    .sound(SoundType.DEEPSLATE)
-                                    .noOcclusion()
-                    )
-            );
-
-    public static final DeferredHolder<
-            BlockEntityType<?>,
-            BlockEntityType<GhostTombstoneBlockEntity>
-            > GHOST_TOMBSTONE_BLOCK_ENTITY =
-            BLOCK_ENTITY_TYPES.register(
-                    "ghost_tombstone",
-                    () ->
-                            BlockEntityType.Builder.of(
-                                    GhostTombstoneBlockEntity::new,
-                                    GHOST_TOMBSTONE.get()
-                            ).build(null)
-            );
-
-    public static final DeferredItem<BlockItem>
-            GHOST_TOMBSTONE_ITEM =
-            ITEMS.registerSimpleBlockItem(
-                    GHOST_TOMBSTONE,
-                    new Item.Properties()
-            );
 }

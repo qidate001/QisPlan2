@@ -1,6 +1,7 @@
 package com.qidate.qisplan2.death;
 
-import com.qidate.qisplan2.item.DeathCurseSword;
+import com.qidate.qisplan2.event.DeathCurseHandler;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -21,32 +22,10 @@ public final class SupernaturalCombatHandler {
             DamageSource damageSource
     ) {
 
-        /*
-         * ========================================
-         * 死亡诅咒之剑
-         * ========================================
-         *
-         * 允许它进入正常伤害事件。
-         *
-         * DeathCurseHandler 会把实际伤害改成 0，
-         * 但仍然可以叠加诅咒层数。
-         */
-        if (damageSource.getEntity() instanceof Player player) {
-
-            if (player.getMainHandItem().getItem()
-                    instanceof DeathCurseSword) {
-
-                return true;
-            }
-        }
-
-        /*
-         * 以后其他特殊武器、特殊攻击都在这里加入。
-         */
-
-        return false;
+        // 只有实际携带该命中规则的近战物品可以进入后续事件，弹射物不能借用手中装备。
+        return damageSource.getEntity() instanceof Player player && damageSource.getDirectEntity() == player
+                && DeathCurseHandler.active(new GhostItemModuleHost(player.getMainHandItem(), player));
     }
-
 
     /**
      * 统一判断是否应当免疫普通伤害。

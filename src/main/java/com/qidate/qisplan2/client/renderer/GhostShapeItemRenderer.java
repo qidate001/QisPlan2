@@ -14,16 +14,16 @@ import org.joml.Vector3f;
 
 /** 形态物品只负责从组件取快照。手持、展示框及背包的摆放交给 display 变换。 */
 public final class GhostShapeItemRenderer extends BlockEntityWithoutLevelRenderer {
-    private final GhostShapePlan.Carrier carrier;
+    private final java.util.Map<ResourceLocation,GhostShapePlan.Carrier> carriers=new java.util.HashMap<>();
 
-    public GhostShapeItemRenderer(ResourceLocation shell) {
+    public GhostShapeItemRenderer() {
         super(Minecraft.getInstance().getBlockEntityRenderDispatcher(),Minecraft.getInstance().getEntityModels());
-        carrier = new GhostShapePlan.Carrier(shell);
     }
 
     @Override public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose,
                                        MultiBufferSource buffers, int light, int overlay) {
-        var plan = carrier.update(GhostItemData.getModules(stack));
+        var shell=com.qidate.qisplan2.item.GhostPreset.of(stack).id();
+        var plan = carriers.computeIfAbsent(shell,GhostShapePlan.Carrier::new).update(GhostItemData.getModules(stack));
         var mc = Minecraft.getInstance();
         float time = mc.level == null ? 0 : mc.level.getGameTime()%24000 + mc.getTimer().getGameTimeDeltaPartialTick(false);
         pose.pushPose();

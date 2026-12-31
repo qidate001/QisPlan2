@@ -1,22 +1,14 @@
 package com.qidate.qisplan2.core;
 
 import com.mojang.serialization.Codec;
-import com.qidate.qisplan2.item.GhostBlankSwordItem;
 import com.qidate.qisplan2.item.*;
-import com.qidate.qisplan2.item.candle.RedGhostCandleItem;
-import com.qidate.qisplan2.item.candle.WhiteGhostCandleItem;
-import net.minecraft.Util;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.neoforged.neoforge.common.SimpleTier;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 
-import java.util.EnumMap;
 import java.util.List;
 
 import static com.qidate.qisplan2.QisPlan2.MODID;
@@ -36,18 +28,15 @@ public class ModItems {
          */
     }
 
+    // 所有动态外壳共用同一物品注册名。
+    public static final DeferredItem<ModularGhostItem> MODULAR_GHOST_ITEM =
+            ITEMS.register("modular_ghost_item", () -> new ModularGhostItem(ModBlocks.MODULAR_GHOST_BLOCK.get(),new Item.Properties()));
 
-    // 通用灵异白板剑：用于承载不同的厉鬼模块
-    public static final DeferredItem<GhostBlankSwordItem> GHOST_BLANK_SWORD =
-            ITEMS.register(
-                    "ghost_blank_sword",
-                    () -> new GhostBlankSwordItem(
-                            new Item.Properties()
-                                    .stacksTo(1)
-                    )
-            );
-
-
+    static {
+        // 仅用于旧存档解析，不再为每个预设注册一个物品。
+        for (var preset:GhostPreset.values()) if (preset!=GhostPreset.EMPTY && preset!=GhostPreset.EMPTY_BLOCK)
+            ITEMS.addAlias(preset.id(),MODULAR_GHOST_ITEM.getId());
+    }
 
     // 鬼金币
     public static final DeferredItem<GhostCoin> GHOST_COIN =
@@ -74,122 +63,6 @@ public class ModItems {
                     "golden_rod"
             );
 
-    // 棺材钉镐子 Tier
-    public static final Tier COFFIN_NAIL_TIER = new SimpleTier(
-            ModTags.Blocks.INCORRECT_FOR_COFFIN_NAIL_TOOL,
-
-            // 耐久
-            200,
-
-            // 挖掘速度
-            10.0F,
-
-            // 攻击伤害加成
-            4.5F,
-
-            // 附魔能力
-            10,
-
-            // 修复材料
-            () -> Ingredient.of(GOLDEN_ROD)
-    );
-
-    // 棺材钉镐子
-    public static final DeferredItem<CoffinNailPickaxeItem> COFFIN_NAIL_PICKAXE =
-            ITEMS.register(
-                    "coffin_nail_pickaxe",
-                    () -> new CoffinNailPickaxeItem(
-                            new Item.Properties()
-                                    .durability(200)
-                                    .attributes(
-                                            PickaxeItem.createAttributes(
-                                                    COFFIN_NAIL_TIER,
-                                                    1,
-                                                    -2.8F
-                                            )
-                                    ),
-                            COFFIN_NAIL_TIER
-                    )
-            );
-
-    // 鬼寿衣
-    public static final DeferredHolder<
-            ArmorMaterial,
-            ArmorMaterial
-            > GHOST_SHROUD_MATERIAL =
-            ARMOR_MATERIALS.register(
-                    "ghost_shroud",
-                    () -> new ArmorMaterial(
-                            Util.make(
-                                    new EnumMap<>(
-                                            ArmorItem.Type.class
-                                    ),
-                                    map -> {
-                                        map.put(
-                                                ArmorItem.Type.BOOTS,
-                                                0
-                                        );
-
-                                        map.put(
-                                                ArmorItem.Type.LEGGINGS,
-                                                0
-                                        );
-
-                                        map.put(
-                                                ArmorItem.Type.CHESTPLATE,
-                                                4
-                                        );
-
-                                        map.put(
-                                                ArmorItem.Type.HELMET,
-                                                0
-                                        );
-
-                                        map.put(
-                                                ArmorItem.Type.BODY,
-                                                0
-                                        );
-                                    }
-                            ),
-                            10,
-                            SoundEvents.ARMOR_EQUIP_LEATHER,
-                            () -> Ingredient.EMPTY,
-                            List.of(
-                                    new ArmorMaterial.Layer(
-                                            ResourceLocation.fromNamespaceAndPath(
-                                                    MODID,
-                                                    "ghost_shroud"
-                                            )
-                                    )
-                            ),
-                            0.0F,
-                            0.0F
-                    )
-            );
-
-
-    public static final DeferredItem<GhostShroudItem> GHOST_SHROUD =
-            ITEMS.register(
-                    "ghost_shroud",
-                    () -> new GhostShroudItem(
-                            GHOST_SHROUD_MATERIAL,
-                            ArmorItem.Type.CHESTPLATE,
-                            new Item.Properties()
-                                    .stacksTo(1)
-                    )
-            );
-
-
-    // 鬼书
-    public static final DeferredItem<GhostBookItem> GHOST_BOOK =
-            ITEMS.register(
-                    "ghost_book",
-                    () -> new GhostBookItem(
-                            new Item.Properties()
-                                    .stacksTo(1)
-                    )
-            );
-
     // 鬼伞
     public static final DeferredHolder<
             DataComponentType<?>,
@@ -205,59 +78,12 @@ public class ModItems {
                             .build()
             );
 
-    public static final DeferredItem<GhostUmbrellaItem>
-            GHOST_UMBRELLA =
-            ITEMS.register(
-                    "ghost_umbrella",
-                    () -> new GhostUmbrellaItem(
-                            new Item.Properties()
-                                    .stacksTo(1)
-                    )
-            );
-
-    // 必死诅咒之剑
-    public static final DeferredItem<DeathCurseSword> DEATH_CURSE_SWORD =
-            ITEMS.register(
-                    "death_curse_sword",
-                    () -> new DeathCurseSword(new Item.Properties())
-            );
-
     // 鬼白粥
     public static final DeferredItem<GhostWhitePorridgeItem>
             GHOST_WHITE_PORRIDGE =
             ITEMS.register(
                     "ghost_white_porridge",
                     () -> new GhostWhitePorridgeItem(
-                            new Item.Properties()
-                                    .stacksTo(1)
-                    )
-            );
-
-    // 棺材钉
-    public static final DeferredItem<CoffinNailItem>
-            COFFIN_NAIL =
-            ITEMS.register(
-                    "coffin_nail",
-                    () -> new CoffinNailItem(
-                            new Item.Properties()
-                                    .stacksTo(1)
-                    )
-            );
-
-    // 鬼画
-    public static final DeferredItem<Item> GHOST_PAINTING =
-            ITEMS.register(
-                    "ghost_painting",
-                    () -> new GhostPaintingItem(
-                            new Item.Properties()
-                    )
-            );
-
-    // 鬼签
-    public static final DeferredItem<GhostDivinationSlipItem> GHOST_DIVINATION_SLIP =
-            ITEMS.register(
-                    "ghost_divination_slip",
-                    () -> new GhostDivinationSlipItem(
                             new Item.Properties()
                                     .stacksTo(1)
                     )
@@ -283,37 +109,12 @@ public class ModItems {
                     )
             );
 
-    // 鬼签
     public static final DeferredItem<Item> GHOST_SIGN =
             ITEMS.register(
                     "ghost_sign",
                     () -> new Item(
                             new Item.Properties()
                                     .stacksTo(1)
-                    )
-            );
-
-    // 白色鬼烛
-    public static final DeferredItem<WhiteGhostCandleItem>
-            WHITE_GHOST_CANDLE =
-            ITEMS.register(
-                    "white_ghost_candle",
-                    () -> new WhiteGhostCandleItem(
-                            new Item.Properties()
-                                    .stacksTo(1)
-                                    .durability(1200)
-                    )
-            );
-
-    // 红色鬼烛
-    public static final DeferredItem<RedGhostCandleItem>
-            RED_GHOST_CANDLE =
-            ITEMS.register(
-                    "red_ghost_candle",
-                    () -> new RedGhostCandleItem(
-                            new Item.Properties()
-                                    .stacksTo(1)
-                                    .durability(1200)
                     )
             );
 

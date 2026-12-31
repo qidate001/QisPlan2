@@ -1,4 +1,8 @@
 {
+  "item.qisplan2.empty": "Modular Ghost Item",
+  "block.qisplan2.empty_block": "Modular Ghost Block",
+  "item.qisplan2.modular_ghost_item": "Modular Ghost Item",
+  "block.qisplan2.modular_ghost_block": "Modular Ghost Block",
   "itemGroup.qisplan2.qis_plan_ghost": "Qi's Plan 2: §4Ghost",
   "itemGroup.qisplan2.qis_plan_ghost_entities": "Qi's Plan 2：§4Ghost Spawn Egg",
   "itemGroup.qisplan2.qis_plan_ghost_items": "Qi's Plan 2: Paranormal Materials",
@@ -196,7 +200,6 @@
   "item.qisplan2.ghost_stone_finger": "Ghost Stone Finger",
   "item.qisplan2.incense_ash": "Incense Ash",
   "item.qisplan2.golden_rod": "Golden Rod",
-  "item.qisplan2.coffin_nail_pickaxe": "§4Coffin Nail Pickaxe",
   "item.qisplan2.ghost_shroud": "§4Ghost Shroud",
   "item.qisplan2.ghost_book": "§4Ghost Book",
   "item.qisplan2.ghost_white_porridge": "§4Ghost White Porridge",

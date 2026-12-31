@@ -31,20 +31,38 @@ super(type, level, composition,
 
 新增实体类型仍需正常注册属性、渲染器等宿主资源。注册模块本身不会完成这些 Minecraft 实体注册工作。
 
-### 普通物品与剑
+### 动态物品与方块
 
-普通模块物品可继承 `GhostModuleItem`。默认模块通过数据组件设置：
+动态宿主共用以下注册名。鬼地毯、鬼石砖等静态方块继续使用各自的注册和 `StaticBlockModuleHost`。
+
+| 对象 | 注册名 | 数据位置 |
+| --- | --- | --- |
+| 物品 | `qisplan2:modular_ghost_item` | `qisplan2:ghost_shell` 保存外壳键，`qisplan2:ghost_modules` 保存当前实例 |
+| 方块 | `qisplan2:modular_ghost_block` | `shell` 和朝向、主副格、开关等方块状态 |
+| 方块实体 | `qisplan2:modular_ghost_block` | 主格的 `QisPlan2GhostModules` 保存当前实例 |
+
+`GhostPreset` 是创造栏与生产物品时的装配清单。一个预设只指定外壳及初始内容。改变模块列表不会改变物品槽位、碰撞或占地。旧注册名只供读取兼容，制作新内容请使用预设工厂。
 
 ```java
-properties.component(
-        ModDataComponents.GHOST_MODULES.get(),
-        List.of(new GhostModuleData.Entry(ContactEchoModule.ID, 10, 0))
-)
+var door = GhostPreset.GHOST_DOOR.stack();              // 带默认模块
+var emptyDoor = GhostPreset.GHOST_DOOR.stack(List.of()); // 保留门的物理结构
+var sword = GhostPreset.GHOST_BLANK_SWORD.stack(
+        List.of(new GhostModuleData.Entry(ContactEchoModule.ID, 10, 0)));
 ```
 
-参考 `GhostDivinationSlipItem` 的实际构造方式。这个表达式用于物品属性配置，不需要把数据再写一份到模块定义中。
+在创造栏选择预设即可取得完整初始数据。直接 `/give @s qisplan2:modular_ghost_item` 得到空白物品。只写 `ghost_shell` 不会装入模块或自动补齐工具属性。单格结构可以用 `/setblock ~ ~ ~ qisplan2:modular_ghost_block[shell=ghost_stove]` 创建，多格结构应通过放置物品建立主副格。
 
-Java 不支持同时继承 `SwordItem` 和 `GhostModuleItem`。需要保留剑父类时实现 `GhostModuleItemSupport`，再正确转交 `useModules`、`tickModules` 等生命周期入口。
+#### 扩展边界
+
+- 增加模块时，沿用模块注册、形态、规则和事件订阅。现有外壳可以直接装入新模块，无需修改宿主。新增创造栏预设时在 `GhostPreset` 选择已有策略，补充物品模型谓词、语言键和创造栏条目。新增可放置外壳还要补齐方块状态模型。
+- `ItemShell` 提供工具属性、穿戴和挂画等物理交互。`BlockShell` 提供空间、碰撞、放置、邻居更新与交互。共享策略不保存某个世界坐标的状态，`bind` 为每个主格单独创建回调。
+- 物理交互返回 `PASS` 时，宿主继续派发通用使用事件。鬼灶通过订阅 `GhostUseEvent` 打开工作台。门的铰链外壳负责开合与红石，向规则发布 `DoorChangedEvent`。模块通过 `GhostPhysicalFacts` 获取环境事实。
+- 物品放置、主格掉落和中键复制传递当前模块列表，显式空列表仍为空。方块只在初次创建或旧数据缺少模块字段时应用默认内容。
+- `verifyModuleIsolation` 检查模块对宿主实现的依赖，同时检查三个通用宿主是否直接引入模块实现、预设分支或专用网络界面。
+
+#### 旧数据
+
+`LegacyGhostHosts` 在读取常规物品栈、区块调色板和结构方块状态时识别旧名。保留物品组件差量及删除标记，钢琴右格和墓碑上格转成统一副格。没有批量改写旧存档。旧版第三方数据、直接解码的自定义内容与历史私有字段不保证完整恢复。棺材钉镐子及其两份配方已经移除，棺材钉预设仍可使用和刻字。
 
 给现有物品安装模块可用：
 
@@ -58,7 +76,7 @@ Java 不支持同时继承 `SwordItem` 和 `GhostModuleItem`。需要保留剑�
 
 ### 可变方块宿主的自主开域
 
-继承 `AbstractModularGhostBlockEntity` 的方块实体可以自主开域。数据所在的方块实体在服务端派发 `ModuleTickEvent`，由 `GhostAutomaticDomainRule` 每 20 tick 检查一次。方块交互规则可以提前返回，但不能跳过整个宿主的周期事件。
+`ModularGhostBlockEntity` 可以自主开域。数据所在的方块实体在服务端派发 `ModuleTickEvent`，由 `GhostAutomaticDomainRule` 每 20 tick 检查一次。方块交互规则可以提前返回，但不能跳过整个宿主的周期事件。
 
 例如关着的鬼门承载鬼眼时，鬼眼达到 12% 复苏、未沉睡或死机、规则获准且环境暴露，在没有对抗时会在下一次检查开出一层，此后每秒叠加一层，直到当前上限六层。多方块结构只由实际存储模块的部分驱动，鬼门由下半部驱动。玩家驾驭后默认沉睡，仍能手动开域。手持物品上的清醒模块也可自主开域，不能借用携带者的身体寻路。
 
@@ -115,7 +133,7 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 
 ## 多部分方块宿主的数据定位
 
-多格宿主由方块实现 GhostBlockDataLocator，使用 ghostDataPosition 声明真实数据位置；无效结构返回 null。鬼瓷和墓碑的上半部指向匹配的下半部。模块无需识别上下半部。
+多格宿主由方块实现 GhostBlockDataLocator，使用 ghostDataPosition 声明真实数据位置；无效结构返回 null。鬼门、鬼瓷和墓碑的上半部指向匹配的下半部，钢琴的右格指向左格。模块无需识别上下半部。
 
 调用方统一使用 GhostBlockHosts.dataPosition、blockEntity 或 find 查询实际位置、方块实体或模块宿主。入口支持间接定位，拒绝循环、无效结构和未加载区块，不主动加载区块。交互、命令、驾驭与刻字均应走此入口；只有数据部分保存与运行模块。
 

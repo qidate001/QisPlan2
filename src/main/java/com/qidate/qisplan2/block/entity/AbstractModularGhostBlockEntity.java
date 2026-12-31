@@ -24,7 +24,7 @@ import java.util.Objects;
  * 通用模块化灵异方块实体基类。
  *
  * 统一管理模块数据、NBT 持久化和方块实体更新同步。
- * 具体方块的特殊行为由子类负责。
+ * 物理交互由预设的外壳策略负责。
  */
 public abstract class AbstractModularGhostBlockEntity
         extends BlockEntity

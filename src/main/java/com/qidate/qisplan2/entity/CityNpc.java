@@ -96,7 +96,8 @@ public final class CityNpc extends PathfinderMob implements GeoEntity {
 
     private CompoundTag createProfile(ServerLevel level) {
         CompoundTag data = new CompoundTag();
-        String name = pick("王李张刘陈杨赵黄周吴徐孙胡朱林何郭马罗梁宋郑谢韩唐许齐沈陆方顾江")
+        String name =
+                  pick("王李张刘陈杨赵黄周吴徐孙胡朱林何郭马罗梁宋郑谢韩唐许齐沈陆方顾江")
                 + pick("明清宇小若文晓思子雨景安知予星浩嘉舒锦一")
                 + pick("宁辰远川楠舟然桐阳涵悦林月泽岚言云航夏平");
         data.putString("Name", name);

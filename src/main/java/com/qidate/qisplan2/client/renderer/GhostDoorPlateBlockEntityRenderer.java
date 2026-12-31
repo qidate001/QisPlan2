@@ -1,7 +1,8 @@
 package com.qidate.qisplan2.client.renderer;
+import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
+import com.qidate.qisplan2.block.shell.PlateShell;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.qidate.qisplan2.block.entity.GhostDoorPlateBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.core.Direction;
@@ -17,7 +18,7 @@ import com.mojang.math.Axis;
  * 将门牌号直接显示在鬼门牌模型表面。
  */
 public class GhostDoorPlateBlockEntityRenderer
-        implements BlockEntityRenderer<GhostDoorPlateBlockEntity> {
+        implements BlockEntityRenderer<ModularGhostBlockEntity> {
 
     private final Font font;
 
@@ -30,7 +31,7 @@ public class GhostDoorPlateBlockEntityRenderer
 
     @Override
     public void render(
-            GhostDoorPlateBlockEntity blockEntity,
+            ModularGhostBlockEntity blockEntity,
             float partialTick,
             PoseStack poseStack,
             MultiBufferSource buffer,
@@ -42,7 +43,7 @@ public class GhostDoorPlateBlockEntityRenderer
 
         String text =
                 String.valueOf(
-                        blockEntity.getNumber()
+                        PlateShell.number(blockEntity)
                 );
 
         Direction facing =

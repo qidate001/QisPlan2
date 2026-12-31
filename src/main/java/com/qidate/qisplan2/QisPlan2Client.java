@@ -259,7 +259,7 @@ public class QisPlan2Client {
         GhostBlockShapeLayer.register(event);
         ModBlocks.FIXTURE_ENTITIES.forEach((kind,type)->event.registerBlockEntityRenderer(type.get(),ctx->new StreetFixtureRenderer(kind)));
         event.registerBlockEntityRenderer(ModBlocks.MONITORING_POLE_BLOCK_ENTITY.get(),context -> new MonitoringPoleRenderer());
-        event.registerBlockEntityRenderer(ModBlocks.GHOST_PORCELAIN_BLOCK_ENTITY.get(),GhostPorcelainRenderer::new);
+
     }
 
 

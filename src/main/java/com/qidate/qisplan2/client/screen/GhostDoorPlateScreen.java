@@ -1,4 +1,6 @@
 package com.qidate.qisplan2.client.screen;
+import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
+import com.qidate.qisplan2.block.shell.PlateShell;
 
 import com.qidate.qisplan2.network.ghostdoor.GhostDoorPlateNetwork;
 import net.minecraft.client.gui.GuiGraphics;
@@ -7,7 +9,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import com.qidate.qisplan2.block.entity.GhostDoorPlateBlockEntity;
 import net.minecraft.core.BlockPos;
 
 public class GhostDoorPlateScreen extends Screen {
@@ -80,11 +81,11 @@ public class GhostDoorPlateScreen extends Screen {
                     );
 
             if (blockEntity
-                    instanceof GhostDoorPlateBlockEntity ghostDoorPlate) {
+                    instanceof ModularGhostBlockEntity ghostDoorPlate) {
 
                 numberBox.setValue(
                         String.valueOf(
-                                ghostDoorPlate.getNumber()
+                                PlateShell.number(ghostDoorPlate)
                         )
                 );
 

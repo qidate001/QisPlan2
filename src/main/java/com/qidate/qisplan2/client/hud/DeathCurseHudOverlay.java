@@ -1,9 +1,11 @@
 package com.qidate.qisplan2.client.hud;
 
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
+import com.qidate.qisplan2.ghost.module.implementation.DeathCurseSwordModule;
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.core.ModAttachments;
 import com.qidate.qisplan2.event.DeathCurseClientHandler;
-import com.qidate.qisplan2.item.DeathCurseSword;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -79,8 +81,8 @@ public class DeathCurseHudOverlay {
          */
 
         boolean holdingSword =
-                player.getMainHandItem().getItem()
-                        instanceof DeathCurseSword;
+                GhostItemData.getModules(player.getMainHandItem()).stream().anyMatch(entry ->
+                        entry.id().equals(DeathCurseSwordModule.ID) || GhostModuleComponents.read(entry).contains(DeathCurseSwordModule.ID));
 
         long gameTime = minecraft.level.getGameTime();
 

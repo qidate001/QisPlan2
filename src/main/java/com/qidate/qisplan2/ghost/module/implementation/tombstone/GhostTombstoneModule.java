@@ -9,7 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import com.qidate.qisplan2.core.ModTags;
+import com.qidate.qisplan2.ghost.module.GhostPhysicalFacts;
 import com.qidate.qisplan2.ghost.curse.CurseType;
 import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
 import com.qidate.qisplan2.ghost.module.GhostModule;
@@ -172,7 +172,7 @@ public final class GhostTombstoneModule implements GhostModule {
          * 检查物品是否带有鬼墓碑题字标签，作为题字操作的输入限制。
          */
         private static boolean isInscribable(ItemStack stack) {
-            return stack.is(ModTags.Items.GHOST_TOMBSTONE_INSCRIBABLE);
+            return GhostPhysicalFacts.canEngrave(stack);
         }
     }
 

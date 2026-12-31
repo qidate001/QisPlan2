@@ -76,7 +76,7 @@ public final class GhostPaintingEntity extends ModularGhostEntity {
 
     /** 收画时从实体导出最新状态。显式空列表也要写出，避免默认物品补回已移除的模块。 */
     public ItemStack toItem() {
-        var stack = shell.isEmpty() ? new ItemStack(ModItems.GHOST_PAINTING.get()) : shell.copy();
+        var stack = shell.isEmpty() ? com.qidate.qisplan2.item.GhostPreset.GHOST_PAINTING.stack() : shell.copy();
         stack.set(ModDataComponents.GHOST_MODULES.get(), getModules());
         CustomData.update(DataComponents.CUSTOM_DATA, stack,
                 tag -> tag.putString(GhostPaintingVariants.TAG, getPaintingId().toString()));

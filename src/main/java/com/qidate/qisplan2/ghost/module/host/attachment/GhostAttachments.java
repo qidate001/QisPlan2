@@ -201,7 +201,7 @@ public final class GhostAttachments {
         }
         if (!target.level().isClientSide() && target.getPersistentData().getBoolean("QisPlan2CoffinNailed")) {
             target.getPersistentData().remove("QisPlan2CoffinNailed");
-            if (!hasAttachments(target)) attach(target, new ItemStack(ModItems.COFFIN_NAIL.get()), true);
+            if (!hasAttachments(target)) attach(target, com.qidate.qisplan2.item.GhostPreset.COFFIN_NAIL.stack(), true);
         }
     }
     /** 卸载只释放运行时索引，不拔钉、不强制加载目标。 */

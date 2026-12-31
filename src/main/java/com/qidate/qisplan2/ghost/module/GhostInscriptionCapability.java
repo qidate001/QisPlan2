@@ -9,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
  * 接口不依赖具体的方块、物品或实体类型。
  */
 public interface GhostInscriptionCapability {
+    default boolean canInscribe() { return true; }
 
     /**
      * 请求为指定使用者打开刻字界面。

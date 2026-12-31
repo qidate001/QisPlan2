@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.calling;
+import com.qidate.qisplan2.ghost.module.GhostPhysicalFacts;
 
 import com.qidate.qisplan2.ghost.module.environment.GhostActor;
 import com.qidate.qisplan2.core.ModBlocks;
@@ -171,9 +172,7 @@ public final class CallingGhostTargets {
          * 关闭 → 阻挡
          * 打开 → 不阻挡
          */
-        if (state.is(
-                ModBlocks.GHOST_DOOR.get()
-        )) {
+        if (GhostPhysicalFacts.ghostDoor(state)) {
             return !state.getValue(
                     DoorBlock.OPEN
             );

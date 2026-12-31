@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.core;
+import com.qidate.qisplan2.item.GhostPreset;
 import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -20,11 +21,11 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import java.util.List;
 
 import static com.qidate.qisplan2.core.ModBlocks.*;
-import static com.qidate.qisplan2.core.ModBlocks.GHOST_DOOR_ITEM;
+
 import static com.qidate.qisplan2.core.ModBlocks.GHOST_GRASS_ITEM;
 import static com.qidate.qisplan2.core.ModBlocks.GHOST_LEATHER_BOX_ITEM;
 import static com.qidate.qisplan2.core.ModBlocks.GHOST_LEATHER_WALL_ITEM;
-import static com.qidate.qisplan2.core.ModBlocks.GHOST_PIANO;
+
 import static com.qidate.qisplan2.core.ModItems.*;
 import static com.qidate.qisplan2.core.ModItems.INCENSE_ASH;
 import static com.qidate.qisplan2.core.ModRegistries.CREATIVE_MODE_TABS;
@@ -56,29 +57,30 @@ public class ModCreativeTabs {
                     .title(Component.translatable("itemGroup.qisplan2.qis_plan_ghost"))
                     .icon(() -> GHOST_CARPET_ITEM.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
-                        output.accept(GHOST_BLANK_SWORD);
-                        output.accept(DEATH_CURSE_SWORD);
+                        output.accept(MODULAR_GHOST_ITEM);
+                        output.accept(GhostPreset.EMPTY_BLOCK.stack());
+                        output.accept(GhostPreset.GHOST_BLANK_SWORD.stack());
+                        output.accept(GhostPreset.DEATH_CURSE_SWORD.stack());
                         output.accept(GHOST_CARPET_ITEM);
                         output.accept(GHOST_STONE_BRICKS_ITEM);
                         output.accept(GHOST_GRAVE_SOIL_ITEM);
-                        output.accept(GHOST_STOVE_ITEM);
-                        output.accept(GHOST_DOOR_ITEM);
-                        output.accept(GHOST_DOOR_PLATE_ITEM);
+                        output.accept(GhostPreset.GHOST_STOVE.stack());
+                        output.accept(GhostPreset.GHOST_DOOR.stack());
+                        output.accept(GhostPreset.GHOST_DOOR_PLATE.stack());
                         output.accept(GHOST_GRASS_ITEM);
-                        output.accept(GHOST_SHROUD);
-                        output.accept(GHOST_BOOK);
-                        output.accept(GHOST_PIANO);
+                        output.accept(GhostPreset.GHOST_SHROUD.stack());
+                        output.accept(GhostPreset.GHOST_BOOK.stack());
+                        output.accept(GhostPreset.GHOST_PIANO.stack());
                         output.accept(GHOST_WHITE_PORRIDGE);
-                        output.accept(GHOST_UMBRELLA);
+                        output.accept(GhostPreset.GHOST_UMBRELLA.stack());
                         output.accept(GHOST_LEATHER_BOX_ITEM);
                         output.accept(GHOST_LEATHER_WALL_ITEM);
-                        output.accept(COFFIN_NAIL);
-                        output.accept(COFFIN_NAIL_PICKAXE);
-                        output.accept(GHOST_DIVINATION_SLIP);
-                        output.accept(WHITE_GHOST_CANDLE);
-                        output.accept(RED_GHOST_CANDLE);
-                        output.accept(GHOST_TOMBSTONE_ITEM);
-                        output.accept(GHOST_PORCELAIN_ITEM);
+                        output.accept(GhostPreset.COFFIN_NAIL.stack());
+                        output.accept(GhostPreset.GHOST_DIVINATION_SLIP.stack());
+                        output.accept(GhostPreset.WHITE_GHOST_CANDLE.stack());
+                        output.accept(GhostPreset.RED_GHOST_CANDLE.stack());
+                        output.accept(GhostPreset.GHOST_TOMBSTONE.stack());
+                        output.accept(GhostPreset.GHOST_PORCELAIN.stack());
                     })
                     .build()
             );
@@ -87,7 +89,7 @@ public class ModCreativeTabs {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> PAINTINGS =
             CREATIVE_MODE_TABS.register("paintings", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.qisplan2.paintings"))
-                    .icon(() -> GHOST_PAINTING.get().getDefaultInstance())
+                    .icon(() -> GhostPreset.GHOST_PAINTING.stack())
                     .displayItems((parameters,output) -> {
                         for(var row:GhostPaintingVariants.gallery()) {
                             boolean source=row.key().equals("core");

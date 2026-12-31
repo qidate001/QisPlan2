@@ -1,4 +1,8 @@
 {
+  "item.qisplan2.empty": "通用灵异物品",
+  "block.qisplan2.empty_block": "通用灵异方块",
+  "item.qisplan2.modular_ghost_item": "通用灵异物品",
+  "block.qisplan2.modular_ghost_block": "通用灵异方块",
   "itemGroup.qisplan2.qis_plan_ghost": "齐计划2：§4厉鬼",
   "itemGroup.qisplan2.qis_plan_ghost_entities": "齐计划2：§4厉鬼刷怪蛋",
   "itemGroup.qisplan2.qis_plan_ghost_items": "齐计划2：灵异材料",
@@ -193,7 +197,6 @@
   "item.qisplan2.ghost_stone_finger": "鬼石指",
   "item.qisplan2.incense_ash": "香火灰",
   "item.qisplan2.golden_rod": "黄金棍",
-  "item.qisplan2.coffin_nail_pickaxe": "§4棺材钉镐子",
   "item.qisplan2.ghost_shroud": "§4鬼寿衣",
   "item.qisplan2.ghost_book": "§4鬼书",
   "item.qisplan2.ghost_white_porridge": "§4鬼白粥",

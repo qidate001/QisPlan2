@@ -122,6 +122,18 @@ public final class GhostShapeRendering {
         }
     }
 
+    /** 通用物品没有独立的 ArmorItem 类型，穿戴时按胸甲槽同步人形姿态。 */
+    private static HumanoidModel<?> worn;
+    public static void worn(HumanoidModel<?> source,PoseStack pose,MultiBufferSource buffers,int light,ResourceLocation texture) {
+        if (worn==null) return;
+        worn.setAllVisible(false);
+        worn.body.visible=worn.leftArm.visible=worn.rightArm.visible=true;
+        worn.body.copyFrom(source.body);
+        worn.leftArm.copyFrom(source.leftArm);
+        worn.rightArm.copyFrom(source.rightArm);
+        worn.young=source.young;
+        worn.renderToBuffer(pose,buffers.getBuffer(RenderType.armorCutoutNoCull(texture)),light,OverlayTexture.NO_OVERLAY);
+    }
     private static ModelPart garment;
     private static HumanoidModel<?> mannequin;
 
@@ -140,6 +152,7 @@ public final class GhostShapeRendering {
 
     /** 在模型重载时重新取得胸甲片。寿衣使用原版胸甲 UV，形态只提供肩线高度。 */
     static void bakeGarment(EntityModelSet models) {
+        worn = new HumanoidModel<>(models.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR));
         mannequin = new HumanoidModel<>(models.bakeLayer(ModelLayers.PLAYER));
         garment = models.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR).getChild("body");
     }

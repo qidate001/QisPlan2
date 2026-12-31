@@ -92,6 +92,13 @@ final class GhostShapeTest {
     /** 独立启动真实注册表，避免其他裁决用例的同名替身覆盖形态声明。 */
     public static void main(String[] args) {
         GhostModuleRegistry.bootstrap();
+        for (var shell : com.qidate.qisplan2.item.GhostPreset.values()) {
+            var entries=shell.initial();
+            if (!entries.isEmpty()) {
+                check(entries.size()==1 && entries.getFirst().id().equals(shell.id()),"物理预设和初始模块不一致 "+shell);
+                check(com.qidate.qisplan2.item.GhostPreset.legacy(shell.id().toString())==shell,"旧注册名定位失败");
+            }
+        }
         var modeled = GhostModuleRegistry.getAll().stream().filter(module -> {
             // 纯几何模型可以引用原版材质，不能只从贴图目录推断是否有模型。
             String path = "/modules/"+module.getId().getPath()+"/";

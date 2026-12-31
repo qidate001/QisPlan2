@@ -1,11 +1,11 @@
 package com.qidate.qisplan2.client.renderer;
+import com.qidate.qisplan2.block.ModularGhostBlock;
+import com.qidate.qisplan2.item.GhostPreset;
+import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.qidate.qisplan2.block.GhostPianoBlock;
-import com.qidate.qisplan2.block.GhostTombstoneBlock;
 import com.qidate.qisplan2.block.entity.AbstractModularGhostBlockEntity;
-import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
 import com.qidate.qisplan2.core.ModBlocks;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
@@ -49,34 +49,43 @@ public final class GhostBlockShapeLayer<T extends AbstractModularGhostBlockEntit
         this.text = text;
     }
 
+    /** 一个方块实体类型只注册一次，渲染时从当前状态选择几何原点和文字层。 */
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModBlocks.GHOST_STOVE_BLOCK_ENTITY.get(),
-                ctx -> new GhostBlockShapeLayer<>(GhostStoveModule.ID,(s,p) -> true,null));
-        event.registerBlockEntityRenderer(ModBlocks.GHOST_DOOR_BLOCK_ENTITY.get(),
-                ctx -> new GhostBlockShapeLayer<>(GhostDoorModule.ID,GhostBlockShapeLayer::door,null));
-        event.registerBlockEntityRenderer(ModBlocks.GHOST_PIANO_BLOCK_ENTITY.get(),
-                ctx -> new GhostBlockShapeLayer<>(GhostPianoModule.ID,(state,pose) -> {
-                    if (state.getValue(GhostPianoBlock.PART)!=GhostPianoBlock.Part.LEFT) return false;
-                    face(pose,state.getValue(GhostPianoBlock.FACING));
-                    pose.translate(.5,0,-1.5/16);
-                    pose.mulPose(Axis.YP.rotationDegrees(180));
-                    return true;
-                },null));
-        event.registerBlockEntityRenderer(ModBlocks.GHOST_DOOR_PLATE_BLOCK_ENTITY.get(),
-                ctx -> new GhostBlockShapeLayer<>(GhostDoorPlateModule.ID,(state,pose) -> {
-                    face(pose,state.getValue(BlockStateProperties.HORIZONTAL_FACING));
-                    pose.translate(0,7.0/16,7.5/16);
-                    return true;
-                },new GhostDoorPlateBlockEntityRenderer(ctx)));
-        event.registerBlockEntityRenderer(ModBlocks.GHOST_TOMBSTONE_BLOCK_ENTITY.get(),
-                ctx -> new GhostBlockShapeLayer<>(GhostTombstoneModule.ID,(state,pose) -> {
-                    if (state.getValue(GhostTombstoneBlock.PART)!=GhostTombstoneBlock.Part.LOWER) return false;
-                    face(pose,state.getValue(GhostTombstoneBlock.FACING));
-                    pose.translate(0,0,-5.0/16);
-                    return true;
-                },new GhostTextBlockRenderer<GhostTombstoneBlockEntity>(ctx,(value,font) ->
-                        GhostTombstoneTextLayout.layout(value,font).stream().map(g ->
-                                new GhostTextBlockRenderer.Glyph(g.text(),g.x(),g.y(),g.rotation(),g.scale())).toList())));
+        event.registerBlockEntityRenderer(ModBlocks.MODULAR_GHOST_BLOCK_ENTITY.get(),ctx -> {
+            var layers=new java.util.EnumMap<GhostPreset,BlockEntityRenderer<ModularGhostBlockEntity>>(GhostPreset.class);
+            layers.put(GhostPreset.GHOST_PORCELAIN,new GhostPorcelainRenderer(ctx));
+            layers.put(GhostPreset.GHOST_STOVE,new GhostBlockShapeLayer<>(GhostStoveModule.ID,(s,p)->true,null));
+            layers.put(GhostPreset.GHOST_DOOR,new GhostBlockShapeLayer<>(GhostDoorModule.ID,GhostBlockShapeLayer::door,null));
+            layers.put(GhostPreset.GHOST_PIANO,new GhostBlockShapeLayer<>(GhostPianoModule.ID,(state,pose)->{
+                face(pose,state.getValue(DoorBlock.FACING));
+                pose.translate(.5,0,-1.5/16);
+                pose.mulPose(Axis.YP.rotationDegrees(180));
+                return true;
+            },null));
+            layers.put(GhostPreset.GHOST_DOOR_PLATE,new GhostBlockShapeLayer<>(GhostDoorPlateModule.ID,(state,pose)->{
+                face(pose,state.getValue(DoorBlock.FACING));
+                pose.translate(0,7.0/16,7.5/16);
+                return true;
+            },new GhostDoorPlateBlockEntityRenderer(ctx)));
+            layers.put(GhostPreset.GHOST_TOMBSTONE,new GhostBlockShapeLayer<>(GhostTombstoneModule.ID,(state,pose)->{
+                face(pose,state.getValue(DoorBlock.FACING));
+                pose.translate(0,0,-5.0/16);
+                return true;
+            },new GhostTextBlockRenderer<ModularGhostBlockEntity>(ctx,(value,font) ->
+                    GhostTombstoneTextLayout.layout(value,font).stream().map(g ->
+                            new GhostTextBlockRenderer.Glyph(g.text(),g.x(),g.y(),g.rotation(),g.scale())).toList())));
+            return new BlockEntityRenderer<ModularGhostBlockEntity>() {
+                @Override public void render(ModularGhostBlockEntity host,float partial,PoseStack pose,
+                                             MultiBufferSource buffers,int light,int overlay) {
+                    var layer=layers.get(host.shell());
+                    if (layer!=null && ModularGhostBlock.primary(host.getBlockState()))
+                        layer.render(host,partial,pose,buffers,light,overlay);
+                }
+                @Override public boolean shouldRenderOffScreen(ModularGhostBlockEntity host) {
+                    return host.shell()==GhostPreset.GHOST_PORCELAIN;
+                }
+            };
+        });
     }
 
     private static void face(PoseStack pose, Direction direction) {

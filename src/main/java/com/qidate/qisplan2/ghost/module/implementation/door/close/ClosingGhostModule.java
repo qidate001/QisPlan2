@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.door.close;
+import com.qidate.qisplan2.ghost.module.GhostPhysicalFacts;
 
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -100,7 +101,7 @@ public final class ClosingGhostModule implements GhostModule {
      */
     private static boolean isValidDoorEvent(DoorChangedEvent event) {
         return event.source().isAlive() && event.source().level() instanceof ServerLevel
-                && event.doorState().getBlock() instanceof DoorBlock
+                && GhostPhysicalFacts.door(event.doorState())
                 && event.doorState().hasProperty(DoorBlock.FACING);
     }
 

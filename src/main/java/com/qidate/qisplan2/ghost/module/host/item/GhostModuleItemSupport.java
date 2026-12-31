@@ -19,7 +19,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * 模块物品的共用交互接口。
- * 普通物品和剑可以保留各自的原版父类，通过本接口复用规则分发与驾驭逻辑。
+ * 通用物品的不同外壳通过本接口复用规则分发与驾驭逻辑。
  * 接口不添加默认模块；模块配置由具体物品的 Data Components 决定。
  */
 public interface GhostModuleItemSupport {

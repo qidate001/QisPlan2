@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.network.ghostdoor;
+import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
 
-import com.qidate.qisplan2.block.entity.GhostDoorPlateBlockEntity;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityExecutor;
 import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
@@ -68,7 +68,7 @@ public final class GhostDoorPlateNetwork {
             if (player.distanceToSqr(payload.pos().getCenter()) > 64 || !player.serverLevel().hasChunkAt(payload.pos())) return;
             if (!(player.level()
                     .getBlockEntity(payload.pos())
-                    instanceof GhostDoorPlateBlockEntity blockEntity)) {
+                    instanceof ModularGhostBlockEntity blockEntity) || blockEntity.shell()!=com.qidate.qisplan2.item.GhostPreset.GHOST_DOOR_PLATE) {
 
                 return;
             }

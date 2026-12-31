@@ -1,8 +1,8 @@
 package com.qidate.qisplan2.event;
+import com.qidate.qisplan2.block.ModularGhostBlock;
+import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
 
 import com.qidate.qisplan2.QisPlan2;
-import com.qidate.qisplan2.block.GhostDoorBlock;
-import com.qidate.qisplan2.block.entity.GhostDoorBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.DoorBlock;
@@ -25,14 +25,14 @@ public final class GhostDoorMigrationHandler {
             var chunk = level.getChunk(chunkPos.x, chunkPos.z);
             for (int sectionIndex = 0; sectionIndex < chunk.getSections().length; sectionIndex++) {
                 var section = chunk.getSection(sectionIndex);
-                if (!section.maybeHas(state -> state.getBlock() instanceof GhostDoorBlock)) continue;
+                if (!section.maybeHas(state -> ModularGhostBlock.ghostDoor(state))) continue;
                 int baseY = chunk.getMinBuildHeight() + sectionIndex * 16;
                 for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                     var state = section.getBlockState(x,y,z);
-                    if (!(state.getBlock() instanceof GhostDoorBlock) || state.getValue(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+                    if (!(ModularGhostBlock.ghostDoor(state)) || state.getValue(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
                     var pos = new BlockPos(chunkPos.getMinBlockX()+x,baseY+y,chunkPos.getMinBlockZ()+z);
-                    if (!(level.getBlockEntity(pos) instanceof GhostDoorBlockEntity))
-                        level.setBlockEntity(new GhostDoorBlockEntity(pos,state));
+                    if (!(level.getBlockEntity(pos) instanceof ModularGhostBlockEntity))
+                        level.setBlockEntity(new ModularGhostBlockEntity(pos,state));
                 }
             }
         });

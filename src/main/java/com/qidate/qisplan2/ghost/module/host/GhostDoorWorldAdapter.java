@@ -1,8 +1,10 @@
 package com.qidate.qisplan2.ghost.module.host;
+import com.qidate.qisplan2.block.ModularGhostBlock;
+import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
+import com.qidate.qisplan2.block.shell.PlateShell;
 import com.qidate.qisplan2.ghost.module.GhostModuleHosts;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
-import com.qidate.qisplan2.block.entity.GhostDoorPlateBlockEntity;
 import com.qidate.qisplan2.ghost.doorplate.GhostDoorPlateRegistry;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.environment.GhostDoorAccess;
@@ -47,7 +49,7 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
     private BlockPos normalize(BlockPos pos) {
         if (pos == null || level() == null || !level().hasChunkAt(pos)) return null;
         var state = level().getBlockState(pos);
-        if (!(state.getBlock() instanceof DoorBlock)) return null;
+        if (!(ModularGhostBlock.door(state))) return null;
         return (state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos).immutable();
     }
     /** 固定门使用自身锚点；生命位置按面向、距离与门宽筛选最近的门。 */
@@ -74,7 +76,7 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
     /** 门牌固定绑定优先；其他来源只使用当前真正站入的门。 */
     public BlockPos linkedDoor() {
         if (!exposed()) return null;
-        if (GhostCompositionView.physical(host) instanceof GhostDoorPlateBlockEntity plate) return normalize(plate.getLinkedDoorPos());
+        if (GhostCompositionView.physical(host) instanceof ModularGhostBlockEntity plate && plate.shell()==com.qidate.qisplan2.item.GhostPreset.GHOST_DOOR_PLATE) return normalize(PlateShell.linkedDoor(plate));
         var entity = bearer(); if (entity == null) return normalize(anchor());
         for (var pos : BlockPos.betweenClosed(entity.blockPosition().offset(-1,-1,-1), entity.blockPosition().offset(1,1,1))) {
             var door = normalize(pos);
@@ -91,7 +93,9 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
         var door = normalize(pos); if (!open(door)) return false;
         var state = level().getBlockState(door);
         if(!GhostTransformations.allows(GhostModuleHosts.strength(host,module),level(),door,state))return false;
-        ((DoorBlock)state.getBlock()).setOpen(null, level(), state, door, false); return true;
+        if (ModularGhostBlock.ghostDoor(state)) com.qidate.qisplan2.block.shell.HingedShell.setOpen(level(),door,false,state.getValue(DoorBlock.POWERED));
+        else ((DoorBlock)state.getBlock()).setOpen(null, level(), state, door, false);
+        return true;
     }
     /** 扫描沿门法线前后各一格的门宽区域，而不是整个三乘三区域。 */
     public List<LivingEntity> nearby(BlockPos pos) {
@@ -141,12 +145,12 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
             var world = level().getServer().getLevel(location.dimension()); if (world == null) continue;
             // 仅加载已登记门牌所在区块，以确认远处目的门，而不扩大扫描范围。
             world.getChunkAt(location.pos());
-            if (!(world.getBlockEntity(location.pos()) instanceof GhostDoorPlateBlockEntity plate)
-                    || !plate.carriesModule(module) || plate.getNumber() != number) {
+            if (!(world.getBlockEntity(location.pos()) instanceof ModularGhostBlockEntity plate)
+                    || plate.shell()!=com.qidate.qisplan2.item.GhostPreset.GHOST_DOOR_PLATE || !plate.carriesModule(module) || PlateShell.number(plate) != number) {
                 GhostDoorPlateRegistry.unregisterPosition(world, location.pos()); continue;
             }
-            var door = plate.getLinkedDoorPos(); if (door == null) continue;
-            var state = world.getBlockState(door); if (!(state.getBlock() instanceof DoorBlock)) continue;
+            var door = PlateShell.linkedDoor(plate); if (door == null) continue;
+            var state = world.getBlockState(door); if (!(ModularGhostBlock.door(state))) continue;
             if (world == level() && door.equals(origin)) continue;
             result.put(new GhostDoorPlateRegistry.DoorLocation(world.dimension(), door),
                     new Destination(world.dimension(), door, state.getValue(DoorBlock.OPEN)));
@@ -160,7 +164,7 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
                 var point = link.door(); var world = level().getServer().getLevel(point.dimension());
                 if (world == null || !world.hasChunkAt(point.pos()) || world == level() && point.pos().equals(origin)) continue;
                 var state = world.getBlockState(point.pos());
-                if (!(state.getBlock() instanceof DoorBlock)) continue;
+                if (!(ModularGhostBlock.door(state))) continue;
                 result.put(new GhostDoorPlateRegistry.DoorLocation(point.dimension(), point.pos()),
                         new Destination(point.dimension(), point.pos(), state.getValue(DoorBlock.OPEN)));
             }
@@ -173,7 +177,7 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
         if(!GhostTransformations.allowsMovement(intensity, GhostTransformations.movementOwner(host), target))return false;
         var world = level().getServer().getLevel(destination.dimension()); if (world == null) return false;
         var state = world.getBlockState(destination.pos());
-        if (!(state.getBlock() instanceof DoorBlock) || state.getValue(DoorBlock.OPEN) == voidTravel) return false;
+        if (!(ModularGhostBlock.door(state)) || state.getValue(DoorBlock.OPEN) == voidTravel) return false;
         float yaw = target.getYRot();
         Vec3 velocity = Vec3.ZERO;
         Vec3 arrival = new Vec3(destination.pos().getX()+.5, world.getMinBuildHeight()-64, destination.pos().getZ()+.5);

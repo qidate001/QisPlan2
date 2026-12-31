@@ -64,7 +64,7 @@ public final class PaintingService implements PaintingAccess {
     public static ItemStack item(String key,double revival,boolean vertical,boolean source){
         if(source && !"core".equals(key))throw new IllegalArgumentException("Only the original leads to the core");
 
-        var stack=new ItemStack(ModItems.GHOST_PAINTING.get());
+        var stack=com.qidate.qisplan2.item.GhostPreset.GHOST_PAINTING.stack();
         var entry=source?new GhostModuleData.Entry(GhostPaintingModule.ID,GhostPaintingModule.INITIAL_INTENSITY):GhostPaintingModule.ticket(key,revival);
         stack.set(ModDataComponents.GHOST_MODULES.get(),List.of(entry));
         CustomData.update(DataComponents.CUSTOM_DATA,stack,tag->{

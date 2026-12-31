@@ -16,7 +16,7 @@ public final class GhostShapeArmPose {
         // 握持姿态跟随惯用手，副手也能独立撑伞。
         for (var arm : net.minecraft.world.entity.HumanoidArm.values()) {
             var stack = arm==player.getMainArm() ? player.getMainHandItem() : player.getOffhandItem();
-            if (!GhostShapeItems.hasGrip(stack.getItem())) continue;
+            if (!GhostShapeItems.hasGrip(stack)) continue;
             boolean right = arm==net.minecraft.world.entity.HumanoidArm.RIGHT;
             var limb = right ? model.rightArm : model.leftArm;
             limb.xRot = (float)Math.toRadians(-65);

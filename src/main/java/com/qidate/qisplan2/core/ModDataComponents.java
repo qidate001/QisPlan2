@@ -23,6 +23,11 @@ public class ModDataComponents {
          */
     }
 
+    /** 外壳与模块实例分别存储。清空模块后仍保留原本的物理形态。 */
+    public static final DeferredHolder<DataComponentType<?>,DataComponentType<String>> GHOST_SHELL =
+            DATA_COMPONENTS.register("ghost_shell", () -> DataComponentType.<String>builder()
+                    .persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+
     // 厉鬼模块列表
     public static final DeferredHolder<
             DataComponentType<?>,

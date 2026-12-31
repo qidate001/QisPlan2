@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.client.screen;
+import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
 
-import com.qidate.qisplan2.block.entity.GhostTombstoneBlockEntity;
 import com.qidate.qisplan2.network.ghosttombstone.GhostTombstoneNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -102,10 +102,10 @@ public class GhostTombstoneScreen
                     );
 
             if (blockEntity
-                    instanceof GhostTombstoneBlockEntity tombstone) {
+                    instanceof ModularGhostBlockEntity tombstone) {
 
                 inscriptionBox.setValue(
-                        tombstone.getInscription()
+                        tombstone.text()
                 );
             }
         }
@@ -184,10 +184,10 @@ public class GhostTombstoneScreen
                     );
 
             if (blockEntity
-                    instanceof GhostTombstoneBlockEntity tombstone) {
+                    instanceof ModularGhostBlockEntity tombstone) {
 
                 oldText =
-                        tombstone.getInscription();
+                        tombstone.text();
             }
         }
 

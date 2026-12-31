@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.door.knock;
+import com.qidate.qisplan2.ghost.module.GhostPhysicalFacts;
 
-import com.qidate.qisplan2.block.GhostDoorBlock;
 import com.qidate.qisplan2.core.ModSounds;
 import com.qidate.qisplan2.core.ModTags;
 import com.qidate.qisplan2.ghost.GhostAvoidanceSystem;
@@ -880,8 +880,7 @@ public final class KnockingGhostDoorSystem {
          *
          * 只认下半部分。
          */
-        if (state.getBlock()
-                instanceof DoorBlock) {
+        if (GhostPhysicalFacts.door(state)) {
 
             return state.getValue(
                     DoorBlock.HALF
@@ -983,8 +982,6 @@ public final class KnockingGhostDoorSystem {
             BlockPos pos
     ) {
 
-        return level.getBlockState(pos)
-                .getBlock()
-                instanceof GhostDoorBlock;
+        return GhostPhysicalFacts.ghostDoor(level.getBlockState(pos));
     }
 }

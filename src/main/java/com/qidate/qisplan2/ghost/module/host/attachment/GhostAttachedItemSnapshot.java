@@ -36,6 +36,7 @@ public final class GhostAttachedItemSnapshot {
      * 旧版差量存档仍按原版解释，兼容此前只有物品 ID 的记录。
      */
     public static ItemStack restore(CompoundTag item, HolderLookup.Provider registries) {
+        item = com.qidate.qisplan2.ghost.module.host.LegacyGhostHosts.item(item, registries);
         var stack = ItemStack.parseOptional(registries, item);
         if (stack.isEmpty() || !item.contains(VERSION, Tag.TAG_INT)) return stack;
         var components = item.getCompound("components");

@@ -14,6 +14,9 @@
     "StructureBlockRendererMixin"
   ],
   "mixins": [
+    "LegacyChunkSerializerMixin",
+    "LegacyNbtUtilsMixin",
+    "LegacyItemStackMixin",
     "DoorBlockMixin",
     "EntityCollisionMixin",
     "EntityPushMixin",

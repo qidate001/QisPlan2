@@ -622,7 +622,7 @@ public final class GhostWorldAdapters {
             /**
              * 检查适配器是否提供题字能力出口。
              */
-            public boolean canInscribe() { return GhostCompositionView.physical(host) instanceof GhostInscriptionCapability; }
+            public boolean canInscribe() { return GhostCompositionView.physical(host) instanceof GhostInscriptionCapability c && c.canInscribe(); }
 
             /**
              * 把题字操作交给具备题字能力的载体，传入实际交互者。

@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.ghost.isolation;
+import com.qidate.qisplan2.block.ModularGhostBlock;
 
-import com.qidate.qisplan2.block.GhostDoorBlock;
 import com.qidate.qisplan2.core.ModBlocks;
 import com.qidate.qisplan2.core.ModTags;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,8 +36,8 @@ public final class GhostIsolationBlockRegistry {
 
         // 只有关闭状态的鬼门能够隔绝灵异。
         register(state ->
-                state.is(ModBlocks.GHOST_DOOR)
-                        && !state.getValue(GhostDoorBlock.OPEN)
+                ModularGhostBlock.ghostDoor(state)
+                        && !state.getValue(ModularGhostBlock.OPEN)
         );
     }
 

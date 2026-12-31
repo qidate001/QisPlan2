@@ -19,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import com.qidate.qisplan2.ghost.module.host.item.GhostModuleItem;
+import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public class GhostPaintingItem extends GhostModuleItem {
+final class PaintingItemActions implements ItemShell {
 
     /*
      * ========================================
@@ -51,20 +51,9 @@ public class GhostPaintingItem extends GhostModuleItem {
         ENTITY_BLOCKED
     }
 
-    public GhostPaintingItem(Properties properties) {
-        super(properties.stacksTo(1).component(ModDataComponents.GHOST_MODULES.get(),
-                List.of(GhostPaintingModule.ticket("city"))));
-    }
-
-    /*
-     * ========================================
-     * 右键放置
-     * ========================================
-     */
-
     /** 制作、收回的画也能换幅，只调整画框方向，保留绑定和模块数据。 */
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
-        if(!player.isShiftKeyDown())return super.use(level,player,hand);
+        if (!player.isShiftKeyDown()) return ItemShell.super.use(level, player, hand);
         var stack=player.getItemInHand(hand);
         if(!level.isClientSide()){
             var current=GhostPaintingVariants.of(stack);
@@ -75,8 +64,7 @@ public class GhostPaintingItem extends GhostModuleItem {
         return InteractionResultHolder.sidedSuccess(stack,level.isClientSide());
     }
 
-    @Override
-    public InteractionResult useOn(UseOnContext context) {
+    @Override public InteractionResult useOn(UseOnContext context) {
 
         if (!(context.getLevel() instanceof ServerLevel level)) {
             return InteractionResult.SUCCESS;
@@ -166,7 +154,7 @@ public class GhostPaintingItem extends GhostModuleItem {
      * ========================================
      */
 
-    private PlacementResult canPlacePainting(
+    private static PlacementResult canPlacePainting(
             ServerLevel level,
             BlockPos center,
             Direction face,
@@ -380,7 +368,7 @@ public class GhostPaintingItem extends GhostModuleItem {
      * ========================================
      */
 
-    private void sendPlacementMessage(
+    private static void sendPlacementMessage(
             UseOnContext context,
             PlacementResult result,
             GhostPaintingVariant variant
@@ -435,8 +423,7 @@ public class GhostPaintingItem extends GhostModuleItem {
                 Component.translatable("tooltip.qisplan2.ghost_painting."+(GhostPaintingVariants.vertical(variant)?"vertical":"horizontal")));
     }
 
-    @Override
-    public void appendHoverText(
+    @Override public void appendHoverText(
             ItemStack stack,
             TooltipContext context,
             List<Component> tooltip,

@@ -25,6 +25,11 @@ public final class GhostAttachmentLayer<T extends LivingEntity, M extends Entity
     @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, T entity,
             float limbSwing, float limbAmount, float partialTick, float age, float yaw, float pitch) {
         if (entity.isInvisible()) return;
+        var chest=entity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        if (getParentModel() instanceof HumanoidModel<?> model
+                && com.qidate.qisplan2.item.GhostPreset.of(chest)==com.qidate.qisplan2.item.GhostPreset.GHOST_SHROUD)
+            GhostShapeRendering.worn(model,pose,buffers,light,
+                    net.minecraft.resources.ResourceLocation.parse("qisplan2:textures/modules/ghost_shroud/worn.png"));
         // 模块化实体有自己的骨骼插槽层，避免旧额头投影重复绘制。
         if (!(entity instanceof com.qidate.qisplan2.entity.ModularGhostEntity)) {
             for(var projection:GhostFormRendering.collect(entity))
