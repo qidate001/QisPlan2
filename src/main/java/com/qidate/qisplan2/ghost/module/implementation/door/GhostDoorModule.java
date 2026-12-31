@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -18,6 +21,20 @@ public final class GhostDoorModule implements GhostModule {
     @Override public int panelColor() { return 0x54c6d2; }
 
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_door");
+
+    /** 上下两片共享同一扇门的坐标，正面留出铭牌、穿刺与观察位。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
+                    GhostShapes.face(-4,27,-1.8f), GhostShapes.face(4,27,-1.8f),
+                    GhostShapes.face(0,9,-1.8f), GhostShapes.at(GhostShape.PANEL,0,20,-2.1f,1),
+                    GhostShapes.at(GhostShape.PIERCE,5,13,-1.6f,.65f)),
+                    GhostShape.Region.cover(GhostShape.RIM,
+                            GhostShapes.energy(-7,17,-2,8), GhostShapes.energy(7,17,-2,8),
+                            GhostShapes.energy(0,34,0,9)),
+                    GhostShapes.piece(ID,"bottom_left",0,8,-6.5f,90),
+                    GhostShapes.piece(ID,"top_left",0,24,-6.5f,90))));
+    @Override public GhostForm form() { return FORM; }
+
     public static final ResourceLocation CLOSE = ResourceLocation.parse("qisplan2:ghost_door/close_attack");
     /** 返回模块标识。 */
     public ResourceLocation getId() { return ID; }

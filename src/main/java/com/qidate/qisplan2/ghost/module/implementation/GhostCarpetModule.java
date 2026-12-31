@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -27,6 +30,18 @@ public final class GhostCarpetModule implements GhostModule {
     @Override public int panelColor() { return 0xc95887; }
 
     public static final ResourceLocation ID = id("ghost_carpet");
+
+    /** 保留一像素厚度，附着点抬到织物上方，传播只沿外缘。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
+                    GhostShapes.face(0,2.6f,0), GhostShapes.at(GhostShape.REST,0,1,0,.52f),
+                    GhostShapes.at(GhostShape.GRIP,5,5,1,.5f)),
+                    GhostShape.Region.cover(GhostShape.RIM,
+                            GhostShapes.energy(-6,4,6,7), GhostShapes.energy(6,4,6,7),
+                            GhostShapes.energy(-6,4,-6,7), GhostShapes.energy(6,4,-6,7)),
+                    GhostShapes.piece(ID,"body",0,8,0,0))));
+    @Override public GhostForm form() { return FORM; }
+
     public static final ResourceLocation ATTACK = id("ghost_carpet/contact_attack");
     public static final int CONTACT_TICKS = 15 * 20;
     private static final String PROGRESS = "contactTicks";

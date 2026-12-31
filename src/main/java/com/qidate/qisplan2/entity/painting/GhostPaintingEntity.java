@@ -122,7 +122,7 @@ public final class GhostPaintingEntity extends ModularGhostEntity {
     }
 
     // 只冻结物理移动，父类 aiStep 继续推进规则、压制与沉睡。
-    @Override protected void registerGoals() {}
+    @Override protected ResourceLocation fixedShape() { return GhostPaintingModule.ID; }
     @Override public boolean isPushable() { return false; }
     @Override public boolean isPushedByFluid() { return false; }
     @Override public boolean canBeLeashed() { return false; }

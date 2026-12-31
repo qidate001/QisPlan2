@@ -93,7 +93,6 @@ public final class FrameworkRegressionTest {
         ComponentStateMachineTest.run();
         GhostFormTest.run();
         ModuleCompositionTest.run();
-        GhostShapeTest.run();
         ModuleAssetTest.run();
         GhostModuleRegistry.register(new GhostModule() {
             /**

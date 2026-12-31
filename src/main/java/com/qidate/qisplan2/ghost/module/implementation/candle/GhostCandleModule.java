@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.candle;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -31,7 +33,8 @@ import net.minecraft.resources.ResourceLocation;
  */
 public abstract class GhostCandleModule implements ImmediateGhostModule {
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)); }
+    private final GhostForm form;
+    @Override public GhostForm form() { return form; }
 
     private final ResourceLocation id;
 
@@ -41,7 +44,14 @@ public abstract class GhostCandleModule implements ImmediateGhostModule {
      *
      * @param path qisplan2 命名空间内的模块路径
      */
-    protected GhostCandleModule(String path) { id = ResourceLocation.fromNamespaceAndPath("qisplan2", path); }
+    protected GhostCandleModule(String path) {
+        id = ResourceLocation.fromNamespaceAndPath("qisplan2", path);
+        // 点燃状态只切换本体和握持贴图。外来能量被限制在烛芯。
+        form = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000))
+                .withShape(GhostShapes.handheld(id,"lit","lit",
+                        GhostShape.Region.local(GhostShape.WICK,GhostShapes.energy(0,17,0,6)),
+                        GhostShapes.face(0,8,-.8f)));
+    }
 
     /**
      * 获取当前定义的唯一标识。

@@ -27,9 +27,12 @@ public final class GhostPorcelainModule implements ImmediateGhostModule {
     private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000))
             .withRepresentation(GhostForm.TEXT).withShape(new GhostShape(GhostShape.Body.rigid(
                     GhostAssets.asset(ID,"body"),List.of(
-                            new GhostShape.Socket(GhostShape.SURFACE,"torso",0,16,-2.8f,.75f)))
+                            new GhostShape.Socket(GhostShape.SURFACE,"torso",0,16,-2.8f,.75f),
+                            new GhostShape.Socket(GhostShape.PIERCE,"torso",0,12,-2.7f,.5f)))
                     .withRegions(GhostShape.Region.local(GhostShape.SURFACE,
-                            new GhostShape.Socket(GhostShape.ENERGY,"sky_arm",-5,32,0,8)))));
+                            new GhostShape.Socket(GhostShape.ENERGY,"sky_arm",-5,32,0,8))),
+                    "",null,List.of(new GhostShape.Part(GhostShape.REST,GhostShape.RIGID,
+                            GhostAssets.asset(ID,"body"),null,0xffffff,1,false,true))));
     @Override public GhostForm form(){return FORM;}
     @Override public ResourceLocation getId(){return ID;}
     @Override public GhostModuleInitialData getInitialData(){return new GhostModuleInitialData(30,0);}

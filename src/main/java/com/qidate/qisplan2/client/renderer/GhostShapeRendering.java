@@ -1,6 +1,10 @@
 package com.qidate.qisplan2.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.model.geom.EntityModelSet;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
@@ -35,6 +39,8 @@ public final class GhostShapeRendering {
     static {
         register(GhostShape.FLAME,GhostShapeRendering::flame);
         register(GhostShape.ITEM,GhostShapeRendering::item);
+        register(GhostShape.BAKED,GhostShapeRendering::baked);
+        register(GhostShape.GARMENT,GhostShapeRendering::garment);
         register(GhostShape.RIGID,GhostShapeMesh::held);
     }
 
@@ -84,8 +90,13 @@ public final class GhostShapeRendering {
         }
     }
 
-    static void mounts(GhostShapePlan plan, String bone, PoseStack pose, MultiBufferSource buffers,
+    public static void mounts(GhostShapePlan plan, String bone, PoseStack pose, MultiBufferSource buffers,
                        float time, int light, Matrix4f camera) {
+        mounts(plan,bone,pose,buffers,time,light,camera,1,1);
+    }
+
+    public static void mounts(GhostShapePlan plan, String bone, PoseStack pose, MultiBufferSource buffers,
+                              float time, int light, Matrix4f camera, float spacingX, float spacingY) {
         var list=plan.mounts().get(bone);
         if (list==null) return;
         for (var mount:list) {
@@ -93,18 +104,55 @@ public final class GhostShapeRendering {
             if (effect==null) continue;
             var point=mount.socket();
             pose.pushPose();
-            pose.translate(point.x()/16,(point.y()-mount.part().pivotY()*point.size())/16,point.z()/16);
+            pose.translate(point.x()*spacingX/16,(point.y()*spacingY-mount.part().pivotY()*point.size())/16,point.z()/16);
             effect.draw(pose,buffers,mount.asset(),mount.part().color(),point.size(),time+point.x()+Math.floorMod(bone.hashCode()*31,97)*.37f,light,camera);
             pose.popPose();
         }
     }
 
+    private static ModelPart garment;
+
+    /** 在模型重载时重新取得胸甲片。寿衣使用原版胸甲 UV，形态只提供肩线高度。 */
+    static void bakeGarment(EntityModelSet models) {
+        garment = models.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR).getChild("body");
+    }
+
+    private static void garment(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
+                                float size, float time, int light, Matrix4f camera) {
+        if (garment == null) return;
+        pose.scale(-size,-size,size);
+        garment.render(pose,buffers.getBuffer(RenderType.entityCutoutNoCull(asset)),light,OverlayTexture.NO_OVERLAY);
+    }
+
+    /** 只在原点变换一次，附件相对于整件结构，不能随最后一片一起偏移。 */
+    static void pieces(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time,
+                       int light, Matrix4f camera) {
+        for (var piece : plan.body().pieces()) {
+            pose.pushPose();
+            pose.translate(piece.x()/16,piece.y()/16,piece.z()/16);
+            pose.mulPose(Axis.YP.rotationDegrees(piece.yaw()));
+            baked(pose,buffers,piece.asset(),-1,1,time,light,camera);
+            pose.popPose();
+        }
+        mounts(plan,"root",pose,buffers,time,light,camera);
+    }
+
+    private static void baked(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
+                              float size, float time, int light, Matrix4f camera) {
+        renderModel(pose,buffers,asset,size,light,ItemDisplayContext.NONE);
+    }
+
     private static void item(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
                              float size, float time, int light, Matrix4f camera) {
+        renderModel(pose,buffers,asset,size,light,ItemDisplayContext.FIXED);
+    }
+
+    private static void renderModel(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset,
+                                    float size, int light, ItemDisplayContext context) {
         var mc=Minecraft.getInstance();
         var model=mc.getModelManager().getModel(ModelResourceLocation.standalone(asset));
         pose.scale(size,size,size);
-        mc.getItemRenderer().render(MODEL_STACK,ItemDisplayContext.FIXED,false,pose,buffers,
+        mc.getItemRenderer().render(MODEL_STACK,context,false,pose,buffers,
                 light,OverlayTexture.NO_OVERLAY,model);
     }
 

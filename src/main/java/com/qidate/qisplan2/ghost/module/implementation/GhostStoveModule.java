@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -21,6 +24,17 @@ public final class GhostStoveModule implements GhostModule {
     @Override public int panelColor() { return 0xff9a48; }
 
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_stove");
+
+    /** 炉膛只有一个出口，炉壁另留表面和穿刺位。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
+                    GhostShapes.face(-4,5,-8.2f), GhostShapes.face(4,5,-8.2f),
+                    GhostShapes.at(GhostShape.PIERCE,0,7,-8,.5f),
+                    GhostShapes.at(GhostShape.REST,0,14,0,.4f)),
+                    GhostShape.Region.local(GhostShape.CHAMBER,GhostShapes.energy(0,18,0,12)),
+                    GhostShapes.piece(ID,"body",0,8,0,0))));
+    @Override public GhostForm form() { return FORM; }
+
     public static final ResourceLocation ATTACK = ResourceLocation.parse("qisplan2:ghost_stove/food_attack");
     public static final ResourceLocation WORKSTATION = ResourceLocation.parse("qisplan2:ghost_stove/workstation");
     /** 以环境位置为中心各延伸五格；适配器只负责平移与查询。 */

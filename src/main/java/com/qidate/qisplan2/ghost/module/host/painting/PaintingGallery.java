@@ -2,6 +2,8 @@ package com.qidate.qisplan2.ghost.module.host.painting;
 
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds.World;
 import com.qidate.qisplan2.network.payload.PaintingPhotos.*;
@@ -59,9 +61,12 @@ public final class PaintingGallery {
     /** 客户端按可见画框请求，未完成时不提供旧照。旧存档缺图时也能按需补绘。 */
     public static void receive(ServerPlayer player,Request packet){
         var level=player.serverLevel();
-        if(!(level.getEntity(packet.entity()) instanceof GhostPaintingEntity frame)
+        if(!(level.getEntity(packet.entity()) instanceof ModularGhostEntity frame)
                 || player.distanceToSqr(frame)>192*192 || !frame.broadcastToPlayer(player))return;
-        var variant=frame.getPaintingId();
+        // 客户端只传实体编号。画幅始终由服务端已解析的可见外形决定。
+        var body=frame.shapePlan().body();
+        if(!(frame instanceof GhostPaintingEntity) && !body.renderer().equals(GhostShape.PICTURE))return;
+        var variant=frame instanceof GhostPaintingEntity hung ? hung.getPaintingId() : body.asset();
         var name=variant.getPath();
         if(!name.matches("w_[0-9]+_(horizontal|vertical)"))return;
         var server=level.getServer();

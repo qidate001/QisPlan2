@@ -4,6 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.qidate.qisplan2.client.renderer.PaintingTextures;
+import com.qidate.qisplan2.client.renderer.GhostShapeRendering;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -23,7 +27,37 @@ public class GhostPaintingRenderer extends EntityRenderer<GhostPaintingEntity> {
                        MultiBufferSource buffers, int light) {
         draw(poses, buffers, light, entity.getDirection(), entity.getVariant(),
                 GhostPaintingFrame.forVariant(entity.getPaintingId()), getTextureLocation(entity));
+        var plan = entity.shapePlan();
+        if (plan.body().renderer().equals(GhostShape.PICTURE) && !plan.mounts().isEmpty()) {
+            var camera = GhostShapeRendering.camera(poses.last().pose());
+            poses.pushPose();
+            poses.mulPose(Axis.YP.rotationDegrees(180-entity.getDirection().toYRot()));
+            var variant = entity.getVariant();
+            poses.translate(0,-variant.height()*.5,0);
+            // 横竖画只改变挂点间距，不能把眼睛等部件拉成扁片。
+            GhostShapeRendering.mounts(plan,"root",poses,buffers,entity.tickCount+partialTick,light,camera,
+                    variant.width()/1.5f,variant.height()/2f);
+            poses.popPose();
+        }
         super.render(entity, entityYaw, partialTick, poses, buffers, light);
+    }
+
+    /** 独立实体以脚底为原点，两格高，复用挂墙画的边框和动态画面。 */
+    public static void shape(ModularGhostEntity entity, GhostShapePlan plan, PoseStack poses,
+                             MultiBufferSource buffers, int light, float yaw, float time) {
+        var id = plan.body().asset();
+        var variant = GhostPaintingVariants.get(id);
+        var camera = GhostShapeRendering.camera(poses.last().pose());
+        poses.pushPose();
+        poses.mulPose(Axis.YP.rotationDegrees(180-yaw));
+        poses.pushPose();
+        poses.translate(0,1,0);
+        poses.scale(.5f,.5f,1);
+        draw(poses,buffers,light,Direction.NORTH,variant,GhostPaintingFrame.forVariant(id),
+                PaintingTextures.texture(entity.getId(),id,variant.texture()));
+        poses.popPose();
+        GhostShapeRendering.mounts(plan,"root",poses,buffers,time,light,camera);
+        poses.popPose();
     }
 
     static void draw(PoseStack poses, MultiBufferSource buffers, int light, Direction facing,

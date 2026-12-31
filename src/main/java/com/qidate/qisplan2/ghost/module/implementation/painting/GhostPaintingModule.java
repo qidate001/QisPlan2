@@ -12,6 +12,9 @@ import com.qidate.qisplan2.ghost.module.data.*;
 import com.qidate.qisplan2.ghost.module.domain.*;
 import com.qidate.qisplan2.ghost.module.event.*;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import java.util.*;
 import net.minecraft.resources.ResourceLocation;
 
@@ -24,8 +27,24 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     private static final double DERIVATIVE_INTENSITY=10;
     private final GhostForm form;
 
+    /** 以宽 24、高 32 像素的竖框声明挂点。画面按自身世界变化，能量停留在木框上。 */
+    private static final GhostShape SHAPE = new GhostShape(new GhostShape.Body(
+            GhostShape.PICTURE,canvas(null),79,0xffffff,List.of(
+                    GhostShapes.face(0,30,-1.5f), GhostShapes.face(-10,16,-1.5f),
+                    GhostShapes.face(10,16,-1.5f), GhostShapes.at(GhostShape.PIERCE,0,2,-1,.5f)),
+            Map.of()).withRegions(GhostShape.Region.cover(GhostShape.RIM,
+                    GhostShapes.energy(-10,31,-1,7), GhostShapes.energy(10,31,-1,7),
+                    GhostShapes.energy(-10,4,-1,7), GhostShapes.energy(10,4,-1,7))),
+            "",null,List.of(GhostShapes.accessory(GhostShape.PANEL,GhostAssets.asset(ID,"icon"),null)))
+            .withVariant(WORLD,GhostPaintingModule::canvas);
+
+    private static ResourceLocation canvas(String key) {
+        String world = key == null ? "core" : key.matches("[a-z0-9_-]{1,48}") ? key : "city";
+        return ID.withPath(world + "_vertical");
+    }
+
     public GhostPaintingModule(Function<MinecraftServer,List<Row>> choices){
-        form=GhostForm.DEFAULT.withExistence(GhostForm.DEFAULT.existence().withDerivatives(
+        form=GhostForm.DEFAULT.withShape(SHAPE).withExistence(GhostForm.DEFAULT.existence().withDerivatives(
                 new GhostExistence.Derivatives(WORLD,DERIVATIVE_INTENSITY,1000,choices)));
     }
 

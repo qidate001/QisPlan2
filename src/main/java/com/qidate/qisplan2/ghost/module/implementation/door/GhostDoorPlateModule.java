@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -19,6 +23,16 @@ public final class GhostDoorPlateModule implements GhostModule {
     @Override public int panelColor() { return 0xdcac74; }
 
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_door_plate");
+
+    /** 独立时使用立体面板，挂载时使用居中铭牌。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.baked(60,List.of(
+                    GhostShapes.face(0,4,-.8f), GhostShapes.at(GhostShape.PIERCE,4,4,-.6f,.4f)),
+                    GhostShape.Region.local(GhostShape.RIM,GhostShapes.energy(0,9,0,6)),
+                    GhostShapes.piece(ID,"body",0,1,7.5f,0)),"",null,List.of(
+                    GhostShapes.accessory(GhostShape.PANEL,GhostAssets.asset(ID,"icon"),null))));
+    @Override public GhostForm form() { return FORM; }
+
     public static final ResourceLocation TRAVEL = ResourceLocation.parse("qisplan2:ghost_door_plate/travel");
     public static final ResourceLocation NUMBER = ResourceLocation.parse("qisplan2:ghost_door_plate/set_number");
     public static final int DEFAULT_NUMBER = 666;

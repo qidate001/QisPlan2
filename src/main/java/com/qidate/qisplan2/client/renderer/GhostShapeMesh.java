@@ -3,6 +3,7 @@ package com.qidate.qisplan2.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -22,6 +23,10 @@ public final class GhostShapeMesh {
     public static boolean draw(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time,
                                int light, int overlay, Matrix4f camera) {
         var body = plan.body();
+        if (body.renderer().equals(GhostShape.BAKED)) {
+            GhostShapeRendering.pieces(plan,pose,buffers,time,light,camera);
+            return true;
+        }
         return draw(body.asset(),plan,pose,buffers,time,light,overlay,camera);
     }
 

@@ -30,16 +30,13 @@ import com.qidate.qisplan2.client.hud.DeathCurseHudOverlay;
 
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationChunkHandler;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationEvents;
-import com.qidate.qisplan2.client.renderer.GhostTextBlockRenderer;
 import com.qidate.qisplan2.client.renderer.GhostPorcelainRenderer;
 import com.qidate.qisplan2.client.renderer.MonitoringPoleRenderer;
 import com.qidate.qisplan2.client.renderer.StreetFixtureRenderer;
-import com.qidate.qisplan2.ghost.tombstone.client.GhostTombstoneTextLayout;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
@@ -63,14 +60,7 @@ import static com.qidate.qisplan2.QisPlan2.MODID;
 @Mod(value = MODID, dist = Dist.CLIENT)
 public class QisPlan2Client {
 
-    public QisPlan2Client(
-            IEventBus modEventBus,
-            ModContainer modContainer
-    ) {
-
-        modEventBus.addListener(TitleCard::registerShader);
-        modEventBus.addListener(PaintingTransition::registerShader);
-
+    public QisPlan2Client(IEventBus modEventBus, ModContainer modContainer) {
         // 注册配置界面工厂
         modContainer.registerExtensionPoint(
                 IConfigScreenFactory.class,
@@ -90,9 +80,6 @@ public class QisPlan2Client {
         // 注册 GUI
         modEventBus.addListener(QisPlan2Client::registerMenuScreens);
 
-        // 注册 Layer
-        modEventBus.addListener(QisPlan2Client::registerLayerDefinitions);
-
         // 注册 Renderer
         modEventBus.addListener(QisPlan2Client::registerEntityRenderers);
 
@@ -108,8 +95,8 @@ public class QisPlan2Client {
         // 注册客户端效果实现，不注册具体鬼域；模块通过效果列表选择这些实现。
         GhostDomainClientEffects.register(GhostDomainShaderEffect.class, new StandardDomainShaderAdapter());
         GhostDomainClientEffects.register(GhostDomainAtmosphere.class, (module,color)->{});
-        GhostDomainClientEffects.register(DimensionVisual.class,new DimensionVisualAdapter());
-        GhostDomainClientEffects.register(GhostDomainVisualEffect.class,new DomainAtmosphereAdapter());
+        GhostDomainClientEffects.register(DimensionVisual.class, new DimensionVisualAdapter());
+        GhostDomainClientEffects.register(GhostDomainVisualEffect.class, new DomainAtmosphereAdapter());
         GhostDomainClientEffects.register(GhostRainEffect.class, GhostRainClient::install);
         GhostDomainClientEffects.register(PaperAsh.class, PaperAshRenderer::install);
 
@@ -132,8 +119,8 @@ public class QisPlan2Client {
 
         // 鬼域效果注册
         GhostDomainClientEffects.installModules();
-
-
+        modEventBus.addListener(TitleCard::registerShader);
+        modEventBus.addListener(PaintingTransition::registerShader);
     }
 
     private static void addPackFinders(AddPackFindersEvent event) {
@@ -162,19 +149,7 @@ public class QisPlan2Client {
         );
     }
 
-    /**
-     * 注册实体模型 Layer
-     */
-    private static void registerLayerDefinitions(
-            EntityRenderersEvent.RegisterLayerDefinitions event
-    ) {
-
-
-    }
-
-    private static void registerFluidClientExtensions(
-            RegisterClientExtensionsEvent event
-    ) {
+    private static void registerFluidClientExtensions(RegisterClientExtensionsEvent event) {
 
         /*
          * ============================================================
@@ -259,9 +234,7 @@ public class QisPlan2Client {
     /**
      * 注册 Renderer
      */
-    private static void registerEntityRenderers(
-            EntityRenderersEvent.RegisterRenderers event
-    ) {
+    private static void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
         // 独特外观宿主复用模块实体渲染基类。
         event.registerEntityRenderer(ModEntities.NPC.get(), CityNpcRenderer::new);
 
@@ -283,15 +256,7 @@ public class QisPlan2Client {
                 TestGeckoRenderer::new
         );
 
-        BlockEntityRenderers.register(
-                ModBlocks.GHOST_DOOR_PLATE_BLOCK_ENTITY.get(),
-                GhostDoorPlateBlockEntityRenderer::new
-        );
-
-        BlockEntityRenderers.register(
-                ModBlocks.GHOST_TOMBSTONE_BLOCK_ENTITY.get(),
-                context -> new GhostTextBlockRenderer<>(context,(text,font)->GhostTombstoneTextLayout.layout(text,font).stream().map(g->new GhostTextBlockRenderer.Glyph(g.text(),g.x(),g.y(),g.rotation(),g.scale())).toList())
-        );
+        GhostBlockShapeLayer.register(event);
         ModBlocks.FIXTURE_ENTITIES.forEach((kind,type)->event.registerBlockEntityRenderer(type.get(),ctx->new StreetFixtureRenderer(kind)));
         event.registerBlockEntityRenderer(ModBlocks.MONITORING_POLE_BLOCK_ENTITY.get(),context -> new MonitoringPoleRenderer());
         event.registerBlockEntityRenderer(ModBlocks.GHOST_PORCELAIN_BLOCK_ENTITY.get(),GhostPorcelainRenderer::new);
@@ -301,9 +266,7 @@ public class QisPlan2Client {
     /**
      * 注册GUI
      */
-    public static void registerMenuScreens(
-            RegisterMenuScreensEvent event
-    ) {
+    public static void registerMenuScreens(RegisterMenuScreensEvent event) {
         event.register(
                 ModMenus.GHOST_STOVE_MENU.get(),
                 GhostStoveScreen::new

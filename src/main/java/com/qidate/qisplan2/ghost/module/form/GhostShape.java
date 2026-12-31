@@ -6,7 +6,19 @@ import java.util.Map;
 
 /** 声明自身的外形、能接收的部位和能提供的部件。这里没有宿主、其他模块或客户端类型。 */
 public record GhostShape(Body body, String stateKey, Body activeBody, List<Part> parts,
-                         String selectionKey, Selection selection) {
+                         String selectionKey, Selection selection, Variant variant) {
+    /** 表现变体只能解释自己的一个字符串字段，返回可同步的资源标识。 */
+    public record Variant(String key, java.util.function.Function<String,ResourceLocation> select) {}
+
+    public GhostShape(Body body, String stateKey, Body activeBody, List<Part> parts,
+                      String selectionKey, Selection selection) {
+        this(body,stateKey,activeBody,parts,selectionKey,selection,null);
+    }
+
+    public GhostShape withVariant(String key, java.util.function.Function<String,ResourceLocation> select) {
+        return new GhostShape(body,stateKey,activeBody,parts,selectionKey,selection,new Variant(key,select));
+    }
+
     /** 模块只解释自己的选择值和共享层数。每一位表示同类部件是否使用激活外观。 */
     @FunctionalInterface
     public interface Selection {
@@ -18,9 +30,11 @@ public record GhostShape(Body body, String stateKey, Body activeBody, List<Part>
     }
 
     public static final ResourceLocation HUMANOID = id("humanoid"), GEO = id("geo"),
+            BAKED = id("baked"), GARMENT = id("garment"), PICTURE = id("picture"),
             ITEM = id("item"), FLAME = id("flame"), RIGID = id("rigid_geo");
     public static final ResourceLocation GRIP = id("grip"), FLESH = id("flesh"), RIM = id("rim"),
-            CHAMBER = id("chamber"), WICK = id("wick");
+            CHAMBER = id("chamber"), WICK = id("wick"), PANEL = id("panel"),
+            PIERCE = id("pierce"), TORSO = id("torso"), REST = id("rest");
 
     /** 性质是开放的语义标签。一个区域就是一道传播边界，不能沿父骨骼跳到相邻材质。 */
     public record Region(ResourceLocation property, int limit, List<Socket> points) {
@@ -46,21 +60,40 @@ public record GhostShape(Body body, String stateKey, Body activeBody, List<Part>
         }
     }
 
+    /** 原版烘焙模型以 (8,8,8) 为局部中心。先绕中心转向，再把中心移到形态坐标中。 */
+    public record Piece(ResourceLocation asset, float x, float y, float z, float yaw) {}
+
     /** 结构优先级相同时保留主声明。动画键与能力请求使用相同的动作名。 */
     public record Body(ResourceLocation renderer, ResourceLocation asset, int priority, int color,
-                       List<Socket> sockets, Map<String, Motion> actions, List<Region> regions) {
+                       List<Socket> sockets, Map<String, Motion> actions, List<Region> regions,
+                       List<Piece> pieces) {
+        public Body(ResourceLocation renderer, ResourceLocation asset, int priority, int color,
+                    List<Socket> sockets, Map<String, Motion> actions, List<Region> regions) {
+            this(renderer,asset,priority,color,sockets,actions,regions,List.of());
+        }
+        /** 一个结构可以由多片原版模型拼成，挂点统一相对于整个结构的脚底。 */
+        public static Body baked(int priority, List<Socket> sockets, Region zone, Piece first, Piece... rest) {
+            var pieces = new java.util.ArrayList<Piece>();
+            pieces.add(first);
+            pieces.addAll(List.of(rest));
+            return new Body(BAKED,first.asset(),priority,0xffffff,sockets,Map.of(),List.of(zone),pieces);
+        }
         public Body(ResourceLocation renderer, ResourceLocation asset, int priority, int color,
                     List<Socket> sockets, Map<String, Motion> actions) {
             this(renderer,asset,priority,color,sockets,actions,List.of());
         }
+        public Body withAsset(ResourceLocation value) {
+            return new Body(renderer,value,priority,color,sockets,actions,regions,pieces);
+        }
         public Body withRegions(Region... zones) {
-            return new Body(renderer,asset,priority,color,sockets,actions,List.of(zones));
+            return new Body(renderer,asset,priority,color,sockets,actions,List.of(zones),pieces);
         }
         /** 静态基岩资源的标识相对于 geo/ 和 textures/，与承载方式无关。 */
         public static Body rigid(ResourceLocation asset, List<Socket> sockets) {
             return new Body(RIGID,asset,80,0xffffff,sockets,Map.of());
         }
         public Body {
+            pieces = List.copyOf(pieces);
             regions = List.copyOf(regions);
             sockets = List.copyOf(sockets);
             actions = Map.copyOf(actions);
@@ -103,6 +136,9 @@ public record GhostShape(Body body, String stateKey, Body activeBody, List<Part>
             new Socket(SURFACE,"body",0,-8,-2.15f,.9f),
             new Socket(SURFACE,"right_leg",0,-4,-2.15f,.8f), new Socket(SURFACE,"left_leg",0,-4,-2.15f,.8f),
             new Socket(SURFACE,"head",-2,3,-4.15f,.6f), new Socket(SURFACE,"head",2,3,-4.15f,.6f),
+            new Socket(GRIP,"left_arm",0,-9,-3,.78f), new Socket(GRIP,"right_arm",0,-9,-3,.78f),
+            new Socket(TORSO,"body",0,0,0,1), new Socket(PIERCE,"body",0,-5,-2,.7f),
+            new Socket(PANEL,"body",0,-6,-3.6f,.54f),
             new Socket(ENERGY,"right_arm",1,-9,0,10), new Socket(ENERGY,"left_arm",-1,-9,0,10),
             new Socket(ENERGY,"body",0,-4,-2.5f,8)), Map.of());
     public static final GhostShape DEFAULT = new GhostShape(STEVE);

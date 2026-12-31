@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -32,9 +35,18 @@ public final class GhostShroudModule implements ImmediateGhostModule {
     @Override public int panelColor() { return 0xc4b9a3; }
 
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN)).withCorrosion(GhostCorrosion.builder().add(SpiritualPart.SKIN, 60).build())); }
+    @Override public GhostForm form() { return FORM; }
 
     public static final ResourceLocation ID = id("ghost_shroud");
+
+    /** 没有其他骨架时使用基础人形展示衣身，肩线跟随躯干骨骼。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN))
+                    .withCorrosion(GhostCorrosion.builder().add(SpiritualPart.SKIN, 60).build()))
+            .withShape(new GhostShape(GhostShapes.humanoid(GhostShape.STEVE.asset(),55),"",null,List.of(
+                    new GhostShape.Part(GhostShape.TORSO,GhostShape.GARMENT,
+                            GhostAssets.texture(GhostAssets.asset(ID,"worn")),null,0xffffff,1,false,false))));
+
     public static final ResourceLocation PROTECT = id("ghost_shroud/protect");
     // 沿用旧属性标识，让存档中已经支付的永久代价继续累计。
     private static final ResourceLocation LOSS = id("ghost_shroud_max_health_loss");

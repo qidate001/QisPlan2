@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -28,6 +31,26 @@ public final class InvisibleGhostModule implements GhostModule {
     @Override public int panelColor() { return 0x98bbd8; }
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost");
+
+    /** 头部独立抖动，手脚沿用躯干外的固定骨骼。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.geo(GhostAssets.asset(ID,"body"),List.of(
+                    new GhostShape.Socket(GhostShape.SURFACE,"bone",0,34,-4.2f,.72f),
+                    new GhostShape.Socket(GhostShape.SURFACE,"bone2",-2,24,-2.2f,.72f),
+                    new GhostShape.Socket(GhostShape.SURFACE,"bone2",2,24,-2.2f,.72f),
+                    new GhostShape.Socket(GhostShape.GRIP,"bb_main",-5,15,-2,.75f),
+                    new GhostShape.Socket(GhostShape.GRIP,"bb_main",5,15,-2,.75f),
+                    new GhostShape.Socket(GhostShape.TORSO,"bone2",0,29,0,1.05f),
+                    new GhostShape.Socket(GhostShape.PIERCE,"bone2",0,20,-2,.7f),
+                    new GhostShape.Socket(GhostShape.PANEL,"bone2",0,23,-3,.65f)),java.util.Map.of())
+                    .withRegions(GhostShape.Region.cover(GhostShape.FLESH,
+                            new GhostShape.Socket(GhostShape.ENERGY,"bone",0,37,0,12),
+                            new GhostShape.Socket(GhostShape.ENERGY,"bone2",0,24,-2,11),
+                            new GhostShape.Socket(GhostShape.ENERGY,"bb_main",-5,18,0,10),
+                            new GhostShape.Socket(GhostShape.ENERGY,"bb_main",5,18,0,10),
+                            new GhostShape.Socket(GhostShape.ENERGY,"bb_main",0,8,0,12)))));
+    @Override public GhostForm form() { return FORM; }
+
     private static final ResourceLocation PERCEPTION_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost/perception_rule");
     private static final ResourceLocation ATTACK_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "invisible_ghost/attack");
     private static final List<GhostRule> RULES = List.of(new PerceptionRule());

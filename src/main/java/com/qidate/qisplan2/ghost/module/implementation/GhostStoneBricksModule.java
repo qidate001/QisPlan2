@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -33,6 +35,17 @@ public final class GhostStoneBricksModule implements ImmediateGhostModule {
     @Override public int panelColor() { return 0x9fafa0; }
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks");
+
+    /** 坚硬表面只留一处局部传播位，顶面可承托小型立体部件。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000))
+            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
+                    GhostShapes.face(-4,11,-8.25f), GhostShapes.face(4,11,-8.25f),
+                    GhostShapes.at(GhostShape.PANEL,0,5,-8.6f,.75f),
+                    GhostShapes.at(GhostShape.PIERCE,0,13,-8,.55f),
+                    GhostShapes.at(GhostShape.REST,0,16,0,.45f)),
+                    GhostShape.Region.local(GhostShape.SURFACE,GhostShapes.energy(0,19,0,8)),
+                    GhostShapes.piece(ID,"body",0,8,0,0))));
+
     private static final ResourceLocation RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks/destruction_rule");
     private static final ResourceLocation RETALIATION = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_stone_bricks/retaliation");
     private static final List<GhostAbility> ABILITIES = List.of(new RetaliationAbility());
@@ -62,7 +75,7 @@ public final class GhostStoneBricksModule implements ImmediateGhostModule {
     @Override public List<GhostRule> getRules() { return List.of(new DestructionRule()); }
 
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)); }
+    @Override public GhostForm form() { return FORM; }
 
     /**
      * 声明能够压制的目标标签；空集合表示没有额外的标签压制对象。

@@ -18,7 +18,6 @@ import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
 import com.qidate.qisplan2.ghost.bearing.HostComposition;
 import com.qidate.qisplan2.ghost.module.host.entity.GhostModuleGoals;
 import com.qidate.qisplan2.death.SupernaturalCombatHandler;
-import com.qidate.qisplan2.entity.ai.GhostCandleAttractionGoal;
 import com.qidate.qisplan2.death.SupernaturalEntity;
 import com.qidate.qisplan2.entity.ai.ModuleScheduledGoal;
 import com.qidate.qisplan2.ghost.GhostAvoidanceSystem;
@@ -82,12 +81,15 @@ public class ModularGhostEntity extends PathfinderMob
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (key.equals(SHAPE)) {
-            var next = GhostShapePlan.decode(entityData.get(SHAPE));
+            var next = GhostShapePlan.decode(entityData.get(SHAPE),fixedShape());
             // 只在更换骨架时重建控制器，睁眼等局部变化不能打断动作。
             if (!next.body().equals(shape.body())) animationCache = null;
             shape = next;
         }
     }
+
+    /** 默认由声明竞争主体，只有固定安装的外壳需要锁定基准。 */
+    protected ResourceLocation fixedShape() { return null; }
 
     public GhostShapePlan shapePlan() { return shape; }
 
@@ -103,16 +105,17 @@ public class ModularGhostEntity extends PathfinderMob
     }
 
     @Override public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        var motions = shape.body().actions();
         var idle = RawAnimation.begin().thenLoop("animation.ghost.idle");
         var move = RawAnimation.begin().thenLoop("animation.ghost.move");
         var hurt = RawAnimation.begin().thenPlay("animation.ghost.hurt");
         var attack = RawAnimation.begin().thenPlay("animation.ghost.attack");
         var actions = new AnimationController<ModularGhostEntity>(this,"action",2,state -> {
-            if (hurtTime>0) return state.setAndContinue(hurt);
-            if (swinging) return state.setAndContinue(attack);
+            if (hurtTime>0 && motions.containsKey("hurt")) return state.setAndContinue(hurt);
+            if (swinging && motions.containsKey("attack")) return state.setAndContinue(attack);
             return PlayState.STOP;
         });
-        shape.body().actions().forEach((key,mode) -> {
+        motions.forEach((key,mode) -> {
             String name = "animation.ghost."+key;
             actions.triggerableAnim(key,switch (mode) {
                 case ONCE -> RawAnimation.begin().thenPlay(name);
@@ -121,7 +124,7 @@ public class ModularGhostEntity extends PathfinderMob
             });
         });
         controllers.add(new AnimationController<>(this,"movement",4,
-                state -> state.setAndContinue(state.isMoving()?move:idle)),actions);
+                state -> state.setAndContinue(state.isMoving() && motions.containsKey("move") ? move : idle)),actions);
     }
 
 
@@ -454,10 +457,8 @@ public class ModularGhostEntity extends PathfinderMob
         );
     }
 
-    /** 空宿主不自带游荡行为，所有实体 AI 由已安装的完整厉鬼模块提供。 */
-    @Override protected void registerGoals() {
-        goalSelector.addGoal(2, new GhostCandleAttractionGoal(this));
-    }
+    /** 宿主不补移动目标。游荡和追逐诱饵由模块规则显式申请，统一经过睡眠和身体控制裁决。 */
+    @Override protected void registerGoals() {}
 
     /**
      * 取当前全部模块本质强度的最大值作为实体的对外灵异强度。

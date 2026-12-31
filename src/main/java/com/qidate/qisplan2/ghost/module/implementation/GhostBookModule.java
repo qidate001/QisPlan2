@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -18,6 +21,14 @@ public final class GhostBookModule implements ImmediateGhostModule {
     @Override public int panelColor() { return 0xd39460; }
 
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_book");
+
+    /** 书脊和封面各自接收附件。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(GhostShapes.handheld(ID,"","",
+                    GhostShape.Region.local(GhostShape.RIM,GhostShapes.energy(-5,12,0,7)),
+                    GhostShapes.face(0,9,-.8f), GhostShapes.at(GhostShape.PIERCE,2,6,-.6f,.4f)));
+    @Override public GhostForm form() { return FORM; }
+
     public static final ResourceLocation READ = ResourceLocation.parse("qisplan2:ghost_book/read");
     /** 返回鬼书身份；不附加旧版不存在的杀人规则。 */
     public ResourceLocation getId() { return ID; }

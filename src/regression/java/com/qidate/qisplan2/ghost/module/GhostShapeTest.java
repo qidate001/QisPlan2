@@ -12,6 +12,21 @@ import com.qidate.qisplan2.ghost.module.implementation.eye.GhostEyeModule;
 import com.qidate.qisplan2.ghost.module.implementation.fire.GhostFireModule;
 import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaModule;
 import com.qidate.qisplan2.ghost.module.implementation.porcelain.GhostPorcelainModule;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
+import com.qidate.qisplan2.ghost.module.implementation.candle.RedGhostCandleModule;
+import com.qidate.qisplan2.ghost.module.implementation.candle.WhiteGhostCandleModule;
+import com.qidate.qisplan2.ghost.module.implementation.GhostStoneBricksModule;
+import com.qidate.qisplan2.ghost.module.implementation.GhostCarpetModule;
+import com.qidate.qisplan2.ghost.module.implementation.door.GhostDoorModule;
+import com.qidate.qisplan2.ghost.module.implementation.GhostStoveModule;
+import com.qidate.qisplan2.ghost.module.implementation.CoffinNailModule;
+import com.qidate.qisplan2.ghost.module.implementation.door.GhostDoorPlateModule;
+import com.qidate.qisplan2.ghost.module.implementation.GhostGrassModule;
+import com.qidate.qisplan2.ghost.module.implementation.GhostShroudModule;
+import com.qidate.qisplan2.ghost.module.implementation.InvisibleGhostModule;
+import com.qidate.qisplan2.ghost.module.implementation.tombstone.GhostTombstoneModule;
+import com.qidate.qisplan2.ghost.module.implementation.GhostPianoModule;
+import com.qidate.qisplan2.ghost.module.host.entity.GhostModuleGoals;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -67,9 +82,17 @@ final class GhostShapeTest {
         }
     }
 
-    static void run() {
-        for (GhostModule module:List.of(new KnockingGhostModule(),new CallingGhostModule(),new GhostEyeModule(),new GhostFireModule(),new GhostUmbrellaModule(),new GhostPorcelainModule()))
-            if (!GhostModuleRegistry.contains(module.getId())) GhostModuleRegistry.register(module);
+    /** 独立启动真实注册表，避免其他裁决用例的同名替身覆盖形态声明。 */
+    public static void main(String[] args) {
+        GhostModuleRegistry.bootstrap();
+        var modeled = GhostModuleRegistry.getAll().stream().filter(module -> {
+            // 纯几何模型可以引用原版材质，不能只从贴图目录推断是否有模型。
+            String path = "/modules/"+module.getId().getPath()+"/";
+            return java.util.stream.Stream.of("models","geo","textures")
+                    .anyMatch(kind -> GhostShapeTest.class.getResource("/assets/qisplan2/"+kind+path)!=null);
+        }).toList();
+        check(modeled.size()>=25,"模型资源目录未完整加载");
+        checkModeledForms(modeled);
         var knock=KnockingGhostModule.ID;
         var call=CallingGhostModule.ID;
         var fire=GhostFireModule.ID;
@@ -144,6 +167,78 @@ final class GhostShapeTest {
         var contained = plan(vessel,0,false,fire);
         check(contained.mounts().size()==1 && contained.mounts().get("inside").size()==1,"容器优先并限制传播");
         System.out.println("Ghost shape, generic sockets, animation selection and visual snapshot checks passed");
+    }
+
+    private static void model(ResourceLocation asset) {
+        String file = "/assets/"+asset.getNamespace()+"/models/"+asset.getPath()+".json";
+        check(GhostShapeTest.class.getResource(file)!=null,"模型缺失 "+file);
+    }
+
+    /** 所有带资源的声明都走一次真实快照。任意顺序组合均须保留最高优先级和挂点独占性。 */
+    private static void checkModeledForms(List<GhostModule> modules) {
+        for (var module : modules) {
+            var shape = module.form().shape();
+            var id = module.getId();
+            check(shape!=GhostShape.DEFAULT,"遗漏形态 "+id);
+            for (var body : new GhostShape.Body[]{shape.body(),shape.activeBody()}) {
+                if (body==null) continue;
+                check(!body.sockets().isEmpty() || !body.regions().isEmpty(),"遗漏挂点 "+id);
+                if (body.renderer().equals(GhostShape.BAKED)) {
+                    check(!body.pieces().isEmpty(),"烘焙结构为空 "+id);
+                    for (var piece : body.pieces()) model(piece.asset());
+                }
+                if (body.renderer().equals(GhostShape.HUMANOID))
+                    check(GhostShapeTest.class.getResource("/assets/qisplan2/"+body.asset().getPath())!=null,"人形贴图缺失 "+id);
+            }
+            for (var part : shape.parts()) {
+                if (part.renderer().equals(GhostShape.BAKED) || part.renderer().equals(GhostShape.ITEM)) {
+                    model(part.asset());
+                    if (part.activeAsset()!=null) model(part.activeAsset());
+                }
+            }
+            for (var other : modules) {
+                if (module==other) continue;
+                var pair = plan(id,99,false,other.getId());
+                check(pair.body().priority()==Math.max(shape.body().priority(),other.form().shape().body().priority()),
+                        "主结构优先级 "+id+" "+other.getId());
+                var sockets = pair.mounts().values().stream().flatMap(List::stream).map(GhostShapePlan.Mount::socket).toList();
+                check(sockets.size()==sockets.stream().distinct().count(),"重复占用挂点 "+id);
+            }
+        }
+        bake(plan(InvisibleGhostModule.ID,99,false).body(),false);
+        for (var id : List.of(GhostPianoModule.ID,GhostPorcelainModule.ID,GhostGrassModule.ID,
+                GhostStoneBricksModule.ID,GhostDoorModule.ID,GhostStoveModule.ID,GhostCarpetModule.ID,
+                GhostTombstoneModule.ID,GhostDoorPlateModule.ID)) {
+            GhostModuleHost host = () -> List.of(new GhostModuleData.Entry(id,100));
+            check(GhostModuleGoals.bindings(GhostModuleRegistry.get(id),host).isEmpty(),"静物出现自主任务 "+id);
+        }
+        var lit = new CompoundTag();
+        lit.putBoolean("lit",true);
+        for (var id : List.of(RedGhostCandleModule.ID,WhiteGhostCandleModule.ID)) {
+            var candle = new GhostModuleData.Entry(id,10,99,lit);
+            var flame = new GhostModuleData.Entry(GhostFireModule.ID,800);
+            var burning = GhostShapePlan.resolve(GhostShapePlan.snapshot(List.of(candle,flame)));
+            check(burning.body().asset().getPath().endsWith("/lit") && burning.mounts().get("root").size()==1
+                    && burning.body().regions().getFirst().property().equals(GhostShape.WICK),"点燃及烛芯边界");
+            var held = GhostShapePlan.resolve(GhostShapePlan.snapshot(List.of(candle,new GhostModuleData.Entry(KnockingGhostModule.ID,100))));
+            check(held.mounts().get("LeftWrist").getFirst().asset().equals(burning.body().asset()),"携带状态变体");
+        }
+        var table = plan(GhostPianoModule.ID,99,false,GhostPorcelainModule.ID);
+        check(table.mounts().get("root").getFirst().socket().accepts().equals(GhostShape.REST),"承托挂点");
+        var frame = new GhostShapePlan.Carrier(GhostDoorModule.ID,true);
+        var fixed = frame.update(List.of(new GhostModuleData.Entry(KnockingGhostModule.ID,100),
+                new GhostModuleData.Entry(GhostDoorPlateModule.ID,100)));
+        check(fixed.body().pieces().size()==2 && fixed.mounts().get("root").size()==1,"固定双片结构和铭牌");
+        var worn = plan(KnockingGhostModule.ID,99,false,GhostShroudModule.ID,CoffinNailModule.ID);
+        check(worn.mounts().get("Body").size()==2,"衣身与穿刺挂点");
+        var photo = GhostShapePlan.snapshot(List.of(GhostPaintingModule.ticket("w_42")));
+        check(GhostShapePlan.decode(GhostShapePlan.encode(photo)).body().asset().getPath().equals("w_42_vertical"),"画幅同步");
+        var hung = GhostShapePlan.snapshot(List.of(GhostPaintingModule.ticket("city"),
+                new GhostModuleData.Entry(KnockingGhostModule.ID,100),new GhostModuleData.Entry(GhostFireModule.ID,100)));
+        var mural = GhostShapePlan.decode(GhostShapePlan.encode(hung),GhostPaintingModule.ID);
+        check(mural.body().renderer().equals(GhostShape.PICTURE) && mural.mounts().get("root").size()==4,
+                "固定画框的边缘及挂点不能被变更");
+        System.out.println("Verified "+modules.size()+" modeled modules, ordered pairs and stationary rules");
     }
 
     private static void register(ResourceLocation key,GhostShape shape) {

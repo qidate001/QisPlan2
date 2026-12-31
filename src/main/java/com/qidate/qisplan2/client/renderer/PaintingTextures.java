@@ -38,12 +38,15 @@ public final class PaintingTextures {
 
     /** 只为当前可见又缺图的动态画请求，同一画幅的多份画框合并。 */
     public static ResourceLocation texture(GhostPaintingEntity frame){
-        var variant=frame.getPaintingId();
-        if(!variant.getPath().startsWith("w_") || textures.contains(variant))return frame.getVariant().texture();
+        return texture(frame.getId(),frame.getPaintingId(),frame.getVariant().texture());
+    }
+
+    public static ResourceLocation texture(int entityId, ResourceLocation variant, ResourceLocation texture){
+        if(!variant.getPath().startsWith("w_") || textures.contains(variant))return texture;
         long now=Util.getMillis();
         if(now>=retry.getOrDefault(variant,0L) && Minecraft.getInstance().getConnection()!=null){
             retry.put(variant,now+1500);
-            PacketDistributor.sendToServer(new Request(frame.getId()));
+            PacketDistributor.sendToServer(new Request(entityId));
         }
         if(ink==null){
             ink=new DynamicTexture(PaintingInk.WIDTH,PaintingInk.HEIGHT,true);

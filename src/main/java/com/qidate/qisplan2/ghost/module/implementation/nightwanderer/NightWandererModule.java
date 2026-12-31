@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation.nightwanderer;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -79,7 +82,7 @@ public final class NightWandererModule implements GhostModule {
     }
 
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
+    @Override public GhostForm form() { return FORM; }
 
     /**
      * 声明本厉鬼响应的语义事件及对应规则。
@@ -213,6 +216,10 @@ public final class NightWandererModule implements GhostModule {
                     .add(SpiritualPart.FOOT, 10)
                     .build();
 
+    /** 自有皮肤复用人形骨架与可穿戴、握持、传播区域。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
+            .withShape(new GhostShape(GhostShapes.humanoid(
+                    GhostAssets.texture(GhostAssets.asset(ID,"body")),75)));
 
     /** 原玩家专属明暗效果归入完整厉鬼定义，任何具备身体投影的宿主都采用同一声明。 */
     @Override public GhostBodyEffects bodyEffects(GhostModuleContext context) {

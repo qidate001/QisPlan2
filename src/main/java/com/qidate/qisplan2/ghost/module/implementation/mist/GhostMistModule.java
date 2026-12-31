@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.module.implementation.mist;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 import com.qidate.qisplan2.ghost.module.component.GhostSuppressionAura;
 import com.qidate.qisplan2.ghost.module.environment.GhostWanderTask;
@@ -27,6 +31,13 @@ public final class GhostMistModule implements GhostModule {
     @Override public int panelColor() { return 0xc5e3ed; }
 
     public static final ResourceLocation ID = id("ghost_mist");
+
+    /** 自有皮肤复用人形骨架与可穿戴、握持、传播区域。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShapes.humanoid(
+                    GhostAssets.texture(GhostAssets.asset(ID,"body")),75)));
+    @Override public GhostForm form() { return FORM; }
+
     public static final double INITIAL_INTENSITY = 800;
     public static final ResourceLocation ATTACK = id("ghost_mist/attack");
 

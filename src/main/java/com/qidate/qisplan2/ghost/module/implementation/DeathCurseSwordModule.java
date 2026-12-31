@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -18,6 +21,16 @@ public final class DeathCurseSwordModule implements GhostModule {
     @Override public int panelColor() { return 0xeb866c; }
 
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:death_curse_sword");
+
+    /** 刀锋沿对角线从护手延伸至刃尖。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(GhostShapes.handheld(ID,"","",
+                    GhostShape.Region.cover(GhostShape.RIM,
+                            GhostShapes.energy(0,9,0,6), GhostShapes.energy(3,12,0,6),
+                            GhostShapes.energy(6,15,0,6)),
+                    GhostShapes.face(-3,5,-.8f)));
+    @Override public GhostForm form() { return FORM; }
+
     public static final ResourceLocation CURSE = ResourceLocation.parse("qisplan2:death_curse_sword/curse");
     public static final int THRESHOLD = 10;
     /** 返回模块身份。 */

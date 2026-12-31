@@ -40,8 +40,13 @@ public final class CallingGhostModule implements GhostModule {
                     new Socket(SURFACE,"bone",5,15,-1.2f,.63f), new Socket(SURFACE,"bone2",-5,19,-1.2f,.63f),
                     new Socket(SURFACE,"left_leg",-1.5f,8,.7f,.72f), new Socket(SURFACE,"right_leg",1.5f,8,.7f,.72f),
                     new Socket(SURFACE,"left_leg",-1.5f,4,.7f,.65f), new Socket(SURFACE,"right_leg",1.5f,4,.7f,.65f),
-                    new Socket(GhostShape.GRIP,"bone2",-5,12,-2,.75f)
-            ),java.util.Map.of("attack",GhostShape.Motion.ONCE,"call",GhostShape.Motion.ONCE))
+                    new Socket(GhostShape.GRIP,"bone2",-5,12,-2,.75f),
+                    new Socket(GhostShape.GRIP,"bone",5,12,-2,.75f),
+                    new Socket(GhostShape.TORSO,"bb_main",0,22,0,1),
+                    new Socket(GhostShape.PIERCE,"bb_main",0,15,-2.1f,.68f),
+                    new Socket(GhostShape.PANEL,"bb_main",0,16,-3.6f,.6f)
+            ),java.util.Map.of("move",GhostShape.Motion.LOOP,"hurt",GhostShape.Motion.ONCE,
+                    "attack",GhostShape.Motion.ONCE,"call",GhostShape.Motion.ONCE))
                     .withRegions(GhostShape.Region.cover(GhostShape.FLESH,
                             new Socket(ENERGY,"bone3",0,28,0,11),
                             new Socket(ENERGY,"bone",5,12,0,9), new Socket(ENERGY,"bone2",-5,17,0,9),

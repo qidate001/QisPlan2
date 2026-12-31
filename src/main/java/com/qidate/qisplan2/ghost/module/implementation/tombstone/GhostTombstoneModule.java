@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation.tombstone;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +35,17 @@ public final class GhostTombstoneModule implements GhostModule {
     @Override public int panelColor() { return 0x88a5b8; }
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone");
+
+    /** 碑面、碑额和碑顶分别接受不同部件，薄碑以厚度中心对齐。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
+                    GhostShapes.face(0,26,-.75f), GhostShapes.face(0,8,-.75f),
+                    GhostShapes.at(GhostShape.PANEL,0,18,-1,.8f),
+                    GhostShapes.at(GhostShape.PIERCE,0,13,-.6f,.5f)),
+                    GhostShape.Region.local(GhostShape.SURFACE,GhostShapes.energy(0,33,0,9)),
+                    GhostShapes.piece(ID,"body",0,8,5.5f,0))));
+    @Override public GhostForm form() { return FORM; }
+
     private static final List<CurseType> CURSES = List.of(new GhostTombstoneModuleCurse());
     private static final ResourceLocation USE_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/use_rule");
     private static final ResourceLocation INSCRIPTION_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/inscription");

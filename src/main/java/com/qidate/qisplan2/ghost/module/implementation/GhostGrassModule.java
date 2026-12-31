@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -34,6 +36,19 @@ public final class GhostGrassModule implements GhostModule {
     @Override public int panelColor() { return 0x8dce74; }
 
     public static final ResourceLocation ID = id("ghost_grass");
+
+    /** 叶簇在顶面和四周分散传播，挂点避开内部。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000))
+            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
+                    GhostShapes.face(0,9,-8.25f), GhostShapes.face(4,5,-8.25f),
+                    GhostShapes.at(GhostShape.PIERCE,-4,6,-8,.65f),
+                    GhostShapes.at(GhostShape.REST,0,16,0,.4f)),
+                    GhostShape.Region.cover(GhostShape.SURFACE,
+                            GhostShapes.energy(0,19,0,10), GhostShapes.energy(-6,16,6,8),
+                            GhostShapes.energy(6,16,6,8), GhostShapes.energy(-6,16,-6,8),
+                            GhostShapes.energy(6,16,-6,8)),
+                    GhostShapes.piece(ID,"body",0,8,0,0))));
+
     public static final ResourceLocation ATTACK = id("ghost_grass/contact_attack");
     public static final int ATTACK_COOLDOWN = 5 * 20;
     private static final String LAST_ATTACK = "lastAttackTick";
@@ -70,7 +85,7 @@ public final class GhostGrassModule implements GhostModule {
     }
 
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000)); }
+    @Override public GhostForm form() { return FORM; }
 
     /** 返回触碰袭击规则；持续接触也会检查冷却，使受保护目标在五秒后重新接受裁决。 */
     @Override

@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -23,9 +25,19 @@ public final class CoffinNailModule implements ImmediateGhostModule {
     @Override public int panelColor() { return 0xa0abb9; }
 
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:coffin_nail");
+
+    /** 钉头朝外，穿刺时按钉身的原始嵌入深度放置。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withAppearances(List.of(new GhostForm.Appearance(ResourceLocation.parse("qisplan2:embedded"),
+                    GhostAssets.asset(ID,"embedded"),null,"")))
+            .withShape(new GhostShape(GhostShape.Body.baked(60,List.of(GhostShapes.face(0,3,-9)),
+                    GhostShape.Region.local(GhostShape.SURFACE,GhostShapes.energy(0,5,-9,6)),
+                    GhostShapes.piece(ID,"embedded",0,2.1f,5.5f,0)),"",null,List.of(
+                    GhostShapes.accessory(GhostShape.PIERCE,GhostAssets.asset(ID,"embedded"),null))));
+
     public static final ResourceLocation EMBED = ResourceLocation.parse("qisplan2:coffin_nail/embed");
     /** 立体外观独立于背包物品模型。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withAppearances(List.of(new GhostForm.Appearance(ResourceLocation.parse("qisplan2:embedded"),GhostAssets.asset(ID,"embedded"),null,""))); }
+    @Override public GhostForm form() { return FORM; }
     /** 返回模块类型，不表示具体插入来源的身份。 */
     @Override public ResourceLocation getId() { return ID; }
     /** 交互是手动调用，死机不阻止手动使用，但压制及媒介仍由执行器检查。 */

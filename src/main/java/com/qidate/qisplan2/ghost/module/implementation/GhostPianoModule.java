@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
 import java.util.Set;
@@ -37,6 +40,20 @@ public final class GhostPianoModule implements GhostModule {
 
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_piano");
+
+    /** 按双格琴身居中，琴键上方留出摆放位，能量只沿键盘展开。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
+                    GhostShapes.face(-9,19,4.25f), GhostShapes.face(9,19,4.25f),
+                    GhostShapes.at(GhostShape.PIERCE,0,16,5.4f,.55f),
+                    GhostShapes.at(GhostShape.GRIP,10,17,-1,.6f),
+                    GhostShapes.at(GhostShape.REST,-10,12,-1,.32f)),
+                    GhostShape.Region.cover(GhostShape.RIM,
+                            GhostShapes.energy(-10,15,-2,8), GhostShapes.energy(0,15,-2,8),
+                            GhostShapes.energy(10,15,-2,8)),
+                    GhostShapes.piece(ID,"body",8,8,-1.5f,180))));
+    @Override public GhostForm form() { return FORM; }
+
     /**
      * 鬼钢琴放置时记录的隔绝初始化状态。
      */

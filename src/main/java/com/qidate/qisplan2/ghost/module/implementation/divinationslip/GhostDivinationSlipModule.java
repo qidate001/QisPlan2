@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -50,7 +52,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
     @Override public int panelColor() { return 0xefb66a; }
 
     /** 形态统一声明承载、侵蚀与力量来源，不判断宿主种类。 */
-    @Override public GhostForm form() { return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION)); }
+    @Override public GhostForm form() { return FORM; }
 
     private static final List<CurseType> CURSES = List.of(new GhostDivinationSlipModuleCurse(), new GhostDivinationSlipModuleRevivalCurse());
 
@@ -145,6 +147,13 @@ public final class GhostDivinationSlipModule implements GhostModule {
             GhostCorrosion.builder()
                     .add(SpiritualPart.GLOBAL, 20)
                     .build();
+
+    /** 签筒只在开口处接收能量。 */
+    private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
+            .withShape(GhostShapes.handheld(ID,"","",
+                    GhostShape.Region.local(GhostShape.CHAMBER,GhostShapes.energy(0,14,0,7)),
+                    GhostShapes.face(0,6,-.8f)));
+
 
     private static final double REVIVAL_GAIN = 20.0D;
 

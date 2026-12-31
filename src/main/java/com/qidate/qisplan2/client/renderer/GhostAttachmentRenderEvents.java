@@ -1,6 +1,9 @@
 package com.qidate.qisplan2.client.renderer;
 
 import com.qidate.qisplan2.QisPlan2;
+import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import net.minecraft.resources.ResourceLocation;
+import java.util.LinkedHashSet;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.resources.model.ModelResourceLocation;
@@ -16,21 +19,28 @@ public final class GhostAttachmentRenderEvents {
     private GhostAttachmentRenderEvents() {}
     /** 附着模型由模块声明，渲染器不维护另一份厉鬼到模型的硬编码映射。 */
     @SubscribeEvent public static void models(ModelEvent.RegisterAdditional event) {
+        var assets = new LinkedHashSet<ResourceLocation>();
         for (var module : GhostModuleRegistry.getAll()) {
-            if (module.attachmentModel() != null) event.register(ModelResourceLocation.standalone(module.attachmentModel()));
-            for (var part:module.form().shape().parts()) {
-                if (!part.renderer().equals(com.qidate.qisplan2.ghost.module.form.GhostShape.ITEM)) continue;
-                event.register(ModelResourceLocation.standalone(part.asset()));
-                if (part.activeAsset()!=null) event.register(ModelResourceLocation.standalone(part.activeAsset()));
+            if (module.attachmentModel() != null) assets.add(module.attachmentModel());
+            var shape = module.form().shape();
+            for (var piece : shape.body().pieces()) assets.add(piece.asset());
+            if (shape.activeBody()!=null)
+                for (var piece : shape.activeBody().pieces()) assets.add(piece.asset());
+            for (var part : shape.parts()) {
+                if (!part.renderer().equals(GhostShape.ITEM) && !part.renderer().equals(GhostShape.BAKED)) continue;
+                assets.add(part.asset());
+                if (part.activeAsset()!=null) assets.add(part.activeAsset());
             }
-            for(var appearance:module.form().appearances()){
-                if(appearance.closedModel()!=null)event.register(ModelResourceLocation.standalone(appearance.closedModel()));
-                if(appearance.activeModel()!=null)event.register(ModelResourceLocation.standalone(appearance.activeModel()));
+            for (var appearance : module.form().appearances()) {
+                if (appearance.closedModel()!=null) assets.add(appearance.closedModel());
+                if (appearance.activeModel()!=null) assets.add(appearance.activeModel());
             }
         }
+        assets.forEach(asset -> event.register(ModelResourceLocation.standalone(asset)));
     }
     /** 同时覆盖通用厉鬼实体、普通生物和两种玩家皮肤。 */
     @SubscribeEvent public static void layers(EntityRenderersEvent.AddLayers event) {
+        GhostShapeRendering.bakeGarment(event.getEntityModels());
         for (var type : event.getEntityTypes()) install(event.getRenderer(type));
         for (var skin : event.getSkins()) install(event.getSkin(skin));
     }
