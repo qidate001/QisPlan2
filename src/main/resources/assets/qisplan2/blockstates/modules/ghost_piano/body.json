@@ -1,33 +1,41 @@
 {
+  "qisplan2:display": {
+    "orientation": "facing",
+    "offset": [
+      8,
+      0,
+      -1.5
+    ],
+    "yaw": 180
+  },
   "variants": {
-    "facing=north,part=left": {
+    "facing=north,half=lower": {
       "model": "qisplan2:modules/ghost_piano/left"
     },
-    "facing=south,part=left": {
+    "facing=south,half=lower": {
       "model": "qisplan2:modules/ghost_piano/left",
       "y": 180
     },
-    "facing=west,part=left": {
+    "facing=west,half=lower": {
       "model": "qisplan2:modules/ghost_piano/left",
       "y": 270
     },
-    "facing=east,part=left": {
+    "facing=east,half=lower": {
       "model": "qisplan2:modules/ghost_piano/left",
       "y": 90
     },
-
-    "facing=north,part=right": {
+    "facing=north,half=upper": {
       "model": "qisplan2:modules/ghost_piano/right"
     },
-    "facing=south,part=right": {
+    "facing=south,half=upper": {
       "model": "qisplan2:modules/ghost_piano/right",
       "y": 180
     },
-    "facing=west,part=right": {
+    "facing=west,half=upper": {
       "model": "qisplan2:modules/ghost_piano/right",
       "y": 270
     },
-    "facing=east,part=right": {
+    "facing=east,half=upper": {
       "model": "qisplan2:modules/ghost_piano/right",
       "y": 90
     }

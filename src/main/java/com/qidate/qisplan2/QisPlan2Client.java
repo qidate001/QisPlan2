@@ -1,11 +1,10 @@
 package com.qidate.qisplan2;
+
 import com.qidate.qisplan2.client.renderer.PaperAshRenderer;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModuleDomain.PaperAsh;
 import com.qidate.qisplan2.ghost.module.domain.DimensionVisual;
 import com.qidate.qisplan2.ghost.domain.client.renderer.DimensionVisualAdapter;
-
 import com.qidate.qisplan2.client.renderer.CityNpcRenderer;
-
 import com.qidate.qisplan2.ghost.domain.client.renderer.GhostDomainClientEffects;
 import com.qidate.qisplan2.ghost.domain.client.renderer.StandardDomainShaderAdapter;
 import com.qidate.qisplan2.ghost.domain.client.renderer.DomainAtmosphereAdapter;
@@ -13,7 +12,6 @@ import com.qidate.qisplan2.ghost.module.domain.GhostDomainVisualEffect;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainAtmosphere;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
 import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaModuleDomain.GhostRainEffect;
-
 import com.qidate.qisplan2.client.BlackRainParticle;
 import com.qidate.qisplan2.client.DomainFlameParticle;
 import com.qidate.qisplan2.client.GhostShapeItems;
@@ -27,15 +25,10 @@ import com.qidate.qisplan2.client.GhostRainClient;
 import com.qidate.qisplan2.client.renderer.*;
 import com.qidate.qisplan2.core.*;
 import com.qidate.qisplan2.client.hud.DeathCurseHudOverlay;
-
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationChunkHandler;
 import com.qidate.qisplan2.ghost.isolation.client.ClientGhostIsolationEvents;
-import com.qidate.qisplan2.client.renderer.GhostPorcelainRenderer;
 import com.qidate.qisplan2.client.renderer.MonitoringPoleRenderer;
 import com.qidate.qisplan2.client.renderer.StreetFixtureRenderer;
-import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -46,7 +39,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.api.distmarker.Dist;
-
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;

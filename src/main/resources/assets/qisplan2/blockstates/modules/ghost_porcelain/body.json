@@ -1,4 +1,9 @@
 {
+  "qisplan2:display": {
+    "orientation": "facing",
+    "text": "center",
+    "offscreen": true
+  },
   "variants": {
     "facing=north,half=lower": {
       "model": "qisplan2:modules/ghost_porcelain/body"

@@ -1,4 +1,13 @@
 {
+  "qisplan2:display": {
+    "orientation": "facing",
+    "offset": [
+      0,
+      7,
+      7.5
+    ],
+    "text": "number"
+  },
   "variants": {
     "facing=north": {
       "model": "qisplan2:modules/ghost_door_plate/body",

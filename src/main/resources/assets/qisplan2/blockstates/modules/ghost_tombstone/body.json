@@ -1,33 +1,41 @@
 {
+  "qisplan2:display": {
+    "orientation": "facing",
+    "offset": [
+      0,
+      0,
+      -5
+    ],
+    "text": "vertical"
+  },
   "variants": {
-    "facing=north,part=lower": {
+    "facing=north,half=lower": {
       "model": "qisplan2:modules/ghost_tombstone/lower"
     },
-    "facing=east,part=lower": {
+    "facing=east,half=lower": {
       "model": "qisplan2:modules/ghost_tombstone/lower",
       "y": 90
     },
-    "facing=south,part=lower": {
+    "facing=south,half=lower": {
       "model": "qisplan2:modules/ghost_tombstone/lower",
       "y": 180
     },
-    "facing=west,part=lower": {
+    "facing=west,half=lower": {
       "model": "qisplan2:modules/ghost_tombstone/lower",
       "y": 270
     },
-
-    "facing=north,part=upper": {
+    "facing=north,half=upper": {
       "model": "qisplan2:modules/ghost_tombstone/upper"
     },
-    "facing=east,part=upper": {
+    "facing=east,half=upper": {
       "model": "qisplan2:modules/ghost_tombstone/upper",
       "y": 90
     },
-    "facing=south,part=upper": {
+    "facing=south,half=upper": {
       "model": "qisplan2:modules/ghost_tombstone/upper",
       "y": 180
     },
-    "facing=west,part=upper": {
+    "facing=west,half=upper": {
       "model": "qisplan2:modules/ghost_tombstone/upper",
       "y": 270
     }

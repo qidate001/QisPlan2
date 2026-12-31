@@ -153,7 +153,35 @@ B 已融合 C 后，再把 B 融入 A，得到 A 的组成清单 `[B, C]`。不�
 
 `Body.rigid` 和 `Body.geo` 共用模型与贴图命名规则。鬼伞用共享的 `domainOpen` 切换开合模型。`Part.grip` 让带握位的骨架能拿起相应模型，握点高度由部件提供。手持、掉落、背包和展示框的变换写在物品 `display` 中。鬼瓷方块适配器只处理朝向和刻字。独立厉鬼使用相同的形态，动作骨架在独立实体上播放动画，物品及方块展示它的静止姿态。
 
-动态物品共用 `ModularGhostItem`。`GhostShapeItems` 根据 `GhostPreset` 注册 `qisplan2:shell/<外壳键>` 谓词，`models/item/modular_ghost_item.json` 选择对应模型。需要形态树绘制的模型继承 `builtin/entity`，渲染器按外壳键缓存形态方案。模块耗尽后空壳不会重新生成业务数据。手持组件只更新复苏等灵异状态时保留抬手高度，换槽、改变物品种类、数量、耐久或普通组件仍交给原版处理。两套资源包通过 GeckoLib 烘焙并逐一校验挂点。
+### 外壳模型配置
+
+资源相对于 `assets/qisplan2/`。`GhostShellModels` 在客户端模型烘焙前按预设键接入各自的资源。`blockstates/modular_ghost_block.json` 和 `models/item/modular_ghost_item.json` 只提供默认外观。资源包可以单独覆盖某个外壳，重载资源即可应用。
+
+- 方块在 `blockstates/modules/<外壳键>/body.json` 中定义 `variants`。只写局部状态，加载器会自动限定 `shell`。空键 `""` 匹配本外壳的全部状态。双格结构用 `half=lower` 表示主格，`half=upper` 表示副格，横向排列时分别对应左、右。支持原版模型旋转及权重变体。当前适配的是 `variants`，不支持局部 `multipart`。
+- 物品在 `models/item/<外壳键>.json` 定义默认模型和 `overrides`。例如鬼烛只需声明自己的 `custom_model_data` 点燃条件。加载器自动补齐外壳谓词，局部变体的顺序保持不变。
+- `qisplan2:display` 是方块配置的可选字段。仅覆盖部分 `variants` 时，下层资源包的其他变体和布局保留。提供新 `qisplan2:display` 时整体替换布局。
+
+以 `blockstates/modules/ghost_piano/body.json` 中的布局为例，省略同文件的 `variants`。
+
+```json
+{
+  "qisplan2:display": {
+    "orientation": "facing",
+    "offset": [8, 0, -1.5],
+    "yaw": 180
+  }
+}
+```
+
+| 字段 | 作用 |
+| --- | --- |
+| `orientation` | `fixed` 固定，`facing` 跟随朝向，`hinge` 同时跟随铰链和开关状态 |
+| `offset` | 以主格底面中心为起点，按朝向偏移 XYZ，16 单位等于一格 |
+| `yaw` | 偏移完成后绕局部 Y 轴旋转的角度 |
+| `text` | `none`、`center`、`vertical` 或 `number`，选择已有的文字排版 |
+| `offscreen` | 允许超出主格视锥时仍绘制动态模型，默认关闭 |
+
+需要形态树绘制的模型继承 `builtin/entity`，渲染器按外壳键缓存形态方案。模块耗尽后空壳不会重新生成业务数据。手持组件只更新复苏等灵异状态时保留抬手高度，换槽、改变物品种类、数量、耐久或普通组件仍交给原版处理。两套资源包通过 GeckoLib 烘焙并逐一校验挂点。
 
 ### 持烛与釉面试验
 

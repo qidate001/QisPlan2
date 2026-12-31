@@ -3,6 +3,12 @@ package com.qidate.qisplan2.ghost.module;
 import com.qidate.qisplan2.ghost.module.host.LegacyGhostHosts;
 import com.qidate.qisplan2.core.ModDataComponents;
 import com.qidate.qisplan2.client.GhostHeldItemUpdate;
+import com.qidate.qisplan2.client.GhostShellModels;
+import com.qidate.qisplan2.client.renderer.GhostShellLayout;
+import net.minecraft.client.renderer.block.model.BlockModel;
+import net.minecraft.client.renderer.block.model.BlockModelDefinition;
+import net.minecraft.client.resources.model.BlockStateModelLoader.LoadedJson;
+import java.util.HashMap;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -43,27 +49,96 @@ public final class AttachmentItemSnapshotTest {
     /** 使用真实的方块状态集合校验模型，避免新增外壳后出现紫黑缺图或变体冲突。 */
     private static void checkModels(ModularGhostBlock block) {
         var root = "/assets/qisplan2/";
-        var variants = asset(root + "blockstates/modular_ghost_block.json").getAsJsonObject("variants");
-        for (var state : block.getStateDefinition().getPossibleStates()) {
-            var values = new java.util.HashSet<String>();
-            for (var property : state.getProperties()) values.add(property.getName() + "=" + value(state, property));
-            long matches = variants.keySet().stream().filter(key -> values.containsAll(List.of(key.split(",")))).count();
-            check(matches == 1, "方块模型必须且只能匹配一次 " + state);
-        }
-        var overrides = asset(root + "models/item/modular_ghost_item.json").getAsJsonArray("overrides");
+        var files = new HashMap<ResourceLocation, List<LoadedJson>>();
+        var items = new HashMap<ResourceLocation, BlockModel>();
+        var fallback = asset(root + GhostShellModels.BLOCK.getPath());
+        check(fallback.getAsJsonObject("variants").keySet().equals(java.util.Set.of("")), "通用方块只保留默认模型");
+        files.put(GhostShellModels.BLOCK, List.of(new LoadedJson("base", fallback)));
+        var base = BlockModel.fromString(asset(root + GhostShellModels.ITEM.getPath()).toString());
+        check(base.getOverrides().isEmpty(), "通用物品不应枚举外壳");
+        items.put(GhostShellModels.ITEM, base);
         var zh = asset(root + "lang/zh_cn.json");
         var en = asset(root + "lang/en_us.json");
         for (var preset : GhostPreset.values()) {
             var key = preset.translation();
             check(zh.has(key) && en.has(key), "缺少预设名称 " + key);
             if (preset == GhostPreset.EMPTY) continue;
-            var predicate = preset.id().withPrefix("shell/").toString();
-            boolean found = false;
-            for (var override : overrides) {
-                var conditions = override.getAsJsonObject().getAsJsonObject("predicate");
-                if (conditions.size() == 1 && conditions.has(predicate)) found = true;
+            var model = GhostShellModels.itemFile(preset);
+            items.put(model, BlockModel.fromString(asset(root + model.getPath()).toString()));
+            if (!preset.placeable() || preset == GhostPreset.EMPTY_BLOCK) continue;
+            var path = GhostShellModels.blockFile(preset);
+            var json = asset(root + path.getPath());
+            files.put(path, List.of(new LoadedJson("base", json)));
+            var layout = GhostShellLayout.parse(json.getAsJsonObject("qisplan2:display"));
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                if (state.getValue(ModularGhostBlock.SHELL) != preset || !ModularGhostBlock.primary(state)) continue;
+                var pose = new com.mojang.blaze3d.vertex.PoseStack();
+                layout.apply(state, pose);
+                var origin = pose.last().pose().transformPosition(new org.joml.Vector3f());
+                var facing = state.getValue(ModularGhostBlock.FACING);
+                if (preset == GhostPreset.GHOST_DOOR && state.getValue(ModularGhostBlock.OPEN)) {
+                    facing = state.getValue(ModularGhostBlock.HINGE) == net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT
+                            ? facing.getClockWise() : facing.getCounterClockWise();
+                }
+                // 用朝向向量推算原点，独立于渲染器的矩阵变换。
+                float depth = switch (preset) {
+                    case GHOST_DOOR -> 6.5f;
+                    case GHOST_PIANO -> -1.5f;
+                    case GHOST_DOOR_PLATE -> 7.5f;
+                    case GHOST_TOMBSTONE -> -5f;
+                    default -> 0f;
+                };
+                float side = preset == GhostPreset.GHOST_PIANO ? 8f : 0f;
+                float height = preset == GhostPreset.GHOST_DOOR_PLATE ? 7f / 16 : 0;
+                float x = .5f + (side * facing.getClockWise().getStepX() - depth * facing.getStepX()) / 16;
+                float z = .5f + (side * facing.getClockWise().getStepZ() - depth * facing.getStepZ()) / 16;
+                check(origin.distance(x, height, z) < .00001f, "挂点错位 " + state + " " + origin);
             }
-            check(found, "缺少预设物品模型 " + predicate);
+        }
+
+        var context = new BlockModelDefinition.Context();
+        context.setDefinition(block.getStateDefinition());
+        var variants = new java.util.HashSet<String>();
+        for (var layer : GhostShellModels.blocks(files).get(GhostShellModels.BLOCK)) {
+            var parsed = BlockModelDefinition.fromJsonElement(context, layer.data());
+            for (String key : parsed.getVariants().keySet()) {
+                if (!key.isEmpty()) check(variants.add(key), "模型变体重复 " + key);
+            }
+        }
+        for (var state : block.getStateDefinition().getPossibleStates()) {
+            var values = new java.util.HashSet<String>();
+            for (var property : state.getProperties()) values.add(property.getName() + "=" + value(state, property));
+            long matches = variants.stream().filter(key -> values.containsAll(List.of(key.split(",")))).count();
+            int expected = state.getValue(ModularGhostBlock.SHELL) == GhostPreset.EMPTY_BLOCK ? 0 : 1;
+            check(matches == expected, "方块外壳模型缺失或冲突 " + state);
+        }
+
+        // 局部资源包覆盖一个琴键方向时，其余方向及其他外壳的模型仍沿用原定义。
+        var piano = GhostShellModels.blockFile(GhostPreset.GHOST_PIANO);
+        var patch = com.google.gson.JsonParser.parseString("""
+                {"variants":{"facing=north,half=upper":{"model":"minecraft:block/stone"}}}
+                """);
+        files.put(piano, List.of(files.get(piano).getFirst(), new LoadedJson("patch", patch)));
+        var layers = GhostShellModels.blocks(files).get(GhostShellModels.BLOCK);
+        var custom = layers.stream().filter(layer -> layer.source().equals("patch")).findFirst().orElseThrow();
+        check(custom.data().getAsJsonObject().getAsJsonObject("variants").keySet()
+                .equals(java.util.Set.of("shell=ghost_piano,facing=north,half=upper")), "局部资源覆盖越界");
+        check(layers.size() == files.size() + 1, "覆盖不能吞掉原资源层");
+
+        var overrides = GhostShellModels.items(items).get(GhostShellModels.ITEM).getOverrides();
+        for (var preset : GhostPreset.values()) {
+            if (preset == GhostPreset.EMPTY) continue;
+            var predicate = preset.id().withPrefix("shell/");
+            var routes = overrides.stream().filter(o -> o.getPredicates().anyMatch(p -> p.getProperty().equals(predicate))).toList();
+            var local = items.get(GhostShellModels.itemFile(preset)).getOverrides();
+            check(routes.size() == 1 + local.size(), "预设变体数量错误 " + predicate);
+            check(routes.getFirst().getModel().equals(preset.id().withPrefix("item/")), "预设默认模型错误 " + preset);
+            for (int i = 0; i < local.size(); i++) {
+                var route = routes.get(i + 1);
+                check(route.getModel().equals(local.get(i).getModel())
+                        && route.getPredicates().skip(1).toList().equals(local.get(i).getPredicates().toList()),
+                        "物品特殊状态丢失 " + preset);
+            }
         }
     }
 

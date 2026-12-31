@@ -1,4 +1,12 @@
 {
+  "qisplan2:display": {
+    "orientation": "hinge",
+    "offset": [
+      0,
+      0,
+      6.5
+    ]
+  },
   "variants": {
     "facing=east,half=lower,hinge=left,open=false": {
       "model": "qisplan2:modules/ghost_door/bottom_left"

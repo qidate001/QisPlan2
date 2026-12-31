@@ -1,4 +1,7 @@
 {
+  "qisplan2:display": {
+    "orientation": "fixed"
+  },
   "variants": {
     "": {
       "model": "qisplan2:modules/ghost_stove/body"
