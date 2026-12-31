@@ -46,7 +46,7 @@ public final class GhostPianoModule implements GhostModule {
             .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
                     GhostShapes.face(-9,19,4.25f), GhostShapes.face(9,19,4.25f),
                     GhostShapes.at(GhostShape.PIERCE,0,16,5.4f,.55f),
-                    GhostShapes.at(GhostShape.GRIP,10,17,-1,.6f),
+                    GhostShapes.at(GhostShape.REST,10,12,-1,.6f),
                     GhostShapes.at(GhostShape.REST,-10,12,-1,.32f)),
                     GhostShape.Region.cover(GhostShape.RIM,
                             GhostShapes.energy(-10,15,-2,8), GhostShapes.energy(0,15,-2,8),

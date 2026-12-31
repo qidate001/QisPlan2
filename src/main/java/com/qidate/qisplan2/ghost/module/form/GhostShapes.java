@@ -37,9 +37,11 @@ public final class GhostShapes {
         var base = piece(id,"icon",0,8,0,0);
         var active = activeName.isEmpty() ? null : piece(id,activeName,0,8,0,0);
         var sockets = List.of(points);
+        var lit = active == null ? null : active.asset();
         return new GhostShape(Body.baked(60,sockets,zone,base),key,
                 active == null ? null : Body.baked(60,sockets,zone,active),
-                List.of(accessory(GRIP,base.asset(),active == null ? null : active.asset())));
+                List.of(accessory(GRIP,base.asset(),lit).asStructure(8,0),
+                        accessory(REST,base.asset(),lit).asStructure(0,0)));
     }
 
     /** 共用人形骨骼，传播区只取明确声明的能量点。 */

@@ -108,10 +108,21 @@ public record GhostShape(Body body, String stateKey, Body activeBody, List<Part>
     /** 数量可以跟随已复苏部分。onlyWhenMounted 表示本体已经表现此特征，挂到别处才需要生成。 */
     public record Part(ResourceLocation role, ResourceLocation renderer, ResourceLocation asset,
                        ResourceLocation activeAsset, int color, int copies, boolean perAwake, boolean onlyWhenMounted,
-                       Map<ResourceLocation,Integer> affinities, float pivotY) {
+                       Map<ResourceLocation,Integer> affinities, float pivotY, float pivotZ, boolean structure) {
+        public Part(ResourceLocation role, ResourceLocation renderer, ResourceLocation asset,
+                    ResourceLocation activeAsset, int color, int copies, boolean perAwake, boolean onlyWhenMounted,
+                    Map<ResourceLocation,Integer> affinities, float pivotY) {
+            this(role,renderer,asset,activeAsset,color,copies,perAwake,onlyWhenMounted,affinities,pivotY,0,false);
+        }
+
+        /** 结构挂载使用完整子模型。多个结构声明是同一件物体的备选安装方式。 */
+        public Part asStructure(float y, float z) {
+            return new Part(role,renderer,asset,activeAsset,color,1,false,true,affinities,y,z,true);
+        }
+
         /** 握点属于被拿起的模型，接收方只提供手的位置与相对尺寸。 */
         public static Part grip(ResourceLocation closed, ResourceLocation open, float height) {
-            return new Part(GRIP,RIGID,closed,open,0xffffff,1,false,true,Map.of(),height);
+            return new Part(GRIP,RIGID,closed,open,0xffffff,1,false,true,Map.of(),height).asStructure(height,0);
         }
         public Part(ResourceLocation role, ResourceLocation renderer, ResourceLocation asset,
                     ResourceLocation activeAsset, int color, int copies, boolean perAwake, boolean onlyWhenMounted,
@@ -124,7 +135,7 @@ public record GhostShape(Body body, String stateKey, Body activeBody, List<Part>
         }
         public Part {
             affinities = Map.copyOf(affinities);
-            if (!Float.isFinite(pivotY)) throw new IllegalArgumentException("Invalid part pivot");
+            if (!Float.isFinite(pivotY) || !Float.isFinite(pivotZ)) throw new IllegalArgumentException("Invalid part pivot");
             if (copies < 1) throw new IllegalArgumentException("Invalid part count");
         }
     }

@@ -1,0 +1,6 @@
+{
+  "offer": {
+    "channels": ["skin", "solid"],
+    "texture": "qisplan2:textures/modules/ghost_stone_bricks/body.png"
+  }
+}

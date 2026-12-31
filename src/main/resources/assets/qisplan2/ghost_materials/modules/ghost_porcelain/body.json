@@ -1,0 +1,23 @@
+{
+  "replaceable": {
+    "solid": [
+      "hem",
+      "torso",
+      "screaming_mask",
+      "sky_arm",
+      "pleading_arm"
+    ]
+  },
+  "offer": {
+    "channels": [
+      "skin",
+      "solid",
+      "fabric"
+    ],
+    "glaze": [
+      "#100913",
+      "#BE1628",
+      "#FFD6AC"
+    ]
+  }
+}

@@ -12,11 +12,17 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 /** 只在客户端加载模型和渲染层，专用服务器不会加载 Minecraft 客户端类。 */
 @EventBusSubscriber(modid = QisPlan2.MODID, value = Dist.CLIENT)
 public final class GhostAttachmentRenderEvents {
     private GhostAttachmentRenderEvents() {}
+    @SubscribeEvent public static void materials(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener)GhostMaterials::reload);
+    }
+
     /** 附着模型由模块声明，渲染器不维护另一份厉鬼到模型的硬编码映射。 */
     @SubscribeEvent public static void models(ModelEvent.RegisterAdditional event) {
         var assets = new LinkedHashSet<ResourceLocation>();

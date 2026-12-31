@@ -1,0 +1,35 @@
+{
+  "socket_offsets": {
+    "sky_arm": [0, -14.5, 1.5],
+    "pleading_arm": [0.3, -2, 4.6],
+    "screaming_mask": [0, -11, -0.6],
+    "torso": [0, -5, 0],
+    "hem": [0, 0, -1.1]
+  },
+  "replaceable": {
+    "solid": [
+      "身体",
+      "条子",
+      "面部",
+      "右手",
+      "手臂2",
+      "指头2",
+      "左手",
+      "手臂",
+      "指头",
+      "bone"
+    ]
+  },
+  "offer": {
+    "channels": [
+      "skin",
+      "solid",
+      "fabric"
+    ],
+    "glaze": [
+      "#100913",
+      "#BE1628",
+      "#FFD6AC"
+    ]
+  }
+}

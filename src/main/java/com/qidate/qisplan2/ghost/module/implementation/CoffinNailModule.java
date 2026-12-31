@@ -33,7 +33,7 @@ public final class CoffinNailModule implements ImmediateGhostModule {
             .withShape(new GhostShape(GhostShape.Body.baked(60,List.of(GhostShapes.face(0,3,-9)),
                     GhostShape.Region.local(GhostShape.SURFACE,GhostShapes.energy(0,5,-9,6)),
                     GhostShapes.piece(ID,"embedded",0,2.1f,5.5f,0)),"",null,List.of(
-                    GhostShapes.accessory(GhostShape.PIERCE,GhostAssets.asset(ID,"embedded"),null))));
+                    GhostShapes.accessory(GhostShape.PIERCE, GhostAssets.asset(ID,"embedded"),null).asStructure(2.1f,5.5f))));
 
     public static final ResourceLocation EMBED = ResourceLocation.parse("qisplan2:coffin_nail/embed");
     /** 立体外观独立于背包物品模型。 */

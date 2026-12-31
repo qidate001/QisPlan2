@@ -99,21 +99,48 @@ public final class GhostShapeRendering {
                               float time, int light, Matrix4f camera, float spacingX, float spacingY) {
         var list=plan.mounts().get(bone);
         if (list==null) return;
+        var offset=GhostMaterials.offset(plan,bone);
         for (var mount:list) {
-            var effect=EFFECTS.get(mount.part().renderer());
-            if (effect==null) continue;
             var point=mount.socket();
             pose.pushPose();
-            pose.translate(point.x()*spacingX/16,(point.y()*spacingY-mount.part().pivotY()*point.size())/16,point.z()/16);
-            effect.draw(pose,buffers,mount.asset(),mount.part().color(),point.size(),time+point.x()+Math.floorMod(bone.hashCode()*31,97)*.37f,light,camera);
+            if (offset!=null) pose.translate(offset.x()/16,offset.y()/16,offset.z()/16);
+            pose.translate(point.x()*spacingX/16,point.y()*spacingY/16,point.z()/16);
+            if (mount.child()!=null) {
+                // 挂点给出父坐标，握点与承托点属于子坐标。广告牌沿用相机朝向，尺寸随子树缩放。
+                float scale=point.size();
+                pose.scale(scale,scale,scale);
+                pose.translate(0,-mount.part().pivotY()/16,-mount.part().pivotZ()/16);
+                GhostShapeMesh.draw(mount.child(),pose,buffers,time,light,OverlayTexture.NO_OVERLAY,
+                        new Matrix4f(camera).scale(scale));
+            } else {
+                var effect=EFFECTS.get(mount.part().renderer());
+                pose.translate(0,-mount.part().pivotY()*point.size()/16,0);
+                if (effect!=null) effect.draw(pose,buffers,mount.asset(),mount.part().color(),point.size(),
+                        time+point.x()+Math.floorMod(bone.hashCode()*31,97)*.37f,light,camera);
+            }
             pose.popPose();
         }
     }
 
     private static ModelPart garment;
+    private static HumanoidModel<?> mannequin;
+
+    /** 静态宿主也能选择人形主体。单独烘焙，避免复用实体上一次行走的姿态。 */
+    static boolean mannequin(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers,
+                              float time, int light, int overlay, Matrix4f camera) {
+        if (mannequin==null) return false;
+        pose.pushPose();
+        pose.scale(-1,-1,1);
+        pose.translate(0,-1.5,0);
+        mannequin.renderToBuffer(pose,buffers.getBuffer(RenderType.entityCutoutNoCull(plan.body().asset())),light,overlay);
+        humanoid(plan,mannequin,pose,buffers,time,light,camera);
+        pose.popPose();
+        return true;
+    }
 
     /** 在模型重载时重新取得胸甲片。寿衣使用原版胸甲 UV，形态只提供肩线高度。 */
     static void bakeGarment(EntityModelSet models) {
+        mannequin = new HumanoidModel<>(models.bakeLayer(ModelLayers.PLAYER));
         garment = models.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR).getChild("body");
     }
 

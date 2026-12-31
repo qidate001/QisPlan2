@@ -39,6 +39,8 @@ public final class GhostUmbrellaModule implements GhostModule {
     private static GhostShape.Body canopy(boolean open) {
         var sockets = new java.util.ArrayList<Socket>();
         var edge = new java.util.ArrayList<Socket>();
+        sockets.add(new Socket(GhostShape.PANEL,"pendant",0,12,-2,.32f));
+        sockets.add(new Socket(GhostShape.PIERCE,"ferrule",0,41,-1,.34f));
         for (int i=1;i<=16;i++) {
             String bone = "leaf_" + (i<10 ? "0" : "") + i;
             if (open) edge.add(new Socket(GhostShape.ENERGY,bone,0,35,25,8));

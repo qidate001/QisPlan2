@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.Map;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
@@ -23,6 +23,8 @@ public final class GhostShapeMesh {
     public static boolean draw(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time,
                                int light, int overlay, Matrix4f camera) {
         var body = plan.body();
+        if (body.renderer().equals(GhostShape.HUMANOID))
+            return GhostShapeRendering.mannequin(plan,pose,buffers,time,light,overlay,camera);
         if (body.renderer().equals(GhostShape.BAKED)) {
             GhostShapeRendering.pieces(plan,pose,buffers,time,light,camera);
             return true;
@@ -30,7 +32,7 @@ public final class GhostShapeMesh {
         return draw(body.asset(),plan,pose,buffers,time,light,overlay,camera);
     }
 
-    /** 静态部件共享同一套网格绘制，尺寸由挂点提供。传播不跨越子模型。 */
+    /** 不含子树的静态装饰只绘制网格。完整结构由 draw 递归绘制。 */
     static void held(PoseStack pose, MultiBufferSource buffers, ResourceLocation asset, int color,
                      float size, float time, int light, Matrix4f camera) {
         pose.scale(size,size,size);
@@ -43,8 +45,8 @@ public final class GhostShapeMesh {
         var model = GeckoLibCache.getBakedModels().get(GhostAssets.geometry(asset));
         if (model == null) return false;
         var texture = GhostAssets.texture(asset);
-        var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
-        for (var bone : model.topLevelBones()) geometry(pose,bone,vertices,light,overlay);
+        var overrides = GhostMaterials.bones(plan);
+        for (var bone : model.topLevelBones()) geometry(pose,bone,buffers,texture,overrides,light,overlay);
         // 附件可能切换 RenderType，必须等主体全部写完后再画，避免复用已提交的顶点缓冲。
         if (!plan.mounts().isEmpty()) for (var bone : model.topLevelBones())
             attachments(pose,bone,plan,buffers,time,light,camera);
@@ -63,31 +65,35 @@ public final class GhostShapeMesh {
         RenderUtil.translateAwayFromPivotPoint(pose,bone);
     }
 
-    private static void geometry(PoseStack pose, GeoBone bone, VertexConsumer vertices, int light, int overlay) {
+    private static void geometry(PoseStack pose, GeoBone bone, MultiBufferSource buffers,
+                                 ResourceLocation texture, Map<String,ResourceLocation> overrides, int light, int overlay) {
         pose.pushPose();
         rest(pose,bone);
-        if (!bone.isHidden()) for (var cube : bone.getCubes()) {
-            pose.pushPose();
-            RenderUtil.translateToPivotPoint(pose,cube);
-            RenderUtil.rotateMatrixAroundCube(pose,cube);
-            RenderUtil.translateAwayFromPivotPoint(pose,cube);
-            var matrix = pose.last();
-            var normal = new Vector3f();
-            for (var quad : cube.quads()) {
-                if (quad == null) continue;
-                matrix.normal().transform(normal.set(quad.normal()));
-                RenderUtil.fixInvertedFlatCube(cube,normal);
-                for (var vertex : quad.vertices()) {
-                    var v = vertex.position();
-                    vertices.addVertex(matrix.pose(),v.x(),v.y(),v.z()).setColor(0xffffffff)
-                            .setUv(vertex.texU(),vertex.texV()).setOverlay(overlay).setLight(light)
-                            .setNormal(normal.x,normal.y,normal.z);
+        if (!bone.isHidden() && !bone.getCubes().isEmpty()) {
+            var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(overrides.getOrDefault(bone.getName(),texture)));
+            for (var cube : bone.getCubes()) {
+                pose.pushPose();
+                RenderUtil.translateToPivotPoint(pose,cube);
+                RenderUtil.rotateMatrixAroundCube(pose,cube);
+                RenderUtil.translateAwayFromPivotPoint(pose,cube);
+                var matrix = pose.last();
+                var normal = new Vector3f();
+                for (var quad : cube.quads()) {
+                    if (quad == null) continue;
+                    matrix.normal().transform(normal.set(quad.normal()));
+                    RenderUtil.fixInvertedFlatCube(cube,normal);
+                    for (var vertex : quad.vertices()) {
+                        var v = vertex.position();
+                        vertices.addVertex(matrix.pose(),v.x(),v.y(),v.z()).setColor(0xffffffff)
+                                .setUv(vertex.texU(),vertex.texV()).setOverlay(overlay).setLight(light)
+                                .setNormal(normal.x,normal.y,normal.z);
+                    }
                 }
+                pose.popPose();
             }
-            pose.popPose();
         }
         if (!bone.isHidingChildren()) for (var child : bone.getChildBones())
-            geometry(pose,child,vertices,light,overlay);
+            geometry(pose,child,buffers,texture,overrides,light,overlay);
         pose.popPose();
     }
 

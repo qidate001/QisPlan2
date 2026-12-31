@@ -35,7 +35,7 @@ public final class GhostCarpetModule implements GhostModule {
     private static final GhostForm FORM = GhostForm.DEFAULT
             .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
                     GhostShapes.face(0,2.6f,0), GhostShapes.at(GhostShape.REST,0,1,0,.52f),
-                    GhostShapes.at(GhostShape.GRIP,5,5,1,.5f)),
+                    GhostShapes.at(GhostShape.REST,5,1,1,.5f)),
                     GhostShape.Region.cover(GhostShape.RIM,
                             GhostShapes.energy(-6,4,6,7), GhostShapes.energy(6,4,6,7),
                             GhostShapes.energy(-6,4,-6,7), GhostShapes.energy(6,4,-6,7)),

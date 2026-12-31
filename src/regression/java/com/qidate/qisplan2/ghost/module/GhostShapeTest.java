@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.google.gson.JsonParser;
+import com.qidate.qisplan2.ghost.module.form.GhostMaterial;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -74,6 +76,11 @@ final class GhostShapeTest {
                 var animation = prefix+"/assets/qisplan2/"+GhostAssets.animation(body.asset()).getPath();
                 check(GhostShapeTest.class.getResource(animation)!=null,"Missing "+animation);
             }
+            var material = material(body.asset(),legacy);
+            for (var bone : material.offsets().keySet())
+                check(baked.getBone(bone).isPresent(),file+" 挂点偏移缺少骨骼 "+bone);
+            for (var bone : material.bones().keySet())
+                check(baked.getBone(bone).filter(b -> !b.getCubes().isEmpty()).isPresent(),file+" 无可换材质骨骼 "+bone);
             var points = new java.util.ArrayList<>(body.sockets());
             for (var region : body.regions()) points.addAll(region.points());
             for (var p : points) check(baked.getBone(p.bone()).isPresent(),file+" missing "+p.bone());
@@ -93,6 +100,8 @@ final class GhostShapeTest {
         }).toList();
         check(modeled.size()>=25,"模型资源目录未完整加载");
         checkModeledForms(modeled);
+        checkTree();
+        checkMaterials();
         var knock=KnockingGhostModule.ID;
         var call=CallingGhostModule.ID;
         var fire=GhostFireModule.ID;
@@ -166,7 +175,91 @@ final class GhostShapeTest {
                 new GhostShape.Region(GhostShape.CHAMBER,1,List.of(inner,inner2)))));
         var contained = plan(vessel,0,false,fire);
         check(contained.mounts().size()==1 && contained.mounts().get("inside").size()==1,"容器优先并限制传播");
+        // 两个互相兼容的容器共用骨名。必须终止于两个节点，能量按子节点自己的容量结算。
+        var connector=ResourceLocation.parse("test:joint");
+        var holder=ResourceLocation.parse("test:holder");
+        var insert=ResourceLocation.parse("test:insert");
+        var joint=new GhostShape.Socket(connector,"outside",0,1,0,1);
+        for (var key : List.of(holder,insert)) {
+            var region=key.equals(holder)?GhostShape.Region.local(GhostShape.RIM,outer)
+                    :new GhostShape.Region(GhostShape.CHAMBER,1,List.of(inner,inner2));
+            register(key,new GhostShape(GhostShape.Body.rigid(key,List.of(joint)).withRegions(region),"",null,
+                    List.of(new GhostShape.Part(connector,GhostShape.RIGID,key,null,-1,1,false,true).asStructure(1,0))));
+        }
+        var tree=plan(holder,0,false,insert,fire);
+        var nested=tree.mounts().get("outside").getFirst().child();
+        check(tree.mounts().get("outside").size()==1 && nested.body().asset().equals(insert)
+                && nested.mounts().size()==1 && nested.mounts().get("inside").size()==1,"循环挂载或嵌套区域外溢");
         System.out.println("Ghost shape, generic sockets, animation selection and visual snapshot checks passed");
+    }
+
+    private static GhostMaterial material(ResourceLocation key,boolean legacy) {
+        String file=(legacy?"/resourcepacks/qisplan2_old_assets":"")+"/assets/qisplan2/ghost_materials/"+key.getPath()+".json";
+        try (var stream=GhostShapeTest.class.getResourceAsStream(file)) {
+            check(stream!=null,"缺少材质配置 "+file);
+            return GhostMaterial.parse(key,JsonParser.parseReader(new InputStreamReader(stream,StandardCharsets.UTF_8))
+                    .getAsJsonObject());
+        } catch (java.io.IOException e) { throw new AssertionError(file,e); }
+    }
+
+    /** 真实模块只出现在用例中。树的每一层只通过语义及局部坐标对接。 */
+    private static void checkTree() {
+        var knock=KnockingGhostModule.ID;
+        var fire=GhostFireModule.ID;
+        var porcelain=GhostPorcelainModule.ID;
+        var umbrella=GhostUmbrellaModule.ID;
+        for (var candle : List.of(RedGhostCandleModule.ID,WhiteGhostCandleModule.ID)) {
+            var held=plan(knock,99,false,fire,candle);
+            check(held.equals(plan(fire,99,false,candle,knock)),"结构依赖输入顺序");
+            check(held.mounts().size()==1 && held.materials().isEmpty(),"火焰溢出到躯干");
+            var child=held.mounts().get("LeftWrist").getFirst().child();
+            check(child.body().asset().equals(GhostAssets.asset(candle,"icon"))
+                    && child.mounts().get("root").size()==1
+                    && child.mounts().get("root").getFirst().part().role().equals(GhostShape.ENERGY),"烛芯未接收能量");
+            var base=plan(candle,99,false,porcelain,GhostStoneBricksModule.ID,fire);
+            var statue=base.mounts().get("root").getFirst().child();
+            check(statue.body().asset().equals(GhostAssets.asset(porcelain,"body"))
+                    && statue.mounts().get("sky_arm").getFirst().child().equals(child),"底座、瓷像、手持物递归挂载");
+        }
+        var held=plan(umbrella,99,true,porcelain,fire);
+        check(held.equals(plan(porcelain,99,true,umbrella,fire))
+                && held.body().asset().equals(GhostAssets.asset(porcelain,"body"))
+                && held.mounts().get("sky_arm").getFirst().child().mounts().size()==16
+                && held.materials().isEmpty(),"可握持的伞必须成为子节点并保留伞沿");
+    }
+
+    private static void checkMaterials() {
+        var knock=KnockingGhostModule.ID;
+        var porcelain=GhostPorcelainModule.ID;
+        var stone=GhostStoneBricksModule.ID;
+        var skin=GhostAssets.asset(knock,"body");
+        var glaze=GhostAssets.asset(porcelain,"body");
+        var brick=GhostAssets.asset(stone,"body");
+        var definitions=Map.of(skin,material(skin,false),glaze,material(glaze,false),brick,material(brick,false));
+        var porcelainSkin=definitions.get(glaze).texture();
+        var stoneSkin=definitions.get(brick).texture();
+        var pair=plan(knock,99,false,porcelain);
+        var surfaces=GhostMaterial.resolve(definitions,pair);
+        check(porcelainSkin.equals(surfaces.get("Head")) && porcelainSkin.equals(surfaces.get("Body"))
+                && !surfaces.containsKey("EyeLeft") && !surfaces.containsKey("Clasps"),"仅替换声明的骨骼");
+        check(GhostMaterial.resolve(definitions,plan(knock,99,false)).isEmpty(),"材质串到另一棵树");
+        var actor=new GhostModuleData.Entry(knock,100);
+        var a=new GhostModuleData.Entry(porcelain,100,10,new CompoundTag());
+        var b=new GhostModuleData.Entry(stone,50,60,new CompoundTag());
+        var states=GhostShapePlan.snapshot(List.of(actor,a,b));
+        var first=GhostShapePlan.decode(GhostShapePlan.encode(states));
+        check(first.materials().equals(List.of(brick,glaze))
+                && stoneSkin.equals(GhostMaterial.resolve(definitions,first).get("Head")),"实际强度优先于本质强度");
+        var second=GhostShapePlan.snapshot(List.of(actor,new GhostModuleData.Entry(porcelain,100,11,new CompoundTag()),b));
+        check(states.equals(second),"未改变名次时不应刷新材质");
+        var winner=GhostShapePlan.resolve(GhostShapePlan.snapshot(List.of(actor,b,
+                new GhostModuleData.Entry(porcelain,100,60,new CompoundTag()))));
+        check(porcelainSkin.equals(GhostMaterial.resolve(definitions,winner).get("Head")),"强度反超后未更新材质");
+        var fused=plan(knock,99,false,stone,porcelain);
+        check(fused.materials().equals(List.of(glaze,brick)),"没有使用各融合组成的独立强度");
+        var tied=GhostShapePlan.resolve(GhostShapePlan.snapshot(List.of(actor,
+                new GhostModuleData.Entry(stone,100,10,new CompoundTag()),a)));
+        check(tied.materials().equals(List.of(glaze,brick)),"同强度必须稳定决胜");
     }
 
     private static void model(ResourceLocation asset) {
@@ -174,7 +267,7 @@ final class GhostShapeTest {
         check(GhostShapeTest.class.getResource(file)!=null,"模型缺失 "+file);
     }
 
-    /** 所有带资源的声明都走一次真实快照。任意顺序组合均须保留最高优先级和挂点独占性。 */
+    /** 所有带资源的声明都走一次真实快照。挂载收益可让优先级接近的主体胜出，挂点必须独占。 */
     private static void checkModeledForms(List<GhostModule> modules) {
         for (var module : modules) {
             var shape = module.form().shape();
@@ -199,8 +292,11 @@ final class GhostShapeTest {
             for (var other : modules) {
                 if (module==other) continue;
                 var pair = plan(id,99,false,other.getId());
-                check(pair.body().priority()==Math.max(shape.body().priority(),other.form().shape().body().priority()),
-                        "主结构优先级 "+id+" "+other.getId());
+                int highest = Math.max(shape.body().priority(),other.form().shape().body().priority());
+                check(pair.body().priority()==highest || (pair.body().priority()+6>=highest
+                                && pair.mounts().values().stream().flatMap(List::stream)
+                                .anyMatch(m -> m.child()!=null && m.child().body().priority()==highest)),
+                        "主结构选择 "+id+" "+other.getId());
                 var sockets = pair.mounts().values().stream().flatMap(List::stream).map(GhostShapePlan.Mount::socket).toList();
                 check(sockets.size()==sockets.stream().distinct().count(),"重复占用挂点 "+id);
             }

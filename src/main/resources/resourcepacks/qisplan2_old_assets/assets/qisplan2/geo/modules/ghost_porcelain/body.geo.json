@@ -12,6 +12,9 @@
 			},
 			"bones": [
 				{"name": "torso", "pivot": [0, 0, 0]},
+				{"name": "hem", "pivot": [0, 0, 0]},
+				{"name": "screaming_mask", "pivot": [0, 0, 0]},
+				{"name": "pleading_arm", "pivot": [0, 0, 0]},
 				{"name": "sky_arm", "pivot": [0, 0, 0]},
 				{
 					"name": "身体",

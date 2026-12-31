@@ -3,6 +3,7 @@ package com.qidate.qisplan2.ghost.module.form;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.GhostRevival;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
+import com.qidate.qisplan2.ghost.module.composition.GhostComponentDomains;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -12,30 +13,47 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.*;
 
 /** 从平铺组成生成独立的外观快照。只同步有视觉意义的离散状态，不同步业务 NBT 或每刻变化的复苏值。 */
-public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mounts) {
-    public record Mount(GhostShape.Socket socket, GhostShape.Part part, ResourceLocation asset) {}
-    public record State(ResourceLocation id, int awake, boolean active, int mask, ResourceLocation variant) {
+public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mounts,
+                             List<ResourceLocation> materials) {
+    public GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mounts) {
+        this(body,mounts,List.of());
+    }
+    public record Mount(GhostShape.Socket socket, GhostShape.Part part, ResourceLocation asset, GhostShapePlan child) {}
+    public record State(ResourceLocation id, int awake, boolean active, int mask, ResourceLocation variant, int rank) {
         public State(ResourceLocation id, int awake, boolean active, int mask) {
-            this(id,awake,active,mask,null);
+            this(id,awake,active,mask,null,Integer.MAX_VALUE);
         }
     }
     public static final GhostShapePlan EMPTY = new GhostShapePlan(GhostShape.STEVE, Map.of());
 
     public static List<State> snapshot(List<GhostModuleData.Entry> entries) {
-        var states = new ArrayList<State>();
+        var readings = new ArrayList<Reading>();
         for (var root : entries) {
-            collect(states, root, root.id());
+            collect(readings, root, root.id());
             var components = GhostModuleComponents.read(root);
             if (!components.isEmpty()) {
                 var ordered = new ArrayList<>(components);
                 Collections.sort(ordered);
-                for (var id : ordered) collect(states, root, id);
+                for (var id : ordered) collect(readings, root, id);
             }
+        }
+        if (readings.isEmpty()) return List.of();
+        // 顺序决定同分主体；另算实际强度排名，不把每刻变化的强度小数写入同步包。
+        var ranked = new ArrayList<>(readings);
+        ranked.sort(Comparator.comparingDouble(Reading::strength).reversed().thenComparing(r -> r.state.id));
+        int[] ranks = new int[ranked.size()];
+        for (int index=0; index<ranked.size(); index++) ranks[ranked.get(index).index] = index;
+        var states = new ArrayList<State>(readings.size());
+        for (var reading : readings) {
+            var s = reading.state;
+            states.add(new State(s.id,s.awake,s.active,s.mask,s.variant,ranks[reading.index]));
         }
         return List.copyOf(states);
     }
 
-    private static void collect(List<State> states, GhostModuleData.Entry root, ResourceLocation id) {
+    private record Reading(int index, State state, double strength) {}
+
+    private static void collect(List<Reading> readings, GhostModuleData.Entry root, ResourceLocation id) {
         var module = GhostModuleRegistry.get(id);
         if (module == null) return;
         var form = module.form();
@@ -52,7 +70,16 @@ public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mount
         var variant = shape.variant();
         var asset = variant==null ? null : variant.select().apply(
                 data.hasCustomKey(variant.key()) ? data.customString(variant.key()) : null);
-        states.add(new State(id,awake,active,mask,asset));
+        int layers = 0;
+        if (form.parts().stackWithDomain() && root.customFlag("domainOpen")) {
+            String geometry = root.customString("domainGeometry");
+            if (geometry.isEmpty() ? own : geometry.equals(id.toString()))
+                layers = Math.clamp(root.customInt("domainLayer"),0,GhostComponentDomains.unlockedLayers(root,id));
+        }
+        double unit = GhostComponentDomains.strength(root,id);
+        double actual = form.parts()==GhostParts.SINGLE ? unit
+                : form.parts().resolve(GhostRevival.of(root),unit,layers).actual();
+        readings.add(new Reading(readings.size(),new State(id,awake,active,mask,asset,0),actual));
     }
 
     /** 失去模块的物品、方块仍有空壳。补充默认几何只影响本次绘制，不创建业务模块。 */
@@ -100,6 +127,7 @@ public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mount
             tag.putInt("awake",state.awake);
             tag.putBoolean("active",state.active);
             tag.putInt("mask",state.mask);
+            tag.putInt("rank",state.rank);
             if (state.variant!=null) tag.putString("variant",state.variant.toString());
             rows.add(tag);
         }
@@ -119,79 +147,16 @@ public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mount
             var data = (CompoundTag)row;
             var id = ResourceLocation.tryParse(data.getString("id"));
             if (id != null) states.add(new State(id,data.getInt("awake"),data.getBoolean("active"),data.getInt("mask"),
-                    data.contains("variant") ? ResourceLocation.tryParse(data.getString("variant")) : null));
+                    data.contains("variant") ? ResourceLocation.tryParse(data.getString("variant")) : null,data.getInt("rank")));
         }
         return shell==null ? resolve(states) : carriedSnapshot(states,shell,true);
     }
 
-    /** 只选择一个匹配区域。即使容量已经耗尽，也不能把剩余效果泄漏到低优先级区域。 */
-    private static GhostShape.Region match(GhostShape.Body body, GhostShape.Part part) {
-        GhostShape.Region best = null;
-        int score = Integer.MIN_VALUE;
-        for (var zone : body.regions()) {
-            var affinity = part.affinities().get(zone.property());
-            if (affinity == null || affinity <= score) continue;
-            if (zone.points().stream().noneMatch(p -> p.accepts().equals(part.role()))) continue;
-            best = zone;
-            score = affinity;
-        }
-        return best;
-    }
-
-    /** 先选结构，再按语义逐一消耗插槽。一个位置最多一个部件，部件不查询其他声明。 */
     public static GhostShapePlan resolve(List<State> states) {
         return resolve(states,null);
     }
 
     private static GhostShapePlan resolve(List<State> states, ResourceLocation anchor) {
-        if (states.isEmpty()) return EMPTY;
-        var body = GhostShape.STEVE;
-        State owner = null;
-        var shapes = new LinkedHashMap<State,GhostShape>();
-        for (var state : states) {
-            var module = GhostModuleRegistry.get(state.id);
-            if (module == null) continue;
-            var shape = module.form().shape();
-            shapes.put(state,shape);
-            if (anchor!=null && !anchor.equals(state.id)) continue;
-            var candidate = state.active && shape.activeBody()!=null ? shape.activeBody() : shape.body();
-            if (owner == null || candidate.priority() > body.priority()) {
-                body = shape.variant()!=null && state.variant!=null ? candidate.withAsset(state.variant) : candidate;
-                owner = state;
-            }
-        }
-        var ordered = new LinkedHashSet<>(body.sockets());
-        for (var zone : body.regions()) ordered.addAll(zone.points());
-        var used = new HashMap<GhostShape.Region,Integer>();
-        var assigned = new HashMap<GhostShape.Socket,Mount>();
-        for (var entry : shapes.entrySet()) {
-            var state = entry.getKey();
-            for (var part : entry.getValue().parts()) {
-                if (part.onlyWhenMounted() && state.equals(owner)) continue;
-                int count = part.perAwake() ? Math.clamp(state.awake,1,part.copies()) : part.copies();
-                var zone = match(body,part);
-                var points = zone == null ? body.sockets() : zone.points();
-                if (zone != null) count = Math.min(count,zone.limit()-used.getOrDefault(zone,0));
-                int index = 0;
-                for (var socket : points) {
-                    if (count <= 0) break;
-                    if (assigned.containsKey(socket) || !socket.accepts().equals(part.role())) continue;
-                    boolean active = index<32 ? (state.mask & (1<<index))!=0 : state.active;
-                    var asset = active && part.activeAsset()!=null ? part.activeAsset() : part.asset();
-                    assigned.put(socket,new Mount(socket,part,asset));
-                    index++;
-                    count--;
-                }
-                if (zone != null) used.merge(zone,index,Integer::sum);
-            }
-        }
-        // 绘制顺序由骨架定义，切换主声明不能让同一骨骼上的透明效果抢在实体部件前面。
-        var mounts = new HashMap<String,List<Mount>>();
-        for (var socket : ordered) {
-            var mount = assigned.remove(socket);
-            if (mount != null) mounts.computeIfAbsent(socket.bone(),k -> new ArrayList<>()).add(mount);
-        }
-        mounts.replaceAll((k,v) -> List.copyOf(v));
-        return new GhostShapePlan(body,Map.copyOf(mounts));
+        return GhostShapeTree.assemble(states,anchor);
     }
 }

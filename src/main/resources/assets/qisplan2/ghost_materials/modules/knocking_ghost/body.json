@@ -1,0 +1,25 @@
+{
+  "replaceable": {
+    "skin": [
+      "Body",
+      "Head",
+      "Crown",
+      "Chin",
+      "RightArm",
+      "RightHand",
+      "RightWrist",
+      "RightFingers",
+      "RightThumb",
+      "LeftArm",
+      "LeftHand",
+      "LeftWrist",
+      "LeftFingers",
+      "LeftThumb",
+      "Collar",
+      "RightLeg",
+      "RightShin",
+      "LeftLeg",
+      "LeftShin"
+    ]
+  }
+}
