@@ -632,7 +632,11 @@ public final class GhostSoundManager {
         return module != null && entry != null && GhostRevival.of(host,entry.id()).allows(host,entry.id()) && (!entry.sleeping() || host.controlsIntrinsicModules()) && host.carriesModule(entry.id())
                 && host.moduleEnvironment(entry.id()).exposed()
                 && host.suppression(entry.id()).canUseAbility(host.controlsIntrinsicModules())
-                && module.soundEnabled(entry, host.allowsAutomaticAbilities());
+                && switch (module.soundIntent(com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents.visible(entry))) {
+                    case SILENT -> false;
+                    case AUTOMATIC -> host.allowsAutomaticAbilities();
+                    case PLAY -> true;
+                };
     }
 
     // =========================================================
@@ -658,7 +662,7 @@ public final class GhostSoundManager {
         // 白烛只改变本轮传播结果，不能清空 HEARD_SOURCES 或提前跳过传播差异处理。
         // 上轮已听见、本轮被屏蔽时，正常执行停止播放、LEFT 和按声音类别聚合的 INTERRUPTED；
         // 一开始就被屏蔽则没有中断，持续屏蔽也不会重复触发。熄灭后重新进入听觉范围。
-        if (player.getType().is(ModTags.NO_HEARING) || GhostAvoidanceSystem.hasWhiteGhostCandle(player)) {
+        if (player.getType().is(ModTags.NO_HEARING) || GhostAvoidanceSystem.isConcealed(player)) {
             return false;
         }
 
@@ -718,7 +722,7 @@ public final class GhostSoundManager {
      * 此查询不修改听觉快照，不派发事件。
      */
     public static double getBlockedSoundIntensity(LivingEntity player) {
-        if (player.getType().is(ModTags.NO_HEARING) || !GhostAvoidanceSystem.hasWhiteGhostCandle(player)) return 0;
+        if (player.getType().is(ModTags.NO_HEARING) || !GhostAvoidanceSystem.isConcealed(player)) return 0;
         double strongest = 0;
         for (SoundSource source : SOURCES.values()) {
             if (!canReachListener(source, player)) continue;

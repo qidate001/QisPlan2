@@ -199,9 +199,10 @@ public interface GhostModule {
     /** 生命周期维护已启动的持续能力；不是自动规则，不能借此启动未授权技能。 */
     default void tickAbilities(GhostModuleContext context) {}
 
-    /** 声音默认随可自主运行的状态播放；受控来源默认不自动播放。 */
-    default boolean soundEnabled(GhostModuleData.Entry entry, boolean automatic) {
-        return automatic && GhostModuleCombatState.available(entry);
+    /** 模块只表达播放意图。是否允许自动播放由声音管理器统一判定。 */
+    enum SoundIntent { SILENT, AUTOMATIC, PLAY }
+    default SoundIntent soundIntent(GhostModuleData.Entry entry) {
+        return GhostModuleCombatState.available(entry) ? SoundIntent.AUTOMATIC : SoundIntent.SILENT;
     }
 
     /**

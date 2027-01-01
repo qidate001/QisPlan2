@@ -25,12 +25,12 @@ public final class GhostModuleComposition {
         if(!(host instanceof GhostCompositionView))for(var entry:host.getModules())result.addAll(components(host,entry.id()));
         return List.copyOf(result);
     }
-    /** 主实例直接读取原始快照，只有声明允许衍生的组成才需要查询其业务数据。 */
+    /** 主实例仅向定义传递可见快照，只有声明允许衍生的组成才需要查询其业务数据。 */
     public static Optional<GhostDomainDefinition> declaredDomain(GhostModuleData.Entry root,ResourceLocation id){
         var module=GhostModuleRegistry.get(id);
         if(module==null)return Optional.empty();
         if(root==null || module.form().existence().derivatives()==null)return module.domainDefinition();
-        return module.domainDefinition(root.id().equals(id)?root:GhostModuleComponents.project(root,id));
+        return module.domainDefinition(GhostModuleComponents.visible(root.id().equals(id)?root:GhostModuleComponents.project(root,id)));
     }
     /** 选择最高可达等级的鬼域；同级优先分层，仍相同时按定义 ID 固定排序，融合顺序不影响结果。 */
     public static Optional<ResourceLocation> dominantDomain(GhostModuleHost host,ResourceLocation id){
@@ -110,6 +110,7 @@ public final class GhostModuleComposition {
     /** 仅主导声明提供通用操作，保留其能力 ID 和执行上下文，其他组成只贡献自身能力。 */
     private static List<GhostAbility> declaredAbilities(GhostModule module, GhostModuleData.Entry entry,
                                                          ResourceLocation dominant) {
+        entry = GhostModuleComponents.visible(entry);
         return module.getId().equals(dominant) ? module.getAbilities(entry) : module.getIntrinsicAbilities(entry);
     }
 
@@ -117,7 +118,7 @@ public final class GhostModuleComposition {
         var id = module.getId();
         var entry = module.form().existence().derivatives() == null ? null : GhostModuleComponents.root(host,id);
         var children = components(host,id);
-        if (children.isEmpty() && !(host instanceof GhostCompositionView)) return module.getAbilities(entry);
+        if (children.isEmpty() && !(host instanceof GhostCompositionView)) return module.getAbilities(GhostModuleComponents.visible(entry));
 
         var dominant = dominantDomain(host,id).orElse(null);
         var result = new ArrayList<>(declaredAbilities(module,entry,dominant));

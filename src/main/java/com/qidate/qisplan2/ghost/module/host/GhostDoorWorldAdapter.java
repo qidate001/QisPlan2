@@ -1,7 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host;
 import com.qidate.qisplan2.block.ModularGhostBlock;
 import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
-import com.qidate.qisplan2.block.shell.PlateShell;
+import com.qidate.qisplan2.block.shell.BlockShell;
 import com.qidate.qisplan2.ghost.module.GhostModuleHosts;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 
@@ -76,7 +76,8 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
     /** 门牌固定绑定优先；其他来源只使用当前真正站入的门。 */
     public BlockPos linkedDoor() {
         if (!exposed()) return null;
-        if (GhostCompositionView.physical(host) instanceof ModularGhostBlockEntity plate && plate.shell()==com.qidate.qisplan2.item.GhostPreset.GHOST_DOOR_PLATE) return normalize(PlateShell.linkedDoor(plate));
+        if (GhostCompositionView.physical(host) instanceof ModularGhostBlockEntity plate
+                && plate.shell().block() instanceof BlockShell.DoorLink link) return normalize(link.destinationDoor(plate));
         var entity = bearer(); if (entity == null) return normalize(anchor());
         for (var pos : BlockPos.betweenClosed(entity.blockPosition().offset(-1,-1,-1), entity.blockPosition().offset(1,1,1))) {
             var door = normalize(pos);
@@ -146,10 +147,11 @@ public final class GhostDoorWorldAdapter implements GhostDoorAccess {
             // 仅加载已登记门牌所在区块，以确认远处目的门，而不扩大扫描范围。
             world.getChunkAt(location.pos());
             if (!(world.getBlockEntity(location.pos()) instanceof ModularGhostBlockEntity plate)
-                    || plate.shell()!=com.qidate.qisplan2.item.GhostPreset.GHOST_DOOR_PLATE || !plate.carriesModule(module) || PlateShell.number(plate) != number) {
+                    || !(plate.shell().block() instanceof BlockShell.DoorLink link)
+                    || !plate.carriesModule(module) || link.routeNumber(plate) != number) {
                 GhostDoorPlateRegistry.unregisterPosition(world, location.pos()); continue;
             }
-            var door = PlateShell.linkedDoor(plate); if (door == null) continue;
+            var door = link.destinationDoor(plate); if (door == null) continue;
             var state = world.getBlockState(door); if (!(ModularGhostBlock.door(state))) continue;
             if (world == level() && door.equals(origin)) continue;
             result.put(new GhostDoorPlateRegistry.DoorLocation(world.dimension(), door),

@@ -25,6 +25,8 @@ public interface ItemShell {
     default boolean canEngrave() { return false; }
     default boolean targeted() { return false; }
     default boolean foil() { return true; }
+    /** 穿戴外观由物理外壳声明，通用附着渲染层不解析预设名称。 */
+    default ResourceLocation wornTexture() { return null; }
     default EquipmentSlot slot() { return null; }
     default Component getName(ItemStack stack) { return Component.translatable(GhostPreset.of(stack).translation()); }
     default void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {}
@@ -56,20 +58,23 @@ public interface ItemShell {
         }
     };
 
-    ItemShell CHEST = new ItemShell() {
-        @Override public EquipmentSlot slot() { return EquipmentSlot.CHEST; }
-        @Override public boolean foil() { return false; }
-        @Override public void configure(ItemStack stack) {
-            stack.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
-                    .add(Attributes.ARMOR, new AttributeModifier(ResourceLocation.withDefaultNamespace("armor.chestplate"),
-                            4, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.CHEST).build());
-        }
-        @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            if (player.isShiftKeyDown()) return ItemShell.super.use(level, player, hand);
-            Equipable equipment = this::slot;
-            return equipment.swapWithEquipmentSlot(player.getItemInHand(hand).getItem(), level, player, hand);
-        }
-    };
+    static ItemShell chest(ResourceLocation texture) {
+        return new ItemShell() {
+            @Override public ResourceLocation wornTexture() { return texture; }
+            @Override public EquipmentSlot slot() { return EquipmentSlot.CHEST; }
+            @Override public boolean foil() { return false; }
+            @Override public void configure(ItemStack stack) {
+                stack.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
+                        .add(Attributes.ARMOR, new AttributeModifier(ResourceLocation.withDefaultNamespace("armor.chestplate"),
+                                4, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.CHEST).build());
+            }
+            @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+                if (player.isShiftKeyDown()) return ItemShell.super.use(level, player, hand);
+                Equipable equipment = this::slot;
+                return equipment.swapWithEquipmentSlot(player.getItemInHand(hand).getItem(), level, player, hand);
+            }
+        };
+    }
 
     ItemShell FOLDING = new ItemShell() {
         /** 旧版开合标记只读一次，不覆盖已保存的模块状态。 */

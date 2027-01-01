@@ -8,7 +8,17 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 /** 技能目录中的继承入口。定义标识仅用于寻址，执行器会进入原子能力的完整流水线。 */
-public record InheritedGhostAbility(GhostCompositionView child,GhostAbility original) implements GhostAbility {
+public final class InheritedGhostAbility implements GhostAbility {
+    // 对外的技能描述不能通过 record 自动生成的 child() 反查物理宿主。
+    private final GhostCompositionView child;
+    private final GhostAbility original;
+
+    InheritedGhostAbility(GhostCompositionView child, GhostAbility original) {
+        this.child = child;
+        this.original = original;
+    }
+    public ResourceLocation componentId() { return child.componentId(); }
+    public GhostAbility original() { return original; }
     /** 定义 ID 避免不同组成的同名技能互相覆盖，原技能语言键和图标保持不变。 */
     public ResourceLocation getId(){return ResourceLocation.fromNamespaceAndPath("qisplan2","inherited/"+
         child.componentId().getNamespace()+"/"+child.componentId().getPath()+"/"+original.getId().getNamespace()+"/"+original.getId().getPath());}

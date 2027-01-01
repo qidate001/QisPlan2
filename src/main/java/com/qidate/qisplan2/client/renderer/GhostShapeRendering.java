@@ -34,9 +34,21 @@ public final class GhostShapeRendering {
                   float size, float time, int light, Matrix4f camera);
     }
 
+    /** 特殊主体只获取这一帧需要的展示数据，id 供客户端纹理缓存寻址。 */
+    public record BodyPose(int id, com.qidate.qisplan2.entity.GhostWallMount.Layout wall, float yaw, float time) {}
+    @FunctionalInterface public interface BodyRenderer {
+        void draw(BodyPose frame, GhostShapePlan plan, PoseStack poses, MultiBufferSource buffers, int light);
+    }
+    private static final Map<ResourceLocation, BodyRenderer> BODIES = new HashMap<>();
+    public static void registerBody(ResourceLocation key, BodyRenderer renderer) {
+        if (BODIES.putIfAbsent(key,renderer) != null) throw new IllegalArgumentException("Duplicate body "+key);
+    }
+    public static BodyRenderer bodyRenderer(ResourceLocation key) { return BODIES.get(key); }
+
     private static final ItemStack MODEL_STACK = new ItemStack(Items.PAPER);
     private static final Map<ResourceLocation, Effect> EFFECTS = new HashMap<>();
     static {
+        registerBody(GhostShape.PICTURE,com.qidate.qisplan2.entity.painting.GhostPaintingRenderer::shape);
         register(GhostShape.FLAME,GhostShapeRendering::flame);
         register(GhostShape.ITEM,GhostShapeRendering::item);
         register(GhostShape.BAKED,GhostShapeRendering::baked);

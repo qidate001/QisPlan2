@@ -23,7 +23,9 @@
 
 `--offline` 要求依赖已缓存；新机器需要先准备依赖环境。
 
-当前 `check` 包含编译、模块隔离检查和项目已有回归任务。`verifyModuleIsolation` 扫描 `implementation/**/*Module.java` 中的宿主访问与宿主适配包引用。扫描是基础约束，不是完整的静态分析；不要把错误依赖藏进 helper 来绕过它。
+`check` 包含编译、隔离检查和回归任务。`verifyModuleIsolation` 扫描 `implementation/**/*.java`，包括行为和辅助类，同时检查通用身体、共享宿主适配器与渲染入口。具体内容的注册、专属业务服务和旧存档迁移单独维护。源码扫描只覆盖已列出的依赖模式。
+
+`ModuleCompositionTest` 还检查接口返回类型、融合与玩家字段的读写隔离。运行 `.\gradlew.bat runGameTestServer -PbodyTests --offline` 可在独立测试世界验证玩家目标过滤、持有者和物品分离、换形及挂画恢复。
 
 回归测试位于 `src/regression/java`，由 `FrameworkRegressionTest` 串联。新增测试类不会仅因放进目录就自动执行，需要接入该入口或独立 Gradle 任务。
 

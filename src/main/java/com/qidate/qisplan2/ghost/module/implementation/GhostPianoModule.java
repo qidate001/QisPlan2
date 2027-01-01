@@ -117,10 +117,10 @@ public final class GhostPianoModule implements GhostModule {
     }
 
     /** 自主状态默认播放；显式开始的音乐不因规则死机而被取消。 */
-    @Override public boolean soundEnabled(GhostModuleData.Entry entry, boolean automatic) {
-        var data = entry.customData();
-        boolean playing = data.contains("musicPlaying") ? data.getBoolean("musicPlaying") : automatic;
-        return playing && (data.getBoolean("manualMusic") || GhostModuleCombatState.available(entry));
+    @Override public SoundIntent soundIntent(GhostModuleData.Entry entry) {
+        if (!entry.customFlag("manualMusic") && !GhostModuleCombatState.available(entry)) return SoundIntent.SILENT;
+        if (!entry.hasCustomKey("musicPlaying")) return SoundIntent.AUTOMATIC;
+        return entry.customFlag("musicPlaying") ? SoundIntent.PLAY : SoundIntent.SILENT;
     }
 
     /** 主动音乐的中断仍是听觉事实，私有袭击只能由该持续流程调用。 */

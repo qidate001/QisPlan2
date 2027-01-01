@@ -244,7 +244,15 @@ tasks.register('verifyModuleIsolation') {
     def carriers = fileTree('src/main/java/com/qidate/qisplan2') {
         include 'item/ModularGhostItem.java', 'block/ModularGhostBlock.java', 'block/entity/ModularGhostBlockEntity.java'
     }
-    inputs.files(definitions, carriers)
+    // 预设装配、旧存档迁移和专用业务服务可以依赖具体内容，通用身体和适配器不可以。
+    def common = fileTree('src/main/java/com/qidate/qisplan2') {
+        include 'entity/ModularGhost*.java', 'entity/GhostWallMount.java', 'entity/ai/ModuleScheduledGoal.java'
+        include 'block/entity/AbstractModularGhostBlockEntity.java', 'ghost/module/host/**/*.java'
+        include 'client/GhostShapeItems.java', 'client/renderer/GhostAttachmentLayer.java'
+        include 'ghost/module/GhostControl.java', 'ghost/module/GhostModuleHost.java'
+        exclude 'ghost/module/host/LegacyGhostHosts.java', 'ghost/module/host/painting/**'
+    }
+    inputs.files(definitions, carriers, common)
     doLast {
         // 宿主只分发事件、转交外壳接口，不允许靠枚举常量、特定模块或专用界面处理业务。
         carriers.each { file ->
@@ -252,9 +260,14 @@ tasks.register('verifyModuleIsolation') {
             if (code =~ /ghost\.module\.implementation\.|qisplan2\.network\.|GhostPreset\.(?!EMPTY_BLOCK\b)[A-Z_]+\b|import static .*GhostPreset\.\*|\b\w+Module\.ID\b|\bcase\s+[A-Z_]+\b/)
                 throw new GradleException("通用宿主依赖具体预设或模块 " + file.name)
         }
+        common.each { file ->
+            def code = file.getText('UTF-8').replaceAll(/(?s)\/\*.*?\*\//, '').replaceAll(/(?m)\/\/.*$/, '')
+            if (code =~ /ghost\.module\.implementation\.|GhostPreset\s*\.\s*(?!EMPTY(?:_BLOCK)?\b)[A-Z_]+\b|import static .*GhostPreset\.|\b\w+Module\.ID\b|GhostModuleRegistry\.get\(\s*ResourceLocation\./)
+                throw new GradleException("通用身体或适配器引用了具体模块 " + file.name)
+        }
         definitions.each { file ->
             def code = file.getText('UTF-8').replaceAll(/(?s)\/\*.*?\*\//, '').replaceAll(/(?m)\/\/.*$/, '')
-            def forbidden = /\.host\s*\(|\b(?:GhostPreset|ModularGhostBlock|ModularGhostBlockEntity|ModularGhostItem|ModularGhostEntity|GhostModuleHosts|GhostModuleHost|PlayerGhostModuleContext|PlayerGhostModuleHost|GhostItemModuleHost)\b|net\.minecraft\.world\.entity\.ai\.goal\.Goal|import\s+com\.qidate\.qisplan2\.ghost\.module\.host\./
+            def forbidden = /\.host\s*\(|\b(?:GhostPreset|ModularGhostBlock|ModularGhostBlockEntity|ModularGhostItem|ModularGhostEntity|GhostModuleHosts|GhostModuleHost|PlayerGhostModuleContext|PlayerGhostModuleHost|GhostItemModuleHost)\b|net\.minecraft\.world\.entity\.ai\.goal\.Goal|ghost\.module\.(?:host|composition)\.|\b(?:GhostControl|GhostCompositionView|GhostModuleComponents|GhostModuleComposition|GhostHostProperties|GhostAbilityHostAccess|InheritedGhostAbility|GhostLivingHosts|GhostBodyGoals|GhostBodies|GhostModuleDataModifier|GhostModuleCustomDataModifier)\b|\bGhostModuleRegistry\.(?:get|all)\s*\(|qisplan2:(?:components|component_data|player)\b/
             if (code =~ /\bGhostAbilityContext\s*\.\s*Source\b|\bGhostAbilityContext\s*\.\s*\*/)
                 throw new GradleException("模块不能依赖能力调用来源: " + file.name)
             if (code =~ forbidden) throw new GradleException("模块引用了载体实现: " + file.name)

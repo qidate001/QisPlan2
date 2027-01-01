@@ -20,7 +20,9 @@ import static com.qidate.qisplan2.block.ModularGhostBlock.*;
 import static net.minecraft.world.level.block.Block.box;
 
 /** 门牌的绑定和持久索引由物理端点管理，通用方块不解析号码。 */
-public final class PlateShell implements BlockShell {
+public final class PlateShell implements BlockShell.DoorLink {
+    @Override public int routeNumber(ModularGhostBlockEntity host) { return number(host); }
+    @Override public BlockPos destinationDoor(ModularGhostBlockEntity host) { return linkedDoor(host); }
     @Override public Direction facing(Direction placement) { return placement.getOpposite(); }
     @Override public boolean collides() { return false; }
     @Override public boolean supported(LevelReader level, BlockPos pos, Direction facing) {

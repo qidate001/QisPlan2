@@ -69,7 +69,16 @@ GhostItemData.addModule(sword, ContactEchoModule.ID, 10);
 - `ItemShell` 提供工具属性、穿戴和挂画等物理交互。`BlockShell` 提供空间、碰撞、放置、邻居更新与交互。共享策略不保存某个世界坐标的状态，`bind` 为每个主格单独创建回调。
 - 物理交互返回 `PASS` 时，宿主继续派发通用使用事件。鬼灶通过订阅 `GhostUseEvent` 打开工作台。门的铰链外壳负责开合与红石，向规则发布 `DoorChangedEvent`。模块通过 `GhostPhysicalFacts` 获取环境事实。
 - 物品放置、主格掉落和中键复制传递当前模块列表，显式空列表仍为空。方块只在初次创建或旧数据缺少模块字段时应用默认内容。
-- `verifyModuleIsolation` 检查模块对宿主实现的依赖，同时检查三个通用宿主是否直接引入模块实现、预设分支或专用网络界面。
+- 固定门路由通过 `BlockShell.DoorLink` 暴露编号和目标。穿戴材质由 `ItemShell.wornTexture()` 声明。特殊主体由 `GhostShapeRendering.registerBody` 注册，绘制时只接收形态计划和 `BodyPose`，无需取得实体对象。
+- 允许在定义注册、创造栏预设、专属外壳、业务服务和旧档迁移处识别具体内容。通用身体、主导权仲裁、换形、目标查询和共享渲染层不应新增按模块编号选择行为的分支。
+
+#### 模块可见数据
+
+`GhostModuleContext.getData()`、`getCustomData()` 与 `GhostActor.customData()` 只提供当前实例的可见数据。组成列表、子模块记录、旧树、合并标志、鬼域几何提供者以及玩家私有记录由框架保管。写回时会保留最新私有值，即使模块提交了同名键也不会覆盖。管理命令与存档仍读取完整数据。继承技能只对外提供组成编号，不返回可取得父宿主的组成视图。
+
+模块通过 `soundIntent` 声明静音、自动或显式播放。是否允许自动播放由声音管理器判断，模块无需接收玩家或其他载体的控制标志。
+
+`GhostActor` 只查询动作所需的事实，例如光照、碰撞、敲门历史和候选目标。`findTarget`、`livingTargets` 和 `nearbyPlayers` 先排除来源，再向模块提供候选。主动交互的使用者、受击者、读者等仍是明确的业务对象，可能恰好也是玩家本人。不得通过这些对象反查承载关系。这是代码依赖边界，无法防御刻意利用原版世界 API 或反射绕过接口的第三方 Java 代码。
 
 #### 旧数据
 

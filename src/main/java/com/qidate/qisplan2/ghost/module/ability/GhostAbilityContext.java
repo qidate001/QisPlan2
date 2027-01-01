@@ -41,7 +41,9 @@ public final class GhostAbilityContext {
     Source source() { return source; }
 
     public GhostAbilityContext forComponent(com.qidate.qisplan2.ghost.module.composition.InheritedGhostAbility inherited) {
-        var child = inherited.child();
+        if (!abilityId.equals(inherited.getId()) || host instanceof com.qidate.qisplan2.ghost.module.composition.GhostCompositionView) return null;
+        var child = new com.qidate.qisplan2.ghost.module.composition.GhostCompositionView(host,moduleId,inherited.componentId());
+        if (!child.hasModule(inherited.componentId())) return null;
         var entry = child.entry();
         return entry == null ? null : new GhostAbilityContext(child, entry.id(), inherited.original().getId(),
                 source, event, () -> {}, parameters);

@@ -1,4 +1,4 @@
-package com.qidate.qisplan2.ghost.module.implementation.door.knock;
+package com.qidate.qisplan2.ghost.module.host;
 import com.qidate.qisplan2.ghost.module.GhostPhysicalFacts;
 
 import com.qidate.qisplan2.core.ModSounds;
@@ -22,10 +22,10 @@ import net.minecraft.world.phys.AABB;
 /**
  * 敲门鬼公共规则系统。
  *
- * 模块化本体 与驾驭后的 KnockingGhostModule
+ * 不同来源的敲门请求
  * 都通过这里执行“敲门”。
  */
-public final class KnockingGhostDoorSystem {
+public final class DoorKnockService {
 
     /*
      * ============================================================
@@ -161,7 +161,13 @@ public final class KnockingGhostDoorSystem {
     /**
      * 禁止外部实例化此工具类；功能统一通过静态入口调用。
      */
-    private KnockingGhostDoorSystem() {
+    /** 选门避让、预估听众和实际敲门须共用同一来源。固定位置不使用临时任务的随机标识。 */
+    static UUID identity(Level level, net.minecraft.world.phys.Vec3 position, LivingEntity source) {
+        return source != null ? source.getUUID() : UUID.nameUUIDFromBytes(
+                (level.dimension().location()+":"+position).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private DoorKnockService() {
     }
 
 
@@ -420,7 +426,7 @@ public final class KnockingGhostDoorSystem {
                 level.getEntitiesOfClass(
                         LivingEntity.class,
                         hearingBox,
-                        e -> e.isAlive() && !e.getType().is(ModTags.NO_HEARING) && !GhostAvoidanceSystem.hasWhiteGhostCandle(e)
+                        e -> e.isAlive() && !e.getType().is(ModTags.NO_HEARING) && !GhostAvoidanceSystem.isConcealed(e)
                 )) {
 
             /*
@@ -936,7 +942,7 @@ public final class KnockingGhostDoorSystem {
                 level.getEntitiesOfClass(
                         LivingEntity.class,
                         hearingBox,
-                        e -> e.isAlive() && !e.getType().is(ModTags.NO_HEARING) && !GhostAvoidanceSystem.hasWhiteGhostCandle(e)
+                        e -> e.isAlive() && !e.getType().is(ModTags.NO_HEARING) && !GhostAvoidanceSystem.isConcealed(e)
                 )) {
 
             /*

@@ -204,7 +204,7 @@ public final class NightWandererHuntSystem {
 
             QisPlan2.LOGGER.info(
                     "[夜游鬼猎杀] 夜游鬼 {} 等待了 30 秒，但附近没有找到可猎杀的实体",
-                    ghost.getUUID()
+                    ghost.blockPosition()
             );
 
             return;
@@ -225,7 +225,7 @@ public final class NightWandererHuntSystem {
 
             QisPlan2.LOGGER.info(
                     "[夜游鬼猎杀] 夜游鬼 {} 找到了目标 {}，但目标附近没有合适的黑暗位置",
-                    ghost.getUUID(),
+                    ghost.blockPosition(),
                     huntTarget.getUUID()
             );
 
@@ -285,7 +285,7 @@ public final class NightWandererHuntSystem {
                 "[夜游鬼猎杀] 夜游鬼 {} 强制猎杀目标 {}，"
                         + "目标是否处于黑暗：{}，"
                         + "传送位置：{}",
-                ghost.getUUID(),
+                ghost.blockPosition(),
                 huntTarget.getUUID(),
                 isDarkEntity(
                         ghost,
@@ -333,17 +333,16 @@ public final class NightWandererHuntSystem {
                 );
 
         List<LivingEntity> entities =
-                ghost.level().getEntitiesOfClass(
-                        LivingEntity.class,
+                ghost.livingTargets(
                         searchBox,
                         entity -> {
 
                             /*
                              * ========================================
-                             * 不能选择自己
+                             * 不能选择自己或被遮蔽的目标
                              * ========================================
                              */
-                            if (entity == ghost) {
+                            if (ghost.isOrigin(entity) || ghost.concealed(entity)) {
                                 return false;
                             }
 
@@ -578,7 +577,7 @@ public final class NightWandererHuntSystem {
     ) {
 
         int blockLight =
-                ghost.level().getBrightness(
+                ghost.brightness(
                         LightLayer.BLOCK,
                         pos
                 );
@@ -595,7 +594,7 @@ public final class NightWandererHuntSystem {
          * 夜晚的露天空旷区域虽然存在天空光，
          * 但对于夜游鬼来说仍然属于可接受的黑暗环境。
          */
-        if (ghost.level().isNight()) {
+        if (ghost.isNight()) {
             return true;
         }
 
@@ -603,7 +602,7 @@ public final class NightWandererHuntSystem {
          * 白天必须进一步检查天空光。
          */
         int skyLight =
-                ghost.level().getBrightness(
+                ghost.brightness(
                         LightLayer.SKY,
                         pos
                 );
@@ -803,13 +802,7 @@ public final class NightWandererHuntSystem {
         BlockPos groundPos =
                 pos.below();
 
-        if (!ghost.level().getBlockState(
-                groundPos
-        ).isFaceSturdy(
-                ghost.level(),
-                groundPos,
-                net.minecraft.core.Direction.UP
-        )) {
+        if (!ghost.supportsStanding(groundPos)) {
 
             return false;
         }
@@ -819,12 +812,7 @@ public final class NightWandererHuntSystem {
          * 身体空间必须为空
          * ========================================
          */
-        if (!ghost.level().getBlockState(
-                pos
-        ).getCollisionShape(
-                ghost.level(),
-                pos
-        ).isEmpty()) {
+        if (!ghost.collisionEmpty(pos)) {
 
             return false;
         }
@@ -837,12 +825,7 @@ public final class NightWandererHuntSystem {
         BlockPos headPos =
                 pos.above();
 
-        if (!ghost.level().getBlockState(
-                headPos
-        ).getCollisionShape(
-                ghost.level(),
-                headPos
-        ).isEmpty()) {
+        if (!ghost.collisionEmpty(headPos)) {
 
             return false;
         }

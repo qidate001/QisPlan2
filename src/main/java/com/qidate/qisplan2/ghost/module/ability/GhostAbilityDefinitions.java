@@ -24,7 +24,7 @@ public final class GhostAbilityDefinitions {
 
     /** 轮盘、面板和执行器使用同一判定。继承能力只看原声明方的门槛。 */
     public static boolean unlocked(GhostModuleHost host, ResourceLocation id, GhostAbility ability, GhostRevival revival) {
-        var owner = ability instanceof InheritedGhostAbility inherited ? inherited.child().componentId() : id;
+        var owner = ability instanceof InheritedGhostAbility inherited ? inherited.componentId() : id;
         return revival.allows(host, owner) && ability.unlocked(revival);
     }
 

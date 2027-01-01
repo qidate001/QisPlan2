@@ -73,7 +73,7 @@ public final class CallingGhostBehavior extends GhostRuleTask {
         host.setNoGravity(previousNoGravity);
         host.setDeltaMovement(Vec3.ZERO);
         host.stopNavigation();
-        if (host.hasGhostModule(CallingGhostModule.ID)) {
+        if (host.exists()) {
             var data = CallingGhostState.read(host);
             data.putBoolean("physicsOwned", false);
             data.putBoolean("hasLastPlayerRotation", false);

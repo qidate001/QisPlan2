@@ -43,7 +43,7 @@ public class GhostWanderTask extends GhostRuleTask {
     private final int maxCooldown;
 
     private int cooldown = 0;
-    private LivingEntity candleTarget;
+    private LivingEntity preferredTarget;
 
     /**
      * 默认配置。
@@ -113,8 +113,8 @@ public class GhostWanderTask extends GhostRuleTask {
             return false;
         }
 
-        candleTarget = mob.preferredTarget( 32, p -> true);
-        if (candleTarget != null) return true;
+        preferredTarget = mob.preferredTarget( 32, p -> true);
+        if (preferredTarget != null) return true;
 
         /*
          * 冷却。
@@ -131,7 +131,7 @@ public class GhostWanderTask extends GhostRuleTask {
          *
          * 避免每次到达目标后立即再次选择位置。
          */
-        return mob.getRandom().nextInt(20) == 0;
+        return mob.randomInt(20) == 0;
     }
 
     /**
@@ -153,9 +153,9 @@ public class GhostWanderTask extends GhostRuleTask {
          * 到达目标以后结束。
          */
         var preferred = mob.preferredTarget( 32, p -> true);
-        if (candleTarget != null && preferred == null) return false;
-        candleTarget = preferred;
-        return candleTarget != null || !mob.navigationDone();
+        if (preferredTarget != null && preferred == null) return false;
+        preferredTarget = preferred;
+        return preferredTarget != null || !mob.navigationDone();
     }
 
     /**
@@ -164,12 +164,12 @@ public class GhostWanderTask extends GhostRuleTask {
     @Override
     public void start() {
 
-        if (candleTarget != null) mob.walkTo(candleTarget, speedModifier);
+        if (preferredTarget != null) mob.walkTo(preferredTarget, speedModifier);
         else chooseRandomPosition();
 
         cooldown =
                 minCooldown
-                        + mob.getRandom().nextInt(
+                        + mob.randomInt(
                                 Math.max(
                                         1,
                                         maxCooldown
@@ -184,16 +184,16 @@ public class GhostWanderTask extends GhostRuleTask {
      */
     @Override public void stop() {
         mob.stopNavigation();
-        candleTarget = null;
+        preferredTarget = null;
     }
 
     /**
      * 推进当前 tick 的行为或待处理任务；具体执行受本方法的有效性检查约束。
      */
     @Override public void tick() {
-        if (candleTarget == null) return;
-        if (mob.distanceToSqr(candleTarget) <= 4) mob.stopNavigation();
-        else if (mob.age() % 10 == 0) mob.walkTo(candleTarget, speedModifier);
+        if (preferredTarget == null) return;
+        if (mob.distanceToSqr(preferredTarget) <= 4) mob.stopNavigation();
+        else if (mob.age() % 10 == 0) mob.walkTo(preferredTarget, speedModifier);
     }
 
     /**

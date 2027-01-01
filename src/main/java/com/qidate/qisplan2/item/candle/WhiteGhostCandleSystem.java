@@ -7,6 +7,6 @@ import net.minecraft.server.level.ServerPlayer;
 public final class WhiteGhostCandleSystem {
     private WhiteGhostCandleSystem() {}
     public static double absorbAttack(ServerPlayer player, double intensity) {
-        return GhostAvoidanceSystem.hasWhiteGhostCandle(player) ? 0 : Math.max(0, intensity);
+        return GhostAvoidanceSystem.isConcealed(player) ? 0 : Math.max(0, intensity);
     }
 }

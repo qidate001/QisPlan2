@@ -47,7 +47,7 @@ public final class GhostStrengthEstimate {
     public static double forAbility(GhostModuleHost host, ResourceLocation id, GhostAbility ability) {
         var estimate = ability.strengthEstimate();
         if (estimate == null) return 0;
-        var component = ability instanceof InheritedGhostAbility inherited ? inherited.child().componentId() : id;
+        var component = ability instanceof InheritedGhostAbility inherited ? inherited.componentId() : id;
         return estimate.forComponent(host, id, component);
     }
 }

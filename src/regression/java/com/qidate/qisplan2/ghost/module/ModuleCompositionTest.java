@@ -380,6 +380,39 @@ public final class ModuleCompositionTest {
         var session=new GhostInfluenceSession();
         check(session.getSourceId(host,PARENT).equals(session.getSourceId(view,CHILD)),"one adjudication source for whole ghost");
         check(view.entry()==view.entry(),"stable projection does not repeatedly copy NBT");
+        // 根模块无权读取或伪造组成、旧版嵌套树和玩家私有字段。
+        var raw = host.getModuleCustomData(PARENT);
+        var privateState = new CompoundTag();
+        privateState.putLong("lastAbilityUseTick",123);
+        raw.put("qisplan2:player",privateState);
+        raw.putString("domainGeometry",CHILD.toString());
+        host.setModuleCustomData(PARENT,raw);
+        var rootContext = new GhostModuleContext(host,PARENT);
+        var visible = rootContext.getCustomData();
+        check(rootContext.getData()==rootContext.getData(),"reuse sanitized snapshot");
+        var protectedKeys = List.of(GhostModuleComponents.KEY,GhostModuleComponents.DATA,
+                GhostModuleComponents.SHARED_STRENGTH,"qisplan2:player","qisplan2:children","domainGeometry");
+        for (String key : protectedKeys) {
+            check(!visible.contains(key) && !rootContext.getData().hasCustomKey(key),"hidden from module: "+key);
+            visible.putString(key,"forged");
+        }
+        visible.putString("localMarker","ok");
+        check(rootContext.setCustomData(visible),"write module business state");
+        var stored = host.getModuleCustomData(PARENT);
+        for (String key : protectedKeys) check(java.util.Objects.equals(raw.get(key),stored.get(key)),"preserve "+key);
+        check("ok".equals(stored.getString("localMarker")) && view.entry()!=null,"keep composition on write");
+        for (var type : List.of(com.qidate.qisplan2.ghost.module.environment.GhostActor.class,
+                com.qidate.qisplan2.ghost.module.composition.InheritedGhostAbility.class,
+                GhostModuleContext.class, GhostRuleContext.class, GhostAbilityContext.class)) {
+            for (var method : type.getMethods()) {
+                var result = method.getReturnType();
+                check(!GhostModuleHost.class.isAssignableFrom(result)
+                        && !net.minecraft.world.level.Level.class.isAssignableFrom(result)
+                        && !net.minecraft.world.entity.ai.attributes.AttributeInstance.class.isAssignableFrom(result)
+                        && !(type.getSimpleName().equals("GhostActor") && result == UUID.class),
+                        "host escape: "+method);
+            }
+        }
         var context=new GhostModuleContext(view,CHILD);
         context.setCustomString("sharedMarker","one storage");
         check(context.getCustomData().getString("sharedMarker").equals("one storage"),"business writes use primary data");

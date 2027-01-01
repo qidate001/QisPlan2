@@ -15,10 +15,44 @@ public final class GhostModuleComponents {
     public static final String DATA="qisplan2:component_data";
     public static final String SHARED_STRENGTH="qisplan2:shared_strength";
     private static final String LEGACY="qisplan2:children";
+    // 框架私有字段只在持久层与调度层流转。旧嵌套键也必须保护，防止写回时触发迁移。
+    private static final List<String> PRIVATE_KEYS = List.of(KEY, DATA, SHARED_STRENGTH, LEGACY, "qisplan2:player", "domainGeometry");
+
+    /** 模块只能看到自己的业务数据。常规实例复用原有不可变快照，融合与玩家实例按快照缓存。 */
+    public static GhostModuleData.Entry visible(GhostModuleData.Entry entry) {
+        if (entry == null) return null;
+        boolean filtered = false;
+        for (var key : PRIVATE_KEYS) if (entry.hasCustomKey(key)) { filtered = true; break; }
+        if (!filtered) return entry;
+        var cache = views(entry);
+        synchronized (cache) {
+            if (cache.visible == null) cache.visible = entry.withCustomData(visibleData(entry.customData()));
+            return cache.visible;
+        }
+    }
+
+    /** 参数必须是已脱离存储的副本。 */
+    public static CompoundTag visibleData(CompoundTag copy) {
+        PRIVATE_KEYS.forEach(copy::remove);
+        return copy;
+    }
+
+    /** 写回保留最新的私有状态，不信任调用者提供的同名键。 */
+    public static CompoundTag mergeBusiness(CompoundTag current, CompoundTag requested) {
+        var next = visibleData(requested.copy());
+        for (var key : PRIVATE_KEYS) if (current.contains(key)) next.put(key, current.get(key).copy());
+        return next;
+    }
+
     public static final int MAX_COMPONENTS=32;
     private GhostModuleComponents() {}
     private static final ReferenceQueue<GhostModuleData.Entry> QUEUE=new ReferenceQueue<>();
-    private record Views(List<ResourceLocation> ids, Map<ResourceLocation,GhostModuleData.Entry> entries) {}
+    private static final class Views {
+        private final List<ResourceLocation> ids;
+        private final Map<ResourceLocation,GhostModuleData.Entry> entries = new HashMap<>();
+        private GhostModuleData.Entry visible;
+        Views(List<ResourceLocation> ids) { this.ids = ids; }
+    }
     private static final Map<SnapshotKey,Views> VIEWS=new HashMap<>();
     /** 快照身份键避免每次查缓存遍历 NBT；被替换的主快照自动回收。 */
     private static final class SnapshotKey extends WeakReference<GhostModuleData.Entry> {
@@ -32,17 +66,17 @@ public final class GhostModuleComponents {
         SnapshotKey expired;
         while ((expired = (SnapshotKey) QUEUE.poll()) != null) VIEWS.remove(expired);
         return VIEWS.computeIfAbsent(new SnapshotKey(root), ignored -> new Views(
-                root.hasCustomKey(KEY) ? readIds(root.customDataKeys(KEY), root.id()) : List.of(), new HashMap<>()));
+                root.hasCustomKey(KEY) ? readIds(root.customDataKeys(KEY), root.id()) : List.of()));
     }
 
     /** 运行投影仅选择定义，不是持久化实例；同一快照不反复复制 NBT。 */
     public static synchronized GhostModuleData.Entry project(GhostModuleData.Entry root,ResourceLocation definition) {
         if(root==null)return null;
         var snapshot = views(root);
-        var views = snapshot.entries();
+        var views = snapshot.entries;
         if(views.containsKey(definition))return views.get(definition);
         GhostModuleData.Entry value=null;
-        if(root.id().equals(definition)||snapshot.ids().contains(definition)) {
+        if(root.id().equals(definition)||snapshot.ids.contains(definition)) {
             var record=root.customDataPath(new String[]{DATA,definition.toString()});
             var type=GhostModuleRegistry.get(definition);
             double strength=record.contains("intensity")?record.getDouble("intensity")
@@ -72,7 +106,7 @@ public final class GhostModuleComponents {
 
     /** 无融合时跳过缓存和同步；有融合时复用快照清单。 */
     public static List<ResourceLocation> read(GhostModuleData.Entry entry) {
-        return entry.hasCustomKey(KEY) ? views(entry).ids() : List.of();
+        return entry.hasCustomKey(KEY) ? views(entry).ids : List.of();
     }
     /** 类型去重，主声明不再次作为组成运行。 */
     private static List<ResourceLocation> readIds(CompoundTag data,ResourceLocation primary) {

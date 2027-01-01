@@ -68,7 +68,7 @@ public final class GhostDoorPlateNetwork {
             if (player.distanceToSqr(payload.pos().getCenter()) > 64 || !player.serverLevel().hasChunkAt(payload.pos())) return;
             if (!(player.level()
                     .getBlockEntity(payload.pos())
-                    instanceof ModularGhostBlockEntity blockEntity) || blockEntity.shell()!=com.qidate.qisplan2.item.GhostPreset.GHOST_DOOR_PLATE) {
+                    instanceof ModularGhostBlockEntity blockEntity) || !(blockEntity.shell().block() instanceof com.qidate.qisplan2.block.shell.BlockShell.DoorLink)) {
 
                 return;
             }

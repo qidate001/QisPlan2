@@ -198,10 +198,8 @@ public final class GhostAttachments {
                 updated = true;
             }
             if (updated) target.getPersistentData().put(KEY, list);
-        }
-        if (!target.level().isClientSide() && target.getPersistentData().getBoolean("QisPlan2CoffinNailed")) {
-            target.getPersistentData().remove("QisPlan2CoffinNailed");
-            if (!hasAttachments(target)) attach(target, com.qidate.qisplan2.item.GhostPreset.COFFIN_NAIL.stack(), true);
+            var legacy = com.qidate.qisplan2.ghost.module.host.LegacyGhostHosts.takeAttachment(target.getPersistentData());
+            if (!legacy.isEmpty() && !hasAttachments(target)) attach(target, legacy, true);
         }
     }
     /** 卸载只释放运行时索引，不拔钉、不强制加载目标。 */

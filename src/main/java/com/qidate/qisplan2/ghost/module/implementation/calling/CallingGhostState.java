@@ -9,13 +9,13 @@ public final class CallingGhostState {
     /**
      * 读取喊人鬼模块的 customData 副本；修改副本后需要显式写回。
      */
-    public static CompoundTag read(GhostActor host) { return host.getModuleCustomData(CallingGhostModule.ID); }
+    public static CompoundTag read(GhostActor host) { return host.customData(); }
 
     /**
      * 写回喊人鬼模块的专属数据，不覆盖模块通用强度或复苏值。
      */
     public static void write(GhostActor host, CompoundTag data) {
-        host.setModuleCustomData(CallingGhostModule.ID, data);
+        host.setCustomData(data);
     }
 
     /**
@@ -70,7 +70,7 @@ public final class CallingGhostState {
      * 用于结束本轮遭遇，防止立即重复选择同一目标。
      */
     public static void finishAttack(GhostActor host, ServerPlayer player) {
-        if (!host.hasGhostModule(CallingGhostModule.ID)) return;
+        if (!host.exists()) return;
         var data = read(host);
         data.putUUID("recentlyAttacked", player.getUUID());
         data.putInt("attackTargetCooldown", 600);

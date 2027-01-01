@@ -18,20 +18,20 @@ public final class NightWandererState {
 
     /** 新实例补齐计数字段；已有存档值保留，未知扩展字段也不删除。 */
     public static void initialize(GhostActor host) {
-        CompoundTag data = host.getModuleCustomData(NightWandererModule.ID);
+        CompoundTag data = host.customData();
         for (String key : new String[]{KILLS, ATTACK_COOLDOWN, NO_TARGET, TELEPORT_COOLDOWN}) {
             if (!data.contains(key)) data.putInt(key, 0);
         }
-        host.setModuleCustomData(NightWandererModule.ID, data);
+        host.setCustomData(data);
     }
 
     public static int get(GhostActor host, String key) {
-        return Math.max(0, host.getModuleCustomData(NightWandererModule.ID).getInt(key));
+        return Math.max(0, host.customData().getInt(key));
     }
     public static void set(GhostActor host, String key, int value) {
-        CompoundTag data = host.getModuleCustomData(NightWandererModule.ID);
+        CompoundTag data = host.customData();
         data.putInt(key, Math.max(0, value));
-        host.setModuleCustomData(NightWandererModule.ID, data);
+        host.setCustomData(data);
     }
     public static void decrement(GhostActor host, String key) {
         int value = get(host, key);
@@ -39,11 +39,11 @@ public final class NightWandererState {
     }
     /** 击杀数保存到 customData，强度只更新模块通用属性，避免两份强度相互覆盖。 */
     public static void addKills(GhostActor host, int amount) {
-        if (amount <= 0 || !host.hasGhostModule(NightWandererModule.ID)) return;
+        if (amount <= 0 || !host.exists()) return;
         int old = get(host, KILLS);
         int next = (int)Math.min(Integer.MAX_VALUE, (long)old + amount);
         set(host, KILLS, next);
-        host.setIntensity(NightWandererModule.ID, host.intensity() + (next - old) * 0.1D);
+        host.setIntensity(host.intensity() + (next - old) * 0.1D);
     }
     public static void startAttackCooldown(GhostActor host) {
         set(host, ATTACK_COOLDOWN, Math.max(1, 200 - get(host, KILLS) / 5));

@@ -6,10 +6,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 
-/** 地毯袭击的粒子与声音表现；蔓延由通用方块蔓延接口负责。 */
-public final class GhostCarpetWorldEffects {
+/** 接触袭击的粒子与声音表现；蔓延由通用方块蔓延接口负责。 */
+public final class ContactAttackEffects {
     /** 世界效果只通过静态入口执行。 */
-    private GhostCarpetWorldEffects() {}
+    private ContactAttackEffects() {}
 
     /** 在袭击目标处播放原有灵魂粒子与音效，仅供已获准的能力调用。 */
     public static void feedback(LivingEntity target) {

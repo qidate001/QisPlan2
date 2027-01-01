@@ -13,6 +13,12 @@ import java.util.function.Consumer;
 
 /** 无状态的空间与交互策略。每个主格单独创建运行回调，不能把某个坐标的状态存进共享预设。 */
 public interface BlockShell {
+    /** 只声明固定门路由所需的物理信息，允许不同外壳提供同一能力。 */
+    interface DoorLink extends BlockShell {
+        int routeNumber(ModularGhostBlockEntity host);
+        BlockPos destinationDoor(ModularGhostBlockEntity host);
+    }
+
     BlockShell CUBE = new BlockShell() {};
 
     default boolean paired() { return false; }

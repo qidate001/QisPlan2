@@ -15,7 +15,6 @@ import com.qidate.qisplan2.death.GhostAttackMode;
 
 import com.qidate.qisplan2.ghost.domain.GhostDomainInfluenceScope;
 import java.util.function.BooleanSupplier;
-import java.nio.charset.StandardCharsets;
 
 import net.minecraft.world.level.GameRules;
 
@@ -52,9 +51,6 @@ import com.qidate.qisplan2.ghost.GhostAvoidanceSystem;
 import com.qidate.qisplan2.ghost.domain.*;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.environment.GhostWorldAccess;
-import com.qidate.qisplan2.ghost.module.implementation.calling.CallingGhostSounds;
-import com.qidate.qisplan2.ghost.module.implementation.calling.CallingGhostTargets;
-import com.qidate.qisplan2.ghost.module.implementation.door.knock.KnockingGhostDoorSystem;
 import com.qidate.qisplan2.ghost.module.environment.GhostActor;
 import java.util.UUID;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
@@ -218,16 +214,16 @@ public final class GhostWorldAdapters {
             /** 玩家检查完整背包，普通生物检查装备；有 Container 的实体额外检查其容器。 */
             public boolean hasCarriedItem(LivingEntity target, Predicate<ItemStack> condition) {
                 if (target == null || !target.isAlive() || !sameWorld(target.level())) return false;
-                for (var stack : target.getAllSlots()) if (!stack.isEmpty() && condition.test(stack)) return true;
+                for (var stack : target.getAllSlots()) if (!stack.isEmpty() && condition.test(stack.copy())) return true;
                 if (target instanceof Player player) {
                     for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
                         var stack = player.getInventory().getItem(slot);
-                        if (!stack.isEmpty() && condition.test(stack)) return true;
+                        if (!stack.isEmpty() && condition.test(stack.copy())) return true;
                     }
                 } else if (target instanceof Container inventory) {
                     for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                         var stack = inventory.getItem(slot);
-                        if (!stack.isEmpty() && condition.test(stack)) return true;
+                        if (!stack.isEmpty() && condition.test(stack.copy())) return true;
                     }
                 }
                 return false;
@@ -275,7 +271,7 @@ public final class GhostWorldAdapters {
             /** 标签与白烛屏蔽决定是否听见，不让模块识别具体宿主。 */
             public boolean canHearCall(LivingEntity target) {
                 return validTarget(target) && !target.getType().is(ModTags.NO_HEARING)
-                        && !GhostAvoidanceSystem.hasWhiteGhostCandle(target);
+                        && !GhostAvoidanceSystem.isConcealed(target);
             }
             /** 返回服务端世界时间。 */
             public long gameTime() { return level() == null ? 0 : level().getGameTime(); }
@@ -290,8 +286,8 @@ public final class GhostWorldAdapters {
 
             /** 实际声音传播范围由敲门系统决定。 */
             public int hearingTargets(BlockPos pos) {
-                return level() instanceof ServerLevel server && source() != null && pos != null
-                        ? KnockingGhostDoorSystem.countHearingTargets(server, source().getUUID(), pos) : 0;
+                return level() instanceof ServerLevel server && pos != null
+                        ? DoorKnockService.countHearingTargets(server, DoorKnockService.identity(server,position(),source()), pos) : 0;
             }
 
             /** 普通方块操作经过原世界销毁入口。 */
@@ -389,7 +385,7 @@ public final class GhostWorldAdapters {
             }
 
             /** 接触袭击表现由中间层落实，不向模块暴露来源载体。 */
-            public void contactAttackFeedback(LivingEntity target) { GhostCarpetWorldEffects.feedback(target); }
+            public void contactAttackFeedback(LivingEntity target) { ContactAttackEffects.feedback(target); }
 
             /** 使用调用参数提供的世界位置和蔓延策略，不检查来源载体或具体模块种类。 */
             public int spreadBlocks(LivingEntity anchor, BlockSpreadSpec spec,double intensity) {
@@ -501,7 +497,7 @@ public final class GhostWorldAdapters {
                 return present() && target != null && !isOrigin(target) && target.isAlive()
                         && !target.isRemoved() && sameWorld(target.level())
                         && !(target instanceof Player p && (p.isCreative() || p.isSpectator()))
-                        && !GhostAvoidanceSystem.hasWhiteGhostCandle(target);
+                        && !GhostAvoidanceSystem.isConcealed(target);
             }
 
             /**
@@ -519,7 +515,7 @@ public final class GhostWorldAdapters {
              * 校验目标资格与空间阻隔，判断是否允许继续追踪。
              */
             public boolean canTrack(LivingEntity target) {
-                return validTarget(target) && CallingGhostTargets.canTrack(level(), position(), target);
+                return validTarget(target) && TrackingPath.clear(level(), position(), target);
             }
 
             /**
@@ -547,7 +543,7 @@ public final class GhostWorldAdapters {
             /**
              * 判断指定位置是否满足敲门系统认可的门条件。
              */
-            public boolean isDoor(BlockPos pos) { return present() && KnockingGhostDoorSystem.isDoor(level(),pos); }
+            public boolean isDoor(BlockPos pos) { return present() && DoorKnockService.isDoor(level(),pos); }
 
             /**
              * 发起敲门的世界操作，声音传播与后续听声处理由敲门系统负责。
@@ -555,8 +551,8 @@ public final class GhostWorldAdapters {
             public boolean knock(BlockPos pos, double intensity, BooleanSupplier valid, Consumer<DoorKnockHeardEvent> heard) {
                 if (present() && pos != null) {
                     facePosition(Vec3.atCenterOf(pos).add(0,0.5,0));
-                    return KnockingGhostDoorSystem.knock((ServerLevel)level(),
-                            new KnockingGhostDoorSystem.Source(source() != null ? source().getUUID() : UUID.nameUUIDFromBytes((level().dimension().location()+":"+position()).getBytes(StandardCharsets.UTF_8)),
+                    return DoorKnockService.knock((ServerLevel)level(),
+                            new DoorKnockService.Source(DoorKnockService.identity(level(),position(),source()),
                                     () -> present() && valid.getAsBoolean(), heard),pos,intensity).success();
                 }
                 return false;
@@ -566,7 +562,7 @@ public final class GhostWorldAdapters {
              * 将已准备好的袭击排入敲门延迟队列。
              * 延迟任务执行时仍由准备好的能力调用重新检查有效性，不制造请求型事件。
              */
-            public void scheduleKnockAttack(Runnable effect) { KnockingGhostDoorSystem.scheduleModuleAttack(effect); }
+            public void scheduleKnockAttack(Runnable effect) { DoorKnockService.scheduleModuleAttack(effect); }
 
             /**
              * 检查目标是否存在可播放的喊名声音；没有对应声音时返回 false。
@@ -582,7 +578,7 @@ public final class GhostWorldAdapters {
                 facePosition(target.getEyePosition());
                 // 动作只作为声音的外观反馈，模块无需知道来源是否具有独特模型。
                 if(source() instanceof ModularGhostEntity animated) animated.playVisualAction("call");
-                var sound = target instanceof ServerPlayer player ? CallingGhostSounds.getSound(player) : null;
+                var sound = target instanceof ServerPlayer player ? PlayerVoiceSounds.getSound(player) : null;
                 if (sound == null) sound = SoundEvents.ENDERMAN_STARE;
                 level().playSound(null, target.getX(), target.getY(), target.getZ(), sound, SoundSource.HOSTILE, 1, 1);
             }

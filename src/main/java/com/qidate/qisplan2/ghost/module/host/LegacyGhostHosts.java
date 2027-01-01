@@ -22,6 +22,13 @@ import net.minecraft.nbt.Tag;
 public final class LegacyGhostHosts {
     private LegacyGhostHosts() {}
 
+    /** 旧版布尔标记只有一种附着物，在迁移边界恢复为完整物品。 */
+    public static ItemStack takeAttachment(CompoundTag data) {
+        if (!data.getBoolean("QisPlan2CoffinNailed")) return ItemStack.EMPTY;
+        data.remove("QisPlan2CoffinNailed");
+        return GhostPreset.COFFIN_NAIL.stack();
+    }
+
     /** 旧挂画实体通过注册别名加载后，就地转为通用身体的挂墙姿态。 */
     public static void readMount(ModularGhostEntity entity, CompoundTag tag) {
         if (!tag.contains("Painting") && !tag.contains("PaintingStack")) return;

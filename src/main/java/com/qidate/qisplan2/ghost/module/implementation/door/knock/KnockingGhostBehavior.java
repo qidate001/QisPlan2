@@ -4,7 +4,6 @@ import com.qidate.qisplan2.ghost.module.environment.GhostActor;
 import com.qidate.qisplan2.ghost.module.environment.GhostWanderTask;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
 import com.qidate.qisplan2.ghost.module.GhostRuleTask;
 import java.util.EnumSet;
 import java.util.List;
@@ -56,13 +55,13 @@ public final class KnockingGhostBehavior {
         boolean special = false;
         double nearest = Double.MAX_VALUE;
         for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
-            if (!ghost.level().hasChunkAt(center.offset(x, 0, z))) continue;
+            if (!ghost.loaded(center.offset(x, 0, z))) continue;
             for (int y = -height; y <= height; y++) {
                 var pos = center.offset(x, y, z);
-                if (ghost.isAnchor(pos) || !KnockingGhostDoorSystem.isDoor(ghost.level(), pos)) continue;
+                if (ghost.isAnchor(pos) || !ghost.isDoor(pos)) continue;
                 double distance = ghost.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(pos));
-                if ((!approach && distance > 4) || KnockingGhostDoorSystem.wasRecentlyKnocked(ghost.getUUID(), pos)) continue;
-                boolean candidate = KnockingGhostDoorSystem.isGhostDoor(ghost.level(), pos);
+                if ((!approach && distance > 4) || ghost.recentlyKnocked(pos)) continue;
+                boolean candidate = ghost.isGhostDoor(pos);
                 if (candidate == special ? distance >= nearest : !candidate) continue;
                 best = pos;
                 special = candidate;
@@ -210,28 +209,7 @@ public final class KnockingGhostBehavior {
                 return;
             }
 
-            /*
-             * ====================================================
-             * 必须在服务器。
-             * ====================================================
-             */
-
-            if (!(ghost.level()
-                    instanceof ServerLevel serverLevel)) {
-
-                return;
-            }
-
-            /*
-             * ====================================================
-             * 门已经不存在。
-             * ====================================================
-             */
-
-            if (!KnockingGhostDoorSystem.isDoor(
-                    serverLevel,
-                    targetDoor
-            )) {
+            if (!ghost.isDoor(targetDoor)) {
 
                 targetDoor = null;
 
@@ -391,13 +369,7 @@ public final class KnockingGhostBehavior {
                  * =================================================
                  */
 
-                if (!ghost.level()
-                        .getBlockState(pos)
-                        .getCollisionShape(
-                                ghost.level(),
-                                pos
-                        )
-                        .isEmpty()) {
+                if (!ghost.collisionEmpty(pos)) {
 
                     continue;
                 }
@@ -411,13 +383,7 @@ public final class KnockingGhostBehavior {
                 BlockPos below =
                         pos.below();
 
-                if (ghost.level()
-                        .getBlockState(below)
-                        .getCollisionShape(
-                                ghost.level(),
-                                below
-                        )
-                        .isEmpty()) {
+                if (ghost.collisionEmpty(below)) {
 
                     continue;
                 }

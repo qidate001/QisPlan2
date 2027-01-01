@@ -130,6 +130,14 @@ public final class GhostBodyGameTest {
             t.assertTrue(playerHost.possess(entry,false),"玩家承载");
             t.assertTrue(GhostBodies.medium(playerHost)==null && !playerHost.control().moduleLed()
                     && GhostControl.input(playerHost,id)>0 && GhostControl.input(playerHost,id)<1,"玩家争夺阶段");
+            var actor = playerHost.moduleWorld(id).actor();
+            t.assertTrue(actor != null && actor.findTarget(player.getUUID()) == null
+                    && !actor.nearbyPlayers(32).contains(player),"不能通过目标接口反查玩家身体");
+            var candidates = actor.livingTargets(player.getBoundingBox().inflate(2), candidate -> {
+                t.assertTrue(candidate != player,"筛选回调前排除宿主");
+                return true;
+            });
+            t.assertTrue(!candidates.contains(player),"自身不能成为猎杀目标");
             playerHost.setRevival(id,96);
             t.assertTrue(!playerHost.control().moduleLed(),"空闲时仍由玩家主导");
             GhostWorldAdapters.ruleWorld(playerHost,id).immobilizeSource();

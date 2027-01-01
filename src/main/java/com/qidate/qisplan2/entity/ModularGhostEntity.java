@@ -34,7 +34,6 @@ import com.qidate.qisplan2.ghost.module.host.entity.GhostModuleGoals;
 import com.qidate.qisplan2.death.SupernaturalCombatHandler;
 import com.qidate.qisplan2.death.SupernaturalEntity;
 import com.qidate.qisplan2.entity.ai.ModuleScheduledGoal;
-import com.qidate.qisplan2.ghost.GhostAvoidanceSystem;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleContainer;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
@@ -567,27 +566,6 @@ public final class ModularGhostEntity extends PathfinderMob
             syncShape();
             if (isSupernaturallyStunned()) stopGhostMovement();
         }
-    }
-
-    /**
-     * 查询统一目标策略，判断当前厉鬼能否探测指定玩家。
-     */
-    public boolean canDetectPlayer(Player player) {
-        return GhostAvoidanceSystem.canDetect(this, player);
-    }
-
-    /**
-     * 查询统一目标策略，判断当前厉鬼是否允许袭击指定玩家。
-     */
-    public boolean canAttackPlayer(Player player) {
-        return GhostAvoidanceSystem.canAttack(this, player);
-    }
-
-    /**
-     * 读取玩家在统一目标策略中的优先级，供目标选择比较。
-     */
-    public int getPlayerTargetPriority(Player player) {
-        return GhostAvoidanceSystem.getTargetPriority(this, player);
     }
 
     /**

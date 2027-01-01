@@ -25,7 +25,7 @@ public enum GhostPreset implements StringRepresentable {
     GHOST_PORCELAIN(BlockShells.PORCELAIN, ItemShell.TARGETED, null),
     GHOST_TOMBSTONE(BlockShells.TOMBSTONE),
     DEATH_CURSE_SWORD(ItemShell.BLADE),
-    GHOST_SHROUD(ItemShell.CHEST),
+    GHOST_SHROUD(ItemShell.chest(ResourceLocation.parse("qisplan2:textures/modules/ghost_shroud/worn.png"))),
     GHOST_BOOK(ItemShell.PLAIN),
     GHOST_UMBRELLA(ItemShell.FOLDING),
     COFFIN_NAIL(ItemShell.STYLUS),

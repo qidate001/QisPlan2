@@ -161,7 +161,7 @@ public final class GhostModuleContext {
     public GhostModuleData.Entry getData() {
         var entry = host.moduleEntry(moduleId);
         if (entry == null) throw new IllegalStateException("Module data disappeared: " + moduleId);
-        return entry;
+        return GhostModuleComponents.visible(entry);
     }
 
     /**
@@ -264,7 +264,7 @@ public final class GhostModuleContext {
      * 获取当前模块的专属数据副本。
      */
     public CompoundTag getCustomData() {
-        return getCustomDataModifier().getModuleCustomData(moduleId);
+        return GhostModuleComponents.visibleData(getCustomDataModifier().getModuleCustomData(moduleId));
     }
 
     /**
@@ -273,13 +273,9 @@ public final class GhostModuleContext {
     public boolean setCustomData(CompoundTag customData) {
         Objects.requireNonNull(customData, "customData");
 
-        var next=customData.copy();
-        var current=getCustomDataModifier().getModuleCustomData(moduleId);
-        String components=GhostModuleComponents.DATA;
-        if(current.contains(components))next.put(components,current.get(components).copy());else next.remove(components);
-        String children=GhostModuleComponents.KEY;
-        if(current.contains(children))next.put(children,current.get(children).copy());else next.remove(children);
-        return getCustomDataModifier().setModuleCustomData(moduleId,next);
+        var modifier = getCustomDataModifier();
+        var next = GhostModuleComponents.mergeBusiness(modifier.getModuleCustomData(moduleId),customData);
+        return modifier.setModuleCustomData(moduleId,next);
     }
 
     /**

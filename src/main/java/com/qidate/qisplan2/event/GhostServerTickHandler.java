@@ -1,10 +1,10 @@
 package com.qidate.qisplan2.event;
 
+import com.qidate.qisplan2.ghost.module.host.DoorKnockService;
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
 import com.qidate.qisplan2.ghost.GhostServerManager;
 import com.qidate.qisplan2.ghost.curse.CurseManager;
-import com.qidate.qisplan2.ghost.module.implementation.door.knock.KnockingGhostDoorSystem;
 import com.qidate.qisplan2.network.curse.CurseNetwork;
 import com.qidate.qisplan2.structure.GhostGraveyardGenerationManager;
 import com.qidate.qisplan2.structure.GhostLakeGenerationManager;
@@ -55,7 +55,7 @@ public final class GhostServerTickHandler {
         );
 
         // 敲门鬼系统
-        KnockingGhostDoorSystem.tick();
+        DoorKnockService.tick();
 
         // ==============================
         // 诅咒客户端定期校准

@@ -1,8 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.nightwanderer;
 
 import com.qidate.qisplan2.ghost.module.environment.GhostActor;
-import com.qidate.qisplan2.ghost.GhostAvoidanceSystem;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import com.qidate.qisplan2.ghost.module.GhostRuleTask;
@@ -29,7 +27,7 @@ public final class NightWandererBehavior extends GhostRuleTask {
      * 判断当前行为是否可以开始执行。
      * 检查行为需要的模块状态、环境或目标条件，交由 Goal 调度器决定是否取得控制。
      */
-    @Override public boolean canUse() { return host.isActive() && host.canSteer() && !host.level().isDay(); }
+    @Override public boolean canUse() { return host.isActive() && host.canSteer() && !host.isDay(); }
 
     /**
      * 重新检查行为是否仍可继续。
@@ -45,7 +43,7 @@ public final class NightWandererBehavior extends GhostRuleTask {
     /**
      * 推进当前 tick 的行为或待处理任务；具体执行受本方法的有效性检查约束。
      */
-    @Override public void tick() { if (host.isActive() && host.canSteer() && !host.level().isDay()) tickActivity(host); }
+    @Override public void tick() { if (host.isActive() && host.canSteer() && !host.isDay()) tickActivity(host); }
 
     /**
      * 停止当前行为，释放移动控制并清理该行为持有的临时目标。
@@ -61,7 +59,7 @@ public final class NightWandererBehavior extends GhostRuleTask {
      */
     public static boolean validTarget(GhostActor host, LivingEntity target) {
         return target != null && !host.isOrigin(target) && target.isAlive() && !target.isRemoved()
-                && target.level() == host.level() && !GhostAvoidanceSystem.hasWhiteGhostCandle(target)
+                && host.sameWorld(target) && !host.concealed(target)
                 && (!(target instanceof Player player) || (!player.isCreative() && !player.isSpectator()
                 && host.canDetectPlayer(player) && host.canAttackPlayer(player)));
     }
@@ -74,16 +72,16 @@ public final class NightWandererBehavior extends GhostRuleTask {
         NightWandererState.decrement(host, NightWandererState.TELEPORT_COOLDOWN);
 
         // 从模块自己的目标记录恢复目标，避免把共享宿主上其他模块的目标当作本模块状态。
-        var data = host.getModuleCustomData(NightWandererModule.ID);
+        var data = host.customData();
         LivingEntity target = null;
         if (data.hasUUID(NightWandererState.TARGET)) {
-            var entity = ((ServerLevel)host.level()).getEntity(data.getUUID(NightWandererState.TARGET));
-            if (entity instanceof LivingEntity living && validTarget(host, living)) target = living;
+            var entity = host.findTarget(data.getUUID(NightWandererState.TARGET));
+            if (validTarget(host, entity)) target = entity;
         }
         var preferred = host.preferredTarget( 32, p -> validTarget(host, p));
         if (preferred != null) target = preferred;
         if (target == null) {
-            target = host.level().getEntitiesOfClass(LivingEntity.class, host.getBoundingBox().inflate(32),
+            target = host.livingTargets(host.getBoundingBox().inflate(32),
                     e -> validTarget(host, e) && host.distanceToSqr(e) <= 32 * 32
                             && (e instanceof Player || host.hasLineOfSight(e)))
                     .stream().min(Comparator.<LivingEntity>comparingInt(e -> e instanceof Player ? 0 : 1)
@@ -94,10 +92,10 @@ public final class NightWandererBehavior extends GhostRuleTask {
         target = host.getTarget();
 
         // 猎杀能力可能重新选定目标；读取最新 customData，不能覆盖刚更新的猎杀计时。
-        data = host.getModuleCustomData(NightWandererModule.ID);
+        data = host.customData();
         if (validTarget(host, target)) data.putUUID(NightWandererState.TARGET, target.getUUID());
         else data.remove(NightWandererState.TARGET);
-        host.setModuleCustomData(NightWandererModule.ID, data);
+        host.setCustomData(data);
 
         if (!validTarget(host, target) || NightWandererState.get(host, NightWandererState.ATTACK_COOLDOWN) > 0) {
             host.stopNavigation();

@@ -1,16 +1,16 @@
-package com.qidate.qisplan2.ghost.module.implementation.calling;
+package com.qidate.qisplan2.ghost.module.host;
 
 import com.qidate.qisplan2.core.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 
-public final class CallingGhostSounds {
+public final class PlayerVoiceSounds {
 
-    private CallingGhostSounds() {
+    private PlayerVoiceSounds() {
     }
 
     /**
-     * 根据玩家名字选择喊人鬼音效。
+     * 根据玩家名字选择呼唤音效。
      */
     public static SoundEvent getSound(
             ServerPlayer player

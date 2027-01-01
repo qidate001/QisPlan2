@@ -7,7 +7,7 @@ import com.qidate.qisplan2.client.renderer.PaintingTextures;
 import com.qidate.qisplan2.client.renderer.GhostShapeRendering;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
-import com.qidate.qisplan2.entity.ModularGhostEntity;
+import com.qidate.qisplan2.client.renderer.GhostShapeRendering.BodyPose;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -18,44 +18,43 @@ import net.minecraft.resources.ResourceLocation;
 public final class GhostPaintingRenderer {
     private GhostPaintingRenderer() {}
 
-    private static void wall(ModularGhostEntity entity, float partialTick, PoseStack poses,
+    private static void wall(BodyPose frame, GhostShapePlan plan, PoseStack poses,
                              MultiBufferSource buffers, int light) {
-        var id = entity.wall().variant();
+        var id = frame.wall().variant();
         var variant = GhostPaintingVariants.get(id);
-        draw(poses,buffers,light,entity.getDirection(),variant,GhostPaintingFrame.forVariant(id),
-                PaintingTextures.texture(entity.getId(),id,variant.texture()));
-        var plan = entity.shapePlan();
+        draw(poses,buffers,light,frame.wall().facing(),variant,GhostPaintingFrame.forVariant(id),
+                PaintingTextures.texture(frame.id(),id,variant.texture()));
         if (plan.body().renderer().equals(GhostShape.PICTURE) && !plan.mounts().isEmpty()) {
             var camera = GhostShapeRendering.camera(poses.last().pose());
             poses.pushPose();
-            poses.mulPose(Axis.YP.rotationDegrees(180-entity.getDirection().toYRot()));
+            poses.mulPose(Axis.YP.rotationDegrees(180-frame.wall().facing().toYRot()));
             poses.translate(0,-variant.height()*.5,0);
             // 横竖画只改变挂点间距，不能把眼睛等部件拉成扁片。
-            GhostShapeRendering.mounts(plan,"root",poses,buffers,entity.tickCount+partialTick,light,camera,
+            GhostShapeRendering.mounts(plan,"root",poses,buffers,frame.time(),light,camera,
                     variant.width()/1.5f,variant.height()/2f);
             poses.popPose();
         }
     }
 
     /** 独立实体以脚底为原点，两格高，复用挂墙画的边框和动态画面。 */
-    public static void shape(ModularGhostEntity entity, GhostShapePlan plan, PoseStack poses,
-                             MultiBufferSource buffers, int light, float yaw, float time) {
-        if (entity.wall()!=null) {
-            wall(entity,time-entity.tickCount,poses,buffers,light);
+    public static void shape(BodyPose frame, GhostShapePlan plan, PoseStack poses,
+                             MultiBufferSource buffers, int light) {
+        if (frame.wall()!=null) {
+            wall(frame,plan,poses,buffers,light);
             return;
         }
         var id = plan.body().asset();
         var variant = GhostPaintingVariants.get(id);
         var camera = GhostShapeRendering.camera(poses.last().pose());
         poses.pushPose();
-        poses.mulPose(Axis.YP.rotationDegrees(180-yaw));
+        poses.mulPose(Axis.YP.rotationDegrees(180-frame.yaw()));
         poses.pushPose();
         poses.translate(0,1,0);
         poses.scale(.5f,.5f,1);
         draw(poses,buffers,light,Direction.NORTH,variant,GhostPaintingFrame.forVariant(id),
-                PaintingTextures.texture(entity.getId(),id,variant.texture()));
+                PaintingTextures.texture(frame.id(),id,variant.texture()));
         poses.popPose();
-        GhostShapeRendering.mounts(plan,"root",poses,buffers,time,light,camera);
+        GhostShapeRendering.mounts(plan,"root",poses,buffers,frame.time(),light,camera);
         poses.popPose();
     }
 
