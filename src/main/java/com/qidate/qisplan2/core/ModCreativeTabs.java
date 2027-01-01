@@ -59,7 +59,7 @@ public class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         output.accept(MODULAR_GHOST_ITEM);
                         output.accept(GhostPreset.EMPTY_BLOCK.stack());
-                        output.accept(GhostPreset.GHOST_BLANK_SWORD.stack());
+                        output.accept(new net.minecraft.world.item.ItemStack(ModItems.GHOST_BLANK_SWORD.get()));
                         output.accept(GhostPreset.DEATH_CURSE_SWORD.stack());
                         output.accept(GHOST_CARPET_ITEM);
                         output.accept(GHOST_STONE_BRICKS_ITEM);

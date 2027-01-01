@@ -1,5 +1,18 @@
 package com.qidate.qisplan2.ghost.module.host;
 
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import com.qidate.qisplan2.core.ModDataComponents;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
+import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachedItemSnapshot;
+import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.Direction;
+import java.util.List;
 import com.qidate.qisplan2.item.GhostPreset;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -9,9 +22,46 @@ import net.minecraft.nbt.Tag;
 public final class LegacyGhostHosts {
     private LegacyGhostHosts() {}
 
+    /** 旧挂画实体通过注册别名加载后，就地转为通用身体的挂墙姿态。 */
+    public static void readMount(ModularGhostEntity entity, CompoundTag tag) {
+        if (!tag.contains("Painting") && !tag.contains("PaintingStack")) return;
+        var previous = ResourceLocation.tryParse(tag.getString("Painting"));
+        if (previous == null) previous = GhostPaintingVariants.LANDSCAPE;
+        var stack = tag.contains("PaintingStack") ? GhostAttachedItemSnapshot.restore(tag.getCompound("PaintingStack"), entity.registryAccess()) : ItemStack.EMPTY;
+        var entries = entity.getModules();
+        if (!tag.contains("QisPlan2GhostModules", Tag.TAG_LIST)) {
+            // 旧 HangingEntity 的模块随物品快照保存。更早的无快照画框按原画面恢复为衍生画。
+            if (!stack.isEmpty()) entries = GhostItemData.getModules(stack);
+            else {
+                String key = previous.getPath().matches("(core|city|w_[0-9]+)_(horizontal|vertical)")
+                        ? GhostPaintingVariants.world(previous) : "city";
+                entries = List.of(GhostPaintingModule.ticket(key));
+            }
+        }
+        if (stack.isEmpty()) stack = GhostPreset.GHOST_PAINTING.stack(entries);
+        stack.set(ModDataComponents.GHOST_MODULES.get(),entries);
+        var id = GhostPaintingVariants.of(entries,previous);
+        CustomData.update(DataComponents.CUSTOM_DATA,
+                stack, data -> data.putString(GhostPaintingVariants.TAG,id.toString()));
+        var facing = Direction.byName(tag.getString("Facing"));
+        entity.installWall(stack, facing != null && facing.getAxis().isHorizontal() ? facing : Direction.NORTH);
+        if (tag.contains("TileX") && tag.contains("TileY") && tag.contains("TileZ")) {
+            var anchor = new BlockPos(tag.getInt("TileX"), tag.getInt("TileY"), tag.getInt("TileZ"));
+            if (anchor.closerThan(entity.blockPosition(), 16)) entity.setPos(entity.wall().center(anchor));
+        }
+    }
+
     public static CompoundTag item(CompoundTag tag, HolderLookup.Provider registries) {
         String id = tag.getString("id");
         if (!id.startsWith("qisplan2:")) return tag;
+        // 中间版本把白板剑编码成了通用身体。保留全部组件差量，只移除旧外壳选择符。
+        if (id.equals("qisplan2:modular_ghost_item") && tag.getCompound("components")
+                .getString("qisplan2:ghost_shell").equals("ghost_blank_sword")) {
+            var out = tag.copy();
+            out.putString("id","qisplan2:ghost_blank_sword");
+            out.getCompound("components").remove("qisplan2:ghost_shell");
+            return out;
+        }
         var preset = GhostPreset.legacy(id);
         if (preset == null) return tag;
         var out = tag.copy();

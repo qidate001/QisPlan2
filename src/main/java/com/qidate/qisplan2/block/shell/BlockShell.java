@@ -22,7 +22,6 @@ public interface BlockShell {
     default boolean accepts(BlockState state, BlockPos pos, net.minecraft.world.entity.player.Player player) { return true; }
     default void neighborChanged(ServerLevel level, BlockPos main, BlockState state) {}
     default boolean hinged() { return false; }
-    default boolean protectedShell() { return false; }
     default boolean collides() { return true; }
     default RenderShape renderShape() { return RenderShape.MODEL; }
     default boolean supported(LevelReader level, BlockPos pos, Direction facing) { return true; }

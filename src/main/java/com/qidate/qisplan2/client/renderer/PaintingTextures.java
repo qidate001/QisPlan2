@@ -2,7 +2,6 @@ package com.qidate.qisplan2.client.renderer;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.qidate.qisplan2.QisPlan2;
-import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory.Row;
 import com.qidate.qisplan2.mixin.PaintingTabAccessor;
@@ -37,10 +36,6 @@ public final class PaintingTextures {
     }
 
     /** 只为当前可见又缺图的动态画请求，同一画幅的多份画框合并。 */
-    public static ResourceLocation texture(GhostPaintingEntity frame){
-        return texture(frame.getId(),frame.getPaintingId(),frame.getVariant().texture());
-    }
-
     public static ResourceLocation texture(int entityId, ResourceLocation variant, ResourceLocation texture){
         if(!variant.getPath().startsWith("w_") || textures.contains(variant))return texture;
         long now=Util.getMillis();

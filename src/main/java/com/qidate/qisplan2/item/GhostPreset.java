@@ -24,8 +24,7 @@ public enum GhostPreset implements StringRepresentable {
     GHOST_PIANO(BlockShells.PIANO),
     GHOST_PORCELAIN(BlockShells.PORCELAIN, ItemShell.TARGETED, null),
     GHOST_TOMBSTONE(BlockShells.TOMBSTONE),
-    GHOST_BLANK_SWORD(new ItemShell.Blade(true), List::of),
-    DEATH_CURSE_SWORD(new ItemShell.Blade(false)),
+    DEATH_CURSE_SWORD(ItemShell.BLADE),
     GHOST_SHROUD(ItemShell.CHEST),
     GHOST_BOOK(ItemShell.PLAIN),
     GHOST_UMBRELLA(ItemShell.FOLDING),
@@ -65,6 +64,12 @@ public enum GhostPreset implements StringRepresentable {
         return stack.getItem() instanceof ModularGhostItem
                 ? LOOKUP.getOrDefault(stack.get(ModDataComponents.GHOST_SHELL.get()), EMPTY) : EMPTY;
     }
+    /** 没有携带旧外壳时按主导实例找同名预设，未提供专用资源也允许换形。 */
+    public static GhostPreset forBody(ResourceLocation module) {
+        return module != null && module.getNamespace().equals("qisplan2")
+                ? LOOKUP.getOrDefault(module.getPath(),EMPTY) : EMPTY;
+    }
+
     public static GhostPreset legacy(String id) {
         if (!id.startsWith("qisplan2:")) return null;
         var preset = LOOKUP.get(id.substring("qisplan2:".length()));

@@ -57,10 +57,11 @@ final class GhostActorAdapter implements GhostActor {
     public UUID getUUID() { return body == null ? origin : body.getUUID(); }
     public boolean canBlink() { return mob != null; }
     public boolean isAnchor(net.minecraft.core.BlockPos pos) { return body == null && blockPosition().equals(pos); }
-    ResourceLocation moduleId() { return module; }
-    public float grip() { return host.controlsIntrinsicModules() ? GhostRuleControl.grip(GhostRevival.of(host,module)) : 1; }
-    public boolean canSteer() { return !host.controlsIntrinsicModules() || grip() > 0; }
+    ResourceLocation moduleId() { return GhostControl.root(host,module); }
+    public float grip() { return GhostControl.input(host,module); }
+    public boolean canSteer() { return grip() > 0; }
     public boolean beginFollowing() {
+        if (!canSteer()) return false;
         if (mob != null) return true;
         if (body == null) { goals.breakOut(host,module); return false; }
         goals.follow(this);
@@ -74,6 +75,7 @@ final class GhostActorAdapter implements GhostActor {
         else goals.walk(this, new Vec3(x,y,z), speed);
     }
     public void walkTo(LivingEntity entity, double speed) {
+        if (!canSteer()) return;
         if (mob != null) mob.getNavigation().moveTo(entity,speed);
         else GhostActor.super.walkTo(entity,speed);
     }
@@ -85,6 +87,7 @@ final class GhostActorAdapter implements GhostActor {
         else goals.stopWalking(this);
     }
     public void lookAt(double x, double y, double z, float yaw, float pitch) {
+        if (!canSteer()) return;
         if (mob != null) mob.getLookControl().setLookAt(x,y,z,yaw,pitch);
         else if (body != null && canSteer()) goals.look(this,new Vec3(x,y,z));
     }
@@ -109,6 +112,7 @@ final class GhostActorAdapter implements GhostActor {
     public boolean noPhysics() { return mob != null && mob.noPhysics; }
     public void setNoPhysics(boolean value) { if (mob != null) mob.noPhysics = value; }
     public void setDeltaMovement(Vec3 movement) {
+        if (!canSteer() && movement.lengthSqr() != 0) return;
         if (mob != null) mob.setDeltaMovement(movement);
         else if (movement.lengthSqr() == 0) goals.endFollowing(this);
         else if (body == null) goals.breakOut(host,module);

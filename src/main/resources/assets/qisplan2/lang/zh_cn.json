@@ -1,4 +1,11 @@
 {
+  "command.qisplan2.body.body": "厉鬼身体",
+  "command.qisplan2.body.player": "玩家寄居",
+  "command.qisplan2.body.container": "容器",
+  "command.qisplan2.body.info": "%s · %s 个模块 · 控制身体的模块 %s · 控制权 %s%%",
+  "command.qisplan2.body.invalid": "请选择同维度内真实的厉鬼身体。玩家、容器和静态方块不能换形。",
+  "command.qisplan2.body.failed": "换形失败，请检查是否为不同形态、落点和支撑是否有效，以及身体是否正在骑乘。",
+  "command.qisplan2.body.changed": "身体已转换为 %s。",
   "item.qisplan2.empty": "通用灵异物品",
   "block.qisplan2.empty_block": "通用灵异方块",
   "item.qisplan2.modular_ghost_item": "通用灵异物品",

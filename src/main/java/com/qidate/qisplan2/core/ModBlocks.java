@@ -69,7 +69,7 @@ public class ModBlocks {
 
     public static final DeferredBlock<ModularGhostBlock> MODULAR_GHOST_BLOCK =
             BLOCKS.register("modular_ghost_block", () -> new ModularGhostBlock(BlockBehaviour.Properties.of()
-                    .strength(2,6).noOcclusion().pushReaction(PushReaction.BLOCK)));
+                    .strength(-1,3600000).noOcclusion().pushReaction(PushReaction.BLOCK)));
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<ModularGhostBlockEntity>> MODULAR_GHOST_BLOCK_ENTITY =
             BLOCK_ENTITY_TYPES.register("modular_ghost_block", () -> BlockEntityType.Builder.of(
                     ModularGhostBlockEntity::new,MODULAR_GHOST_BLOCK.get()).build(null));

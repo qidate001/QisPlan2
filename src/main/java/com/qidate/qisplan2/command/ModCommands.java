@@ -52,6 +52,7 @@ public final class ModCommands {
          * 鬼相关命令
          */
         GhostCommands.register(root);
+        GhostBodyCommands.register(root);
 
         /*
          * 世界 / 调试相关命令

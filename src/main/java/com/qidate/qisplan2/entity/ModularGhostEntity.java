@@ -1,5 +1,19 @@
 package com.qidate.qisplan2.entity;
 
+import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
+import com.qidate.qisplan2.ghost.module.host.GhostBodyStack;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
+import com.qidate.qisplan2.ghost.module.host.LegacyGhostHosts;
+import com.qidate.qisplan2.item.GhostPreset;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import com.qidate.qisplan2.ghost.module.GhostControl;
 import static com.qidate.qisplan2.QisPlan2.MODID;
 import com.qidate.qisplan2.ghost.module.form.GhostShapePlan;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -51,11 +65,18 @@ import java.util.*;
  *
  * 实体的具体身份和灵异规则由后续安装的实体模块决定。
  */
-public class ModularGhostEntity extends PathfinderMob
+public final class ModularGhostEntity extends PathfinderMob
         implements GhostModuleDataModifier, GhostModuleCustomDataModifier, SupernaturalEntity, GeoEntity {
+
+    @Override public GhostControl.Kind hostKind() { return GhostControl.Kind.BODY; }
 
     private static final EntityDataAccessor<CompoundTag> SHAPE = SynchedEntityData.defineId(
             ModularGhostEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> WALL = SynchedEntityData.defineId(
+            ModularGhostEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private final GhostBodyStack bodyItem = new GhostBodyStack();
+    private GhostWallMount.Layout wall;
+    private GhostWallMount installation;
     private List<GhostModuleData.Entry> visualSource;
     private List<GhostShapePlan.State> visualStates = List.of();
     private GhostShapePlan shape = GhostShapePlan.EMPTY;
@@ -63,6 +84,7 @@ public class ModularGhostEntity extends PathfinderMob
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
+        builder.define(WALL,new CompoundTag());
         builder.define(SHAPE,new CompoundTag());
     }
 
@@ -80,7 +102,12 @@ public class ModularGhostEntity extends PathfinderMob
 
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (key.equals(SHAPE)) {
+        if (key.equals(WALL)) {
+            wall = GhostWallMount.Layout.read(entityData.get(WALL));
+            setBoundingBox(makeBoundingBox());
+            blocksBuilding = wall == null;
+        }
+        if (key.equals(SHAPE) || key.equals(WALL)) {
             var next = GhostShapePlan.decode(entityData.get(SHAPE),fixedShape());
             // 只在更换骨架时重建控制器，睁眼等局部变化不能打断动作。
             if (!next.body().equals(shape.body())) animationCache = null;
@@ -89,7 +116,53 @@ public class ModularGhostEntity extends PathfinderMob
     }
 
     /** 默认由声明竞争主体，只有固定安装的外壳需要锁定基准。 */
-    protected ResourceLocation fixedShape() { return null; }
+    private ResourceLocation fixedShape() { return wall == null ? null : wall.shape(); }
+    public GhostWallMount.Layout wall() { return wall; }
+
+    public void restoreBody(ItemStack stack) {
+        bodyItem.remember(stack);
+        restoreModuleSnapshot(GhostItemData.getModules(stack));
+    }
+
+    public ItemStack toItem() {
+        var stack = bodyItem.export(this,GhostPreset.forBody(control().module()));
+        if (installation != null && wall != null) installation.writeVariant(stack,wall);
+        return stack;
+    }
+
+    public void installWall(ItemStack stack, Direction facing) {
+        installation = Objects.requireNonNull(GhostWallMount.of(stack));
+        entityData.set(WALL,installation.layout(stack,facing).save());
+        setNoGravity(true);
+        setNoAi(true);
+        setYRot(facing.toYRot());
+        yRotO = getYRot();
+        restoreBody(stack);
+    }
+
+    @Override public Direction getDirection() { return wall == null ? super.getDirection() : wall.facing(); }
+    @Override protected AABB makeBoundingBox() { return wall == null ? super.makeBoundingBox() : wall.bounds(position()); }
+    @Override public boolean isPushable() { return wall == null && super.isPushable(); }
+    @Override public boolean isPushedByFluid() { return wall == null && super.isPushedByFluid(); }
+    @Override public boolean canBeLeashed() { return wall == null && super.canBeLeashed(); }
+    @Override protected boolean canRide(Entity other) { return wall == null && super.canRide(other); }
+    @Override protected void pushEntities() { if (wall == null) super.pushEntities(); }
+    @Override protected void checkInsideBlocks() { if (wall == null) super.checkInsideBlocks(); }
+    @Override public void move(MoverType type, Vec3 movement) { if (wall == null) super.move(type,movement); }
+    @Override public void travel(Vec3 movement) {
+        if (wall == null) super.travel(movement);
+        else setDeltaMovement(Vec3.ZERO);
+    }
+
+    @Override public boolean skipAttackInteraction(Entity attacker) {
+        if (wall == null || !(attacker instanceof Player player) || !player.isCreative())
+            return super.skipAttackInteraction(attacker);
+        if (!level().isClientSide()) {
+            GhostAttachments.recover(this,player);
+            discard();
+        }
+        return true;
+    }
 
     public GhostShapePlan shapePlan() { return shape; }
 
@@ -177,23 +250,11 @@ public class ModularGhostEntity extends PathfinderMob
      * 具体厉鬼身份、持久状态与行为由后续安装的模块提供。
      */
     public ModularGhostEntity(EntityType<? extends ModularGhostEntity> entityType, Level level) {
-        this(entityType, level, HostComposition.HUMANOID, List.of());
-    }
-
-    /**
-     * 特殊模型实体通过此构造器声明自己的组成和默认模块，复用全部存档、行为与能力框架。
-     * 默认模块只用于新实体初始化；读档中的空列表表示模块已移除，不能重新补回。
-     */
-    protected ModularGhostEntity(EntityType<? extends ModularGhostEntity> entityType, Level level,
-            HostComposition composition, List<GhostModuleData.Entry> defaultModules) {
         super(entityType, level);
-        this.composition = Objects.requireNonNull(composition, "composition");
-        this.ghostModules = new GhostModuleContainer(() -> this.composition);
-        if (!ghostModules.replaceEntries(defaultModules))
-            throw new IllegalArgumentException("Default modules exceed entity bearing capacity");
+        this.composition = HostComposition.GHOST_BODY;
+        this.ghostModules = new GhostModuleContainer(this::composition);
     }
 
-    /** 返回该实体类型在构造时声明的组成，基础实体默认采用二十一个人形部位。 */
     @Override public HostComposition composition() { return composition; }
 
     /**
@@ -292,7 +353,7 @@ public class ModularGhostEntity extends PathfinderMob
     }
 
     /** 仅用于载体形态转换和旧存档恢复，保留完整实例，包括已经清空的列表。 */
-    protected final void restoreModuleSnapshot(List<GhostModuleData.Entry> entries) {
+    private void restoreModuleSnapshot(List<GhostModuleData.Entry> entries) {
         ghostModules.loadEntries(entries);
         refreshModuleBindings();
     }
@@ -307,7 +368,12 @@ public class ModularGhostEntity extends PathfinderMob
     }
 
     /** 模块增删后，实体外观可按当前实例更新。 */
-    protected void onModuleBindingsChanged() {}
+    private void onModuleBindingsChanged() {
+        if (wall == null || installation == null || !(level() instanceof ServerLevel server)) return;
+        var next = installation.layout(toItem(),wall.facing());
+        if (!next.equals(wall)) entityData.set(WALL,next.save());
+        if (isAddedToLevel()) installation.changed(server,this);
+    }
 
     /**
      * 获取指定模块的完整实例数据。
@@ -342,7 +408,10 @@ public class ModularGhostEntity extends PathfinderMob
      */
     @Override
     public boolean setModuleCustomData(ResourceLocation moduleId, CompoundTag customData) {
-        return ghostModules.setCustomData(moduleId, customData);
+        if (!ghostModules.setCustomData(moduleId, customData)) return false;
+        if (wall != null && moduleId.equals(wall.shape()) && installation != null
+                && !installation.layout(toItem(),wall.facing()).equals(wall)) onModuleBindingsChanged();
+        return true;
     }
 
     /**
@@ -424,6 +493,8 @@ public class ModularGhostEntity extends PathfinderMob
             }
         }
 
+        if (reason.shouldDestroy() && installation != null && level() instanceof ServerLevel server)
+            installation.removed(server,this);
         super.remove(reason);
     }
 
@@ -442,19 +513,10 @@ public class ModularGhostEntity extends PathfinderMob
         return Double.isFinite(intensity) && intensity >= 0.0D;
     }
 
-    /**
-     * 当前模块系统尚未确定具体身份时，返回通用 ID。
-     */
+    /** 身体身份随实际主导者变化，空壳保留通用身份。 */
     public ResourceLocation getGhostId() {
-        // 一个模块定义代表一只完整厉鬼，因此宿主身份取首个已安装模块的 ID。
-        if (!ghostModules.getModules().isEmpty()) {
-            return ghostModules.getModules().getFirst().id();
-        }
-
-        return ResourceLocation.fromNamespaceAndPath(
-                MODID,
-                "modular_ghost"
-        );
+        var leader = control().module();
+        return leader != null ? leader : ResourceLocation.fromNamespaceAndPath(MODID,"modular_ghost");
     }
 
     /** 宿主不补移动目标。游荡和追逐诱饵由模块规则显式申请，统一经过睡眠和身体控制裁决。 */
@@ -555,7 +617,11 @@ public class ModularGhostEntity extends PathfinderMob
      */
     @Override public InteractionResult mobInteract(
             Player player, InteractionHand hand) {
-        return GhostPossessionInteractionSystem.handle(this, player, hand);
+        var result = GhostPossessionInteractionSystem.handle(this,player,hand);
+        if (wall == null || result.consumesAction()) return result;
+        if (player instanceof ServerPlayer user)
+            GhostModuleRuntime.dispatch(this,new GhostUseEvent(user));
+        return InteractionResult.sidedSuccess(level().isClientSide());
     }
 
     /**
@@ -574,6 +640,8 @@ public class ModularGhostEntity extends PathfinderMob
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        bodyItem.save(tag,registryAccess());
+        if (wall != null) tag.put("WallMount",wall.save());
 
         ListTag modulesTag = new ListTag();
 
@@ -622,6 +690,14 @@ public class ModularGhostEntity extends PathfinderMob
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        bodyItem.load(tag,registryAccess());
+        readModules(tag);
+        var mount = GhostWallMount.Layout.read(tag.getCompound("WallMount"));
+        if (mount != null && GhostWallMount.of(toItem()) != null) installWall(toItem(),mount.facing());
+        else LegacyGhostHosts.readMount(this,tag);
+    }
+
+    private void readModules(CompoundTag tag) {
 
         if (!tag.contains(NBT_GHOST_MODULES, Tag.TAG_LIST)) {
             refreshModuleBindings();
@@ -707,7 +783,7 @@ public class ModularGhostEntity extends PathfinderMob
 
     }
 
-    /** 新生成的子类实体也需要激活默认模块行为；此时子类字段已完成初始化。 */
+    /** 装配完成后再绑定行为和声音，挂墙姿态也沿用这一流程。 */
     @Override public void onAddedToLevel() {
         super.onAddedToLevel();
         if (!level().isClientSide) {

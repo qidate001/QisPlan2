@@ -2,10 +2,11 @@ package com.qidate.qisplan2.ghost.module.host;
 
 import com.qidate.qisplan2.block.entity.AbstractModularGhostBlockEntity;
 import com.qidate.qisplan2.core.ModAttachments;
-import com.qidate.qisplan2.core.ModEntities;
 import com.qidate.qisplan2.entity.ai.ModuleScheduledGoal;
 import com.qidate.qisplan2.ghost.module.*;
-import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.core.Direction;
 import com.qidate.qisplan2.ghost.module.host.entity.GhostModuleGoals;
 import com.qidate.qisplan2.ghost.module.host.player.PlayerGhostModuleHost;
 import com.qidate.qisplan2.network.GhostSteering;
@@ -19,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 没有原版 GoalSelector 的身体使用临时附件。物品只接收规则事件，不取得持有者的行动权。 */
+/** 没有原版 GoalSelector 的身体使用临时附件。掉落物独立调度，持有中的物品不能取得持有者的行动权。 */
 public final class GhostBodyGoals {
     private final GoalSelector selector = new GoalSelector(() -> InactiveProfiler.INSTANCE);
     private final List<ModuleScheduledGoal> tasks = new ArrayList<>();
@@ -61,6 +62,9 @@ public final class GhostBodyGoals {
     static GhostBodyGoals forHost(GhostModuleHost host) {
         if (host instanceof PlayerGhostModuleHost carrier && carrier.player() instanceof ServerPlayer player)
             return player.getData(ModAttachments.GHOST_BODY_GOALS);
+        if (host instanceof GhostItemModuleHost item && item.hostKind()==GhostControl.Kind.BODY
+                && item.anchor() instanceof ItemEntity drop && drop.level() instanceof ServerLevel)
+            return drop.getData(ModAttachments.GHOST_BODY_GOALS);
         if (host instanceof AbstractModularGhostBlockEntity block && block.getLevel() instanceof ServerLevel)
             return block.getData(ModAttachments.GHOST_BODY_GOALS);
         return null;
@@ -68,7 +72,8 @@ public final class GhostBodyGoals {
 
     public static void tick(GhostModuleHost host) {
         // 普通方块不需要调度器，已创建的附件仍要推进，以便释放上次的任务。
-        if (host instanceof AbstractModularGhostBlockEntity block && !block.hasData(ModAttachments.GHOST_BODY_GOALS)
+        if (host instanceof GhostItemModuleHost item && item.anchor() instanceof ItemEntity drop && !drop.hasData(ModAttachments.GHOST_BODY_GOALS)
+                || host instanceof AbstractModularGhostBlockEntity block && !block.hasData(ModAttachments.GHOST_BODY_GOALS)
                 || host instanceof PlayerGhostModuleHost carrier && !carrier.player().hasData(ModAttachments.GHOST_BODY_GOALS)) {
             boolean needed = false;
             for (var entry : host.getModules()) {
@@ -121,45 +126,30 @@ public final class GhostBodyGoals {
         observer = null;
         if (!tasks.isEmpty()) selector.tick();
         if (player != null) steer(player);
-        if (release != null && host instanceof AbstractModularGhostBlockEntity block) {
+        if (release != null && host.hostKind()==GhostControl.Kind.BODY) {
             var id = release;
             release = null;
             // 被封死或被生成事件取消时最多每秒重试一次，不能逐刻创建临时实体。
             if (lastTick >= nextRelease) {
                 nextRelease = lastTick + 20;
-                release(block,level,id);
+                release(host,id);
             }
         }
     }
 
     boolean releasing() { return release != null; }
     void breakOut(GhostModuleHost host, ResourceLocation module) {
-        // 子模块没有独立存档，发出移动请求的是组成时，迁移它所属的完整实例。
-        if (release == null) release = host instanceof GhostCompositionView view ? view.rootId() : module;
+        if (release == null && GhostControl.input(host,module)>0) release = GhostControl.root(host,module);
     }
 
-    /** 只在移动意图落地后释放。生成被取消或附近无空间时，原模块仍留在方块内。 */
-    private void release(AbstractModularGhostBlockEntity block, ServerLevel level, ResourceLocation id) {
-        var entry = block.moduleEntry(id);
-        if (block.isRemoved() || entry == null || !GhostModuleCombatState.available(entry)
-                || !block.suppression(id).canAct() || !block.suppression(id).canRunRules()) return;
-        var ghost = ModEntities.MODULAR_GHOST.get().create(level);
-        if (ghost == null) return;
-        for (var pos : net.minecraft.core.BlockPos.spiralAround(block.getBlockPos(), 2,
-                net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.SOUTH)) {
-            if (!level.hasChunkAt(pos)) continue;
-            for (int dy = 0; dy <= 1; dy++) {
-                ghost.moveTo(pos.getX()+.5, pos.getY()+dy, pos.getZ()+.5, 0, 0);
-                if (!level.noCollision(ghost,ghost.getBoundingBox())) continue;
-                if (!ghost.importGhostModule(entry) || !level.addFreshEntity(ghost)) {
-                    ghost.discard();
-                    return;
-                }
-                if (!block.removeModule(id)) ghost.discard();
-                else ModuleGhostDomains.closeRuntime(block,id);
-                return;
-            }
-        }
+    /** 主导者提出移动意图后整具身体换形，附近无空间或生成取消时原身体继续存在。 */
+    private void release(GhostModuleHost host, ResourceLocation id) {
+        var entry = host.moduleEntry(id);
+        if (entry == null || !GhostModuleCombatState.available(entry) || !id.equals(host.control().module())
+                || !host.suppression(id).canAct() || !host.suppression(id).canRunRules()) return;
+        var facing = host instanceof AbstractModularGhostBlockEntity block
+                ? block.getBlockState().getValue(com.qidate.qisplan2.block.ModularGhostBlock.FACING) : Direction.NORTH;
+        GhostBodies.convert(host,GhostBodies.Medium.ENTITY,null,facing);
     }
 
     void follow(GhostActorAdapter actor) { follower = actor; }

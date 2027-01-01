@@ -7,11 +7,13 @@ import java.util.Objects;
 
 /**
  * 宿主自行声明的真实组成及各部位替换式模块容量。
- * 当前预设容量均为一；使用数量而非布尔占位，为将来多个厉鬼共用部位留出扩展。
+ * 人形和普通容器按部位限额，厉鬼身体允许同时承载多个替换式模块。
  * 定义本身不可变，模块占位由当前模块列表推导，不另存一份容易失步的状态。
  */
 public record HostComposition(Map<SpiritualPart, Integer> capacities) {
     public static final HostComposition HUMANOID = humanoid();
+    /** 三种物理媒介共享承载能力，改变表现形式不会挤掉其他根实例。 */
+    public static final HostComposition GHOST_BODY = new HostComposition(Map.of(SpiritualPart.UNIVERSAL, Integer.MAX_VALUE));
     public static final HostComposition UNIVERSAL = new HostComposition(Map.of(SpiritualPart.UNIVERSAL, 1));
 
     /** 校验真实部位与正整数容量，拒绝把 GLOBAL 当作可占用部位。 */

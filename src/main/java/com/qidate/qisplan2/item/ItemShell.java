@@ -48,14 +48,13 @@ public interface ItemShell {
     ItemShell WICK = new ItemShell() {
         @Override public void configure(ItemStack stack) { durability(stack, 1200); }
     };
-    record Blade(boolean iron) implements ItemShell {
+    ItemShell BLADE = new ItemShell() {
         @Override public boolean sword() { return true; }
         @Override public void configure(ItemStack stack) {
-            durability(stack, iron ? Tiers.IRON.getUses() : 15);
+            durability(stack, 15);
             stack.set(DataComponents.TOOL, SwordItem.createToolProperties());
-            if (iron) stack.set(DataComponents.ATTRIBUTE_MODIFIERS, SwordItem.createAttributes(Tiers.IRON, 3, -2.4f));
         }
-    }
+    };
 
     ItemShell CHEST = new ItemShell() {
         @Override public EquipmentSlot slot() { return EquipmentSlot.CHEST; }

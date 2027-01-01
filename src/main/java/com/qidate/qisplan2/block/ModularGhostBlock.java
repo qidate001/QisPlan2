@@ -6,7 +6,6 @@ import com.qidate.qisplan2.core.ModBlocks;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
 import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockDataLocator;
-import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 import com.qidate.qisplan2.item.GhostPreset;
 import net.minecraft.core.*;
 import net.minecraft.server.level.*;
@@ -105,11 +104,11 @@ public final class ModularGhostBlock extends BaseEntityBlock implements GhostBlo
         if (state.getValue(SHELL).paired())
             level.setBlock(partner(pos, state), state.setValue(HALF, DoubleBlockHalf.UPPER), UPDATE_ALL);
         if (!(level instanceof ServerLevel) || !(level.getBlockEntity(pos) instanceof ModularGhostBlockEntity host)) return;
-        host.placed(GhostItemData.getModules(stack));
+        host.installBody(stack,true);
     }
     @Override protected BlockState updateShape(BlockState state, Direction side, BlockState neighbor, LevelAccessor level,
                                                BlockPos pos, BlockPos neighborPos) {
-        if (!state.canSurvive(level, pos)) return Blocks.AIR.defaultBlockState();
+        if (!primary(state) && !state.canSurvive(level, pos)) return Blocks.AIR.defaultBlockState();
         return super.updateShape(state, side, neighbor, level, pos, neighborPos);
     }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -118,11 +117,14 @@ public final class ModularGhostBlock extends BaseEntityBlock implements GhostBlo
     @Override protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         return state.getValue(SHELL).block().collides() ? getShape(state, level, pos, ctx) : Shapes.empty();
     }
+    @Override public boolean canEntityDestroy(BlockState state, BlockGetter level, BlockPos pos,
+                                              net.minecraft.world.entity.Entity entity) { return false; }
+    @Override public void onBlockExploded(BlockState state, Level level, BlockPos pos, Explosion explosion) {}
     @Override public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, Explosion explosion) {
-        return state.getValue(SHELL).block().protectedShell() ? 3600000 : super.getExplosionResistance(state, level, pos, explosion);
+        return 3600000;
     }
     @Override protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
-        if (!player.isCreative() && state.getValue(SHELL).block().protectedShell()) return 0;
+        if (!player.isCreative()) return 0;
         return super.getDestroyProgress(state, player, level, pos);
     }
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
@@ -168,13 +170,13 @@ public final class ModularGhostBlock extends BaseEntityBlock implements GhostBlo
         if (!primary(state)) return List.of();
         var shell = state.getValue(SHELL);
         return List.of(params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof ModularGhostBlockEntity host
-                ? shell.stack(host.getModules()) : shell.stack(List.of()));
+                ? host.toItem() : shell.stack(List.of()));
     }
     @Override public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult hit,
             LevelReader world, BlockPos pos, Player player) {
         var main = ghostDataPosition(world, pos, state);
         var shell = state.getValue(SHELL);
         return main != null && world.getBlockEntity(main) instanceof ModularGhostBlockEntity host
-                ? shell.stack(host.getModules()) : shell.stack(List.of());
+                ? host.toItem() : shell.stack(List.of());
     }
 }

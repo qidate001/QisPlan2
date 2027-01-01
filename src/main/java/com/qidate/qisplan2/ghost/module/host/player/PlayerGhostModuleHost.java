@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.host.player;
+import com.qidate.qisplan2.ghost.module.GhostControl;
 import com.qidate.qisplan2.ghost.bearing.GhostBearing;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -109,6 +110,15 @@ public final class PlayerGhostModuleHost
     @Override public boolean allowsAutomaticAbilities() { return false; }
 
     /** 驭鬼模块才属于体内来源，插入的物品不会加入本适配器的数据。 */
+    @Override public GhostControl.Kind hostKind() { return GhostControl.Kind.PLAYER; }
+
+    /** 玩家只有实际收到行动输入时才发生争夺或接管，归属始终保持为玩家。 */
+    @Override public GhostControl control() {
+        if (!(player instanceof ServerPlayer server)) return new GhostControl(hostKind(),null,0);
+        var input = com.qidate.qisplan2.ghost.module.host.GhostBodyGoals.snapshot(server);
+        return new GhostControl(hostKind(),input.controller(),input.weight());
+    }
+
     @Override public boolean controlsIntrinsicModules() { return true; }
 
     /** 只读附着关系计算出的状态，不从背包或世界扫描压制来源。 */

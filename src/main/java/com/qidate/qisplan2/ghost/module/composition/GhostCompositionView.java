@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.composition;
 
+import com.qidate.qisplan2.ghost.module.GhostControl;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
@@ -36,6 +37,8 @@ public record GhostCompositionView(GhostModuleHost parent,ResourceLocation rootI
     @Override public double abilityStrengthFraction(ResourceLocation id){return parent.abilityStrengthFraction(rootId);}
     @Override public boolean carriesModule(ResourceLocation id){return hasModule(id)&&parent.carriesModule(rootId);}
     /** 规则及控制权完全采用主宿主。 */
+    @Override public GhostControl.Kind hostKind() { return parent.hostKind(); }
+
     @Override public boolean controlsIntrinsicModules(){return parent.controlsIntrinsicModules();}
     @Override public boolean allowsAutomaticAbilities(){return parent.allowsAutomaticAbilities();}
     @Override public boolean allowsRules(){return parent.allowsRules();}

@@ -3,8 +3,10 @@ import com.qidate.qisplan2.core.ModDataComponents;
 import com.qidate.qisplan2.ghost.module.implementation.painting.GhostPaintingModule;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 
-import com.qidate.qisplan2.core.ModEntities;
-import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
+import com.qidate.qisplan2.entity.GhostWallMount;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
+import com.qidate.qisplan2.ghost.module.host.painting.PaintingWorlds;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariant;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import net.minecraft.core.BlockPos;
@@ -30,7 +32,30 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-final class PaintingItemActions implements ItemShell {
+final class PaintingItemActions implements ItemShell, GhostWallMount {
+    @Override public Layout layout(ItemStack stack, Direction facing) {
+        var id = GhostPaintingVariants.of(stack);
+        var variant = GhostPaintingVariants.get(id);
+        return new Layout(GhostPaintingModule.ID,id,facing,variant.width(),variant.height());
+    }
+
+    @Override public void changed(ServerLevel level, ModularGhostEntity host) {
+        removed(level,host);
+        PaintingService.registerExit(level,host);
+    }
+
+    @Override public void removed(ServerLevel level, ModularGhostEntity host) {
+        PaintingWorlds.get(level.getServer()).forget(host.getUUID());
+    }
+
+    @Override public void writeVariant(ItemStack stack, Layout layout) {
+        CustomData.update(DataComponents.CUSTOM_DATA,
+                stack, data -> {
+                    data.remove("PaintingExit");
+                    data.putString(GhostPaintingVariants.TAG,layout.variant().toString());
+                });
+    }
+
 
     /*
      * ========================================
@@ -132,8 +157,7 @@ final class PaintingItemActions implements ItemShell {
          * ========================================
          */
 
-        var painting = new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(), level);
-        painting.place(center, face, context.getItemInHand());
+        var painting = PaintingService.frame(level,center,face,context.getItemInHand());
         if(!level.addFreshEntity(painting))return InteractionResult.FAIL;
 
         /*
@@ -321,7 +345,7 @@ final class PaintingItemActions implements ItemShell {
             /*
              * 已经存在的鬼画不算。
              */
-            if (entity instanceof GhostPaintingEntity) {
+            if (entity instanceof ModularGhostEntity ghost && PaintingService.isFrame(ghost)) {
                 continue;
             }
 

@@ -3,7 +3,6 @@ package com.qidate.qisplan2.core;
 import com.qidate.qisplan2.entity.CityNpc;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.entity.TestGeckoEntity;
-import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -58,26 +57,12 @@ public class ModEntities {
                             )
             );
 
-    // 旧存档中的两个实体 ID 指向通用类型，原有模块列表（含空列表）仍按原格式读取。
+    // 旧存档中的专用实体 ID 指向通用类型，原有模块列表（含空列表）仍按原格式读取。
     static {
         ENTITY_TYPES.addAlias(ResourceLocation.fromNamespaceAndPath(MODID,"knocking_ghost"),MODULAR_GHOST.getId());
         ENTITY_TYPES.addAlias(ResourceLocation.fromNamespaceAndPath(MODID,"calling_ghost"),MODULAR_GHOST.getId());
+        ENTITY_TYPES.addAlias(ResourceLocation.fromNamespaceAndPath(MODID,"ghost_painting"),MODULAR_GHOST.getId());
     }
-
-    // 鬼画
-    public static final DeferredHolder<EntityType<?>, EntityType<GhostPaintingEntity>> GHOST_PAINTING =
-            ENTITY_TYPES.register(
-                    "ghost_painting",
-                    () -> EntityType.Builder.<GhostPaintingEntity>of(
-                                    GhostPaintingEntity::new,
-                                    MobCategory.MISC
-                            )
-                            .clientTrackingRange(10)
-                            .updateInterval(1)
-                            .build(
-                                    "qisplan2:ghost_painting"
-                            )
-            );
 
     // GeckoLib 测试实体
     public static final DeferredHolder<EntityType<?>, EntityType<TestGeckoEntity>> TEST_GECKO =

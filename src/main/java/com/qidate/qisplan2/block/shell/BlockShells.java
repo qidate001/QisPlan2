@@ -90,7 +90,6 @@ public final class BlockShells {
     public static final BlockShell PIANO = new BlockShell() {
         @Override public RenderShape renderShape() { return RenderShape.ENTITYBLOCK_ANIMATED; }
         @Override public boolean paired() { return true; }
-        @Override public boolean protectedShell() { return true; }
         @Override public Direction extension(Direction facing) { return facing.getClockWise(); }
         @Override public VoxelShape shape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
             // 琴身靠背接近两格高，键盘向演奏者伸出。两半沿用相同的局部截面。

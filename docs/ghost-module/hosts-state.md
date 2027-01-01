@@ -16,20 +16,31 @@
 /qisplan2 module player remove qisplan2:contact_echo
 ```
 
-### 通用实体宿主
+### 身体、寄居与容器
 
-普通厉鬼使用 `ModularGhostEntity` 携带模块。只有确实需要独特物理模型或宿主组成时，才创建继承该通用类的实体。
+`GhostModuleHost.hostKind()` 描述宿主与模块的关系。`control()` 返回此刻实际施加身体输入的主模块与控制权重。改变主导者不会改变宿主归属。
 
-自定义实体构造器可调用：
+| 关系 | 物理实例 | 身体行动 |
+| --- | --- | --- |
+| `BODY` | `ModularGhostItem`、`ModularGhostBlock` 的主格、`ModularGhostEntity` | 实际强度最高的根实例主导，同强度时先装入者优先，空身体没有主导者 |
+| `PLAYER` | 玩家 | 默认玩家主导，90% 起可以争夺输入，95% 起实际操作时完全接管，动作结束归还玩家 |
+| `CONTAINER` | 灵异白板剑、普通物品、静态方块等 | 保留承载和能力，不能把容器或携带者当作自己的身体换形 |
 
-```java
-super(type, level, composition,
-        List.of(new GhostModuleData.Entry(ContactEchoModule.ID, 10, 0)));
-```
+主导比较使用 `GhostHostProperties.actualStrength`，融合组成的贡献计入所属根实例。组成按根实例共享身体行动权。沉睡、死机、压制和技能解锁仍单独检查。其他模块仍可监听事件、开域和执行无需身体动作的规则。形态树负责显示主体，主导者改变时无需切换模型或重建实体。
 
-这是构造器内的片段，`type / level / composition` 由具体实体提供。无需为每种规则重建一个专用实体行为类；缺少的物理行为应在适配层实现。
+普通攻击不能损伤厉鬼实体。物品身体免受普通耐久损伤、火焰和爆炸，掉落时延长存活时间。方块身体免疫生存挖掘、爆炸和普通生物破坏。创造操作、调试命令和灵异效果仍有各自的处理路径。玩家生命和白板剑耐久保留原有机制。
 
-新增实体类型仍需正常注册属性、渲染器等宿主资源。注册模块本身不会完成这些 Minecraft 实体注册工作。
+### 换形与挂墙
+
+模块通过 `GhostActor` 等端口发出行动意图，适配层决定如何执行。主导者要求方块或掉落物移动时，框架尝试在附近生成一个携带全部实例的实体。手持物品不会驱动持有者的身体。
+
+`GhostBodies.convert(source, target, destination, facing)` 只在服务端主线程接收真实的模块化身体。物品可来自主副手或地面，方块从主格读取。先验证空间、世界边界、支撑和副格，目标生成成功并核对原始数据后才移除来源。实体的外来附着物单独掉落。转换会清理原来运行中的鬼域，新的身体按自己的暴露条件继续同步。
+
+`GhostBodyStack` 保存去掉模块的物品组件，收回时写回当前实例，包括显式空列表。无原物品时按主导者寻找同名预设，缺少方块外壳时使用通用单格方块。转换保留模块列表、融合数据、复苏、死机、沉睡、专属数据和随身物品组件。新实体有新的实体编号与 UUID，导航和正在执行的动作不会迁移。
+
+所有厉鬼实体共用 `ModularGhostEntity`。`GhostWallMount` 描述挂墙方向、画幅和碰撞范围，外壳处理出口登记与移除。旧 `qisplan2:ghost_painting` 注册名映射到通用实体，旧挂画存档由 `LegacyGhostHosts` 读取。正常挂墙通过物品交互完成，调试命令转成实体时生成自由形态。
+
+[身体命令与示例](commands.md#身体换形)。运行 `gradlew.bat runGameTestServer -PbodyTests --offline` 可在 `build/body-gametest` 验证六向换形、双格回退、移动意图、控制台命令和挂画读档。
 
 ### 动态物品与方块
 
@@ -46,8 +57,8 @@ super(type, level, composition,
 ```java
 var door = GhostPreset.GHOST_DOOR.stack();              // 带默认模块
 var emptyDoor = GhostPreset.GHOST_DOOR.stack(List.of()); // 保留门的物理结构
-var sword = GhostPreset.GHOST_BLANK_SWORD.stack(
-        List.of(new GhostModuleData.Entry(ContactEchoModule.ID, 10, 0)));
+var sword = new ItemStack(ModItems.GHOST_BLANK_SWORD.get());
+GhostItemData.addModule(sword, ContactEchoModule.ID, 10);
 ```
 
 在创造栏选择预设即可取得完整初始数据。直接 `/give @s qisplan2:modular_ghost_item` 得到空白物品。只写 `ghost_shell` 不会装入模块或自动补齐工具属性。单格结构可以用 `/setblock ~ ~ ~ qisplan2:modular_ghost_block[shell=ghost_stove]` 创建，多格结构应通过放置物品建立主副格。
@@ -62,7 +73,7 @@ var sword = GhostPreset.GHOST_BLANK_SWORD.stack(
 
 #### 旧数据
 
-`LegacyGhostHosts` 在读取常规物品栈、区块调色板和结构方块状态时识别旧名。保留物品组件差量及删除标记，钢琴右格和墓碑上格转成统一副格。没有批量改写旧存档。旧版第三方数据、直接解码的自定义内容与历史私有字段不保证完整恢复。棺材钉镐子及其两份配方已经移除，棺材钉预设仍可使用和刻字。
+`LegacyGhostHosts` 在读取常规物品栈、区块调色板和结构方块状态时识别旧名。保留物品组件差量及删除标记，钢琴右格和墓碑上格转成统一副格。旧外壳 `ghost_blank_sword` 会转回独立物品 `qisplan2:ghost_blank_sword`，保留已装入的模块。没有批量改写旧存档。旧版第三方数据、直接解码的自定义内容与历史私有字段不保证完整恢复。棺材钉镐子及其两份配方已经移除，棺材钉预设仍可使用和刻字。
 
 给现有物品安装模块可用：
 
@@ -100,7 +111,7 @@ GhostModuleRuntime.dispatch(host, TouchEvent.sample(target, beginning));
 
 ### 模块决定实体外观
 
-独立厉鬼统一使用 `qisplan2:modular_ghost`。通过 `GhostForm.withShape` 声明[外观、插槽与部件](composition.md#形态组合)，运行时增删或融合模块无需替换实体。未声明专用外观时使用黑色人形。只有挂墙鬼画等有独立放置和碰撞规则的载体仍需专用子类。
+独立厉鬼统一使用 `qisplan2:modular_ghost`。通过 `GhostForm.withShape` 声明[外观、插槽与部件](composition.md#形态组合)，运行时增删或融合模块无需替换实体。未声明专用外观时使用黑色人形。挂墙鬼画通过安装姿态固定外形。
 
 创造栏通过通用蛋的 `ENTITY_DATA` 安装初始模块。旧敲门鬼、喊人鬼实体 ID 通过注册别名读取，保留存档中的模块列表。两个旧物品 ID 作为兼容入口保留，生成通用实体，在创造栏不重复显示。新生成实体使用通用基础属性。
 

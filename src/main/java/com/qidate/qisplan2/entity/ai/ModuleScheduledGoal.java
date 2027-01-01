@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.entity.ai;
 import com.qidate.qisplan2.ghost.module.GhostRevival;
+import com.qidate.qisplan2.ghost.module.GhostControl;
 import com.qidate.qisplan2.ghost.module.GhostRuleControl;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
@@ -40,11 +41,14 @@ public final class ModuleScheduledGoal extends Goal {
         var flags=EnumSet.noneOf(Goal.Flag.class);
         for(var flag:task.getFlags())flags.add(Goal.Flag.valueOf(flag.name()));
         setFlags(flags);
+        boolean motion = flags.contains(Flag.MOVE) || flags.contains(Flag.LOOK) || flags.contains(Flag.JUMP);
         // 同种子模块也是不同实例；使用稳定路径参与轮换，不能因定义 ID 相同而互相饿死。
         var schedulingId=logical instanceof GhostCompositionView child
                 ? ResourceLocation.fromNamespaceAndPath("qisplan2","composed_task/"+child.componentId().getNamespace()+"/"+child.componentId().getPath()):module;
         execution=new GhostRuleExecution(schedulingId,order,task,
-                () -> ready.getAsBoolean() && GhostRuleControl.active(logical, module)
+                () -> ready.getAsBoolean()
+                        && (!motion || logical.hostKind()!=GhostControl.Kind.BODY || GhostControl.input(logical,module)>0)
+                        && GhostRuleControl.active(logical, module)
                         && logical.carriesModule(module) && logical.suppression(module).canAct()
                         && logical.suppression(module).canRunRules() && taskUnlocked(logical,module,task)
                         && logical.getModules().stream().anyMatch(e -> e.id().equals(module) && GhostModuleCombatState.available(e)),

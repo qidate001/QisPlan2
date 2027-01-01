@@ -8,7 +8,7 @@
 - GhostBearing：统一匹配、分配和安装检查，模块不识别宿主类型。
 - GhostCorrosion：使用部位标识声明侵蚀数值，与占位容量分开处理。
 
-GLOBAL 仅为全局侵蚀来源，不是承载部位。玩家和基础实体有 21 部位；物品和方块暂用 UNIVERSAL。内置容量均为 1，占位使用列表，预留未来多模块容量。
+GLOBAL 仅为全局侵蚀来源。玩家沿用 21 个人形部位，普通容器默认一个 UNIVERSAL 部位。三种厉鬼身体统一使用 GHOST_BODY，允许多个不同的主模块同时承载，换形时保持同样的容量与占位资格。主导权按实际强度单独裁决，详见[身体、寄居与容器](ghost-module/hosts-state.md#身体寄居与容器)。
 
 ## 扩展方法
 
@@ -19,20 +19,7 @@ public GhostForm form() {
     return GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN)));
 }
 ```
-只有确实需要特殊物理行为或承载组成的实体才继承 ModularGhostEntity，并在构造器调用：
-```java
-super(type, level, composition, defaultModules);
-```
-自定义组成示例：
-```java
-SpiritualPart core = new SpiritualPart(
-    ResourceLocation.fromNamespaceAndPath("qisplan2", "core"));
-HostComposition composition = new HostComposition(Map.of(core, 1));
-List<GhostModuleData.Entry> defaultModules =
-    List.of(new GhostModuleData.Entry(moduleId, 30));
-```
-模块需先注册，默认模块不满足组成约束时拒绝错误配置。基础实体仍为空白模块列表。
-新实体进入世界时绑定默认模块行为。读档有明确空列表时，不重新补回已经移除的默认模块；缺少整个模块字段时才保留构造默认值。
+所有厉鬼实体共用 ModularGhostEntity。空实体没有默认模块，刷怪蛋或换形时安装完整实例，存档显式保存的空列表也会保留。
 独立厉鬼通过 [GhostForm 的形态组合](ghost-module/composition.md#形态组合) 指定模型，无需创建专属实体。
 
 其他宿主可覆盖 GhostModuleHost.composition()；对应可变容器使用 new GhostModuleContainer(this::composition)。

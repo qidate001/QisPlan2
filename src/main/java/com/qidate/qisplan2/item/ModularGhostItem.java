@@ -20,6 +20,18 @@ import static com.qidate.qisplan2.item.GhostPreset.of;
 public final class ModularGhostItem extends BlockItem implements GhostModuleItemSupport {
     public ModularGhostItem(Block block, Properties properties) { super(block, properties.stacksTo(1)); }
 
+    // 普通火焰、爆炸和近战均不能损伤掉落的厉鬼身体。
+    @Override public boolean canBeHurtBy(ItemStack stack, net.minecraft.world.damagesource.DamageSource source) { return false; }
+
+    @Override public int getEntityLifespan(ItemStack stack, Level level) { return Integer.MAX_VALUE; }
+
+    /** 掉落物没有背包时钟，使用物品实体本身作为位置和规则调度锚点。 */
+    @Override public boolean onEntityItemUpdate(ItemStack stack, net.minecraft.world.entity.item.ItemEntity drop) {
+        if (!drop.level().isClientSide && !GhostItemData.getModules(stack).isEmpty())
+            tickModules(stack,drop.level(),drop);
+        return drop.isRemoved();
+    }
+
     @Override public Component getName(ItemStack stack) { return of(stack).item().getName(stack); }
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         of(stack).item().appendHoverText(stack, context, lines, flag);
@@ -45,9 +57,6 @@ public final class ModularGhostItem extends BlockItem implements GhostModuleItem
     }
     @Override public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         return of(stack).item().sword();
-    }
-    @Override public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (of(stack).item().sword()) stack.hurtAndBreak(1, attacker, EquipmentSlot.MAINHAND);
     }
     @Override public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);

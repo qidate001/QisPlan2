@@ -28,6 +28,9 @@ public class ModItems {
          */
     }
 
+    public static final DeferredItem<GhostBlankSword> GHOST_BLANK_SWORD =
+            ITEMS.register("ghost_blank_sword", GhostBlankSword::new);
+
     // 所有动态外壳共用同一物品注册名。
     public static final DeferredItem<ModularGhostItem> MODULAR_GHOST_ITEM =
             ITEMS.register("modular_ghost_item", () -> new ModularGhostItem(ModBlocks.MODULAR_GHOST_BLOCK.get(),new Item.Properties()));

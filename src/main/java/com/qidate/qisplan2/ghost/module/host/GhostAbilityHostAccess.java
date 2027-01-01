@@ -20,7 +20,9 @@ public final class GhostAbilityHostAccess {
     public static boolean alive(GhostModuleHost host){
         host=GhostCompositionView.physical(host);
         if(host instanceof BlockEntity block)return !block.isRemoved()&&block.getLevel()!=null&&block.getLevel().hasChunkAt(block.getBlockPos());
-        if(host instanceof GhostItemModuleHost item&&item.stack().isEmpty())return false;
+        if (host instanceof GhostItemModuleHost item && (item.stack().isEmpty()
+                || item.anchor() instanceof net.minecraft.world.entity.item.ItemEntity drop
+                && (!drop.isAlive() || drop.getItem()!=item.stack()))) return false;
         var body=GhostEnvironmentAdapters.bearer(host);return body==null||body.isAlive()&&!body.isRemoved();
     }
 }

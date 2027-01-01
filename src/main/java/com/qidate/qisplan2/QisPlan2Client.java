@@ -16,7 +16,6 @@ import com.qidate.qisplan2.client.BlackRainParticle;
 import com.qidate.qisplan2.client.DomainFlameParticle;
 import com.qidate.qisplan2.client.GhostShapeItems;
 import com.qidate.qisplan2.entity.ModularGhostRenderer;
-import com.qidate.qisplan2.entity.painting.GhostPaintingRenderer;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainEvents;
 import com.qidate.qisplan2.ghost.domain.client.ClientGhostDomainManager;
 import com.qidate.qisplan2.client.key.ClientKeyHandler;
@@ -232,12 +231,6 @@ public class QisPlan2Client {
         event.registerEntityRenderer(
                 ModEntities.MODULAR_GHOST.get(),
                 ModularGhostRenderer::new
-        );
-
-        // 鬼画
-        event.registerEntityRenderer(
-                ModEntities.GHOST_PAINTING.get(),
-                GhostPaintingRenderer::new
         );
 
         // 测试实体

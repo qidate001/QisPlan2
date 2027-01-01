@@ -27,6 +27,10 @@ import com.qidate.qisplan2.ghost.module.host.GhostWorldAdapters;
  */
 public interface GhostModuleHost {
 
+    /** 身体归属是稳定关系，当前主导者随强度、夺权和实际动作变化。 */
+    default GhostControl.Kind hostKind() { return GhostControl.Kind.CONTAINER; }
+    default GhostControl control() { return GhostControl.resolve(this); }
+
     /** 受控承载达到复苏上限时的物理释放策略；默认没有独立身体可破体。 */
     default void onControlLost(ResourceLocation module) {}
 
@@ -42,7 +46,7 @@ public interface GhostModuleHost {
     /** 是否允许未显式启动的自主表现。 */
     default boolean allowsAutomaticAbilities() { return true; }
 
-    /** 物品和方块暂用一个万能部位；其他宿主可自行声明任意组成。 */
+    /** 普通容器默认一个万能部位。玩家和厉鬼身体分别声明自身容量。 */
     default HostComposition composition() { return HostComposition.UNIVERSAL; }
 
     /** 按当前模块数据推导占位，移除后自然释放，无需维护第二份存档状态。 */

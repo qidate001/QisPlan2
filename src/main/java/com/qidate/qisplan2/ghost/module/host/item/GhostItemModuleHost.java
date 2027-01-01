@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.host.item;
 
+import com.qidate.qisplan2.ghost.bearing.HostComposition;
+import com.qidate.qisplan2.ghost.module.GhostControl;
 import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
 import com.qidate.qisplan2.ghost.module.GhostModuleDataModifier;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleContainer;
@@ -23,6 +25,9 @@ import java.util.Objects;
  */
 public final class GhostItemModuleHost
         implements GhostModuleDataModifier, GhostModuleCustomDataModifier {
+
+    @Override public GhostControl.Kind hostKind() { return GhostItemData.kind(stack); }
+    @Override public HostComposition composition() { return GhostItemData.composition(stack); }
 
     private final ItemStack stack;
     private final Entity anchor;

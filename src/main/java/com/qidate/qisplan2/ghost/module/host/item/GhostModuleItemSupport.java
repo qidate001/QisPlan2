@@ -55,10 +55,10 @@ public interface GhostModuleItemSupport {
 
     /** 所有模块物品共用的生命周期，不依赖具体物品类型。 */
     default void tickModules(ItemStack stack, Level level, Entity entity) {
-        if (level.isClientSide || !(entity instanceof LivingEntity player)) return;
-        var host = new GhostItemModuleHost(stack, player);
+        if (level.isClientSide) return;
+        var host = new GhostItemModuleHost(stack,entity);
         GhostIgnitionInputs.initialize(host);
         GhostModuleRuntime.dispatch(host, new ModuleTickEvent());
-        GhostIgnitionInputs.syncModel(host);
+        if (!entity.isRemoved()) GhostIgnitionInputs.syncModel(host);
     }
 }

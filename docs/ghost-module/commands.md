@@ -4,6 +4,22 @@
 
 这些命令需要 2 级权限。先用 `/qisplan2 module list` 查找注册 ID，再用 `info` 核对目标实际承载的模块。下文的 `<参数>` 必填，`[参数]` 可省略，输入时去掉括号。
 
+## 身体换形
+
+`/qisplan2 body <来源> info` 查看关系、模块数、当前控制模块和控制权重。`/qisplan2 body <来源> to <目标>` 转换整具身体。来源支持 `item <玩家>` 的主手、`block <方块坐标>` 的主格或副格、`entity <单个实体>` 的厉鬼实体或掉落物。玩家本身和容器仅可查询。可由控制台或命令方块执行。
+
+```mcfunction
+/qisplan2 body item @s info
+/qisplan2 body item @s to entity ~2 ~ ~
+/qisplan2 body entity @e[type=qisplan2:modular_ghost,sort=nearest,limit=1] to block ~3 ~ ~ north
+/qisplan2 body block ~3 ~ ~ to item
+```
+
+- `to item [坐标]` 生成掉落物，默认在原地。
+- `to entity [坐标] [朝向]` 生成自由实体，未提供坐标时在附近寻找空位。
+- `to block <坐标> [朝向]` 需要足够的空气方块和有效支撑。
+- 朝向可填 `north`、`south`、`east`、`west`，默认 `north`。指定坐标时使用命令源所在维度。转换只允许不同媒介之间进行。
+
 ## 先选宿主，再选操作
 
 ```text

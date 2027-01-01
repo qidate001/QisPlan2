@@ -1,10 +1,10 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
+import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
 import net.minecraft.world.entity.item.ItemEntity;
 import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
 
 import com.qidate.qisplan2.core.*;
-import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
 import com.qidate.qisplan2.ghost.domain.GhostDomain;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDirectory;
@@ -73,20 +73,27 @@ public final class PaintingService implements PaintingAccess {
         return stack;
     }
 
-    public static GhostPaintingEntity frame(ServerLevel level,BlockPos pos,Direction facing,String key,double revival){
-        var frame=new GhostPaintingEntity(ModEntities.GHOST_PAINTING.get(),level);
-        frame.place(pos,facing,item(key,revival));
+    public static ModularGhostEntity frame(ServerLevel level,BlockPos pos,Direction facing,String key,double revival){
+        return frame(level,pos,facing,item(key,revival));
+    }
+    public static boolean isFrame(ModularGhostEntity entity) {
+        return entity.wall()!=null && entity.wall().shape().equals(GhostPaintingModule.ID);
+    }
+    public static ModularGhostEntity frame(net.minecraft.world.level.Level level,BlockPos pos,Direction facing,ItemStack stack){
+        var frame=new ModularGhostEntity(ModEntities.MODULAR_GHOST.get(),level);
+        frame.installWall(stack,facing);
+        frame.setPos(frame.wall().center(pos));
         return frame;
     }
     /** 手动放置与自动生成走同一登记路径，只接受真正位于目标世界内的出口。 */
-    public static void registerExit(ServerLevel level,GhostPaintingEntity frame){
+    public static void registerExit(ServerLevel level,ModularGhostEntity frame){
         var book=PaintingWorlds.get(level.getServer());
         for(var entry:frame.getModules()){
             if(!entry.id().equals(GhostPaintingModule.ID))continue;
             String key=GhostPaintingModule.boundWorld(entry);
             var world=book.find(key);
             if(world!=null && world.contains(level,frame.blockPosition()))
-                book.mark(key,new PaintingWorlds.Exit(frame.getUUID(),frame.blockPosition(),frame.getFacing()));
+                book.mark(key,new PaintingWorlds.Exit(frame.getUUID(),frame.blockPosition(),frame.getDirection()));
         }
     }
 
@@ -101,9 +108,9 @@ public final class PaintingService implements PaintingAccess {
     @Override public boolean collect(double intensity){
         if(anchor==null)return false;
         Vec3 start=anchor.getEyePosition(),end=anchor.pick(8,1,false).getLocation();
-        GhostPaintingEntity best=null;
+        ModularGhostEntity best=null;
         double distance=Double.MAX_VALUE;
-        for(var frame:level.getEntitiesOfClass(GhostPaintingEntity.class,new AABB(start,end).inflate(.25))){
+        for(var frame:level.getEntitiesOfClass(ModularGhostEntity.class,new AABB(start,end).inflate(.25),PaintingService::isFrame)){
             var hit=frame.getBoundingBox().inflate(.12).clip(start,end);
             if(hit.isPresent() && hit.get().distanceToSqr(start)<distance){
                 best=frame;distance=hit.get().distanceToSqr(start);
@@ -116,14 +123,14 @@ public final class PaintingService implements PaintingAccess {
         best.discard();return true;
     }
     @Override public boolean useFrame(LivingEntity visitor,String key,double revival){
-        if(!(anchor instanceof GhostPaintingEntity frame) || visitor.level()!=level || visitor.distanceToSqr(frame)>100)return false;
+        if(!(anchor instanceof ModularGhostEntity frame) || !isFrame(frame) || visitor.level()!=level || visitor.distanceToSqr(frame)>100)return false;
         return cross(visitor,key,revival,frame);
     }
     @Override public boolean travel(String key,double revival){
         return anchor instanceof LivingEntity visitor && cross(visitor,key,revival,null);
     }
     /** 每个实体按目标世界保存入口快照。回程优先定位原画框，画框被收走时使用原坐标。 */
-    private boolean cross(LivingEntity visitor,String key,double revival,GhostPaintingEntity frame){
+    private boolean cross(LivingEntity visitor,String key,double revival,ModularGhostEntity frame){
         var book=catalog();
         var world=book.find(key);
         if(world==null || !visitor.isAlive() || visitor.isPassenger() || visitor.isVehicle())return false;
@@ -133,7 +140,7 @@ public final class PaintingService implements PaintingAccess {
     }
 
     /** 在查询落脚点之前开始转场，覆盖目标区块生成时间。 */
-    private Entity crossWorld(LivingEntity visitor,String key,boolean leave,GhostPaintingEntity frame,PaintingWorlds book,World world,double revival){
+    private Entity crossWorld(LivingEntity visitor,String key,boolean leave,ModularGhostEntity frame,PaintingWorlds book,World world,double revival){
         var routes=visitor.getPersistentData().getCompound(ROUTES).copy();
         ServerLevel destination;
         BlockPos arrival;
@@ -151,9 +158,9 @@ public final class PaintingService implements PaintingAccess {
             if(destination==null)return null;
             arrival=BlockPos.of(point.getLong("pos"));yaw=point.getFloat("yaw");
             destination.getChunkAt(arrival);
-            if(point.hasUUID("frame") && destination.getEntity(point.getUUID("frame")) instanceof GhostPaintingEntity original){
+            if(point.hasUUID("frame") && destination.getEntity(point.getUUID("frame")) instanceof ModularGhostEntity original && isFrame(original)){
                 arrival=original.blockPosition();
-                outward=original.getFacing();
+                outward=original.getDirection();
             }else if(point.contains("facing")){
                 // 区块刚加载时画框实体可能还没有加入世界。
                 outward=Direction.from2DDataValue(point.getInt("facing"));
@@ -178,9 +185,9 @@ public final class PaintingService implements PaintingAccess {
         if(moved==null)return null;
         moved.getPersistentData().put(ROUTES,routes);return moved;
     }
-    static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,GhostPaintingEntity frame){
+    static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,ModularGhostEntity frame){
         remember(routes,key,origin,visitor,frame==null?visitor.blockPosition():frame.blockPosition(),frame==null?null:frame.getUUID());
-        if(frame!=null)routes.getCompound(key).putInt("facing",frame.getFacing().get2DDataValue());
+        if(frame!=null)routes.getCompound(key).putInt("facing",frame.getDirection().get2DDataValue());
     }
 
     private static void remember(CompoundTag routes,String key,ServerLevel origin,Entity visitor,BlockPos pos,UUID frame){

@@ -196,7 +196,7 @@ public final class PaintingCapture {
         entrance=outer.getUUID();
         book.publish(world);
         PaintingGallery.refresh(level.getServer());
-        book.mark(world.key(),new PaintingWorlds.Exit(inner.getUUID(),inner.blockPosition(),inner.getFacing()));
+        book.mark(world.key(),new PaintingWorlds.Exit(inner.getUUID(),inner.blockPosition(),inner.getDirection()));
     }
 
     @SubscribeEvent

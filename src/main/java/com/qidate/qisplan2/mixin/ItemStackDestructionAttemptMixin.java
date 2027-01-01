@@ -31,7 +31,7 @@ public abstract class ItemStackDestructionAttemptMixin {
 
     @Inject(
             method = "hurtAndBreak(ILnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V",
-            at = @At("HEAD")
+            at = @At("HEAD"), cancellable = true
     )
     private void qisplan2$beginDamage(
             int damage,
@@ -42,6 +42,11 @@ public abstract class ItemStackDestructionAttemptMixin {
     ) {
         ItemStack stack = (ItemStack) (Object) this;
 
+        // 只拦截普通耐久损伤。模块主动消耗和形态转换仍走各自的入口。
+        if (damage > 0 && stack.getItem() instanceof com.qidate.qisplan2.item.ModularGhostItem) {
+            ci.cancel();
+            return;
+        }
         QISPLAN2_DAMAGE_CONTEXT.get().push(
                 new DamageContext(stack, stack.getDamageValue())
         );

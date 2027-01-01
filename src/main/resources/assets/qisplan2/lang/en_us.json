@@ -1,4 +1,11 @@
 {
+  "command.qisplan2.body.body": "Ghost body",
+  "command.qisplan2.body.player": "Player host",
+  "command.qisplan2.body.container": "Container",
+  "command.qisplan2.body.info": "%s · %s modules · Controlling module %s · Grip %s%%",
+  "command.qisplan2.body.invalid": "Select a ghost body in this dimension. Players, containers and static blocks cannot change form.",
+  "command.qisplan2.body.failed": "Change failed. Check the form, available space, support and riding state.",
+  "command.qisplan2.body.changed": "Changed body to %s.",
   "item.qisplan2.empty": "Modular Ghost Item",
   "block.qisplan2.empty_block": "Modular Ghost Block",
   "item.qisplan2.modular_ghost_item": "Modular Ghost Item",

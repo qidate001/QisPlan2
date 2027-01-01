@@ -28,7 +28,6 @@ import static com.qidate.qisplan2.block.ModularGhostBlock.*;
 public final class HingedShell implements BlockShell {
     @Override public boolean paired() { return true; }
     @Override public boolean hinged() { return true; }
-    @Override public boolean protectedShell() { return true; }
     @Override public boolean supported(LevelReader level, BlockPos pos, Direction facing) {
         return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
     }

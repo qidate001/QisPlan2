@@ -9,6 +9,7 @@ import com.qidate.qisplan2.ghost.layer.GhostLayerHandler;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComposition;
 
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.GhostControl;
 
 import com.qidate.qisplan2.death.GhostAttackMode;
 
@@ -110,15 +111,16 @@ public final class GhostWorldAdapters {
     private static GhostWorldAccess bind(GhostModuleHost host, ResourceLocation id, boolean autonomous) {
         return new GhostWorldAccess() {
             private float grip() {
-                if (!autonomous) return 1;
-                if (GhostCompositionView.physical(host) instanceof GhostItemModuleHost) return 0;
-                return host.controlsIntrinsicModules()
-                        ? com.qidate.qisplan2.ghost.module.GhostRuleControl.grip(revivalProgress()) : 1;
+                var physical = GhostCompositionView.physical(host);
+                // 物品的世界锚点可能是持有人，但物品无权借用他的手脚。
+                if (physical instanceof GhostItemModuleHost item && item.carrier()!=null) return 0;
+                if (physical.hostKind()==GhostControl.Kind.BODY) return GhostControl.input(host,id);
+                return autonomous ? GhostControl.input(host,id) : 1;
             }
             private boolean needsBody() {
                 if (!autonomous || !present() || source() != null) return false;
                 var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
-                if (goals != null) goals.breakOut(host,id);
+                if (goals != null && grip() > 0) goals.breakOut(host,id);
                 return true;
             }
             public PaintingAccess paintings(){
@@ -150,11 +152,14 @@ public final class GhostWorldAdapters {
             }
             /** 统一朝向操作；物品不能借用携带者的身体强制转头。 */
             public boolean faceDirection(Vec3 direction) {
-                if(GhostCompositionView.physical(host) instanceof GhostItemModuleHost || !present() || direction==null
+                if(grip()<=0 || GhostCompositionView.physical(host) instanceof GhostItemModuleHost || !present() || direction==null
                         || !Double.isFinite(direction.x) || !Double.isFinite(direction.y) || !Double.isFinite(direction.z)
                         || direction.lengthSqr()<1.0E-12) return false;
                 if(GhostCompositionView.physical(host) instanceof BlockEntity block) {
                     var state=block.getBlockState();
+                    // 双格外壳不能只旋转主格，否则副格会脱离并丢失定位。
+                    if (state.getBlock() instanceof com.qidate.qisplan2.block.ModularGhostBlock
+                            && state.getValue(com.qidate.qisplan2.block.ModularGhostBlock.SHELL).paired()) return false;
                     var facing=Direction.getNearest(direction.x,direction.y,direction.z);
                     if(state.hasProperty(BlockStateProperties.FACING))
                         state=state.setValue(BlockStateProperties.FACING,facing);
@@ -168,7 +173,7 @@ public final class GhostWorldAdapters {
                 if(entity==null || grip() <= 0) return false;
                 if (autonomous && entity instanceof ServerPlayer) {
                     var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
-                    if (goals != null) goals.hold(id,grip(),entity.getEyePosition().add(direction));
+                    if (goals != null) goals.hold(GhostControl.root(host,id),grip(),entity.getEyePosition().add(direction));
                     return goals != null;
                 }
                 float yaw=direction.horizontalDistanceSqr()<1.0E-12 ? entity.getYRot()
@@ -483,6 +488,7 @@ public final class GhostWorldAdapters {
              * 停止可用的导航并播放主手挥动动作，供袭击能力表现使用。
              */
             public void stopAndSwing() {
+                if (grip() <= 0) return;
                 if (source() instanceof Mob mob) mob.getNavigation().stop();
                 if (source() != null) source().swing(InteractionHand.MAIN_HAND);
             }
@@ -612,7 +618,7 @@ public final class GhostWorldAdapters {
                 // 自主敲门前摇只占用本刻输入，不能用两秒缓慢药水越过争夺阶段。
                 if (autonomous && entity instanceof ServerPlayer) {
                     var goals = GhostBodyGoals.forHost(GhostCompositionView.physical(host));
-                    if (goals != null) goals.hold(id,grip(),null);
+                    if (goals != null) goals.hold(GhostControl.root(host,id),grip(),null);
                     return;
                 }
                 entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,40,255,false,false,false));

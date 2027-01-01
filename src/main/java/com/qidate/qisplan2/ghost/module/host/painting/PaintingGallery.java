@@ -1,7 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host.painting;
 
 import com.qidate.qisplan2.QisPlan2;
-import com.qidate.qisplan2.entity.painting.GhostPaintingEntity;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.entity.painting.GhostPaintingVariants;
@@ -65,8 +64,8 @@ public final class PaintingGallery {
                 || player.distanceToSqr(frame)>192*192 || !frame.broadcastToPlayer(player))return;
         // 客户端只传实体编号。画幅始终由服务端已解析的可见外形决定。
         var body=frame.shapePlan().body();
-        if(!(frame instanceof GhostPaintingEntity) && !body.renderer().equals(GhostShape.PICTURE))return;
-        var variant=frame instanceof GhostPaintingEntity hung ? hung.getPaintingId() : body.asset();
+        if(!PaintingService.isFrame(frame) && !body.renderer().equals(GhostShape.PICTURE))return;
+        var variant=PaintingService.isFrame(frame) ? frame.wall().variant() : body.asset();
         var name=variant.getPath();
         if(!name.matches("w_[0-9]+_(horizontal|vertical)"))return;
         var server=level.getServer();

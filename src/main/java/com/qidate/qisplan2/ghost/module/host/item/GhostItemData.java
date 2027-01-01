@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.host.item;
 
+import com.qidate.qisplan2.ghost.module.GhostControl;
 import com.qidate.qisplan2.ghost.bearing.HostComposition;
 import com.qidate.qisplan2.ghost.bearing.GhostBearing;
 
@@ -25,6 +26,17 @@ import java.util.Objects;
  * GhostModuleContainer 仅在单次操作期间使用，不长期缓存。
  */
 public final class GhostItemData {
+
+    public static GhostControl.Kind kind(ItemStack stack) {
+        return stack.getItem() instanceof com.qidate.qisplan2.item.ModularGhostItem
+                ? GhostControl.Kind.BODY
+                : GhostControl.Kind.CONTAINER;
+    }
+
+    public static HostComposition composition(ItemStack stack) {
+        return kind(stack) == GhostControl.Kind.BODY
+                ? HostComposition.GHOST_BODY : HostComposition.UNIVERSAL;
+    }
 
     private GhostItemData() {
     }
@@ -118,8 +130,8 @@ public final class GhostItemData {
         Objects.requireNonNull(stack, "stack");
         Objects.requireNonNull(modules, "modules");
 
-        GhostBearing.validateChange(HostComposition.UNIVERSAL, getModules(stack), modules);
-        GhostModuleContainer container = new GhostModuleContainer();
+        GhostBearing.validateChange(composition(stack), getModules(stack), modules);
+        GhostModuleContainer container = new GhostModuleContainer(() -> composition(stack));
         container.loadEntries(modules);
 
         List<GhostModuleData.Entry> result = container.getModules();
@@ -159,7 +171,7 @@ public final class GhostItemData {
      * 从 ItemStack 当前的数据组件创建临时容器。
      */
     private static GhostModuleContainer createContainer(ItemStack stack) {
-        GhostModuleContainer container = new GhostModuleContainer();
+        GhostModuleContainer container = new GhostModuleContainer(() -> composition(stack));
         container.loadEntries(getModules(stack));
         return container;
     }
@@ -184,7 +196,7 @@ public final class GhostItemData {
     }
 
     /**
-     * 生成去重后的模块列表，并将新条目放在列表末尾。
+     * 原位更新已有条目，保证同强度主导者不会因写入状态而轮换。
      *
      * 使用完整条目替换，确保通用属性和专属数据均以新条目为准。
      */
@@ -195,7 +207,11 @@ public final class GhostItemData {
         java.util.ArrayList<GhostModuleData.Entry> result =
                 new java.util.ArrayList<>(existing);
 
-        result.removeIf(entry -> entry.id().equals(newEntry.id()));
+        for (int i=0;i<result.size();i++) {
+            if (!result.get(i).id().equals(newEntry.id())) continue;
+            result.set(i,newEntry);
+            return List.copyOf(result);
+        }
         result.add(newEntry);
 
         return List.copyOf(result);

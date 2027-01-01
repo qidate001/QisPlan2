@@ -190,6 +190,8 @@ public final class AttachmentItemSnapshotTest {
                 new ModularGhostBlock(Block.Properties.of().noOcclusion()));
         var item=Registry.register(BuiltInRegistries.ITEM,ResourceLocation.parse("qisplan2:modular_ghost_item"),
                 new ModularGhostItem(block,new Item.Properties()));
+        var sword = Registry.register(BuiltInRegistries.ITEM,ResourceLocation.parse("qisplan2:ghost_blank_sword"),
+                new com.qidate.qisplan2.item.GhostBlankSword());
         checkModels(block);
         for (var state:block.getStateDefinition().getPossibleStates()) {
             check(ModularGhostBlock.door(state)==(state.getValue(ModularGhostBlock.SHELL)==GhostPreset.GHOST_DOOR),
@@ -197,7 +199,7 @@ public final class AttachmentItemSnapshotTest {
         }
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         BalancePlanTest.debugStrengthRoundTrip(registries);
-        BlockDomainTest.run(GhostPreset.GHOST_BLANK_SWORD.stack());
+        BlockDomainTest.run(new net.minecraft.world.item.ItemStack(sword));
         var definition = new CoffinNailModule();
         GhostModuleRegistry.register(definition);
         GhostModuleRegistry.register(new GhostBookModule());
@@ -234,7 +236,15 @@ public final class AttachmentItemSnapshotTest {
         check(ItemStack.isSameItemSameComponents(plain, GhostAttachedItemSnapshot.restore(saved, registries)), "默认棺材钉组件完整往返");
         check(ItemStack.isSameItemSameComponents(plain, GhostAttachedItemSnapshot.restore(old, registries)), "预设物品往返");
 
-        var original = GhostPreset.GHOST_BLANK_SWORD.stack();
+        var previousSword = new ItemStack(item);
+        previousSword.set(ModDataComponents.GHOST_SHELL.get(),"ghost_blank_sword");
+        previousSword.set(ModDataComponents.GHOST_MODULES.get(),GhostItemData.getModules(plain));
+        previousSword.set(DataComponents.CUSTOM_NAME,Component.literal("保留名称"));
+        var upgraded = GhostAttachedItemSnapshot.restore(GhostAttachedItemSnapshot.save(previousSword,registries),registries);
+        check(upgraded.getItem()==sword && !upgraded.has(ModDataComponents.GHOST_SHELL.get())
+                && GhostItemData.getModules(upgraded).equals(GhostItemData.getModules(plain))
+                && upgraded.getHoverName().getString().equals("保留名称"),"白板剑应迁回独立容器");
+        var original = new ItemStack(sword);
         original.setDamageValue(137);
         original.set(DataComponents.CUSTOM_NAME, Component.literal("带棺材钉模块的白板剑"));
         var custom = new CompoundTag(); custom.putString("test", "模块私有数据"); custom.putInt("progress", 91);
@@ -266,7 +276,7 @@ public final class AttachmentItemSnapshotTest {
         original.set(ModDataComponents.GHOST_MODULES.get(), List.of());
         var loaded = GhostAttachmentRecord.load(stored).orElseThrow();
         var returned = GhostAttachedItemSnapshot.restore(loaded.item(), registries);
-        check(returned.getItem() == item && GhostPreset.of(returned)==GhostPreset.GHOST_BLANK_SWORD && returned.getCount() == 1, "取出必须仍为同类型白板剑，不能变成棺材钉");
+        check(returned.getItem() == sword && GhostPreset.of(returned)==GhostPreset.EMPTY && returned.getCount() == 1, "取出必须仍为同类型白板剑，不能变成棺材钉");
         check(returned.getDamageValue() == 137 && returned.getHoverName().getString().equals("带棺材钉模块的白板剑"), "耐久与名称必须保留");
         check(GhostItemData.getModules(returned).equals(modules), "模块强度、复苏、沉睡、死机、customData及其他模块必须全部保留");
         check(!returned.has(DataComponents.ATTRIBUTE_MODIFIERS), "显式删除的默认组件不能复活");
