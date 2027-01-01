@@ -1,0 +1,19 @@
+{
+  "rigid_scale": 0.93023256,
+  "replaceable": {
+    "solid": [
+      "cabinet",
+      "front_panels",
+      "narrow_panel_r",
+      "narrow_panel_l",
+      "fallboard",
+      "keybed",
+      "cheek_r",
+      "cheek_l",
+      "lower_panel",
+      "columns_r",
+      "columns_l",
+      "back_frame"
+    ]
+  }
+}

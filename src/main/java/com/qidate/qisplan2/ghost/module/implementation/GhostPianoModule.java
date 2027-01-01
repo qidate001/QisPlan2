@@ -1,6 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
-import com.qidate.qisplan2.ghost.module.form.GhostShapes;
+import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
@@ -41,17 +41,18 @@ public final class GhostPianoModule implements GhostModule {
 
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_piano");
 
-    /** 按双格琴身居中，琴键上方留出摆放位，能量只沿键盘展开。 */
+    /** 使用基岩模型底面中心为原点。琴盖承托物件，能量只沿键盘展开，保留琴键与踏板的独立材质。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
-            .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
-                    GhostShapes.face(-9,19,4.25f), GhostShapes.face(9,19,4.25f),
-                    GhostShapes.at(GhostShape.PIERCE,0,16,5.4f,.55f),
-                    GhostShapes.at(GhostShape.REST,10,12,-1,.6f),
-                    GhostShapes.at(GhostShape.REST,-10,12,-1,.32f)),
-                    GhostShape.Region.cover(GhostShape.RIM,
-                            GhostShapes.energy(-10,15,-2,8), GhostShapes.energy(0,15,-2,8),
-                            GhostShapes.energy(10,15,-2,8)),
-                    GhostShapes.piece(ID,"body",8,8,-1.5f,180))));
+            .withShape(new GhostShape(GhostShape.Body.rigid(GhostAssets.asset(ID, "body"), List.of(
+                    new GhostShape.Socket(GhostShape.SURFACE, "front_panels", -10.8f, 27.3f, -1, .72f),
+                    new GhostShape.Socket(GhostShape.SURFACE, "front_panels", 10.8f, 27.3f, -1, .72f),
+                    new GhostShape.Socket(GhostShape.PIERCE, "lower_panel", 0, 8.2f, -.94f, .55f),
+                    new GhostShape.Socket(GhostShape.REST, "cabinet", 10, 33.65f, 2.8f, .6f),
+                    new GhostShape.Socket(GhostShape.REST, "cabinet", -10, 33.65f, 2.8f, .32f)))
+                    .withRegions(GhostShape.Region.cover(GhostShape.RIM,
+                            new GhostShape.Socket(GhostShape.ENERGY, "white_keys", -10, 17.25f, -5.6f, 8),
+                            new GhostShape.Socket(GhostShape.ENERGY, "white_keys", 0, 17.25f, -5.6f, 8),
+                            new GhostShape.Socket(GhostShape.ENERGY, "white_keys", 10, 17.25f, -5.6f, 8)))));
     @Override public GhostForm form() { return FORM; }
 
     /**

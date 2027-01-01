@@ -131,9 +131,7 @@ public class QisPlan2Client {
         );
     }
 
-    private static void registerParticleProviders(
-            RegisterParticleProvidersEvent event
-    ) {
+    private static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.DOMAIN_FLAME.get(),DomainFlameParticle.Provider::new);
         event.registerSpriteSet(
                 ModParticles.BLACK_RAIN.get(),

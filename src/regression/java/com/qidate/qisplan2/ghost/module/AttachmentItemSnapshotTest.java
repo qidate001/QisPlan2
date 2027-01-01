@@ -70,6 +70,13 @@ public final class AttachmentItemSnapshotTest {
             var json = asset(root + path.getPath());
             files.put(path, List.of(new LoadedJson("base", json)));
             var layout = GhostShellLayout.parse(json.getAsJsonObject("qisplan2:display"));
+            if (preset == GhostPreset.GHOST_PIANO) {
+                var display = asset(root + model.getPath()).get("parent").getAsString().split(":",2);
+                check(display[0].equals("qisplan2") && asset(root+"models/"+display[1]+".json")
+                        .get("parent").getAsString().equals("builtin/entity"), "钢琴物品应使用形态渲染");
+                check(layout.offscreen() && preset.block().renderShape()==net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED,
+                        "双格钢琴应由主格绘制完整模型");
+            }
             for (var state : block.getStateDefinition().getPossibleStates()) {
                 if (state.getValue(ModularGhostBlock.SHELL) != preset || !ModularGhostBlock.primary(state)) continue;
                 var pose = new com.mojang.blaze3d.vertex.PoseStack();
@@ -93,6 +100,18 @@ public final class AttachmentItemSnapshotTest {
                 float x = .5f + (side * facing.getClockWise().getStepX() - depth * facing.getStepX()) / 16;
                 float z = .5f + (side * facing.getClockWise().getStepZ() - depth * facing.getStepZ()) / 16;
                 check(origin.distance(x, height, z) < .00001f, "挂点错位 " + state + " " + origin);
+                if (preset == GhostPreset.GHOST_PIANO) {
+                    // 基岩模型键盘朝局部 -Z，应位于放置者一侧。琴背高、键盘低，四个朝向分别检查。
+                    var front = pose.last().pose().transformDirection(new org.joml.Vector3f(0,0,-1));
+                    check(front.distance(-facing.getStepX(),0,-facing.getStepZ())<.00001f, "琴键朝向错误 "+state);
+                    var boxes = state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE,
+                            net.minecraft.core.BlockPos.ZERO).toAabbs();
+                    float dx = front.x()*.25f, dz = front.z()*.25f;
+                    check(boxes.stream().anyMatch(b -> b.contains(.5-dx,1.9,.5-dz))
+                            && boxes.stream().anyMatch(b -> b.contains(.5+dx,1.02,.5+dz))
+                            && boxes.stream().noneMatch(b -> b.contains(.5+dx,1.04,.5+dz)),
+                            "琴身与键盘碰撞错位 "+state);
+                }
             }
         }
 

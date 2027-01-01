@@ -7,7 +7,12 @@ import java.util.*;
 
 /** 模型只声明自己能提供的材质和可变骨骼。通道是表面性质，不能引用另一种厉鬼。 */
 public record GhostMaterial(Map<String,String> bones, Set<String> channels, ResourceLocation texture,
-                            List<Integer> glaze, Map<String,Offset> offsets) {
+                            List<Integer> glaze, Map<String,Offset> offsets, float rigidScale) {
+    /** 静态基岩模型按统一比例适配世界尺寸，插槽仍使用建模时的原始坐标。 */
+    public GhostMaterial {
+        if (!Float.isFinite(rigidScale) || rigidScale <= 0) throw new IllegalArgumentException("无效的基岩模型缩放");
+    }
+
     /** 资源包骨架比例不同时，只修正显示坐标，不能凭空增加插槽或改变匹配结果。 */
     public record Offset(float x,float y,float z) {
         public Offset {
@@ -17,6 +22,7 @@ public record GhostMaterial(Map<String,String> bones, Set<String> channels, Reso
     }
 
     public static GhostMaterial parse(ResourceLocation model, JsonObject data) {
+        float scale = data.has("rigid_scale") ? data.get("rigid_scale").getAsFloat() : 1;
         var bones = new LinkedHashMap<String,String>();
         if (data.has("replaceable")) {
             for (var group : data.getAsJsonObject("replaceable").entrySet()) {
@@ -35,7 +41,7 @@ public record GhostMaterial(Map<String,String> bones, Set<String> channels, Reso
                 offsets.put(entry.getKey(),new Offset(xyz.get(0).getAsFloat(),xyz.get(1).getAsFloat(),xyz.get(2).getAsFloat()));
             }
         }
-        if (!data.has("offer")) return new GhostMaterial(Map.copyOf(bones),Set.of(),null,List.of(),Map.copyOf(offsets));
+        if (!data.has("offer")) return new GhostMaterial(Map.copyOf(bones),Set.of(),null,List.of(),Map.copyOf(offsets),scale);
         var offer = data.getAsJsonObject("offer");
         var channels = new HashSet<String>();
         for (var channel : offer.getAsJsonArray("channels")) channels.add(channel.getAsString());
@@ -52,7 +58,7 @@ public record GhostMaterial(Map<String,String> bones, Set<String> channels, Reso
             if (colors.size()!=3) throw new IllegalArgumentException("釉面需要底色、釉色和亮色");
             texture = model.withPrefix("dynamic/ghost_glaze/");
         } else texture = ResourceLocation.parse(offer.get("texture").getAsString());
-        return new GhostMaterial(Map.copyOf(bones),Set.copyOf(channels),texture,List.copyOf(colors),Map.copyOf(offsets));
+        return new GhostMaterial(Map.copyOf(bones),Set.copyOf(channels),texture,List.copyOf(colors),Map.copyOf(offsets),scale);
     }
 
     /** 候选已经按实际强度降序排列。每个通道独立竞争，不继承父骨骼的替换。 */

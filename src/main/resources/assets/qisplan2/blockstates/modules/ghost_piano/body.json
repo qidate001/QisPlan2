@@ -6,38 +6,12 @@
       0,
       -1.5
     ],
-    "yaw": 180
+    "yaw": 180,
+    "offscreen": true
   },
   "variants": {
-    "facing=north,half=lower": {
-      "model": "qisplan2:modules/ghost_piano/left"
-    },
-    "facing=south,half=lower": {
-      "model": "qisplan2:modules/ghost_piano/left",
-      "y": 180
-    },
-    "facing=west,half=lower": {
-      "model": "qisplan2:modules/ghost_piano/left",
-      "y": 270
-    },
-    "facing=east,half=lower": {
-      "model": "qisplan2:modules/ghost_piano/left",
-      "y": 90
-    },
-    "facing=north,half=upper": {
-      "model": "qisplan2:modules/ghost_piano/right"
-    },
-    "facing=south,half=upper": {
-      "model": "qisplan2:modules/ghost_piano/right",
-      "y": 180
-    },
-    "facing=west,half=upper": {
-      "model": "qisplan2:modules/ghost_piano/right",
-      "y": 270
-    },
-    "facing=east,half=upper": {
-      "model": "qisplan2:modules/ghost_piano/right",
-      "y": 90
+    "": {
+      "model": "qisplan2:modules/ghost_piano/body"
     }
   }
 }

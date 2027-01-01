@@ -144,6 +144,18 @@ final class GhostShapeTest {
             bake(body,true);
         }
         bake(plan(call,0,false).body(),false);
+
+        // 用实际烘焙骨架校验琴盖、键盘和琴身，避免资源更名后挂件悄悄消失。
+        var piano = GhostPianoModule.ID;
+        var instrument = plan(piano,0,false).body();
+        check(instrument.renderer().equals(GhostShape.RIGID),"钢琴应使用共享基岩模型");
+        bake(instrument,false);
+        var finish = material(instrument.asset(),false);
+        check(Math.abs(finish.rigidScale()*34.4f-32)<.0001f,"钢琴应等比占满双格");
+        check(finish.bones().containsKey("cabinet") && !finish.bones().containsKey("white_keys")
+                && !finish.bones().containsKey("black_keys"),"琴键保留原材质");
+        var burningKeys = plan(piano,12,true,fire).mounts();
+        check(burningKeys.size()==1 && burningKeys.getOrDefault("white_keys",List.of()).size()==3,"火焰应沿键盘展开");
         var cache = new GhostShapePlan.Carrier(umbrella);
         var first = cache.update(List.of(new GhostModuleData.Entry(umbrella,1,12,carrier)));
         check(first==cache.update(List.of(new GhostModuleData.Entry(umbrella,1,12.1,carrier))),"连续复苏应复用外观");
@@ -327,7 +339,7 @@ final class GhostShapeTest {
             check(held.mounts().get("LeftWrist").getFirst().asset().equals(burning.body().asset()),"携带状态变体");
         }
         var table = plan(GhostPianoModule.ID,99,false,GhostPorcelainModule.ID);
-        check(table.mounts().get("root").getFirst().socket().accepts().equals(GhostShape.REST),"承托挂点");
+        check(table.mounts().containsKey("cabinet") && table.mounts().get("cabinet").getFirst().socket().accepts().equals(GhostShape.REST),"承托挂点");
         var frame = new GhostShapePlan.Carrier(GhostDoorModule.ID,true);
         var fixed = frame.update(List.of(new GhostModuleData.Entry(KnockingGhostModule.ID,100),
                 new GhostModuleData.Entry(GhostDoorPlateModule.ID,100)));

@@ -88,11 +88,18 @@ public final class BlockShells {
     };
 
     public static final BlockShell PIANO = new BlockShell() {
+        @Override public RenderShape renderShape() { return RenderShape.ENTITYBLOCK_ANIMATED; }
         @Override public boolean paired() { return true; }
         @Override public boolean protectedShell() { return true; }
         @Override public Direction extension(Direction facing) { return facing.getClockWise(); }
         @Override public VoxelShape shape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-            return box(0,0,0,16,22,16);
+            // 琴身靠背接近两格高，键盘向演奏者伸出。两半沿用相同的局部截面。
+            return switch (state.getValue(FACING)) {
+                case NORTH -> Shapes.or(box(0,0,0,16,31.3,7.5), box(0,0,7.5,16,16.5,13));
+                case SOUTH -> Shapes.or(box(0,0,8.5,16,31.3,16), box(0,0,3,16,16.5,8.5));
+                case EAST -> Shapes.or(box(8.5,0,0,16,31.3,16), box(3,0,0,8.5,16.5,16));
+                default -> Shapes.or(box(0,0,0,7.5,31.3,16), box(7.5,0,0,13,16.5,16));
+            };
         }
         @Override public void placed(ModularGhostBlockEntity host, ServerLevel level) {
             if (!host.hasModule(GhostPianoModule.ID)) return;
@@ -109,11 +116,13 @@ public final class BlockShells {
             return level -> {
                 if (!host.hasModule(GhostPianoModule.ID) || level.random.nextInt(5) != 0) return;
                 var pos = host.getBlockPos();
-                var right = extension(host.getBlockState().getValue(FACING));
-                double u = level.random.nextDouble();
-                level.sendParticles(ParticleTypes.NOTE, pos.getX() + .5 + u * right.getStepX(),
-                        pos.getY() + 1.4 + level.random.nextDouble() * .7,
-                        pos.getZ() + .5 + u * right.getStepZ(), 1, 0, .15, 0, 0);
+                // 音符沿双格键盘升起，避免被高琴背遮住。
+                var facing = host.getBlockState().getValue(FACING);
+                var right = extension(facing);
+                double u = level.random.nextDouble() * 1.72 - .36;
+                level.sendParticles(ParticleTypes.NOTE, pos.getX() + .5 + u * right.getStepX() - .24 * facing.getStepX(),
+                        pos.getY() + 1.12 + level.random.nextDouble() * .6,
+                        pos.getZ() + .5 + u * right.getStepZ() - .24 * facing.getStepZ(), 1, 0, .15, 0, 0);
             };
         }
     };

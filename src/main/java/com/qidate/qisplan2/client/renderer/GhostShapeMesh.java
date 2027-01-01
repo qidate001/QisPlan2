@@ -44,12 +44,20 @@ public final class GhostShapeMesh {
         // 每次从当前资源缓存取烘焙结果，资源包热重载不会残留已失效的骨骼。
         var model = GeckoLibCache.getBakedModels().get(GhostAssets.geometry(asset));
         if (model == null) return false;
+        // 主体、插槽和子树共享缩放。广告牌的尺寸来自相机矩阵，需同步调整且不能改写兄弟节点。
+        float scale = GhostMaterials.rigidScale(asset);
+        if (scale != 1) {
+            pose.pushPose();
+            pose.scale(scale, scale, scale);
+            if (camera != null) camera = new Matrix4f(camera).scale(scale);
+        }
         var texture = GhostAssets.texture(asset);
         var overrides = GhostMaterials.bones(plan);
         for (var bone : model.topLevelBones()) geometry(pose,bone,buffers,texture,overrides,light,overlay);
         // 附件可能切换 RenderType，必须等主体全部写完后再画，避免复用已提交的顶点缓冲。
         if (!plan.mounts().isEmpty()) for (var bone : model.topLevelBones())
             attachments(pose,bone,plan,buffers,time,light,camera);
+        if (scale != 1) pose.popPose();
         return true;
     }
 

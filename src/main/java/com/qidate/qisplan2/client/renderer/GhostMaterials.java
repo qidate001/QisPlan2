@@ -41,6 +41,11 @@ final class GhostMaterials {
         });
     }
 
+    static float rigidScale(ResourceLocation asset) {
+        var definition = definitions.get(asset);
+        return definition == null ? 1 : definition.rigidScale();
+    }
+
     static GhostMaterial.Offset offset(GhostShapePlan plan,String bone) {
         var definition = definitions.get(plan.body().asset());
         return definition==null ? null : definition.offsets().get(bone);
