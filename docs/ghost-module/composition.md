@@ -159,10 +159,10 @@ B 已融合 C 后，再把 B 融入 A，得到 A 的组成清单 `[B, C]`。不�
 
 ### 外壳模型配置
 
-资源相对于 `assets/qisplan2/`。`GhostShellModels` 在客户端模型烘焙前按预设键接入各自的资源。`blockstates/modular_ghost_block.json` 和 `models/item/modular_ghost_item.json` 只提供默认外观。资源包可以单独覆盖某个外壳，重载资源即可应用。
+资源相对于 `assets/<模块命名空间>/`。`GhostShellModels` 在客户端模型烘焙前按模块 ID 接入各自的资源。`blockstates/modular_ghost_block.json` 和 `models/item/modular_ghost_item.json` 只提供默认外观。资源包可以单独覆盖某个外壳，重载资源即可应用。
 
-- 方块在 `blockstates/modules/<外壳键>/body.json` 中定义 `variants`。只写局部状态，加载器会自动限定 `shell`。空键 `""` 匹配本外壳的全部状态。双格结构用 `half=lower` 表示主格，`half=upper` 表示副格，横向排列时分别对应左、右。支持原版模型旋转及权重变体。当前适配的是 `variants`，不支持局部 `multipart`。
-- 物品在 `models/item/<外壳键>.json` 定义默认模型和 `overrides`。例如鬼烛只需声明自己的 `custom_model_data` 点燃条件。加载器自动补齐外壳谓词，局部变体的顺序保持不变。
+- 方块在 `blockstates/modules/<模块路径>/body.json` 中定义 `variants`。只写局部状态，加载器会自动限定 `shell`。空键 `""` 匹配本外壳的全部状态。双格结构用 `half=lower` 表示主格，`half=upper` 表示副格，横向排列时分别对应左、右。支持原版模型旋转及权重变体。当前适配的是 `variants`，不支持局部 `multipart`。
+- 物品可以在 `models/item/<模块路径>.json` 定义默认模型和 `overrides`。缺省时使用通用形态树渲染和默认展示矩阵。例如鬼烛只需声明自己的 `custom_model_data` 点燃条件。加载器自动补齐外壳谓词，局部变体的顺序保持不变。
 - `qisplan2:display` 是方块配置的可选字段。仅覆盖部分 `variants` 时，下层资源包的其他变体和布局保留。提供新 `qisplan2:display` 时整体替换布局。
 
 以 `blockstates/modules/ghost_piano/body.json` 中的布局为例，省略同文件的 `variants`。

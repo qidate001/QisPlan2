@@ -1,6 +1,8 @@
 package com.qidate.qisplan2.item;
 
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
+import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import com.qidate.qisplan2.ghost.module.host.item.*;
 import net.minecraft.network.chat.Component;
@@ -44,8 +46,15 @@ public final class ModularGhostItem extends BlockItem implements GhostModuleItem
         var result = of(player.getItemInHand(hand)).item().use(level, player, hand);
         return result.getResult() == InteractionResult.PASS ? useModules(level, player, hand) : result;
     }
+    private static boolean acceptsTarget(net.minecraft.resources.ResourceLocation id) {
+        var module = GhostModuleRegistry.get(id);
+        return module != null && module.form().physical().livingTarget();
+    }
+
     @Override public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (!of(stack).item().targeted()) return InteractionResult.PASS;
+        if (GhostItemData.getModules(stack).stream().noneMatch(entry -> acceptsTarget(entry.id())
+                || GhostModuleComponents.read(entry).stream().anyMatch(ModularGhostItem::acceptsTarget)))
+            return InteractionResult.PASS;
         if (!player.level().isClientSide)
             GhostModuleRuntime.dispatch(new GhostItemModuleHost(stack, player), new GhostUseEvent(player, target));
         return InteractionResult.sidedSuccess(player.level().isClientSide);

@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
@@ -26,6 +27,7 @@ public final class GhostDoorPlateModule implements GhostModule {
 
     /** 独立时使用立体面板，挂载时以面板中心对齐。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.PLAQUE))
             .withShape(new GhostShape(GhostShape.Body.baked(60,List.of(
                     GhostShapes.face(0,4,-.8f), GhostShapes.at(GhostShape.PIERCE,4,4,-.6f,.4f)),
                     GhostShape.Region.local(GhostShape.RIM,GhostShapes.energy(0,9,0,6)),

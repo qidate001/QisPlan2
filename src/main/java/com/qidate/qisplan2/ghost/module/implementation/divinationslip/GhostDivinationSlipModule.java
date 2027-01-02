@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
@@ -149,7 +150,8 @@ public final class GhostDivinationSlipModule implements GhostModule {
                     .build();
 
     /** 签筒只在开口处接收能量。 */
-    private static final GhostForm FORM = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.PLAIN).withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
             .withShape(GhostShapes.handheld(ID,"","",
                     GhostShape.Region.local(GhostShape.CHAMBER,GhostShapes.energy(0,14,0,7)),
                     GhostShapes.face(0,6,-.8f)));

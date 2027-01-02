@@ -92,6 +92,7 @@ final class GhostShapeTest {
     /** 独立启动真实注册表，避免其他裁决用例的同名替身覆盖形态声明。 */
     public static void main(String[] args) {
         GhostModuleRegistry.bootstrap();
+        com.qidate.qisplan2.block.GhostShellPropertyTest.run();
         for (var shell : com.qidate.qisplan2.item.GhostPreset.values()) {
             var entries=shell.initial();
             if (!entries.isEmpty()) {

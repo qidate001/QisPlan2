@@ -70,10 +70,14 @@ public final class GhostShellModels {
         if (base == null) return files;
         var overrides = new ArrayList<ItemOverride>();
         for (var preset : GhostPreset.values()) {
-            if (preset == GhostPreset.EMPTY) continue;
             var local = files.get(itemFile(preset));
-            if (local == null) continue;
             var shell = new ItemOverride.Predicate(preset.id().withPrefix("shell/"), 1);
+            if (local == null) {
+                // 没有单独配置展示矩阵时，复用通用实体展示入口，由栈中的形态树决定模型。
+                if (preset != GhostPreset.EMPTY_BLOCK && files.containsKey(itemFile(GhostPreset.EMPTY)))
+                    overrides.add(new ItemOverride(GhostPreset.EMPTY.id().withPrefix("item/"), List.of(shell)));
+                continue;
+            }
             overrides.add(new ItemOverride(preset.id().withPrefix("item/"), List.of(shell)));
             for (var override : local.getOverrides()) {
                 var conditions = new ArrayList<ItemOverride.Predicate>();

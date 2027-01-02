@@ -27,6 +27,7 @@ import java.util.*;
 
 import com.qidate.qisplan2.ghost.module.implementation.umbrella.GhostUmbrellaModule;
 import net.minecraft.resources.ResourceLocation;
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 
 /**
  * 厉鬼模块注册表。
@@ -37,6 +38,21 @@ public final class GhostModuleRegistry {
 
     private static final Map<ResourceLocation, GhostModule> MODULES =
             new LinkedHashMap<>();
+
+    // 原版方块的状态集合在构造时确定。所有外壳消费者共用同一份有序快照。
+    private static Map<ResourceLocation,GhostPhysicalForm> physicalForms;
+
+    public static synchronized Map<ResourceLocation,GhostPhysicalForm> freezePhysicalForms() {
+        if (physicalForms == null) {
+            var forms = new TreeMap<ResourceLocation,GhostPhysicalForm>();
+            for (var module : MODULES.values()) {
+                var physical = module.form().physical();
+                if (physical.listing() != GhostPhysicalForm.Listing.NONE) forms.put(module.getId(),physical);
+            }
+            physicalForms = Collections.unmodifiableMap(forms);
+        }
+        return physicalForms;
+    }
 
     // 形态是不可变声明，强度热路径不重复构造外观和资源列表。
     private static final Map<ResourceLocation, GhostParts> MULTIPART = new HashMap<>();
@@ -74,7 +90,7 @@ public final class GhostModuleRegistry {
      *
      * 同一个 ID 不允许重复注册。
      */
-    public static void register(GhostModule module) {
+    public static synchronized void register(GhostModule module) {
         Objects.requireNonNull(module, "module");
 
         ResourceLocation id = Objects.requireNonNull(
@@ -82,6 +98,8 @@ public final class GhostModuleRegistry {
                 "module id"
         );
 
+        if (physicalForms != null && module.form().physical().listing() != GhostPhysicalForm.Listing.NONE)
+            throw new IllegalStateException("Physical forms already frozen, register before host initialization: " + id);
         if (MODULES.containsKey(id)) {
             throw new IllegalStateException(
                     "Duplicate ghost module ID: " + id

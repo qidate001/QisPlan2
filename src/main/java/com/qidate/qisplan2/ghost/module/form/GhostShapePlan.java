@@ -40,7 +40,7 @@ public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mount
         if (readings.isEmpty()) return List.of();
         // 顺序决定同分主体；另算实际强度排名，不把每刻变化的强度小数写入同步包。
         var ranked = new ArrayList<>(readings);
-        ranked.sort(Comparator.comparingDouble(Reading::strength).reversed().thenComparing(r -> r.state.id));
+        ranked.sort(Comparator.comparingDouble(Reading::strength).reversed().thenComparing(Reading::source));
         int[] ranks = new int[ranked.size()];
         for (int index=0; index<ranked.size(); index++) ranks[ranked.get(index).index] = index;
         var states = new ArrayList<State>(readings.size());
@@ -51,25 +51,33 @@ public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mount
         return List.copyOf(states);
     }
 
-    private record Reading(int index, State state, double strength) {}
+    private record Reading(int index, ResourceLocation source, State state, double strength) {}
 
     private static void collect(List<Reading> readings, GhostModuleData.Entry root, ResourceLocation id) {
         var module = GhostModuleRegistry.get(id);
         if (module == null) return;
         var form = module.form();
-        var shape = form.shape();
-        if (shape == GhostShape.DEFAULT) return;
-        int awake = form.parts().awake(GhostRevival.of(root));
-        var key = shape.stateKey();
         boolean own = id.equals(root.id());
-        var data = own || (shape.variant()==null && shape.selectionKey().isEmpty() && (key.isEmpty() || GhostModuleComponents.shared(key)))
-                ? root : GhostModuleComponents.project(root,id);
-        boolean active = !key.isEmpty() && data.customFlag(key);
-        int saved = shape.selectionKey().isEmpty() ? 0 : data.customInt(shape.selectionKey());
-        int mask = shape.selection().mask(awake,active,root.customInt("domainLayer"),saved);
+        var data = own ? root : GhostModuleComponents.project(root,id);
+        var options = data.hasCustomKey(GhostFormOverride.KEY) ? GhostFormOverride.read(data) : null;
+        var model = options == null ? id : GhostFormOverride.model(id,options);
+        var visual = model.equals(id) ? form : GhostModuleRegistry.get(model).form();
+        var shape = visual.shape();
+        if (shape == GhostShape.DEFAULT) return;
+        int awake = options != null && options.contains("awake") ? Math.clamp(options.getInt("awake"),0,32)
+                : visual.parts().awake(GhostRevival.of(root));
+        // 借来的形态不能把原模块碰巧同名的业务字段解释为自己的状态。
+        var key = shape.stateKey();
+        boolean active = options != null && options.contains("active") ? options.getBoolean("active")
+                : !key.isEmpty() && (model.equals(id) || GhostModuleComponents.shared(key)) && data.customFlag(key);
+        int saved = !model.equals(id) || shape.selectionKey().isEmpty() ? 0 : data.customInt(shape.selectionKey());
+        int mask = options != null && options.contains("mask") ? options.getInt("mask")
+                : shape.selection().mask(awake,active,root.customInt("domainLayer"),saved);
         var variant = shape.variant();
         var asset = variant==null ? null : variant.select().apply(
-                data.hasCustomKey(variant.key()) ? data.customString(variant.key()) : null);
+                options != null && options.contains("variant") ? options.getString("variant")
+                : model.equals(id) && data.hasCustomKey(variant.key()) ? data.customString(variant.key()) : null);
+        // 材质竞争仍按原模块的实际强度排名，不能从模型提供者借用部件加成。
         int layers = 0;
         if (form.parts().stackWithDomain() && root.customFlag("domainOpen")) {
             String geometry = root.customString("domainGeometry");
@@ -79,7 +87,7 @@ public record GhostShapePlan(GhostShape.Body body, Map<String,List<Mount>> mount
         double unit = GhostComponentDomains.strength(root,id);
         double actual = form.parts()==GhostParts.SINGLE ? unit
                 : form.parts().resolve(GhostRevival.of(root),unit,layers).actual();
-        readings.add(new Reading(readings.size(),new State(id,awake,active,mask,asset,0),actual));
+        readings.add(new Reading(readings.size(),id,new State(model,awake,active,mask,asset,0),actual));
     }
 
     /** 失去模块的物品、方块仍有空壳。补充默认几何只影响本次绘制，不创建业务模块。 */

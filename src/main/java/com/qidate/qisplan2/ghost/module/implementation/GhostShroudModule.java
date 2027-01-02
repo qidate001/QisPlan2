@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
@@ -41,6 +42,7 @@ public final class GhostShroudModule implements ImmediateGhostModule {
 
     /** 没有其他骨架时使用基础人形展示衣身，肩线跟随躯干骨骼。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.garment(ResourceLocation.parse("qisplan2:textures/modules/ghost_shroud/worn.png")))
             .withExistence(GhostExistence.SOURCE.withBearing(GhostModuleForm.replacing(SpiritualPart.SKIN))
                     .withCorrosion(GhostCorrosion.builder().add(SpiritualPart.SKIN, 60).build()))
             .withShape(new GhostShape(GhostShapes.humanoid(GhostShape.STEVE.asset(),55),"",null,List.of(

@@ -58,6 +58,7 @@
 
 | 属性操作 | 主模块 | 已融合的组成 | 作用 |
 |---|:---:|:---:|---|
+| `form <操作>` | ✓ | ✓ | 查询、切换或重置当前实例的形态，详见下文 |
 | `intensity <非负数>` | ✓ | ✓ | 修改保存的强度基数 |
 | `revival <点数>` | ✓ | — | 负值强制休眠，正值受模块上限约束 |
 | `sleeping true/false` | ✓ | — | 控制手动沉睡，关闭开关仍受负复苏限制 |
@@ -69,6 +70,38 @@
 | `custom replace <复合标签>` | ✓ | ✓ | 整体替换可编辑数据，未提供的字段会丢失 |
 
 先用 `custom get` 核对路径。主模块数据可能包含融合清单、战斗状态和鬼域配置，改单项时优先用 `set` 或 `merge`。组成只能写自己的业务数据，不能通过 `custom` 改写共享字段。
+
+## 形态编辑
+
+拿着鬼瓷执行下面第一条命令。放下后按钢琴朝向横占两格，右键生物仍走鬼瓷认证。查询和重置也用原模块 ID。最后一条命令恢复第一次换形前的外壳。
+
+```mcfunction
+/qisplan2 module item property @s qisplan2:ghost_porcelain form set qisplan2:ghost_piano
+/qisplan2 module item property @s qisplan2:ghost_porcelain form get
+/qisplan2 module item property @s qisplan2:ghost_porcelain form reset
+```
+
+也可以直接修改独立实体、已经放置的方块或融合组成。
+
+```mcfunction
+/qisplan2 module entity property @e[type=qisplan2:modular_ghost,sort=nearest,limit=1] qisplan2:ghost_porcelain form set qisplan2:ghost_piano
+/qisplan2 module block property ~ ~-1 ~ qisplan2:ghost_porcelain form set qisplan2:ghost_piano
+/qisplan2 module item composition @s qisplan2:ghost_porcelain property qisplan2:ghost_fire form set qisplan2:ghost_umbrella
+```
+
+| 操作 | 说明 |
+|---|---|
+| `form get` | 查看模型来源、结构、持用方式、实例覆盖和原模块的点选能力 |
+| `form set <模型来源模块>` | 补全有模型的模块。切换模型时清除上一套模型的局部显示参数 |
+| `form active true/false/auto` | 覆盖激活外观，例如伞面开合 |
+| `form awake <1..32>` | 显示的苏醒部件数，实际数量仍受模型副本数和挂点限制 |
+| `form mask <整数>` | 逐位选择激活部件，最低位对应第一个，`-1` 全选 |
+| `form variant <名称>` | 交给模型声明的变体选择器解析，例如画幅 `city`。仅支持声明了变体的模型 |
+| `form reset` | 清除整套覆盖，恢复默认形态 |
+
+四个局部参数都可以传 `auto` 单独清除。它们只影响有对应表现的模型。改显示不会增加实际眼数、解锁能力或切换鬼画目的地。
+
+只有独立模块所在的厉鬼身体会同时更换物理外壳。玩家、白板剑等容器保留自身结构，融合组成只替换自己在形态树中的贡献。多个独立模块共用一具身体，形态树继续按挂点和优先级选主体。已挂墙的身体请先取下。已放置方块须有可放置的目标结构、支撑和足够空间，主副格均可指定。检查失败会保留原结构。
 
 ## 示例
 

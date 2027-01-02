@@ -1,4 +1,5 @@
 package com.qidate.qisplan2.ghost.module.implementation.painting;
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.environment.PaintingAccess;
 import net.minecraft.nbt.CompoundTag;
 import com.qidate.qisplan2.ghost.module.form.GhostExistence;
@@ -44,7 +45,9 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
     }
 
     public GhostPaintingModule(Function<MinecraftServer,List<Row>> choices){
-        form=GhostForm.DEFAULT.withShape(SHAPE).withExistence(GhostForm.DEFAULT.existence().withDerivatives(
+        form=GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.handheld(GhostPhysicalForm.Handling.CANVAS, 0).separateListing())
+                .withShape(SHAPE).withExistence(GhostForm.DEFAULT.existence().withDerivatives(
                 new GhostExistence.Derivatives(WORLD,DERIVATIVE_INTENSITY,1000,choices)));
     }
 
@@ -54,6 +57,9 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
             if(data.getString(WORLD).isBlank())data.putString(WORLD, "city");
         });
     }
+    /** 默认可取得的画幅通往人间都市，源头仍按模块初值创建。 */
+    @Override public GhostModuleData.Entry defaultBodyEntry() { return ticket("city"); }
+
     public static GhostModuleData.Entry ticket(String key){return ticket(key,0);}
     public static GhostModuleData.Entry ticket(String key,double revival){
         var data=new CompoundTag();

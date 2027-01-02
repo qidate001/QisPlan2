@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -27,6 +28,7 @@ public final class GhostStoveModule implements GhostModule {
 
     /** 炉膛只有一个出口，炉壁另留表面和穿刺位。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.CUBE))
             .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
                     GhostShapes.face(-4,5,-8.2f), GhostShapes.face(4,5,-8.2f),
                     GhostShapes.at(GhostShape.PIERCE,0,7,-8,.5f),

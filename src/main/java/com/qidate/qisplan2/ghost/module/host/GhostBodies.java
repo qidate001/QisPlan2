@@ -7,6 +7,10 @@ import com.qidate.qisplan2.core.ModEntities;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
 import com.qidate.qisplan2.ghost.module.GhostControl;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
+import com.qidate.qisplan2.ghost.module.GhostModuleCustomDataModifier;
+import com.qidate.qisplan2.ghost.module.form.GhostFormOverride;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
 import com.qidate.qisplan2.item.GhostPreset;
@@ -55,6 +59,48 @@ public final class GhostBodies {
 
     private static boolean inside(ServerLevel level, BlockPos pos) {
         return !level.isOutsideBuildHeight(pos) && level.getWorldBorder().isWithinBounds(pos) && level.hasChunkAt(pos);
+    }
+
+    /** 每个实例独立保存外观。组成、寄居者和容器没有权力改造整具身体。 */
+    public static boolean editForm(GhostModuleHost physical, GhostModuleHost selected,
+                                   ResourceLocation id, CompoundTag options) {
+        if (!(selected instanceof GhostModuleCustomDataModifier mutable)) return false;
+        var entry = selected.moduleEntry(id);
+        if (entry == null) return false;
+        var data = entry.customData();
+        var previous = data.getCompound(GhostFormOverride.KEY);
+        var shell = ItemStack.EMPTY;
+        GhostPreset next = null;
+        if (physical == selected && medium(physical) != null
+                && !previous.getString("model").equals(options.getString("model"))) {
+            if (physical instanceof ModularGhostEntity entity && entity.wall() != null) return false;
+            shell = snapshot(physical);
+            var current = GhostPreset.of(shell);
+            if (options.contains("model")) {
+                next = GhostPreset.forBody(GhostFormOverride.model(id,options));
+                if (physical instanceof ModularGhostBlockEntity && !next.placeable()) return false;
+                if (!previous.contains("original")) options.putString("original",current.id().toString());
+            } else if (current == GhostPreset.forBody(GhostFormOverride.model(id,previous))) {
+                // 在寄居期间设置的外观没有历史外壳，释放后重置回原模块的默认身体。
+                next = GhostPreset.forBody(previous.contains("original")
+                        ? ResourceLocation.tryParse(previous.getString("original")) : id);
+            }
+        }
+        if (options.isEmpty()) data.remove(GhostFormOverride.KEY);
+        else data.put(GhostFormOverride.KEY,options);
+        if (next != null && next != GhostPreset.of(shell)) {
+            next.applyShell(shell);
+            if (physical instanceof ModularGhostBlockEntity block) {
+                // 先在副本中组装完整实例。空间校验失败时，原方块和存档都没有接触过新数据。
+                if (!new GhostItemModuleHost(shell).setModuleCustomData(id,data)) return false;
+                if (!(block.getLevel() instanceof ServerLevel level) || !valid(block,level)) return false;
+                return place(block,level,shell,block.getBlockPos(),block.getBlockState().getValue(ModularGhostBlock.FACING));
+            }
+        }
+        if (!mutable.setModuleCustomData(id,data)) return false;
+        if (next != null && physical instanceof GhostItemModuleHost item) next.applyShell(item.stack());
+        if (physical instanceof ModularGhostEntity entity) entity.refreshForm(shell);
+        return true;
     }
 
     /** 未指定实体落点时只在来源附近寻找安全空位。明确指定的坐标不暗中偏移。 */
@@ -112,10 +158,21 @@ public final class GhostBodies {
         var other = preset.paired() ? pos.relative(preset.block().extension(facing)) : null;
         var secondary = state.setValue(ModularGhostBlock.HALF,DoubleBlockHalf.UPPER);
         var except = source instanceof ModularGhostEntity ghost ? ghost : null;
-        if (!level.isEmptyBlock(pos) || !state.canSurvive(level,pos) || !level.isUnobstructed(except,
+        // 换壳与普通落地共用空间校验。只允许复用属于同一个主格的旧副格。
+        var replacing = source instanceof ModularGhostBlockEntity old && old.getBlockPos().equals(pos);
+        var original = level.getBlockState(pos);
+        var originalOther = replacing && original.getValue(ModularGhostBlock.SHELL).paired()
+                ? pos.relative(original.getValue(ModularGhostBlock.SHELL).block()
+                        .extension(original.getValue(ModularGhostBlock.FACING))) : null;
+        if (originalOther != null && !inside(level,originalOther)) return false;
+        var partner = originalOther == null ? null : level.getBlockState(originalOther);
+        boolean paired = partner != null && partner.is(block) && !ModularGhostBlock.primary(partner)
+                && pos.equals(block.ghostDataPosition(level,originalOther,partner));
+        if ((!replacing && !level.isEmptyBlock(pos)) || !state.canSurvive(level,pos) || !level.isUnobstructed(except,
                 state.getCollisionShape(level,pos).move(pos.getX(),pos.getY(),pos.getZ()))) return false;
-        if (other!=null && (!inside(level,other) || !level.isEmptyBlock(other)
+        if (other!=null && (!inside(level,other) || (!level.isEmptyBlock(other) && !(paired && other.equals(originalOther)))
                 || !level.isUnobstructed(except,secondary.getCollisionShape(level,other).move(other.getX(),other.getY(),other.getZ())))) return false;
+        var backup = replacing ? snapshot(source) : ItemStack.EMPTY;
         if (!level.setBlock(pos,state,Block.UPDATE_CLIENTS)) return false;
         boolean committed = false;
         try {
@@ -123,14 +180,25 @@ public final class GhostBodies {
             if (other!=null && (!level.isEmptyBlock(other) || !level.setBlock(other,secondary,Block.UPDATE_CLIENTS))) return false;
             body.installBody(stack,false);
             if (body.isRemoved() || other!=null && !level.getBlockState(other).is(block)) return false;
-            committed = consume(source,level,stack);
+            committed = replacing || consume(source,level,stack);
+            if (replacing) ModuleGhostDomains.sync(body);
             if (committed) {
                 level.updateNeighborsAt(pos,block);
                 if (other!=null) level.updateNeighborsAt(other,block);
             }
             return committed;
         } finally {
-            if (!committed && level.getBlockState(pos).is(block)) level.removeBlock(pos,false);
+            if (!committed && level.getBlockState(pos).equals(state)) {
+                if (!replacing) level.removeBlock(pos,false);
+                else {
+                    // 主格换壳会通过 onRemove 自动拆旧副格，提交失败需一起恢复。
+                    level.setBlock(pos,original,Block.UPDATE_CLIENTS);
+                    if (paired && level.isEmptyBlock(originalOther))
+                        level.setBlock(originalOther,partner,Block.UPDATE_CLIENTS);
+                    if (level.getBlockEntity(pos) instanceof ModularGhostBlockEntity restored)
+                        restored.installBody(backup,false);
+                }
+            }
         }
     }
 

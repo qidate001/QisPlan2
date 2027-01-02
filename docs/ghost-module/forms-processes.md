@@ -8,13 +8,45 @@
 
 模块、诅咒与鬼域都有规则、能力（含媒介）与 form()。组件类实现不同接口，因为鬼域还有空间几何，诅咒还有独立实例寿命；三者共享形态模型。
 
-## GhostForm 的五个字段
+## GhostForm 的形态声明
 
 - visual：图标、可察觉性、鬼域效果列表。效果仍由注册的客户端适配器执行，模块不导入客户端类。
 - appearances：锚点、闭合模型、激活模型、状态键。宿主将 forehead 等通用锚点映射到自己的骨骼；embedded 表示独立附着外观，不等于身体驾驭。
 - representation：表现形态 ID，例如 qisplan2:text。它表示灵异过程的表现形式，**不是能力释放媒介 GhostMedium**。
 - existence：独立/替换承载、侵蚀、是否源头、非源头的初始力量。
 - parts：同质部分的数量、苏醒条件及是否参与鬼域叠加，默认 `GhostParts.SINGLE`。
+
+- `shape` 声明默认主体模型、激活模型、部件、挂点、材质和传播区域。缺省时使用通用黑色人形。
+- `physical` 声明结构、持用方式、耐久、穿戴材质及能力是否接受点选生物。通过 `withPhysical` 指定，未声明时采用普通持用方式。
+
+### 模块如何声明身体
+
+鬼钢琴的 `GhostPhysicalForm.structure(GhostPhysicalForm.Structure.KEYBOARD)` 选用横向双格结构。鬼瓷的 `structure(Structure.STATUE).withLivingTarget()` 选用竖向雕像，并允许认证技能接收点选的生物。适配器负责把结构落实成碰撞、占格及原版交互。服装、刀剑和烛芯等持用参数也在各自的模块内声明。`defaultBodyEntry()` 提供创建预设时的初始内容，例如鬼画默认生成通往人间都市的衍生画幅。
+
+### 自动生成物理预设
+
+例如已有模型 `SHAPE` 需要一具可以按横向双格放置的身体，模块直接声明所需结构。
+
+```java
+private static final GhostForm FORM = GhostForm.DEFAULT
+        .withShape(SHAPE)
+        .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.KEYBOARD));
+
+@Override public GhostForm form() { return FORM; }
+```
+
+| 形态声明 | 注册效果 |
+|---|---|
+| 省略 `withPhysical` | 仅使用已有形态表现，不额外生成物品或方块预设 |
+| `withPhysical(GhostPhysicalForm.PLAIN)` | 普通物品预设，进入厉鬼创造栏 |
+| `withPhysical(GhostPhysicalForm.structure(...))` | 生成物品和可放置外壳，自动加入方块 `shell` 属性 |
+| 在物理声明上调用 `separateListing()` | 生成预设，留给专属目录列出变体，例如鬼画画册 |
+
+在 `GhostModuleRegistry.bootstrap()` 中按常规注册模块。框架在初始化宿主前按模块 ID 收集声明，同一目录负责默认物品、创造栏、物品模型谓词和方块状态。原版方块构造后状态集合固定，新增物理形态须重启，资源包重载只更新展示资源。沿用现有结构或持用方式只需声明参数。全新的碰撞、放置或交互机制需要提供对应适配器。
+
+`GhostPreset.require(id)` 要求存在物理预设，`forBody(id)` 允许没有物理形态的实体回退到通用空壳。已有外壳继续用 `ghost_piano` 等短名称保存。扩展命名空间和带特殊字符的路径由框架编码为合法状态值，模型和语言键仍按原始模块 ID 查找。
+
+[形态命令](commands.md#形态编辑)把实例覆盖存入框架私有字段 `qisplan2:form`。渲染快照使用所选模型的部件、变体和挂点，材质竞争仍取原实例的实际强度。换壳只替换物理组件，不调用预设初始内容工厂。原模块继续提供规则、技能、点选目标、复苏、力量和存在方式。模块读写业务数据时框架隔离并保留形态字段。
 
 鬼眼在身体内在承载时投影额头外观，domainOpen 切换睁闭模型。仅持有带鬼眼模块的物品不会让携带者额头长眼睛。原版人形跟随头部骨骼；非人形/Geo 模型当前提供保守的头部位置回退，可由宿主扩展更精确的骨骼定位。
 

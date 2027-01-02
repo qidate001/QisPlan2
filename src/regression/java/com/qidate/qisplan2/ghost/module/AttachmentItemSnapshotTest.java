@@ -18,8 +18,8 @@ import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachedItemSnapsho
 import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachmentRecord;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 import com.qidate.qisplan2.ghost.module.implementation.CoffinNailModule;
-import com.qidate.qisplan2.ghost.module.implementation.GhostBookModule;
 import com.qidate.qisplan2.item.GhostPreset;
+import com.qidate.qisplan2.ghost.module.implementation.GhostBookModule;
 import com.qidate.qisplan2.item.ModularGhostItem;
 import com.qidate.qisplan2.block.ModularGhostBlock;
 import net.minecraft.world.level.block.Block;
@@ -43,6 +43,10 @@ import net.minecraft.world.item.ItemStack;
 
 /** 独立进程使用真实物品、组件 Codec 和注册表验证附着快照，不以手写 NBT 冒充物品往返。 */
 public final class AttachmentItemSnapshotTest {
+    private static GhostPreset preset(String path) {
+        return GhostPreset.require(ResourceLocation.fromNamespaceAndPath("qisplan2",path));
+    }
+
     /** 失败直接终止 Gradle 检查。 */
     private static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
 
@@ -64,13 +68,14 @@ public final class AttachmentItemSnapshotTest {
             check(zh.has(key) && en.has(key), "缺少预设名称 " + key);
             if (preset == GhostPreset.EMPTY) continue;
             var model = GhostShellModels.itemFile(preset);
-            items.put(model, BlockModel.fromString(asset(root + model.getPath()).toString()));
+            if (AttachmentItemSnapshotTest.class.getResource(root + model.getPath()) != null)
+                items.put(model, BlockModel.fromString(asset(root + model.getPath()).toString()));
             if (!preset.placeable() || preset == GhostPreset.EMPTY_BLOCK) continue;
             var path = GhostShellModels.blockFile(preset);
             var json = asset(root + path.getPath());
             files.put(path, List.of(new LoadedJson("base", json)));
             var layout = GhostShellLayout.parse(json.getAsJsonObject("qisplan2:display"));
-            if (preset == GhostPreset.GHOST_PIANO) {
+            if (preset == preset("ghost_piano")) {
                 var display = asset(root + model.getPath()).get("parent").getAsString().split(":",2);
                 check(display[0].equals("qisplan2") && asset(root+"models/"+display[1]+".json")
                         .get("parent").getAsString().equals("builtin/entity"), "钢琴物品应使用形态渲染");
@@ -83,24 +88,24 @@ public final class AttachmentItemSnapshotTest {
                 layout.apply(state, pose);
                 var origin = pose.last().pose().transformPosition(new org.joml.Vector3f());
                 var facing = state.getValue(ModularGhostBlock.FACING);
-                if (preset == GhostPreset.GHOST_DOOR && state.getValue(ModularGhostBlock.OPEN)) {
+                if (preset == preset("ghost_door") && state.getValue(ModularGhostBlock.OPEN)) {
                     facing = state.getValue(ModularGhostBlock.HINGE) == net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT
                             ? facing.getClockWise() : facing.getCounterClockWise();
                 }
                 // 用朝向向量推算原点，独立于渲染器的矩阵变换。
-                float depth = switch (preset) {
-                    case GHOST_DOOR -> 6.5f;
-                    case GHOST_PIANO -> -1.5f;
-                    case GHOST_DOOR_PLATE -> 7.5f;
-                    case GHOST_TOMBSTONE -> -5f;
+                float depth = switch (preset.getSerializedName()) {
+                    case "ghost_door" -> 6.5f;
+                    case "ghost_piano" -> -1.5f;
+                    case "ghost_door_plate" -> 7.5f;
+                    case "ghost_tombstone" -> -5f;
                     default -> 0f;
                 };
-                float side = preset == GhostPreset.GHOST_PIANO ? 8f : 0f;
-                float height = preset == GhostPreset.GHOST_DOOR_PLATE ? 7f / 16 : 0;
+                float side = preset == preset("ghost_piano") ? 8f : 0f;
+                float height = preset == preset("ghost_door_plate") ? 7f / 16 : 0;
                 float x = .5f + (side * facing.getClockWise().getStepX() - depth * facing.getStepX()) / 16;
                 float z = .5f + (side * facing.getClockWise().getStepZ() - depth * facing.getStepZ()) / 16;
                 check(origin.distance(x, height, z) < .00001f, "挂点错位 " + state + " " + origin);
-                if (preset == GhostPreset.GHOST_PIANO) {
+                if (preset == preset("ghost_piano")) {
                     // 基岩模型键盘朝局部 -Z，应位于放置者一侧。琴背高、键盘低，四个朝向分别检查。
                     var front = pose.last().pose().transformDirection(new org.joml.Vector3f(0,0,-1));
                     check(front.distance(-facing.getStepX(),0,-facing.getStepZ())<.00001f, "琴键朝向错误 "+state);
@@ -133,7 +138,7 @@ public final class AttachmentItemSnapshotTest {
         }
 
         // 局部资源包覆盖一个琴键方向时，其余方向及其他外壳的模型仍沿用原定义。
-        var piano = GhostShellModels.blockFile(GhostPreset.GHOST_PIANO);
+        var piano = GhostShellModels.blockFile(preset("ghost_piano"));
         var patch = com.google.gson.JsonParser.parseString("""
                 {"variants":{"facing=north,half=upper":{"model":"minecraft:block/stone"}}}
                 """);
@@ -144,11 +149,25 @@ public final class AttachmentItemSnapshotTest {
                 .equals(java.util.Set.of("shell=ghost_piano,facing=north,half=upper")), "局部资源覆盖越界");
         check(layers.size() == files.size() + 1, "覆盖不能吞掉原资源层");
 
+        // 模拟没有专属物品展示文件的外壳。只增加谓词，不要求在通用模型里补名单。
+        var defaults = new HashMap<ResourceLocation,BlockModel>();
+        defaults.put(GhostShellModels.ITEM,BlockModel.fromString(asset(root + GhostShellModels.ITEM.getPath()).toString()));
+        var generic = GhostShellModels.itemFile(GhostPreset.EMPTY);
+        defaults.put(generic, BlockModel.fromString(asset(root + generic.getPath()).toString()));
+        var routesWithoutFiles = GhostShellModels.items(defaults).get(GhostShellModels.ITEM).getOverrides();
+        for (var preset : GhostPreset.creative()) {
+            var predicate = preset.id().withPrefix("shell/");
+            check(routesWithoutFiles.stream().anyMatch(route -> route.getModel().equals(GhostPreset.EMPTY.id().withPrefix("item/"))
+                    && route.getPredicates().anyMatch(condition -> condition.getProperty().equals(predicate))),
+                    "缺少默认形态展示 " + preset);
+        }
+
         var overrides = GhostShellModels.items(items).get(GhostShellModels.ITEM).getOverrides();
         for (var preset : GhostPreset.values()) {
             if (preset == GhostPreset.EMPTY) continue;
             var predicate = preset.id().withPrefix("shell/");
             var routes = overrides.stream().filter(o -> o.getPredicates().anyMatch(p -> p.getProperty().equals(predicate))).toList();
+            if (!items.containsKey(GhostShellModels.itemFile(preset))) continue;
             var local = items.get(GhostShellModels.itemFile(preset)).getOverrides();
             check(routes.size() == 1 + local.size(), "预设变体数量错误 " + predicate);
             check(routes.getFirst().getModel().equals(preset.id().withPrefix("item/")), "预设默认模型错误 " + preset);
@@ -179,6 +198,7 @@ public final class AttachmentItemSnapshotTest {
         LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        GhostModuleRegistry.bootstrap();
         ((MappedRegistry<DataComponentType<?>>) BuiltInRegistries.DATA_COMPONENT_TYPE).unfreeze();
         Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, ResourceLocation.parse("qisplan2:ghost_modules"),
                 DataComponentType.<List<GhostModuleData.Entry>>builder().persistent(GhostModuleData.CODEC).build());
@@ -194,22 +214,20 @@ public final class AttachmentItemSnapshotTest {
                 new com.qidate.qisplan2.item.GhostBlankSword());
         checkModels(block);
         for (var state:block.getStateDefinition().getPossibleStates()) {
-            check(ModularGhostBlock.door(state)==(state.getValue(ModularGhostBlock.SHELL)==GhostPreset.GHOST_DOOR),
+            check(ModularGhostBlock.door(state)==(state.getValue(ModularGhostBlock.SHELL)==preset("ghost_door")),
                     "普通结构不能被当作门");
         }
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         BalancePlanTest.debugStrengthRoundTrip(registries);
         BlockDomainTest.run(new net.minecraft.world.item.ItemStack(sword));
         var definition = new CoffinNailModule();
-        GhostModuleRegistry.register(definition);
-        GhostModuleRegistry.register(new GhostBookModule());
 
         // 原注册名可能只有组件差量，迁移要保留玩家的修改及主动清空。
         var legacy = new CompoundTag();
         legacy.putString("id", "qisplan2:coffin_nail");
         legacy.putInt("count", 1);
         var converted = LegacyGhostHosts.item(legacy, registries);
-        check(GhostPreset.of(ItemStack.parseOptional(registries, converted)) == GhostPreset.COFFIN_NAIL, "旧棺材钉还原外壳");
+        check(GhostPreset.of(ItemStack.parseOptional(registries, converted)) == preset("coffin_nail"), "旧棺材钉还原外壳");
         check(LegacyGhostHosts.item(converted, registries) == converted, "迁移后再次加载不重复处理");
         var patch = new CompoundTag();
         patch.put("!qisplan2:ghost_modules", new CompoundTag());
@@ -223,12 +241,12 @@ public final class AttachmentItemSnapshotTest {
         piano.put("Properties", props);
         var migrated = LegacyGhostHosts.state(piano);
         var state = net.minecraft.world.level.block.state.BlockState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, migrated).getOrThrow();
-        check(state.is(block) && state.getValue(ModularGhostBlock.SHELL) == GhostPreset.GHOST_PIANO
+        check(state.is(block) && state.getValue(ModularGhostBlock.SHELL) == preset("ghost_piano")
                 && !ModularGhostBlock.primary(state) && state.getValue(ModularGhostBlock.FACING)==net.minecraft.core.Direction.WEST,
                 "旧钢琴副格保留方向及主副位置");
-        check(GhostPreset.GHOST_DOOR.stack(List.of()).get(ModDataComponents.GHOST_MODULES.get()).isEmpty(), "空外壳不补回模块");
+        check(preset("ghost_door").stack(List.of()).get(ModDataComponents.GHOST_MODULES.get()).isEmpty(), "空外壳不补回模块");
 
-        var plain = GhostPreset.COFFIN_NAIL.stack();
+        var plain = preset("coffin_nail").stack();
         var old = (CompoundTag) plain.save(registries);
         check(old.getCompound("components").contains("qisplan2:ghost_modules"), "通用物品应显式保存预设模块");
         var saved = GhostAttachedItemSnapshot.save(plain, registries);
@@ -287,7 +305,7 @@ public final class AttachmentItemSnapshotTest {
         var again = GhostAttachedItemSnapshot.restore(GhostAttachedItemSnapshot.save(returned, registries), registries);
         check(ItemStack.isSameItemSameComponents(returned, again), "多次保存重载不能改变组件");
 
-        var empty = GhostPreset.COFFIN_NAIL.stack();
+        var empty = preset("coffin_nail").stack();
         empty.set(ModDataComponents.GHOST_MODULES.get(), List.of());
         check(GhostItemData.getModules(GhostAttachedItemSnapshot.restore(
                 GhostAttachedItemSnapshot.save(empty, registries), registries)).isEmpty(), "空模块列表不得恢复物品默认棺材钉模块");

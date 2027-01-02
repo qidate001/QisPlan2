@@ -52,11 +52,12 @@
 | 方块 | `qisplan2:modular_ghost_block` | `shell` 和朝向、主副格、开关等方块状态 |
 | 方块实体 | `qisplan2:modular_ghost_block` | 主格的 `QisPlan2GhostModules` 保存当前实例 |
 
-`GhostPreset` 是创造栏与生产物品时的装配清单。一个预设只指定外壳及初始内容。改变模块列表不会改变物品槽位、碰撞或占地。旧注册名只供读取兼容，制作新内容请使用预设工厂。
+`GhostPreset` 是从模块形态声明生成的只读目录。创造栏、身体转换、方块状态和模型加载使用同一批预设。取走或装入模块不会改变外壳的槽位、碰撞或占地。旧注册名只供兼容读取。
 
 ```java
-var door = GhostPreset.GHOST_DOOR.stack();              // 带默认模块
-var emptyDoor = GhostPreset.GHOST_DOOR.stack(List.of()); // 保留门的物理结构
+var preset = GhostPreset.require(ResourceLocation.parse("qisplan2:ghost_door"));
+var door = preset.stack();              // 由模块提供初始内容
+var emptyDoor = preset.stack(List.of()); // 保留门的物理结构
 var sword = new ItemStack(ModItems.GHOST_BLANK_SWORD.get());
 GhostItemData.addModule(sword, ContactEchoModule.ID, 10);
 ```
@@ -65,7 +66,8 @@ GhostItemData.addModule(sword, ContactEchoModule.ID, 10);
 
 #### 扩展边界
 
-- 增加模块时，沿用模块注册、形态、规则和事件订阅。现有外壳可以直接装入新模块，无需修改宿主。新增创造栏预设时在 `GhostPreset` 选择已有策略，补充各自的物品模型、语言键和创造栏条目。可放置外壳在 `blockstates/modules/<外壳键>/body.json` 定义状态映射和挂点变换，见[外壳模型配置](composition.md#外壳模型配置)。通用资源文件无需新增分支。
+- 在模块的 `form()` 中[声明物理形态](forms-processes.md#自动生成物理预设)，再按常规注册模块。使用现有结构和交互时，不需要编辑 `GhostPreset`、通用宿主、方块状态属性或创造栏清单。
+- 按模块 ID 提供语言键和模型资源。可放置外壳在 `blockstates/modules/<模块路径>/body.json` 定义状态映射和挂点变换，见[外壳模型配置](composition.md#外壳模型配置)。
 - `ItemShell` 提供工具属性、穿戴和挂画等物理交互。`BlockShell` 提供空间、碰撞、放置、邻居更新与交互。共享策略不保存某个世界坐标的状态，`bind` 为每个主格单独创建回调。
 - 物理交互返回 `PASS` 时，宿主继续派发通用使用事件。鬼灶通过订阅 `GhostUseEvent` 打开工作台。门的铰链外壳负责开合与红石，向规则发布 `DoorChangedEvent`。模块通过 `GhostPhysicalFacts` 获取环境事实。
 - 物品放置、主格掉落和中键复制传递当前模块列表，显式空列表仍为空。方块只在初次创建或旧数据缺少模块字段时应用默认内容。

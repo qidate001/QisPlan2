@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.umbrella;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -30,7 +31,8 @@ public final class GhostUmbrellaModule implements GhostModule {
 
     private static final ResourceLocation CLOSED = GhostAssets.asset(ID,"closed");
     private static final ResourceLocation OPEN = GhostAssets.asset(ID,"open");
-    private static final GhostForm FORM = GhostForm.DEFAULT.withShape(new GhostShape(
+    private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.handheld(GhostPhysicalForm.Handling.FOLDING, 0)).withShape(new GhostShape(
             canopy(false), "domainOpen", canopy(true), List.of(
                     GhostShape.Part.grip(CLOSED,OPEN,6))));
     @Override public GhostForm form() { return FORM; }

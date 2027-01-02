@@ -26,7 +26,7 @@ public final class LegacyGhostHosts {
     public static ItemStack takeAttachment(CompoundTag data) {
         if (!data.getBoolean("QisPlan2CoffinNailed")) return ItemStack.EMPTY;
         data.remove("QisPlan2CoffinNailed");
-        return GhostPreset.COFFIN_NAIL.stack();
+        return GhostPreset.require(com.qidate.qisplan2.ghost.module.implementation.CoffinNailModule.ID).stack();
     }
 
     /** 旧挂画实体通过注册别名加载后，就地转为通用身体的挂墙姿态。 */
@@ -45,7 +45,7 @@ public final class LegacyGhostHosts {
                 entries = List.of(GhostPaintingModule.ticket(key));
             }
         }
-        if (stack.isEmpty()) stack = GhostPreset.GHOST_PAINTING.stack(entries);
+        if (stack.isEmpty()) stack = GhostPreset.require(GhostPaintingModule.ID).stack(entries);
         stack.set(ModDataComponents.GHOST_MODULES.get(),entries);
         var id = GhostPaintingVariants.of(entries,previous);
         CustomData.update(DataComponents.CUSTOM_DATA,

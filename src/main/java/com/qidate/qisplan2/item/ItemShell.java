@@ -23,7 +23,6 @@ public interface ItemShell {
     default void migrate(ItemStack stack, LivingEntity carrier) {}
     default boolean sword() { return false; }
     default boolean canEngrave() { return false; }
-    default boolean targeted() { return false; }
     default boolean foil() { return true; }
     /** 穿戴外观由物理外壳声明，通用附着渲染层不解析预设名称。 */
     default ResourceLocation wornTexture() { return null; }
@@ -44,19 +43,16 @@ public interface ItemShell {
     ItemShell STYLUS = new ItemShell() {
         @Override public boolean canEngrave() { return true; }
     };
-    ItemShell TARGETED = new ItemShell() {
-        @Override public boolean targeted() { return true; }
-    };
-    ItemShell WICK = new ItemShell() {
-        @Override public void configure(ItemStack stack) { durability(stack, 1200); }
-    };
-    ItemShell BLADE = new ItemShell() {
+    static ItemShell wick(int amount) { return new ItemShell() {
+        @Override public void configure(ItemStack stack) { durability(stack, amount); }
+    }; }
+    static ItemShell blade(int amount) { return new ItemShell() {
         @Override public boolean sword() { return true; }
         @Override public void configure(ItemStack stack) {
-            durability(stack, 15);
+            durability(stack, amount);
             stack.set(DataComponents.TOOL, SwordItem.createToolProperties());
         }
-    };
+    }; }
 
     static ItemShell chest(ResourceLocation texture) {
         return new ItemShell() {

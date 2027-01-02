@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.host.GhostLivingHosts;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
+import com.qidate.qisplan2.ghost.module.form.GhostFormOverride;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.resources.model.ModelResourceLocation;
@@ -26,7 +27,8 @@ public final class GhostFormRendering {
         var result=new ArrayList<Projection>();
         for(var original:GhostLivingHosts.intrinsic(entity))for(var host:GhostModuleComposition.hosts(original))for(var entry:host.getModules()){
             if(!host.carriesModule(entry.id()))continue;
-            var module=GhostModuleRegistry.get(entry.id());if(module==null)continue;
+            var visual = GhostFormOverride.model(entry);
+            var module=GhostModuleRegistry.get(visual);if(module==null)continue;
             for(var appearance:module.form().appearances()){
                 if(appearance.anchor().getPath().equals("embedded"))continue;
                 var data=entry.customData();
@@ -34,7 +36,10 @@ public final class GhostFormRendering {
                     var root=GhostModuleComponents.root(child.parent(),child.rootId());
                     if(root!=null)data=root.customData();
                 }
-                boolean active=data.getBoolean(appearance.activeState());
+                var key = appearance.activeState();
+                boolean active = entry.hasCustomKey(GhostFormOverride.KEY,"active")
+                        ? GhostFormOverride.read(entry).getBoolean("active")
+                        : (visual.equals(entry.id()) || GhostModuleComponents.shared(key)) && data.getBoolean(key);
                 var model=active&&appearance.activeModel()!=null?appearance.activeModel():appearance.closedModel();
                 if(model!=null)result.add(new Projection(appearance,model));
             }

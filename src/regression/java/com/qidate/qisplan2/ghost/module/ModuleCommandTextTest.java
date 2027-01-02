@@ -30,13 +30,25 @@ public final class ModuleCommandTextTest {
             var composition = node.getChild("composition");
             var component = composition.getChild(host.equals("entity") ? "target" : target)
                     .getChild("parent").getChild("property").getChild("module");
-            if (component.getChildren().size() != 2 || component.getChild("intensity") == null
+            if (component.getChildren().size() != 3 || component.getChild("intensity") == null
                     || component.getChild("custom") == null || ((com.mojang.brigadier.tree.ArgumentCommandNode<?, ?>) component).getCustomSuggestions() == null)
                 throw new AssertionError("component properties " + host);
             var property = node.getChild("property");
             var entry = property.getChild(target).getChild("module");
             if ((property.getChild("module") != null) != (host.equals("player") || host.equals("item")))
                 throw new AssertionError("implicit targeting " + host);
+            // 主模块与组成拥有相同的形态操作，模型补全必须挂在参数节点。
+            for (var selected : List.of(entry,component)) {
+                var form = selected.getChild("form");
+                if (form == null || form.getChild("get").getCommand() == null || form.getChild("reset").getCommand() == null
+                        || !(form.getChild("set").getChild("model") instanceof com.mojang.brigadier.tree.ArgumentCommandNode<?, ?> model)
+                        || model.getCustomSuggestions() == null || model.getCommand() == null)
+                    throw new AssertionError("form commands " + host);
+                for (String key : List.of("active","awake","variant","mask"))
+                    if (form.getChild(key).getChild("auto").getCommand() == null
+                            || form.getChild(key).getChild("value").getCommand() == null)
+                        throw new AssertionError("form parameter " + key);
+            }
             for (String field : List.of("intensity", "revival", "sleeping", "deadlocked"))
                 if (entry.getChild(field).getChild("value").getCommand() == null) throw new AssertionError(field);
             for (String op : List.of("get", "merge", "set", "replace", "remove"))

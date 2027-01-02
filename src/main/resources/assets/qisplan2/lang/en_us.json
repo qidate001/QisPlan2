@@ -350,6 +350,8 @@
   "command.qisplan2.isay.api_key_missing": "§cError: Please set the API Key in the mod configuration first!",
   "command.qisplan2.isay.thinking": "§eThinking, please wait...",
   "command.qisplan2.isay.error": "§cAn error occurred while processing the request: %s",
+  "command.qisplan2.module.form_info": "%s uses model %s, structure %s, handling %s, overrides %s, accepts living targets %s",
+  "command.qisplan2.module.form_failed": "Cannot edit the form of %s. Check the instance, model and variant. Remove wall mounts first. Blocks require a placeable shell and enough space.",
   "command.qisplan2.module.property_failed": "No matching %s instance or path, or no change. Check for read-only hosts and dormant modules.",
   "command.qisplan2.module.property_changed": "Updated %s on %s of %s hosts.",
   "command.qisplan2.module.player_add": "Possess %s — %s succeeded, %s skipped.",

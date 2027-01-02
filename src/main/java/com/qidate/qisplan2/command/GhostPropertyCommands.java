@@ -9,6 +9,7 @@ import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
 import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
 import com.qidate.qisplan2.ghost.module.host.ModuleGhostDomains;
+import com.qidate.qisplan2.ghost.module.form.GhostFormOverride;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -59,6 +60,7 @@ final class GhostPropertyCommands {
             GhostCommandTargets target, RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> module) {
         module.then(Commands.literal("intensity").then(Commands.argument("value", DoubleArgumentType.doubleArg(0))
                 .executes(ctx -> apply(ctx, target, Field.INTENSITY))));
+        module.then(GhostFormCommands.branch(target));
         return module.then(Commands.literal("custom")
                 .then(Commands.literal("get").executes(ctx -> apply(ctx, target, Field.GET))
                         .then(path(target).executes(ctx -> apply(ctx, target, Field.GET))))
@@ -72,7 +74,7 @@ final class GhostPropertyCommands {
     }
 
     /** 补全和执行均验证组成归属，避免误改宿主上同名的独立实例。 */
-    private static GhostModuleHost resolve(CommandContext<CommandSourceStack> ctx, GhostModuleHost host, ResourceLocation id) {
+    static GhostModuleHost resolve(CommandContext<CommandSourceStack> ctx, GhostModuleHost host, ResourceLocation id) {
         if (!GhostCommandTargets.specified(ctx, "parent")) return host.hasModule(id) ? host : null;
         var parent = ResourceLocationArgument.getId(ctx, "parent");
         if (parent.equals(id)) return null;
@@ -82,6 +84,7 @@ final class GhostPropertyCommands {
 
     private static CompoundTag editable(GhostModuleHost host, ResourceLocation id) {
         var data = GhostModuleComponents.root(host, id).customData();
+        data.remove(GhostFormOverride.KEY);
         if (host instanceof GhostCompositionView) data.getAllKeys().removeIf(GhostModuleComponents::shared);
         return data;
     }
@@ -179,6 +182,11 @@ final class GhostPropertyCommands {
                 }
                 if (host instanceof GhostCompositionView && data.getAllKeys().stream().anyMatch(GhostModuleComponents::shared))
                     yield false;
+                // custom replace 也不能绕过外壳校验或清除实例形态。
+                if (data.contains(GhostFormOverride.KEY)) yield false;
+                var current = host.moduleEntry(id);
+                if (current.hasCustomKey(GhostFormOverride.KEY))
+                    data.put(GhostFormOverride.KEY,GhostFormOverride.read(current));
                 yield custom.setModuleCustomData(id, data);
             }
             case GET -> throw new IllegalStateException();

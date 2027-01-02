@@ -5,6 +5,8 @@ import net.minecraft.world.item.ItemStack;
 import com.qidate.qisplan2.client.renderer.GhostShapeItemRenderer;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
+import com.qidate.qisplan2.ghost.module.form.GhostFormOverride;
+import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 import com.qidate.qisplan2.core.ModItems;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,7 +29,13 @@ public final class GhostShapeItems {
         event.enqueueWork(()->{
             for (var preset:GhostPreset.values()) {
                 net.minecraft.client.renderer.item.ItemProperties.register(ModItems.MODULAR_GHOST_ITEM.get(),
-                        preset.id().withPrefix("shell/"),(stack,level,entity,seed)->GhostPreset.of(stack)==preset?1f:0f);
+                        preset.id().withPrefix("shell/"),(stack,level,entity,seed)-> {
+                            if (GhostPreset.of(stack)!=preset) return 0f;
+                            // 无专用物品资源的换形实例复用形态树；真正的空壳仍显示原有图标。
+                            if (preset==GhostPreset.EMPTY && GhostItemData.getModules(stack).stream()
+                                    .noneMatch(e -> e.hasCustomKey(GhostFormOverride.KEY,"model"))) return 0f;
+                            return 1f;
+                        });
             }
         });
     }

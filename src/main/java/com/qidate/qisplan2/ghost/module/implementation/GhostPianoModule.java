@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -43,6 +44,7 @@ public final class GhostPianoModule implements GhostModule {
 
     /** 使用基岩模型底面中心为原点。琴盖承托物件，能量只沿键盘展开，保留琴键与踏板的独立材质。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.KEYBOARD))
             .withShape(new GhostShape(GhostShape.Body.rigid(GhostAssets.asset(ID, "body"), List.of(
                     new GhostShape.Socket(GhostShape.SURFACE, "front_panels", -10.8f, 27.3f, -1, .72f),
                     new GhostShape.Socket(GhostShape.SURFACE, "front_panels", 10.8f, 27.3f, -1, .72f),

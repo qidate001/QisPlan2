@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -24,6 +25,7 @@ public final class GhostBookModule implements ImmediateGhostModule {
 
     /** 书脊和封面各自接收附件。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.PLAIN)
             .withShape(GhostShapes.handheld(ID,"","",
                     GhostShape.Region.local(GhostShape.RIM,GhostShapes.energy(-5,12,0,7)),
                     GhostShapes.face(0,9,-.8f), GhostShapes.at(GhostShape.PIERCE,2,6,-.6f,.4f)));

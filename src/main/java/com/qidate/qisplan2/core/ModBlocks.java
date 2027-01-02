@@ -76,7 +76,7 @@ public class ModBlocks {
 
     static {
         for (var preset:com.qidate.qisplan2.item.GhostPreset.values()) {
-            if (!preset.placeable() || preset==com.qidate.qisplan2.item.GhostPreset.EMPTY_BLOCK) continue;
+            if (!preset.placeable() || preset==com.qidate.qisplan2.item.GhostPreset.EMPTY_BLOCK || !preset.id().getNamespace().equals("qisplan2")) continue;
             BLOCKS.addAlias(preset.id(),MODULAR_GHOST_BLOCK.getId());
             BLOCK_ENTITY_TYPES.addAlias(preset.id(),MODULAR_GHOST_BLOCK_ENTITY.getId());
         }

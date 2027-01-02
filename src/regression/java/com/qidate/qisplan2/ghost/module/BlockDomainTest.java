@@ -87,8 +87,6 @@ final class BlockDomainTest {
     }
 
     static void run(net.minecraft.world.item.ItemStack sword) {
-        GhostModuleRegistry.register(new GhostDoorModule());
-        GhostModuleRegistry.register(new GhostEyeModule());
         var host = new Fixture();
         host.block.setRevival(GhostEyeModule.ID, 11.99);
         host.expect(20, 0);
@@ -147,7 +145,6 @@ final class BlockDomainTest {
 
     /** 所有入口都跑真实敲门前摇和结果。严格端口只接受敲击，任何额外的破门操作都会报错。 */
     private static void checkKnock() {
-        GhostModuleRegistry.register(new KnockingGhostModule());
         for (var method : GhostAbilityContext.class.getMethods())
             if (method.getReturnType() == GhostAbilityContext.Source.class)
                 throw new AssertionError("能力上下文不能公开调用来源");

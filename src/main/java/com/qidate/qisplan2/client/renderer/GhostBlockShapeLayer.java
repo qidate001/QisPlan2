@@ -17,11 +17,11 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.level.block.RenderShape;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
-import java.util.EnumMap;
+import java.util.HashMap;
 
 /** 静态几何由区块绘制，动态主体和附件沿用形态树。布局只从对应外壳的配置读取。 */
 public final class GhostBlockShapeLayer implements BlockEntityRenderer<ModularGhostBlockEntity> {
-    private final EnumMap<GhostPreset, Layer> layers = new EnumMap<>(GhostPreset.class);
+    private final HashMap<GhostPreset, Layer> layers = new HashMap<>();
 
     private record Layer(GhostShellLayout layout, GhostShapePlan.Carrier carrier, boolean dynamic,
                          boolean onlyMounted, BlockEntityRenderer<ModularGhostBlockEntity> text) {}

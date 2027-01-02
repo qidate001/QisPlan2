@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -24,6 +25,7 @@ public final class DeathCurseSwordModule implements GhostModule {
 
     /** 刀锋沿对角线从护手延伸至刃尖。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.handheld(GhostPhysicalForm.Handling.BLADE, 15))
             .withShape(GhostShapes.handheld(ID,"","",
                     GhostShape.Region.cover(GhostShape.RIM,
                             GhostShapes.energy(0,9,0,6), GhostShapes.energy(3,12,0,6),

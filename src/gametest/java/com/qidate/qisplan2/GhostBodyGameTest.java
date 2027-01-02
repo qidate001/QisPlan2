@@ -15,6 +15,7 @@ import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
 import com.qidate.qisplan2.ghost.module.host.painting.PaintingService;
 import com.qidate.qisplan2.item.GhostPreset;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -34,19 +35,104 @@ import java.util.List;
 @GameTestHolder("qisplan2")
 @PrefixGameTestTemplate(false)
 public final class GhostBodyGameTest {
+    private static GhostPreset preset(String path) {
+        return GhostPreset.require(ResourceLocation.fromNamespaceAndPath("qisplan2",path));
+    }
+
+    /** 从命令入口验证换壳、换媒介、目标认证，以及副格被阻挡时的原子性。 */
+    @GameTest(template="body_test")
+    public static void formCommand(GameTestHelper t) {
+        var level = t.getLevel();
+        var pos = t.absolutePos(new BlockPos(4,2,4));
+        // 竖立雕像需要实体底座，不能在纯空气模板中悬空重置。
+        level.setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState());
+        var id = preset("ghost_porcelain").id();
+        var piano = preset("ghost_piano").id();
+        var source = level.getServer().createCommandSourceStack().withLevel(level).withSuppressedOutput();
+        var commands = level.getServer().getCommands();
+        var ghost = com.qidate.qisplan2.core.ModEntities.MODULAR_GHOST.get().create(level);
+        ghost.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+        var entry = new GhostModuleData.Entry(id,30,50,new CompoundTag());
+        ghost.restoreBody(preset("ghost_porcelain").stack(List.of(entry)));
+        t.assertTrue(level.addFreshEntity(ghost),"生成鬼瓷");
+        var prefix = "qisplan2 module entity property " + ghost.getUUID() + " " + id + " form ";
+        commands.performPrefixedCommand(source,prefix+"set "+piano);
+        t.assertTrue(ghost.getModules().size()==1 && ghost.hasModule(id) && !ghost.hasModule(piano)
+                && GhostPreset.of(ghost.toItem())==preset("ghost_piano"),"实体换壳不换模块");
+        t.assertTrue(ghost.shapePlan().body().asset().equals(
+                com.qidate.qisplan2.ghost.module.GhostModuleRegistry.get(piano).form().shape().body().asset()),"实体模型即时更新");
+        t.assertTrue(GhostBodies.convert(ghost,Medium.BLOCK,pos,Direction.NORTH),"换形后落地");
+        var block = (ModularGhostBlockEntity) GhostBlockHosts.find(level,pos);
+        t.assertTrue(block!=null && GhostBlockHosts.find(level,pos.east())==block && block.hasModule(id),"横向占用双格");
+        var reset = "qisplan2 module block property "+(pos.getX()+1)+" "+pos.getY()+" "+pos.getZ()+" "+id+" form reset";
+        level.setBlockAndUpdate(pos.above(),Blocks.STONE.defaultBlockState());
+        commands.performPrefixedCommand(source,reset);
+        t.assertTrue(GhostBlockHosts.find(level,pos)==block && GhostBlockHosts.find(level,pos.east())==block
+                && level.getBlockState(pos.above()).is(Blocks.STONE),"空间不足不改动原结构");
+        level.removeBlock(pos.above(),false);
+        commands.performPrefixedCommand(source,reset);
+        var restored = (ModularGhostBlockEntity) GhostBlockHosts.find(level,pos);
+        t.assertTrue(restored!=null && restored.shell()==preset("ghost_porcelain"),"从副格重置原壳");
+        t.assertTrue(level.isEmptyBlock(pos.east()) && GhostBlockHosts.find(level,pos.above())==restored,"旧副格消失，新副格关联主格");
+        t.assertTrue(restored.getModules().equals(List.of(entry)),"重置后保留原数据 "+restored.getModules());
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"FormTest"));
+        player.moveTo(pos.getX()+3,pos.getY(),pos.getZ()+.5,0,0);
+        level.addNewPlayer(player);
+        try {
+            var stack = restored.toItem();
+            player.setItemInHand(InteractionHand.MAIN_HAND,stack);
+            commands.performPrefixedCommand(source.withEntity(player),"qisplan2 module item property "+id+" form set "+piano);
+            t.assertTrue(GhostPreset.of(stack)==preset("ghost_piano"),"主手物品换形");
+            var target = net.minecraft.world.entity.EntityType.COW.create(level);
+            target.moveTo(player.position());
+            level.addFreshEntity(target);
+            stack.interactLivingEntity(player,target,InteractionHand.MAIN_HAND);
+            var held = new GhostItemModuleHost(stack,player);
+            var data = held.getModuleCustomData(id);
+            t.assertTrue(data.hasUUID("certifiedTarget") && target.getUUID().equals(data.getUUID("certifiedTarget"))
+                    && data.contains("qisplan2:form") && !held.hasModule(piano),"换壳后仍能认证目标，能力写回保留外观");
+            var cmd = source.withEntity(player);
+            var base = "qisplan2 module item property " + id + " ";
+            commands.performPrefixedCommand(cmd,base+"form set qisplan2:unknown_form");
+            t.assertTrue(GhostPreset.of(stack)==preset("ghost_piano"),"未知模型不能覆盖当前身体");
+            commands.performPrefixedCommand(cmd,base+"form set qisplan2:death_curse_sword");
+            t.assertTrue(stack.has(DataComponents.TOOL),"切换持用方式后装入工具组件");
+            commands.performPrefixedCommand(cmd,base+"form reset");
+            t.assertTrue(!stack.has(DataComponents.TOOL) && !stack.has(DataComponents.MAX_DAMAGE)
+                    && GhostPreset.of(stack)==preset("ghost_porcelain")
+                    && held.getModuleCustomData(id).hasUUID("certifiedTarget"),"多次换形后恢复原壳，保留认证数据");
+            commands.performPrefixedCommand(cmd,base+"form set "+piano);
+            var composition = "qisplan2 module item composition " + id + " ";
+            commands.performPrefixedCommand(cmd,composition+"fuse qisplan2:ghost_fire");
+            var child = composition+"property qisplan2:ghost_fire form ";
+            commands.performPrefixedCommand(cmd,child+"set qisplan2:ghost_umbrella");
+            commands.performPrefixedCommand(cmd,child+"active true");
+            var states = com.qidate.qisplan2.ghost.module.form.GhostShapePlan.snapshot(held.getModules());
+            t.assertTrue(states.size()==2 && states.get(1).id().equals(preset("ghost_umbrella").id())
+                    && states.get(1).active() && GhostPreset.of(stack)==preset("ghost_piano"),"组成换形不改变根外壳 "+states);
+            commands.performPrefixedCommand(cmd,child+"reset");
+            t.assertTrue(com.qidate.qisplan2.ghost.module.form.GhostShapePlan.snapshot(held.getModules())
+                    .get(1).id().getPath().equals("ghost_fire"),"独立重置组成");
+        } finally {
+            level.removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
+        t.succeed();
+    }
+
     @GameTest(template="body_test")
     public static void roundtrip(GameTestHelper t) {
         var level=t.getLevel();
         var pos=t.absolutePos(new BlockPos(4,2,4));
         var dest=pos.south(3);
         var north=Direction.NORTH;
-        var piano=GhostPreset.GHOST_PIANO.id();
-        var book=GhostPreset.GHOST_BOOK.id();
+        var piano=preset("ghost_piano").id();
+        var book=preset("ghost_book").id();
         var data=new CompoundTag();
         data.putString("custom","preserved");
         var entries=List.of(new GhostModuleData.Entry(piano,100,10,true,false,data),
                 new GhostModuleData.Entry(book,60,80,false,true,new CompoundTag()));
-        var stack=GhostPreset.GHOST_PIANO.stack(entries);
+        var stack=preset("ghost_piano").stack(entries);
         stack.set(DataComponents.CUSTOM_NAME,Component.literal("test-body"));
         var drop=new ItemEntity(level,pos.getX()+.5,pos.getY(),pos.getZ()+.5,stack.copy());
         t.assertTrue(level.addFreshEntity(drop),"生成物品");
@@ -88,11 +174,11 @@ public final class GhostBodyGameTest {
     public static void movement(GameTestHelper t) {
         var level=t.getLevel();
         var pos=t.absolutePos(new BlockPos(5,2,5));
-        var first=GhostPreset.GHOST_PIANO.id();
-        var second=GhostPreset.GHOST_BOOK.id();
+        var first=preset("ghost_piano").id();
+        var second=preset("ghost_book").id();
         var entries=List.of(new GhostModuleData.Entry(first,120,80,new CompoundTag()),
                 new GhostModuleData.Entry(second,20,40,new CompoundTag()));
-        var stack=GhostPreset.GHOST_PIANO.stack(entries);
+        var stack=preset("ghost_piano").stack(entries);
         var drop=new ItemEntity(level,pos.getX(),pos.getY(),pos.getZ(),stack);
         t.assertTrue(level.addFreshEntity(drop),"生成移动测试身体");
         var item=new GhostItemModuleHost(drop.getItem(),drop);
@@ -125,7 +211,7 @@ public final class GhostBodyGameTest {
         try {
             t.assertTrue(player.isAddedToLevel(),"持有者在测试世界中");
             var playerHost=new PlayerGhostModuleHost(player);
-            var id=GhostPreset.GHOST_BOOK.id();
+            var id=preset("ghost_book").id();
             var entry=new GhostModuleData.Entry(id,80,92,new CompoundTag());
             t.assertTrue(playerHost.possess(entry,false),"玩家承载");
             t.assertTrue(GhostBodies.medium(playerHost)==null && !playerHost.control().moduleLed()
@@ -144,7 +230,7 @@ public final class GhostBodyGameTest {
             GhostBodyGoals.tick(playerHost);
             t.assertTrue(playerHost.control().moduleLed() && playerHost.hostKind()==GhostControl.Kind.PLAYER
                     && id.equals(playerHost.control().module()),"实际动作期间模块接管玩家");
-            var stack=GhostPreset.GHOST_BOOK.stack(List.of(entry));
+            var stack=preset("ghost_book").stack(List.of(entry));
             player.setItemInHand(InteractionHand.MAIN_HAND,stack);
             player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(ModItems.GHOST_BLANK_SWORD.get()));
             var held=new GhostItemModuleHost(stack,player);
@@ -162,9 +248,9 @@ public final class GhostBodyGameTest {
     public static void droppedBody(GameTestHelper t) {
         var level=t.getLevel();
         var pos=t.absolutePos(new BlockPos(4,2,4));
-        var id=GhostPreset.GHOST_BOOK.id();
+        var id=preset("ghost_book").id();
         var entry=new GhostModuleData.Entry(id,80,50,new CompoundTag());
-        var stack=GhostPreset.GHOST_BOOK.stack(List.of(entry));
+        var stack=preset("ghost_book").stack(List.of(entry));
         var drop=new ItemEntity(level,pos.getX()+.5,pos.getY(),pos.getZ()+.5,stack);
         t.assertTrue(level.addFreshEntity(drop),"生成掉落身体");
         var item=new GhostItemModuleHost(drop.getItem(),drop);

@@ -123,8 +123,18 @@ public final class ModularGhostEntity extends PathfinderMob
         restoreModuleSnapshot(GhostItemData.getModules(stack));
     }
 
+    /** 外形编辑刷新跟踪快照，保留原来的规则、目标和主导者。 */
+    public void refreshForm(ItemStack shell) {
+        if (!shell.isEmpty()) bodyItem.remember(shell);
+        syncShape();
+    }
+
     public ItemStack toItem() {
-        var stack = bodyItem.export(this,GhostPreset.forBody(control().module()));
+        // 从寄居状态释放的实例可能已指定外形，但尚无可以沿用的物品外壳。
+        var leader = control().module();
+        var entry = leader == null ? null : moduleEntry(leader);
+        var stack = bodyItem.export(this,GhostPreset.forBody(entry == null ? leader
+                : com.qidate.qisplan2.ghost.module.form.GhostFormOverride.model(entry)));
         if (installation != null && wall != null) installation.writeVariant(stack,wall);
         return stack;
     }

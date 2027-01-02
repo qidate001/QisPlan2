@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
@@ -24,6 +25,7 @@ public final class GhostDoorModule implements GhostModule {
 
     /** 上下两片共享同一扇门的坐标，正面留出铭牌、穿刺与观察位。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.HINGED))
             .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
                     GhostShapes.face(-4,27,-1.8f), GhostShapes.face(4,27,-1.8f),
                     GhostShapes.face(0,9,-1.8f), GhostShapes.at(GhostShape.PANEL,0,20,-2.1f,1),

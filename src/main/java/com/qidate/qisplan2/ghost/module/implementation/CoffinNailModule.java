@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
@@ -28,6 +29,7 @@ public final class CoffinNailModule implements ImmediateGhostModule {
 
     /** 钉头朝外，穿刺时按钉身的原始嵌入深度放置。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.handheld(GhostPhysicalForm.Handling.STYLUS, 0))
             .withAppearances(List.of(new GhostForm.Appearance(ResourceLocation.parse("qisplan2:embedded"),
                     GhostAssets.asset(ID,"embedded"),null,"")))
             .withShape(new GhostShape(GhostShape.Body.baked(60,List.of(GhostShapes.face(0,3,-9)),

@@ -66,16 +66,22 @@ public final class GhostShapeRendering {
     }
 
     public static boolean body(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time, int light) {
-        var body=plan.body();
-        var effect=EFFECTS.get(body.renderer());
-        if (effect==null) return false;
-        var camera=camera(pose.last().pose());
+        return billboard(plan,pose,buffers,time,light,null);
+    }
+
+    /** 静态媒介已经提供了展示矩阵，不能再把背包视角旋转成世界视角。 */
+    static boolean billboard(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time,
+                             int light, Matrix4f displayCamera) {
+        var body = plan.body();
+        var effect = EFFECTS.get(body.renderer());
+        if (effect == null) return false;
+        var camera = displayCamera == null ? camera(pose.last().pose()) : displayCamera;
         pose.pushPose();
         pose.translate(0,.86,0);
         effect.draw(pose,buffers,body.asset(),body.color(),23,time,light,camera);
         pose.popPose();
         pose.pushPose();
-        pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+        if (displayCamera == null) pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         mounts(plan,"root",pose,buffers,time,light,camera);
         pose.popPose();
         return true;

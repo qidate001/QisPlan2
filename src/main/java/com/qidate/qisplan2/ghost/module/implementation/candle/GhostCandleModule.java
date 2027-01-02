@@ -1,5 +1,6 @@
 package com.qidate.qisplan2.ghost.module.implementation.candle;
 
+import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
@@ -47,7 +48,8 @@ public abstract class GhostCandleModule implements ImmediateGhostModule {
     protected GhostCandleModule(String path) {
         id = ResourceLocation.fromNamespaceAndPath("qisplan2", path);
         // 点燃状态只切换本体和握持贴图。外来能量被限制在烛芯。
-        form = GhostForm.DEFAULT.withExistence(GhostExistence.SOURCE.finite(1000))
+        form = GhostForm.DEFAULT
+            .withPhysical(GhostPhysicalForm.handheld(GhostPhysicalForm.Handling.WICK, 1200)).withExistence(GhostExistence.SOURCE.finite(1000))
                 .withShape(GhostShapes.handheld(id,"lit","lit",
                         GhostShape.Region.local(GhostShape.WICK,GhostShapes.energy(0,17,0,6)),
                         GhostShapes.face(0,8,-.8f)));

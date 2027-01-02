@@ -2,6 +2,7 @@ package com.qidate.qisplan2.ghost.module.composition;
 
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.form.GhostParts;
+import com.qidate.qisplan2.ghost.module.form.GhostFormOverride;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleData;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
@@ -16,7 +17,7 @@ public final class GhostModuleComponents {
     public static final String SHARED_STRENGTH="qisplan2:shared_strength";
     private static final String LEGACY="qisplan2:children";
     // 框架私有字段只在持久层与调度层流转。旧嵌套键也必须保护，防止写回时触发迁移。
-    private static final List<String> PRIVATE_KEYS = List.of(KEY, DATA, SHARED_STRENGTH, LEGACY, "qisplan2:player", "domainGeometry");
+    private static final List<String> PRIVATE_KEYS = List.of(KEY, DATA, SHARED_STRENGTH, LEGACY, GhostFormOverride.KEY, "qisplan2:player", "domainGeometry");
 
     /** 模块只能看到自己的业务数据。常规实例复用原有不可变快照，融合与玩家实例按快照缓存。 */
     public static GhostModuleData.Entry visible(GhostModuleData.Entry entry) {

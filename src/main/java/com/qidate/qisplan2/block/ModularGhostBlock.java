@@ -28,7 +28,7 @@ import java.util.List;
 /** 单一动态方块。状态只描述可见外壳及空间结构，模块列表保存在主格。 */
 public final class ModularGhostBlock extends BaseEntityBlock implements GhostBlockDataLocator {
     public static final MapCodec<ModularGhostBlock> CODEC = simpleCodec(ModularGhostBlock::new);
-    public static final EnumProperty<GhostPreset> SHELL = EnumProperty.create("shell", GhostPreset.class, GhostPreset::placeable);
+    public static final Property<GhostPreset> SHELL = new GhostShellProperty();
     public static final DirectionProperty FACING = DoorBlock.FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = DoorBlock.HALF;
     public static final BooleanProperty OPEN = DoorBlock.OPEN, POWERED = DoorBlock.POWERED;

@@ -25,7 +25,9 @@
 
 `check` 包含编译、隔离检查和回归任务。`verifyModuleIsolation` 扫描 `implementation/**/*.java`，包括行为和辅助类，同时检查通用身体、共享宿主适配器与渲染入口。具体内容的注册、专属业务服务和旧存档迁移单独维护。源码扫描只覆盖已列出的依赖模式。
 
-`ModuleCompositionTest` 还检查接口返回类型、融合与玩家字段的读写隔离。运行 `.\gradlew.bat runGameTestServer -PbodyTests --offline` 可在独立测试世界验证玩家目标过滤、持有者和物品分离、换形及挂画恢复。
+`GhostShellPropertyTest` 在状态冻结前注册两个测试模块，检查普通物品和双格结构的自动收录、专属画册排除、存档键往返及迟到注册保护。`AttachmentItemSnapshotTest` 也覆盖无专属物品展示文件时的形态回退。
+
+`ModuleCompositionTest` 还检查接口返回类型、融合与玩家字段的读写隔离。运行 `.\gradlew.bat runGameTestServer -PbodyTests --offline` 可在独立测试世界验证玩家目标过滤、持有者和物品分离、换形及挂画恢复。`formCommand` 通过真实命令验证鬼瓷借用钢琴、横竖双格互换、阻挡保护、右键认证、工具组件清理及融合组成独立换形。
 
 回归测试位于 `src/regression/java`，由 `FrameworkRegressionTest` 串联。新增测试类不会仅因放进目录就自动执行，需要接入该入口或独立 Gradle 任务。
 

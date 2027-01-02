@@ -53,6 +53,12 @@ public interface GhostModule {
     /** 通用鬼域技能也由所属模块逐项选择是否声明预计强度。 */
     default GhostStrengthEstimate domainEstimate(GhostDomainShortcut shortcut) { return null; }
     default int minimumDomainOpenTicks() { return 0; }
+    /** 创建默认身体时装入的实例。换形只借用结构，永远不调用此工厂。 */
+    default GhostModuleData.Entry defaultBodyEntry() {
+        var initial = getInitialData();
+        return new GhostModuleData.Entry(getId(),initial.intensity(),initial.revival());
+    }
+
     default GhostDirectory directory(){return null;}
     /** 过程介入与语义规则分开声明；框架仅按目标和阶段分发。 */
     default List<GhostProcessInterceptor> processInterceptors() { return List.of(); }

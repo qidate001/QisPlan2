@@ -37,7 +37,7 @@ public class ModItems {
 
     static {
         // 仅用于旧存档解析，不再为每个预设注册一个物品。
-        for (var preset:GhostPreset.values()) if (preset!=GhostPreset.EMPTY && preset!=GhostPreset.EMPTY_BLOCK)
+        for (var preset:GhostPreset.values()) if (preset!=GhostPreset.EMPTY && preset!=GhostPreset.EMPTY_BLOCK && preset.id().getNamespace().equals("qisplan2"))
             ITEMS.addAlias(preset.id(),MODULAR_GHOST_ITEM.getId());
     }
 

@@ -2,6 +2,7 @@ package com.qidate.qisplan2.event;
 
 import com.qidate.qisplan2.QisPlan2;
 import com.qidate.qisplan2.item.GhostPreset;
+import com.qidate.qisplan2.ghost.module.implementation.GhostShroudModule;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +34,7 @@ public class GhostShroudHandler {
                         EquipmentSlot.CHEST
                 );
 
-        if (GhostPreset.of(chest) != GhostPreset.GHOST_SHROUD) {
+        if (!GhostPreset.of(chest).id().equals(GhostShroudModule.ID)) {
             return;
         }
 
@@ -64,11 +65,11 @@ public class GhostShroudHandler {
         /*
          * 原来穿着鬼寿衣，现在胸甲槽变成其他东西。
          */
-        if (GhostPreset.of(event.getFrom()) != GhostPreset.GHOST_SHROUD) {
+        if (!GhostPreset.of(event.getFrom()).id().equals(GhostShroudModule.ID)) {
             return;
         }
 
-        if (GhostPreset.of(event.getTo()) == GhostPreset.GHOST_SHROUD) {
+        if (GhostPreset.of(event.getTo()).id().equals(GhostShroudModule.ID)) {
             return;
         }
 
@@ -114,7 +115,7 @@ public class GhostShroudHandler {
             ServerPlayer player,
             ItemStack stack
     ) {
-        if (GhostPreset.of(stack) != GhostPreset.GHOST_SHROUD) {
+        if (!GhostPreset.of(stack).id().equals(GhostShroudModule.ID)) {
             return;
         }
 

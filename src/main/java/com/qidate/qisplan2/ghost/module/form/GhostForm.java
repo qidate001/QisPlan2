@@ -7,20 +7,27 @@ import java.util.Objects;
 
 /** 模块、鬼域与诅咒共用的形态声明；只描述模块特征，不获取或判断宿主。 */
 public record GhostForm(Visual visual, List<Appearance> appearances, ResourceLocation representation,
-        GhostExistence existence, GhostParts parts, GhostShape shape) {
+        GhostExistence existence, GhostParts parts, GhostShape shape, GhostPhysicalForm physical) {
+    public GhostForm(Visual visual, List<Appearance> appearances, ResourceLocation representation,
+                     GhostExistence existence, GhostParts parts, GhostShape shape) {
+        this(visual, appearances, representation, existence, parts, shape, GhostPhysicalForm.UNBOUND);
+    }
+    public GhostForm withPhysical(GhostPhysicalForm value) {
+        return new GhostForm(visual, appearances, representation, existence, parts, shape, value);
+    }
     public GhostForm(Visual visual, List<Appearance> appearances, ResourceLocation representation,
                      GhostExistence existence, GhostParts parts) {
         this(visual, appearances, representation, existence, parts, GhostShape.DEFAULT);
     }
     /** 未指定外观时使用通用黑色人形。 */
     public GhostForm withShape(GhostShape value) {
-        return new GhostForm(visual, appearances, representation, existence, parts, value);
+        return new GhostForm(visual, appearances, representation, existence, parts, value, physical);
     }
     public GhostForm(Visual visual, List<Appearance> appearances, ResourceLocation representation, GhostExistence existence) {
         this(visual, appearances, representation, existence, GhostParts.SINGLE);
     }
     public GhostForm withParts(GhostParts value) {
-        return new GhostForm(visual, appearances, representation, existence, value, shape);
+        return new GhostForm(visual, appearances, representation, existence, value, shape, physical);
     }
 
     public static final ResourceLocation NONE = ResourceLocation.parse("qisplan2:none");
@@ -36,15 +43,15 @@ public record GhostForm(Visual visual, List<Appearance> appearances, ResourceLoc
             ResourceLocation activeModel, String activeState) {}
     /** 拒绝空声明并复制列表，定义不能夹带运行实例状态。 */
     public GhostForm {
-        Objects.requireNonNull(shape); Objects.requireNonNull(parts); Objects.requireNonNull(visual); Objects.requireNonNull(representation); Objects.requireNonNull(existence);
+        Objects.requireNonNull(physical); Objects.requireNonNull(shape); Objects.requireNonNull(parts); Objects.requireNonNull(visual); Objects.requireNonNull(representation); Objects.requireNonNull(existence);
         appearances=List.copyOf(appearances);
     }
     /** 调整存在声明，其余形态保持不变。 */
-    public GhostForm withExistence(GhostExistence value) { return new GhostForm(visual,appearances,representation,value,parts,shape); }
+    public GhostForm withExistence(GhostExistence value) { return new GhostForm(visual,appearances,representation,value,parts,shape,physical); }
     /** 声明文字等可被过程介入识别的形态。 */
-    public GhostForm withRepresentation(ResourceLocation value) { return new GhostForm(visual,appearances,value,existence,parts,shape); }
+    public GhostForm withRepresentation(ResourceLocation value) { return new GhostForm(visual,appearances,value,existence,parts,shape,physical); }
     /** 声明视觉，不要求宿主知道具体厉鬼。 */
-    public GhostForm withVisual(Visual value) { return new GhostForm(value,appearances,representation,existence,parts,shape); }
+    public GhostForm withVisual(Visual value) { return new GhostForm(value,appearances,representation,existence,parts,shape,physical); }
     /** 声明可随状态变化的外观。 */
-    public GhostForm withAppearances(List<Appearance> value) { return new GhostForm(visual,value,representation,existence,parts,shape); }
+    public GhostForm withAppearances(List<Appearance> value) { return new GhostForm(visual,value,representation,existence,parts,shape,physical); }
 }

@@ -23,6 +23,8 @@ public final class GhostShapeMesh {
     public static boolean draw(GhostShapePlan plan, PoseStack pose, MultiBufferSource buffers, float time,
                                int light, int overlay, Matrix4f camera) {
         var body = plan.body();
+        if (body.renderer().equals(GhostShape.FLAME))
+            return GhostShapeRendering.billboard(plan,pose,buffers,time,light,camera);
         if (body.renderer().equals(GhostShape.HUMANOID))
             return GhostShapeRendering.mannequin(plan,pose,buffers,time,light,overlay,camera);
         if (body.renderer().equals(GhostShape.BAKED)) {

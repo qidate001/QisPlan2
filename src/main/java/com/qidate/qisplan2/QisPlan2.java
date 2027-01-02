@@ -45,6 +45,8 @@ public class QisPlan2 {
         modContainer.registerConfig(ModConfig.Type.SERVER, QisConfig.SERVER_SPEC);
         // 完整注册模组 Bus
         ModRegistries.registerAll(modEventBus);
+        // 外壳注册需要先读取各模块的结构与交互声明。
+        GhostModuleRegistry.bootstrap();
         ModRegistries.initAll();
 
         // 实体属性注册
@@ -83,8 +85,7 @@ public class QisPlan2 {
         // 灵异声音管理器
         NeoForge.EVENT_BUS.register(GhostSoundManager.class);
 
-        // 厉鬼模块注册
-        GhostModuleRegistry.bootstrap();
+
     }
 
     private static void registerShaders(
