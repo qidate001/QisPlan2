@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.umbrella;
 
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
@@ -9,12 +11,10 @@ import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostShape.Socket;
 import com.qidate.qisplan2.death.ModDamageTypes;
-import com.qidate.qisplan2.ghost.domain.shape.CylinderDomainShape;
 import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.domain.GhostDomainDefinition;
-import com.qidate.qisplan2.ghost.module.domain.GhostDomainShaderEffect;
 import com.qidate.qisplan2.ghost.module.event.*;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +32,7 @@ public final class GhostUmbrellaModule implements GhostModule {
     private static final ResourceLocation CLOSED = GhostAssets.asset(ID,"closed");
     private static final ResourceLocation OPEN = GhostAssets.asset(ID,"open");
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.use("umbrella", GhostInteraction.Operation.DOMAIN))
             .withPhysical(GhostPhysicalForm.handheld(GhostPhysicalForm.Handling.FOLDING, 0)).withShape(new GhostShape(
             canopy(false), "domainOpen", canopy(true), List.of(
                     GhostShape.Part.grip(CLOSED,OPEN,6))));
@@ -77,21 +78,6 @@ public final class GhostUmbrellaModule implements GhostModule {
                 if(!world.present())return false;
                 return true;
             }
-        });
-    }
-
-    /** 使用事实只请求开关；死机物品规则不触发，但驾驭主动调用仍可使用能力。 */
-    @Override public List<GhostRule> getRules(){
-        return List.of(new GhostRule(){
-            /** 返回当前媒介、规则或能力的稳定标识。 */
-            public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_umbrella/use");}
-            /** 只接受已经发生的使用事实。 */
-            public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(GhostUseEvent.class); }
-
-            /** 规则只在当前环境具备鬼域出口时触发。 */
-            public boolean canTrigger(GhostRuleContext c,GhostEvent e){return c.getModuleContext().world().canToggleDomain();}
-            /** 通过统一执行器请求开关能力。 */
-            public void onTrigger(GhostRuleContext c,GhostEvent e){c.getModuleContext().reactDomainToggle(e);}
         });
     }
 

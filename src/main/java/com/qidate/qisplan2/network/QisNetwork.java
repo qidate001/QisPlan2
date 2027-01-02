@@ -36,6 +36,7 @@ public final class QisNetwork {
         GhostDebugNetwork.register(event);
         GhostScreenNetwork.register(event);
         GhostAttachmentNetwork.register(event);
+        GhostInteractionNetwork.register(event);
 
         /*
          * ========================================================

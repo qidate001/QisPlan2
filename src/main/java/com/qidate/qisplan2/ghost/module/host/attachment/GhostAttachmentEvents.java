@@ -1,10 +1,9 @@
 package com.qidate.qisplan2.ghost.module.host.attachment;
 
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
+
 import com.qidate.qisplan2.QisPlan2;
-import com.qidate.qisplan2.ghost.module.GhostEventSubscriptions;
-import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
-import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
+import com.qidate.qisplan2.ghost.module.host.GhostFormInteractions;
 import com.qidate.qisplan2.network.GhostAttachmentNetwork;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -23,7 +22,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 @EventBusSubscriber(modid = QisPlan2.MODID)
 public final class GhostAttachmentEvents {
     private GhostAttachmentEvents() {}
-    /** 实体交互统一生成事实；Shift 空手拔出，普通交互由持有模块决定是否插入。 */
+    /** 空手潜行拔出。手持物对目标的动作与目标自身的动作共用同一次选择。 */
     @SubscribeEvent public static void interact(PlayerInteractEvent.EntityInteract event) {
         if (!(event.getTarget() instanceof LivingEntity target)) return;
         var player = event.getEntity();
@@ -33,14 +32,32 @@ public final class GhostAttachmentEvents {
             if (!player.level().isClientSide()) GhostAttachments.recover(target, player);
             event.setCanceled(true); event.setCancellationResult(InteractionResult.SUCCESS); return;
         }
-        if (player.isShiftKeyDown()) return;
-        var host = new GhostItemModuleHost(event.getItemStack(), player);
-        boolean supported = GhostEventSubscriptions.subscribers(GhostUseEvent.class).stream()
-                .anyMatch(delivery -> host.hasModule(delivery.module().getId()));
-        if (!supported) return;
-        if (!player.level().isClientSide()) GhostModuleRuntime.dispatch(host, new GhostUseEvent(player, target));
-        // 已路由为一次模块使用，消费底层交互，避免原版后续物品使用再次发布同一操作。
-        event.setCanceled(true); event.setCancellationResult(InteractionResult.SUCCESS);
+        if (player.isShiftKeyDown() || !GhostFormInteractions.directed(player,event.getHand(),true)) return;
+        if (GhostFormInteractions.interact(player,event.getHand(),target,null)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+        }
+    }
+
+    /** 手持物与命中方块的动作必须一起收集，在原版执行方块或物品任一分支前仲裁。 */
+    @SubscribeEvent public static void block(PlayerInteractEvent.RightClickBlock event) {
+        var player=event.getEntity();
+        if (player.isSpectator()) return;
+        var pos=event.getPos();
+        if (player.isShiftKeyDown()) {
+            if (event.getHand()!=InteractionHand.MAIN_HAND || !event.getItemStack().isEmpty()
+                    || !(player instanceof ServerPlayer user) || !user.mayBuild()
+                    || !user.serverLevel().mayInteract(user,pos)) return;
+            var main=GhostBlockHosts.dataPosition(user.serverLevel(),pos);
+            if (main==null || GhostBlockHosts.find(user.serverLevel(),main)==null
+                    || !GhostAttachments.recoverBlock(user.serverLevel(),main,user)) return;
+        } else {
+            if (!GhostFormInteractions.directed(player,event.getHand(),false)
+                    || GhostBlockHosts.find(player.level(),pos)==null
+                    || !GhostFormInteractions.interact(player,event.getHand(),null,pos)) return;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
     }
     /** 载入只迁移旧状态及释放旧缓存，不反复写入模块。 */
     @SubscribeEvent public static void joined(EntityJoinLevelEvent event) {

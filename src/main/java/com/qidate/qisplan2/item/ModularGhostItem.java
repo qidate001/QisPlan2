@@ -1,9 +1,6 @@
 package com.qidate.qisplan2.item;
 
-import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
-import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
-import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
+import com.qidate.qisplan2.ghost.module.host.GhostFormInteractions;
 import com.qidate.qisplan2.ghost.module.host.item.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.*;
@@ -46,18 +43,11 @@ public final class ModularGhostItem extends BlockItem implements GhostModuleItem
         var result = of(player.getItemInHand(hand)).item().use(level, player, hand);
         return result.getResult() == InteractionResult.PASS ? useModules(level, player, hand) : result;
     }
-    private static boolean acceptsTarget(net.minecraft.resources.ResourceLocation id) {
-        var module = GhostModuleRegistry.get(id);
-        return module != null && module.form().physical().livingTarget();
-    }
-
+    /** 原版直接调用时也走统一入口。事件桥已经消费的操作不会再次到达这里。 */
     @Override public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (GhostItemData.getModules(stack).stream().noneMatch(entry -> acceptsTarget(entry.id())
-                || GhostModuleComponents.read(entry).stream().anyMatch(ModularGhostItem::acceptsTarget)))
-            return InteractionResult.PASS;
-        if (!player.level().isClientSide)
-            GhostModuleRuntime.dispatch(new GhostItemModuleHost(stack, player), new GhostUseEvent(player, target));
-        return InteractionResult.sidedSuccess(player.level().isClientSide);
+        return player.getItemInHand(hand)==stack && GhostFormInteractions.directed(player,hand,true)
+                && GhostFormInteractions.interact(player,hand,target,null)
+                ? InteractionResult.sidedSuccess(player.level().isClientSide) : InteractionResult.PASS;
     }
     @Override public EquipmentSlot getEquipmentSlot(ItemStack stack) { return of(stack).item().slot(); }
     @Override public boolean isFoil(ItemStack stack) { return of(stack).item().foil() && super.isFoil(stack); }

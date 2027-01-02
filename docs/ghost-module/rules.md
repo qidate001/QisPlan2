@@ -87,10 +87,10 @@ public boolean ticksAbilities() { return true; }
 事件表达对世界事实的解释，不表示某个 Minecraft 回调或模块内部步骤。一次事实可以由适配层解释为多个语义，例如鬼域覆盖可以同时产生接触与看见；多个底层事实也可以汇合为同一个语义。
 
 - `DestructionAttemptEvent(attacker)`：即将被摧毁。订阅者只可读取责任者、请求取消；方块损坏、耐久回滚、实体死亡取消由各自入口落实。环境破坏的责任者允许为空。
-- `GhostUseEvent(user, target)`：使用，target 可为空，是此次操作的作用对象，不是模块宿主。
+- 右键输入只供[形态互动](forms-processes.md#形态互动)选择动作。`GhostFormInput` 属于能力参数，不能被规则订阅。
 - `SourceSeenEvent(observer)` / `TargetSeenEvent(target)`：被看见 / 看见目标，方向不能颠倒。普通视觉与特殊鬼域视觉可发布相同语义。
 - `TouchEvent(target, phase, elapsedTicks)` 与 `EntityNearbyEvent(target)` 不携带来源宿主；鬼域暴露事件也只保留鬼域 ID、目标和强度。
-- 鬼签的抽样是模块内部控制流：读取一次随机数，选择对应能力 ID，沿用原来的使用事件提交裁决。不存在“签文结果语义事件”。
+- 鬼签的抽签动作生成业务事实 `Drawn`，规则读取一次随机数，选择对应能力并提交裁决。预览菜单时不会抽签。
 - `ModuleTickEvent` 是调度通知，而非世界语义；仅用于明确订阅的维护逻辑，不能将“技能请求”包装成它来绕过媒介。
 
 ## 按需订阅携带物品

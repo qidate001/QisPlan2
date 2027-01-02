@@ -74,7 +74,7 @@ public final class ExampleMistModule implements GhostModule {
 
 1. 在 `GhostModuleRegistry.bootstrap()` 中添加 `register(new ExampleMistModule())`，并按需要导入类。仅注册模块，不再注册鬼域类型。
 2. 在 `zh_cn.json` 和 `en_us.json` 中分别添加 `module.qisplan2.example_mist` 与 `ability.qisplan2.example_mist.toggle` 的译文。
-3. 通过现有模块命令或宿主的默认模块组件安装该模块。玩家驾驭后，公开开关能力会进入能力目录；物品如果需要右键开关，应另声明响应 `GhostUseEvent` 的规则，参照 `GhostUmbrellaModule`，不能假设定义公开技能就自动绑定物品右键。
+3. 通过现有模块命令或宿主的默认模块组件安装该模块。右键开关可在形态中声明 `GhostInteraction.use("umbrella", GhostInteraction.Operation.DOMAIN)`。动作调用统一鬼域开关，伞面通过 `domainOpen` 跟随实际状态。
 4. 本例直接复用 `DomainMist` 的两档着色器片段，所以无需新增资源或客户端注册。它只复用视觉，不继承鬼雾伤害能力。运行 `gradlew.bat check --offline`，然后在游戏中验证开关、跨维度、移除模块、隔绝与压制后的清理。
 
 `GhostDomainDefinition` 的参数按顺序为：

@@ -17,11 +17,33 @@
 - parts：同质部分的数量、苏醒条件及是否参与鬼域叠加，默认 `GhostParts.SINGLE`。
 
 - `shape` 声明默认主体模型、激活模型、部件、挂点、材质和传播区域。缺省时使用通用黑色人形。
-- `physical` 声明结构、持用方式、耐久、穿戴材质及能力是否接受点选生物。通过 `withPhysical` 指定，未声明时采用普通持用方式。
+- `physical` 声明结构、持用方式、耐久和穿戴材质。
+- `interactions` 声明可执行动作、输入条件及动作结果。使用 `withInteractions` 设置。
 
 ### 模块如何声明身体
 
-鬼钢琴的 `GhostPhysicalForm.structure(GhostPhysicalForm.Structure.KEYBOARD)` 选用横向双格结构。鬼瓷的 `structure(Structure.STATUE).withLivingTarget()` 选用竖向雕像，并允许认证技能接收点选的生物。适配器负责把结构落实成碰撞、占格及原版交互。服装、刀剑和烛芯等持用参数也在各自的模块内声明。`defaultBodyEntry()` 提供创建预设时的初始内容，例如鬼画默认生成通往人间都市的衍生画幅。
+鬼钢琴的 `GhostPhysicalForm.structure(GhostPhysicalForm.Structure.KEYBOARD)` 选用横向双格结构。鬼瓷的 `structure(Structure.STATUE)` 选用竖向雕像，认证动作另用 `ON_LIVING` 声明点选目标。适配器负责把结构落实成碰撞、占格及原版交互。服装、刀剑和烛芯等持用参数也在各自的模块内声明。`defaultBodyEntry()` 提供创建预设时的初始内容，例如鬼画默认生成通往人间都市的衍生画幅。
+
+### 形态互动
+
+手持使用、点击实体、点击方块共用 `GhostFormInteractions`。先保留原有驾驭、拔出等操作，再根据发起物与命中对象的声明收集可用动作。仅有一项直接执行，多项弹出选择菜单，Esc 取消。例如持棺材钉对已解锁刻字的鬼墓碑右键可以选刻字或钉入。选项按服务端会话序号提交，15 秒后失效，换手、换目标、距离过远或重复提交也会被拒绝。形态命令 `form get` 可查看定义的动作。
+
+```java
+GhostForm.DEFAULT.withInteractions(
+    GhostInteraction.ability("insert", GhostInteraction.Trigger.ON_HOST, EMBED)
+)
+```
+
+| 入口 | 使用条件 |
+|---|---|
+| `USE` | 使用手中物品或操作被点击的身体 |
+| `ON_LIVING` | 发起物对一个生物使用 |
+| `ON_HOST` | 发起物对可接触的模块宿主使用 |
+| `WITH_STYLUS` | 被操作的身体要求主手有刻写工具 |
+
+`ability` 通过统一执行器调用技能，支持私有技能。`DOMAIN` 使用根实例的鬼域开关。`IGNITION` 只改变选中模块的点燃状态。`PHYSICAL` 由当前外壳落实机械动作。`signal` 发出动作产生的业务事实，例如鬼签抽签。规则可以订阅抽签或门已开合等事实。禁止把原始右键包装为规则事件。借用模型不会获得提供者的技能。动作名需提供 `action.qisplan2.<name>` 语言键。
+
+附着的种类、存储和压制范围见[独立附着来源与持续压制](adjudication-combat.md#独立附着来源与持续压制)。
 
 ### 自动生成物理预设
 

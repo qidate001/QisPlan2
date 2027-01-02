@@ -5,12 +5,11 @@ import com.qidate.qisplan2.ghost.module.GhostModuleCombatState;
 import com.qidate.qisplan2.ghost.module.host.GhostIgnitionInputs;
 import com.qidate.qisplan2.ghost.module.event.ModuleTickEvent;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
+import com.qidate.qisplan2.ghost.module.host.GhostFormInteractions;
 import com.qidate.qisplan2.ghost.possession.manager.GhostPossessionManager;
 import com.qidate.qisplan2.ghost.possession.target.ItemGhostPossessionTarget;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -25,7 +24,7 @@ import net.minecraft.world.level.Level;
 public interface GhostModuleItemSupport {
     /**
      * 普通物品与白板剑共用的交互入口，避免复制规则分发和驾驭逻辑。
-     * Shift 使用优先驾驭不可用模块；普通使用只发布使用事实，由模块规则决定效果。
+     * Shift 使用优先驾驭不可用模块；普通使用由形态声明选择动作。
      */
     default InteractionResultHolder<ItemStack> useModules(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -47,8 +46,7 @@ public interface GhostModuleItemSupport {
                     return started ? InteractionResultHolder.consume(stack) : InteractionResultHolder.fail(stack);
                 }
             }
-            GhostIgnitionInputs.toggle(host);
-            GhostModuleRuntime.dispatch(host, new GhostUseEvent(player));
+            GhostFormInteractions.use(serverPlayer,hand);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }

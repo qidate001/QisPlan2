@@ -37,6 +37,7 @@ public interface BlockShell {
     default void placed(ModularGhostBlockEntity host, ServerLevel level) {}
     default void removed(ServerLevel level, BlockPos pos) {}
     default Consumer<ServerLevel> bind(ModularGhostBlockEntity host) { return level -> {}; }
+    default boolean canInteract(ModularGhostBlockEntity host, ServerPlayer player) { return true; }
     default InteractionResult interact(ModularGhostBlockEntity host, ServerPlayer player) { return InteractionResult.PASS; }
 
     default boolean canInscribe(ModularGhostBlockEntity host) { return false; }

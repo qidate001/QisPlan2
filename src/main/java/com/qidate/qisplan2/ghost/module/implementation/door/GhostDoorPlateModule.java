@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostAssets;
@@ -12,7 +14,6 @@ import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.event.*;
-import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.ghost.module.environment.DoorTransitOutcome;
 import net.minecraft.resources.ResourceLocation;
@@ -27,6 +28,7 @@ public final class GhostDoorPlateModule implements GhostModule {
 
     /** 独立时使用立体面板，挂载时以面板中心对齐。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.use("plate", GhostInteraction.Operation.PHYSICAL))
             .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.PLAQUE))
             .withShape(new GhostShape(GhostShape.Body.baked(60,List.of(
                     GhostShapes.face(0,4,-.8f), GhostShapes.at(GhostShape.PIERCE,4,4,-.6f,.4f)),

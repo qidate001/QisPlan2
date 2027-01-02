@@ -1,5 +1,11 @@
 package com.qidate.qisplan2;
 
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachmentRecord;
+
+import com.qidate.qisplan2.ghost.module.host.GhostFormInteractions;
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
+import com.qidate.qisplan2.ghost.module.environment.GhostAttachmentKind;
+
 import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
 import com.qidate.qisplan2.core.ModItems;
 import com.qidate.qisplan2.entity.ModularGhostEntity;
@@ -283,6 +289,76 @@ public final class GhostBodyGameTest {
         old.load(saved);
         t.assertTrue(wall.wall().equals(old.wall()) && ItemStack.matches(stack,old.toItem()),"旧挂画恢复");
         wall.discard();
+        t.succeed();
+    }
+
+    /** 走实际私有能力、物品组件、双格定位、关系重建与拔钉流程。 */
+    @GameTest(template="body_test")
+    public static void interactions(GameTestHelper t) {
+        var level=t.getLevel();
+        var pos=t.absolutePos(new BlockPos(4,2,4));
+        var hand=InteractionHand.MAIN_HAND;
+        var player=net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"ContactTest"));
+        player.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+2,0,0);
+        level.addNewPlayer(player);
+        try {
+            var body=com.qidate.qisplan2.core.ModEntities.MODULAR_GHOST.get().create(level);
+            body.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,0,0);
+            var piano=preset("ghost_piano");
+            var id=piano.id();
+            body.restoreBody(piano.stack());
+            t.assertTrue(level.addFreshEntity(body),"实体生成");
+            for (int i=1;i<=2;i++) {
+                player.setItemInHand(hand,preset("coffin_nail").stack());
+                t.assertTrue(GhostFormInteractions.interact(player,hand,body,null),"钉入动作缺失");
+                t.assertTrue(player.getItemInHand(hand).isEmpty() && GhostAttachments.suppressionSources(body).size()==i,
+                        "并列钉入仅转移当前物品，彼此不压制");
+            }
+            t.assertTrue(!body.suppression(id).canUseAbility(true,Double.MAX_VALUE),"无解压制不得被预计强度绕过");
+            t.assertTrue(GhostAttachments.detachAll(body).size()==2 && body.suppression(id).canRunRules(),"拔钉恢复");
+            // 先插后包、先包后插都按现有关系重新裁决。装载时重建后结果仍相同。
+            for (boolean wrapFirst : List.of(true,false)) {
+                for (var kind : wrapFirst ? List.of(GhostAttachmentKind.WRAP,GhostAttachmentKind.INSERT)
+                        : List.of(GhostAttachmentKind.INSERT,GhostAttachmentKind.WRAP)) {
+                    player.setItemInHand(hand,preset(kind==GhostAttachmentKind.INSERT?"coffin_nail":"ghost_book").stack());
+                    var contact=GhostAttachments.contact(new GhostItemModuleHost(player.getMainHandItem(),player),body,null);
+                    t.assertTrue(contact.attach(kind),"手动物理附着");
+                }
+                GhostAttachments.loaded(body);
+                var records=GhostAttachments.snapshot(body).getList(GhostAttachments.KEY,10);
+                for(int i=0;i<records.size();i++) {
+                    var record=GhostAttachmentRecord.load(records.getCompound(i)).orElseThrow();
+                    var state=GhostAttachments.onAttachment(body,record.instance(),99999);
+                    t.assertTrue(state.canRunRules()==(record.kind()==GhostAttachmentKind.INSERT),"只压制穿过的包裹层");
+                }
+                t.assertTrue(GhostAttachments.detachAll(body).size()==2,"取回独立附着物");
+            }
+            t.assertTrue(GhostBodies.convert(body,Medium.BLOCK,pos,Direction.NORTH),"转为钢琴");
+            var block=(ModularGhostBlockEntity)GhostBlockHosts.find(level,pos);
+            var other=pos.east();
+            t.assertTrue(GhostBlockHosts.find(level,other)==block,"验证主副格");
+            player.setItemInHand(hand,preset("coffin_nail").stack());
+            t.assertTrue(GhostFormInteractions.interact(player,hand,null,other) && player.getItemInHand(hand).isEmpty(),
+                    "副格可钉入");
+            t.assertTrue(!block.suppression(id).canRunRules(),"方块压制");
+            t.assertTrue(GhostAttachments.recoverBlock(level,pos,player) && block.suppression(id).canRunRules(),"拔出方块附着物");
+            var a=pos.west();
+            var b=a.west();
+            var grass=com.qidate.qisplan2.core.ModBlocks.GHOST_GRASS.get().defaultBlockState();
+            level.setBlockAndUpdate(a,grass);
+            level.setBlockAndUpdate(b,grass);
+            var fixed=GhostBlockHosts.find(level,a);
+            var grassId=fixed.getModules().getFirst().id();
+            player.setItemInHand(hand,preset("coffin_nail").stack());
+            t.assertTrue(GhostFormInteractions.interact(player,hand,null,a) && !fixed.suppression(grassId).canRunRules()
+                    && GhostBlockHosts.find(level,b).suppression(grassId).canRunRules(),"静态方块的附着按坐标隔离");
+            level.removeBlock(a,false);
+            level.setBlockAndUpdate(a,grass);
+            t.assertTrue(GhostBlockHosts.find(level,a).suppression(grassId).canRunRules(),"原坐标重放不继承旧钉");
+        } finally {
+            level.removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
         t.succeed();
     }
 }

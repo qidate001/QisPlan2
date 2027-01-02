@@ -69,7 +69,7 @@ GhostItemData.addModule(sword, ContactEchoModule.ID, 10);
 - 在模块的 `form()` 中[声明物理形态](forms-processes.md#自动生成物理预设)，再按常规注册模块。使用现有结构和交互时，不需要编辑 `GhostPreset`、通用宿主、方块状态属性或创造栏清单。
 - 按模块 ID 提供语言键和模型资源。可放置外壳在 `blockstates/modules/<模块路径>/body.json` 定义状态映射和挂点变换，见[外壳模型配置](composition.md#外壳模型配置)。
 - `ItemShell` 提供工具属性、穿戴和挂画等物理交互。`BlockShell` 提供空间、碰撞、放置、邻居更新与交互。共享策略不保存某个世界坐标的状态，`bind` 为每个主格单独创建回调。
-- 物理交互返回 `PASS` 时，宿主继续派发通用使用事件。鬼灶通过订阅 `GhostUseEvent` 打开工作台。门的铰链外壳负责开合与红石，向规则发布 `DoorChangedEvent`。模块通过 `GhostPhysicalFacts` 获取环境事实。
+- 右键由 [形态互动](forms-processes.md#形态互动) 分发。鬼灶直接请求工作台能力。铰链外壳负责门的开合与红石，实际开关后再向规则发布 `DoorChangedEvent`。
 - 物品放置、主格掉落和中键复制传递当前模块列表，显式空列表仍为空。方块只在初次创建或旧数据缺少模块字段时应用默认内容。
 - 固定门路由通过 `BlockShell.DoorLink` 暴露编号和目标。穿戴材质由 `ItemShell.wornTexture()` 声明。特殊主体由 `GhostShapeRendering.registerBody` 注册，绘制时只接收形态计划和 `BodyPose`，无需取得实体对象。
 - 允许在定义注册、创造栏预设、专属外壳、业务服务和旧档迁移处识别具体内容。通用身体、主导权仲裁、换形、目标查询和共享渲染层不应新增按模块编号选择行为的分支。
@@ -94,7 +94,7 @@ GhostItemData.addModule(sword, ContactEchoModule.ID, 10);
 /qisplan2 module item remove qisplan2:contact_echo
 ```
 
-给物品添加实例与采集物理事实是两件事。普通右键物品入口发出的是 `GhostUseEvent`，不会自动变成接触规则；示例需要现有接触采集入口或为该物品补齐对应事实采集。
+给物品添加实例与采集物理事实是两件事。普通右键调用形态动作，接触规则仍需接触事实。
 
 ### 可变方块宿主的自主开域
 

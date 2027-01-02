@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.porcelain;
 
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
@@ -26,7 +28,9 @@ public final class GhostPorcelainModule implements ImmediateGhostModule {
     /** 鬼瓷默认是有限力量的独立式厉鬼；储量与强度是不同的数值。 */
     // 瓷质表面只允许局部附着，不会沿整个雕像传播。
     private static final GhostForm FORM = GhostForm.DEFAULT
-            .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.STATUE).withLivingTarget()).withExistence(GhostExistence.SOURCE.finite(1000))
+            .withInteractions(GhostInteraction.ability("certify", GhostInteraction.Trigger.ON_LIVING, CERTIFY),
+                    GhostInteraction.ability("certify", GhostInteraction.Trigger.USE, CERTIFY))
+            .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.STATUE)).withExistence(GhostExistence.SOURCE.finite(1000))
             .withRepresentation(GhostForm.TEXT).withShape(new GhostShape(GhostShape.Body.rigid(
                     GhostAssets.asset(ID,"body"),List.of(
                             // 以掌心定位，手指和衣袖随原模型保留；底座负责整件瓷像的承托。
@@ -84,11 +88,6 @@ public final class GhostPorcelainModule implements ImmediateGhostModule {
 
     @Override public List<GhostRule> getRules(){
         return List.of(new GhostRule(){
-            public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_porcelain/use");}
-            public Set<Class<? extends GhostEvent>> eventTypes(){return Set.of(GhostUseEvent.class);}
-            public boolean canTrigger(GhostRuleContext context,GhostEvent event){return event instanceof GhostUseEvent;}
-            public void onTrigger(GhostRuleContext context,GhostEvent event){context.tryExecuteAbility(CERTIFY,event);}
-        },new GhostRule(){
             public ResourceLocation getId(){return ResourceLocation.parse("qisplan2:ghost_porcelain/protection");}
             public Set<Class<? extends GhostEvent>> eventTypes(){return Set.of(AbilityAffectEvent.class);}
             public boolean canTrigger(GhostRuleContext c,GhostEvent event){

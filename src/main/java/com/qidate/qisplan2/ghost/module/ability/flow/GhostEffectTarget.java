@@ -47,7 +47,8 @@ public interface GhostEffectTarget {
     /** 提供空间位置用于几何操作，不暴露物理载体。 */
     default Vec3 position(){return Vec3.ZERO;}
     /** 将来源的可插入载体附着于当前存在。 */
-    default boolean embed(){return false;}
+    default boolean canAttach(com.qidate.qisplan2.ghost.module.environment.GhostAttachmentKind kind) { return false; }
+    default boolean attach(com.qidate.qisplan2.ghost.module.environment.GhostAttachmentKind kind) { return false; }
     /** 向当前交互对象请求文字输入。 */
     default boolean inscribe(){return false;}
     /** 通过既定目的地传送当前对象，路径查询属于目标之外的环境策略。 */

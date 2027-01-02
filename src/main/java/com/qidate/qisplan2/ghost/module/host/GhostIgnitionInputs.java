@@ -46,22 +46,6 @@ public final class GhostIgnitionInputs {
     }
 
     /**
-     * 切换物品中可用且支持点燃的模块，并同步物品外观。
-     * @return 是否至少成功处理了一个模块
-     */
-    public static boolean toggle(GhostItemModuleHost host) {
-        initialize(host);
-        boolean handled = false;
-        for (var entry : host.getModules()) {
-            var module = GhostModuleRegistry.get(entry.id());
-            if (module == null || !module.supportsIgnition() || entry.deadlocked()) continue;
-            handled |= setLit(host, entry.id(), !entry.customData().getBoolean("lit"));
-        }
-        syncModel(host);
-        return handled;
-    }
-
-    /**
      * 根据模块的可用性和点燃状态更新物品模型组件。
      * 模型只展示结果，不能替代模块数据成为点燃状态的来源。
      */

@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import static java.lang.Math.*;
 
 /** 驭鬼面板共用的色板和矢量装饰。细线使用面板坐标，保留非整数缩放精度。 */
-final class PanelStyle {
+public final class PanelStyle {
     static final int TEXT = 0xfff4ecd9, MUTED = 0xffbdb6aa, GOLD = 0xffd7bb78,
             LIGHT = 0xffffedb3, TRACK = 0xff33303a, BASE = 0xe510101a;
     private PanelStyle() {}
@@ -160,7 +160,7 @@ final class PanelStyle {
         stroke(g,x,y+h-.5,x+w,y+h-.5,.6,0x22dac18c,0x55dac18c);
     }
 
-    static void button(GuiGraphics g,int x,int y,int w,int h,boolean active,boolean hover) {
+    public static void button(GuiGraphics g,int x,int y,int w,int h,boolean active,boolean hover) {
         gradient(g,x,y,w,h,active?0xdf39312a:hover?0xec32303a:0xc42a2934,
                 active?0xd455452e:hover?0xe540382c:0xc51b1b28);
         int rim=active?LIGHT:hover?GOLD:0x537c6c52;

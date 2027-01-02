@@ -1,18 +1,18 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostFormInput;
+
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
 import com.qidate.qisplan2.ghost.module.form.GhostForm;
 import com.qidate.qisplan2.ghost.module.ability.flow.*;
 
-import java.util.Set;
 import com.qidate.qisplan2.ghost.module.ImmediateGhostModule;
-import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.GhostMedium;
 import com.qidate.qisplan2.ghost.module.ability.*;
-import com.qidate.qisplan2.ghost.module.event.GhostEvent;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import java.util.List;
@@ -24,26 +24,20 @@ public final class GhostBookModule implements ImmediateGhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_book");
 
     /** 书脊和封面各自接收附件。 */
+    public static final ResourceLocation READ = ResourceLocation.parse("qisplan2:ghost_book/read");
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.ability("read", GhostInteraction.Trigger.USE, READ))
             .withPhysical(GhostPhysicalForm.PLAIN)
             .withShape(GhostShapes.handheld(ID,"","",
                     GhostShape.Region.local(GhostShape.RIM,GhostShapes.energy(-5,12,0,7)),
                     GhostShapes.face(0,9,-.8f), GhostShapes.at(GhostShape.PIERCE,2,6,-.6f,.4f)));
     @Override public GhostForm form() { return FORM; }
 
-    public static final ResourceLocation READ = ResourceLocation.parse("qisplan2:ghost_book/read");
     /** 返回鬼书身份；不附加旧版不存在的杀人规则。 */
     public ResourceLocation getId() { return ID; }
-    /** 手动使用视作能力调用，死机不禁止阅读，仍须满足交互媒介。 */
-    public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(GhostUseEvent.class); }
-
-    /** 仅接收已声明订阅的持续能力事实。 */
-    public void onAbilityEvent(GhostModuleContext c, GhostEvent event) {
-        if (event instanceof GhostUseEvent) c.continueAbility(READ,event);
-    }
     /** 获取语义事件或可信输入指定的读者，不读取来源载体。 */
     private static LivingEntity reader(GhostAbilityContext c) {
-        return c.event() instanceof GhostUseEvent event ? event.user()
+        return c.parameters() instanceof GhostFormInput event ? event.user()
                 : c.parameters() instanceof GhostInvocationParameters input ? input.recipient() : null;
     }
     /** 公开阅读技能，界面逻辑与客户端配置留在适配层。 */

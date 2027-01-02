@@ -1,4 +1,8 @@
 package com.qidate.qisplan2.ghost.module.implementation.painting;
+
+import com.qidate.qisplan2.ghost.module.form.GhostFormInput;
+
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.environment.PaintingAccess;
 import net.minecraft.nbt.CompoundTag;
@@ -46,6 +50,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
 
     public GhostPaintingModule(Function<MinecraftServer,List<Row>> choices){
         form=GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.ability("pass", GhostInteraction.Trigger.USE, action("pass")))
             .withPhysical(GhostPhysicalForm.handheld(GhostPhysicalForm.Handling.CANVAS, 0).separateListing())
                 .withShape(SHAPE).withExistence(GhostForm.DEFAULT.existence().withDerivatives(
                 new GhostExistence.Derivatives(WORLD,DERIVATIVE_INTENSITY,1000,choices)));
@@ -103,15 +108,6 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
                 :List.of("travel","rename","produce","collect")).stream().map(GhostPaintingModule::action).toList();
     }
 
-    /** 画面被使用时，只有具有通行媒介的实例会执行穿越。 */
-    @Override public List<GhostRule> getRules(){
-        return List.of(new GhostRule(){
-            public ResourceLocation getId(){return action("passage");}
-            public Set<Class<? extends GhostEvent>> eventTypes(){return Set.of(GhostUseEvent.class);}
-            public boolean canTrigger(GhostRuleContext c,GhostEvent event){return event instanceof GhostUseEvent;}
-            public void onTrigger(GhostRuleContext c,GhostEvent event){c.tryExecuteAbility(action("pass"),event);}
-        });
-    }
     @Override public List<GhostAbility> getIntrinsicAbilities(){return getIntrinsicAbilities(null);}
     @Override public List<GhostAbility> getIntrinsicAbilities(GhostModuleData.Entry entry){
         List<GhostAbility> result=new ArrayList<>();
@@ -130,7 +126,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
         public GhostAbilityBehavior<GhostAbilityContext> behavior(){return GhostAbilityBehavior.instant();}
         public List<GhostEffectTarget> targets(GhostAbilityContext c){return List.of(GhostAbilityFlow.LOCAL);}
         public boolean canExecute(GhostAbilityContext c){
-            return isPublicSkill() || c.event() instanceof GhostUseEvent;
+            return isPublicSkill() || c.parameters() instanceof GhostFormInput;
         }
         public List<GhostMedium> media(GhostAbilityContext ignored){
             return List.of(GhostMedium.of(id,c->{
@@ -158,7 +154,7 @@ public final class GhostPaintingModule implements GhostModule, GhostDirectory {
                 var result=service.capture(input.text(),revival,intensity);
                 return result==PaintingAccess.Capture.SUCCESS || input.fail("screen.qisplan2.domain.capture."+result.name().toLowerCase(Locale.ROOT));
             }
-            if(c.event() instanceof GhostUseEvent use && !isPublicSkill())return service.useFrame(use.user(),bound(ctx),revival);
+            if(c.parameters() instanceof GhostFormInput use && !isPublicSkill())return service.useFrame(use.user(),bound(ctx),revival);
             if(!source(ctx.getData()) && (!key.equals(bound(ctx)) || key.equals("core")))return false;
             if(id.equals(action("rename")))return service.rename(key,input.text());
             if(id.equals(action("produce")))return service.produce(key,revival);

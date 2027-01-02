@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.divinationslip;
 
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
@@ -23,10 +25,7 @@ import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceCollector;
 import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
 import com.qidate.qisplan2.ghost.module.event.GhostEvent;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
-import com.qidate.qisplan2.ghost.curse.Curse;
 import com.qidate.qisplan2.ghost.curse.CurseType;
-import com.qidate.qisplan2.ghost.curse.CurseManager;
 import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse.Instance;
 import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse.Source;
 import com.qidate.qisplan2.ghost.module.implementation.divinationslip.GhostDivinationSlipModuleCurse;
@@ -36,7 +35,6 @@ import com.qidate.qisplan2.ghost.possession.classification.GhostClassification;
 import com.qidate.qisplan2.ghost.possession.classification.GhostTag;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import com.qidate.qisplan2.death.GhostAttackMode;
-import com.qidate.qisplan2.death.SupernaturalDeathHandler;
 import com.qidate.qisplan2.network.divinationslip.GhostDivinationNetwork;
 
 import net.minecraft.resources.ResourceLocation;
@@ -151,6 +149,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
 
     /** 签筒只在开口处接收能量。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.signal("draw", Drawn::new))
             .withPhysical(GhostPhysicalForm.PLAIN).withExistence(GhostExistence.SOURCE.withCorrosion(CORROSION))
             .withShape(GhostShapes.handheld(ID,"","",
                     GhostShape.Region.local(GhostShape.CHAMBER,GhostShapes.energy(0,14,0,7)),
@@ -226,6 +225,9 @@ public final class GhostDivinationSlipModule implements GhostModule {
     /**
      * 鬼签使用规则。
      */
+    /** 抽签已发生，后续吉凶仅由抽签规则决定。 */
+    private record Drawn(LivingEntity user) implements GhostEvent {}
+
     private static final class DivinationSlipUseRule
             implements GhostRule {
 
@@ -243,7 +245,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
          * 这里只筛选事件种类或语义，不执行能力和世界操作。
          */
         @Override
-        public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(GhostUseEvent.class); }
+        public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(Drawn.class); }
 
 
         /**
@@ -255,7 +257,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
                 GhostRuleContext context,
                 GhostEvent event
         ) {
-            return event instanceof GhostUseEvent useEvent && useEvent.user().level() instanceof ServerLevel;
+            return event instanceof Drawn useEvent && useEvent.user().level() instanceof ServerLevel;
         }
 
         /**
@@ -267,7 +269,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
                 GhostRuleContext context,
                 GhostEvent event
         ) {
-            LivingEntity user = ((GhostUseEvent) event).user();
+            LivingEntity user = ((Drawn) event).user();
 
             if (!(user.level() instanceof ServerLevel serverLevel)) {
                 return;
@@ -358,7 +360,7 @@ public final class GhostDivinationSlipModule implements GhostModule {
         public ResourceLocation iconTexture() { return GhostAssets.texture(GhostAssets.asset(ID,name+"_sign")); }
         /** 规则提供使用事实，主动输入提供作用对象，两者不是宿主引用。 */
         private LivingEntity recipient(GhostAbilityContext c) {
-            if (c.event() instanceof GhostUseEvent event) return event.user();
+            if (c.event() instanceof Drawn event) return event.user();
             return c.parameters() instanceof GhostInvocationParameters input ? input.recipient() : null;
         }
         /** 目标必须处于服务端且存活；主动调用不需要伪造抽签事件。 */

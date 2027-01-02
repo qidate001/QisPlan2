@@ -62,7 +62,9 @@ final class GhostFormCommands {
                 var form = definition.form();
                 var message = Component.translatable("command.qisplan2.module.form_info", id.toString(),
                         model.toString(), form.physical().structure().name(), form.physical().handling().name(),
-                        options.toString(), GhostModuleRegistry.get(id).form().physical().livingTarget());
+                        options.toString(), net.minecraft.network.chat.ComponentUtils.formatList(
+                                GhostModuleRegistry.get(id).form().interactions().stream().map(a -> a.name()).distinct().toList(),
+                                name -> Component.translatable("action.qisplan2." + name)));
                 source.sendSuccess(() -> message, false);
                 count++;
                 continue;

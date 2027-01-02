@@ -1,13 +1,12 @@
 package com.qidate.qisplan2.entity;
 
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
+import com.qidate.qisplan2.ghost.module.host.GhostFormInteractions;
 import com.qidate.qisplan2.ghost.module.host.GhostBodyStack;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemData;
 import com.qidate.qisplan2.ghost.module.host.LegacyGhostHosts;
 import com.qidate.qisplan2.item.GhostPreset;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.ItemStack;
@@ -606,9 +605,8 @@ public final class ModularGhostEntity extends PathfinderMob
     @Override public InteractionResult mobInteract(
             Player player, InteractionHand hand) {
         var result = GhostPossessionInteractionSystem.handle(this,player,hand);
-        if (wall == null || result.consumesAction()) return result;
-        if (player instanceof ServerPlayer user)
-            GhostModuleRuntime.dispatch(this,new GhostUseEvent(user));
+        if (result.consumesAction()) return result;
+        if (!GhostFormInteractions.interact(player,hand,this,null)) return InteractionResult.PASS;
         return InteractionResult.sidedSuccess(level().isClientSide());
     }
 

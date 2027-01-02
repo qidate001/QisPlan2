@@ -1,10 +1,11 @@
 package com.qidate.qisplan2.block;
 
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
+
 import com.mojang.serialization.MapCodec;
 import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
 import com.qidate.qisplan2.core.ModBlocks;
-import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
+import com.qidate.qisplan2.ghost.module.host.GhostFormInteractions;
 import com.qidate.qisplan2.ghost.module.host.block.GhostBlockDataLocator;
 import com.qidate.qisplan2.item.GhostPreset;
 import net.minecraft.core.*;
@@ -134,9 +135,8 @@ public final class ModularGhostBlock extends BaseEntityBlock implements GhostBlo
         if (!shell.accepts(state, pos, player)) return InteractionResult.PASS;
         if (!(player instanceof ServerPlayer user)) return InteractionResult.SUCCESS;
         if (!(level.getBlockEntity(main) instanceof ModularGhostBlockEntity host)) return InteractionResult.PASS;
-        var result = shell.interact(host, user);
-        if (result != InteractionResult.PASS) return result;
-        GhostModuleRuntime.dispatch(host, new GhostUseEvent(user));
+        if (!GhostFormInteractions.interact(user,net.minecraft.world.InteractionHand.MAIN_HAND,null,pos))
+            return InteractionResult.PASS;
         return InteractionResult.CONSUME;
     }
     @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from, boolean moving) {
@@ -156,7 +156,10 @@ public final class ModularGhostBlock extends BaseEntityBlock implements GhostBlo
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moving) {
         if (level instanceof ServerLevel server && (!replacement.is(this) || replacement.getValue(SHELL) != state.getValue(SHELL))) {
             var shell = state.getValue(SHELL);
-            if (primary(state)) shell.block().removed(server, pos);
+            if (primary(state)) {
+                GhostAttachments.recoverBlock(server,pos,null);
+                shell.block().removed(server, pos);
+            }
             // 替换为同注册名的另一种外壳时，原版不会自动丢弃旧方块实体。
             if (replacement.is(this)) level.removeBlockEntity(pos);
             if (shell.paired()) {

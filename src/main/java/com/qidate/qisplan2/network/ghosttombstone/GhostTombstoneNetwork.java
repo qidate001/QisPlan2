@@ -67,7 +67,9 @@ public final class GhostTombstoneNetwork {
             }
 
             if (!(GhostBlockHosts.blockEntity(player.level(), payload.pos())
-                    instanceof ModularGhostBlockEntity blockEntity) || !blockEntity.canInscribe()) {
+                    instanceof ModularGhostBlockEntity blockEntity) || !blockEntity.canInscribe()
+                    || !com.qidate.qisplan2.ghost.module.GhostPhysicalFacts.canEngrave(player.getMainHandItem())
+                    || !blockEntity.suppression(blockEntity.shell().id()).canUseAbility(false)) {
 
                 return;
             }

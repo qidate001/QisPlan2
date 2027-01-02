@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.ghost.module.implementation.door;
 
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
@@ -11,7 +13,6 @@ import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
 import com.qidate.qisplan2.ghost.module.event.*;
-import com.qidate.qisplan2.ghost.module.influence.GhostInfluenceType;
 import com.qidate.qisplan2.death.ModDamageTypes;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
@@ -25,6 +26,7 @@ public final class GhostDoorModule implements GhostModule {
 
     /** 上下两片共享同一扇门的坐标，正面留出铭牌、穿刺与观察位。 */
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.use("door", GhostInteraction.Operation.PHYSICAL))
             .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.HINGED))
             .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
                     GhostShapes.face(-4,27,-1.8f), GhostShapes.face(4,27,-1.8f),

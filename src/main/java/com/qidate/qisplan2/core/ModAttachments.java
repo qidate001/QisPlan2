@@ -22,6 +22,11 @@ public class ModAttachments {
 
     private ModAttachments() {}
 
+    /** 无方块实体的静态宿主按区块、坐标隔离保存附着物，不能写入全局 Block 单例。 */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<net.minecraft.nbt.CompoundTag>> BLOCK_ATTACHMENTS =
+            ATTACHMENT_TYPES.register("block_attachments", () -> AttachmentType.builder(() -> new net.minecraft.nbt.CompoundTag())
+                    .serialize(net.minecraft.nbt.CompoundTag.CODEC).build());
+
     /** 仅服务端运行期使用。随玩家或方块卸载回收，不序列化目标、控制权和寻路缓存。 */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<GhostBodyGoals>> GHOST_BODY_GOALS =
             ATTACHMENT_TYPES.register("ghost_body_goals", () -> AttachmentType.builder(GhostBodyGoals::new).build());

@@ -4,7 +4,7 @@ import com.qidate.qisplan2.ghost.module.*;
 import com.qidate.qisplan2.ghost.module.ability.*;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
 import com.qidate.qisplan2.ghost.module.ability.flow.GhostAbilityActions;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
+import com.qidate.qisplan2.ghost.module.form.GhostFormInput;
 import com.qidate.qisplan2.ghost.module.host.item.GhostItemModuleHost;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -49,7 +49,6 @@ public final class GhostEffectTargets {
             public boolean openWorkstation(ResourceLocation workstation){return source.moduleWorld(module).workstations().open(workstation,target);}
             public boolean setDomainLayer(int layer,double intensity){return source.moduleWorld(module).domain().setTargetLayer(target,layer,intensity);}
             public boolean changeDomainLayer(int delta,double intensity){return setDomainLayer(GhostLayerHandler.getLayer(target)+delta,intensity);}
-            public boolean embed(){return source.moduleWorld(module).attachments().embed(target);}
             public boolean inscribe(){source.moduleWorld(module).inscribe(target);return true;}
             public boolean travel(GhostDoorAccess.Destination destination,boolean voidRoute,double intensity){return source.moduleWorld(module).doors().travel(target,destination,voidRoute,intensity);}
             public void doorCooldown(){source.moduleWorld(module).doors().cooldown(target);}
@@ -87,7 +86,7 @@ public final class GhostEffectTargets {
     /** 输入如何确定认证对象只由交互适配器解释。 */
     public static GhostEffectTarget interaction(GhostAbilityContext context){
         LivingEntity target=null;
-        if(context.event() instanceof GhostUseEvent use)target=use.target()!=null?use.target():use.user();
+        if(context.parameters() instanceof GhostFormInput use)target=use.target()!=null?use.target():use.user();
         else if(context.parameters() instanceof GhostInvocationParameters input)target=input.recipient();
         return context.getModuleContext().world().effectTarget(target);
     }

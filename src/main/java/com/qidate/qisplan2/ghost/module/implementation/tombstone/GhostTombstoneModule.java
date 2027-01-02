@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.module.implementation.tombstone;
 
+import com.qidate.qisplan2.ghost.module.form.GhostFormInput;
+
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
@@ -14,23 +18,18 @@ import com.qidate.qisplan2.ghost.module.GhostPhysicalFacts;
 import com.qidate.qisplan2.ghost.curse.CurseType;
 import com.qidate.qisplan2.ghost.module.ability.GhostInvocationParameters;
 import com.qidate.qisplan2.ghost.module.GhostModule;
-import com.qidate.qisplan2.ghost.module.GhostRule;
-import com.qidate.qisplan2.ghost.module.GhostRuleContext;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbility;
 import com.qidate.qisplan2.ghost.module.ability.GhostAbilityContext;
 import com.qidate.qisplan2.ghost.module.data.GhostModuleInitialData;
-import com.qidate.qisplan2.ghost.module.event.GhostEvent;
-import com.qidate.qisplan2.ghost.module.event.GhostUseEvent;
 
 import static com.qidate.qisplan2.QisPlan2.MODID;
 
 import java.util.List;
-import java.util.Set;
 
 /**
  * 鬼墓碑模块。
  *
- * 响应灵异使用事件，并请求进行题字。
+ * 由形态动作请求题字，能力负责验证工具和碑面。
  */
 public final class GhostTombstoneModule implements GhostModule {
     @Override public int panelColor() { return 0x88a5b8; }
@@ -38,7 +37,9 @@ public final class GhostTombstoneModule implements GhostModule {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone");
 
     /** 碑面、碑额和碑顶分别接受不同部件，薄碑以厚度中心对齐。 */
+    private static final ResourceLocation INSCRIPTION_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/inscription");
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.ability("inscribe", GhostInteraction.Trigger.WITH_STYLUS, INSCRIPTION_ABILITY_ID))
             .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.TABLET))
             .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
                     GhostShapes.face(0,26,-.75f), GhostShapes.face(0,8,-.75f),
@@ -49,9 +50,6 @@ public final class GhostTombstoneModule implements GhostModule {
     @Override public GhostForm form() { return FORM; }
 
     private static final List<CurseType> CURSES = List.of(new GhostTombstoneModuleCurse());
-    private static final ResourceLocation USE_RULE_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/use_rule");
-    private static final ResourceLocation INSCRIPTION_ABILITY_ID = ResourceLocation.fromNamespaceAndPath(MODID, "ghost_tombstone/inscription");
-    private static final List<GhostRule> RULES = List.of(new TombstoneUseRule());
     private static final List<GhostAbility> ABILITIES = List.of(new InscriptionAbility());
 
     /**
@@ -74,58 +72,12 @@ public final class GhostTombstoneModule implements GhostModule {
     @Override public List<CurseType> curses() { return CURSES; }
 
     /**
-     * 声明本厉鬼响应的语义事件及对应规则。
-     * 规则负责决定何时发起能力或提交影响，不绕过执行器直接完成袭击。
-     */
-    @Override
-    public List<GhostRule> getRules() {
-        return RULES;
-    }
-
-    /**
      * 返回本厉鬼自身的能力定义。
      * 世界效果由这些能力执行，输入桥和行为适配器只负责发起调用。
      */
     @Override
     public List<GhostAbility> getIntrinsicAbilities() {
         return ABILITIES;
-    }
-
-
-    private static final class TombstoneUseRule implements GhostRule {
-
-        /**
-         * 获取当前定义的唯一标识。
-         * 注册、能力查找和规则分发使用此标识，不代表某个运行时实例。
-         */
-        @Override
-        public ResourceLocation getId() {
-            return USE_RULE_ID;
-        }
-
-        /**
-         * 判断当前语义事件是否属于本规则处理的范围。
-         * 这里只筛选事件种类或语义，不执行能力和世界操作。
-         */
-        @Override
-        public Set<Class<? extends GhostEvent>> eventTypes() { return Set.of(GhostUseEvent.class); }
-
-
-        /**
-         * 检查当前事实和模块上下文是否满足规则触发条件。
-         * 返回 false 时跳过本规则，不提交能力或灵异影响。
-         */
-        @Override
-        public boolean canTrigger(GhostRuleContext context, GhostEvent event) {
-            return event instanceof GhostUseEvent && context.getModuleContext().world().canInscribe();
-        }
-
-        /**
-         * 处理已满足条件的语义事件，发起对应能力或提交灵异影响。
-         * 需要裁决的效果仅在获准后执行。
-         */
-        @Override
-        public void onTrigger(GhostRuleContext context, GhostEvent event) {context.tryExecuteAbility(INSCRIPTION_ABILITY_ID, event);}
     }
 
 
@@ -180,7 +132,7 @@ public final class GhostTombstoneModule implements GhostModule {
 
     /** 自动交互与主动输入共用同一个题字对象，不读取模块宿主。 */
     private static LivingEntity recipient(GhostAbilityContext context) {
-        if (context.event() instanceof GhostUseEvent event) return event.user();
+        if (context.parameters() instanceof GhostFormInput event) return event.user();
         return context.parameters() instanceof GhostInvocationParameters input ? input.recipient() : null;
     }
 }

@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.block;
 
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
+
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.host.block.PositionedGhostBlockHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRuntime;
@@ -51,5 +53,14 @@ public class GhostGrassBlock extends Block implements GhostModuleHost {
     @Override
     public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         return player.isCreative() ? super.getDestroyProgress(state, player, level, pos) : 0.0F;
+    }
+
+    /** 静态宿主消失时返还独立附着物，避免同坐标的新方块继承旧关系。 */
+    @Override protected void onRemove(net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState next, boolean moving) {
+        if (!next.is(this) && level instanceof net.minecraft.server.level.ServerLevel server)
+            GhostAttachments.recoverBlock(server,pos,null);
+        super.onRemove(state,level,pos,next,moving);
     }
 }

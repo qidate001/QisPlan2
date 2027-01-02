@@ -35,7 +35,8 @@ public interface GhostModuleHost {
     default void onControlLost(ResourceLocation module) {}
 
     /** 查询中间层已建立的持续压制状态；默认没有关系，模块不识别载体类型。 */
-    default GhostSuppressionState suppression(ResourceLocation module) { return GhostModuleCombatState.attackSuppression(this, module).merge(GhostPersistentSuppression.environment(this,module)); }
+    default GhostSuppressionState suppression(ResourceLocation module) { return GhostModuleCombatState.attackSuppression(this, module).merge(GhostPersistentSuppression.environment(this,module))
+            .merge(com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments.blockSuppression(this,module)); }
 
     /** 当前实例是否拥有规则调度权；融合组件沿用实际宿主的规则许可。 */
     default boolean allowsRules(){return true;}

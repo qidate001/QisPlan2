@@ -12,7 +12,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /** 独立的附着来源，只读原物品中的模块。目标身体只是锚点，不是模块的驾驭者。 */
-public record AttachedGhostHost(ItemStack stack) implements GhostModuleHost {
+public record AttachedGhostHost(ItemStack stack,
+        com.qidate.qisplan2.ghost.module.environment.GhostAttachmentKind kind,
+        com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState incoming) implements GhostModuleHost {
+    @Override public com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState suppression(ResourceLocation id) {
+        return incoming;
+    }
     // 附着只改变锚点，不改变原物品的身体归属与承载容量。
     @Override public HostComposition composition() { return GhostItemData.composition(stack); }
     @Override public GhostControl.Kind hostKind() {

@@ -1,5 +1,7 @@
 package com.qidate.qisplan2.block;
 
+import com.qidate.qisplan2.ghost.module.host.attachment.GhostAttachments;
+
 import net.minecraft.core.BlockPos;
 import java.util.List;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
@@ -289,5 +291,14 @@ public class GhostCarpetBlock extends Block
             BlockPos pos
     ) {
         return 0.0F;
+    }
+
+    /** 静态宿主消失时返还独立附着物，避免同坐标的新方块继承旧关系。 */
+    @Override protected void onRemove(net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState next, boolean moving) {
+        if (!next.is(this) && level instanceof net.minecraft.server.level.ServerLevel server)
+            GhostAttachments.recoverBlock(server,pos,null);
+        super.onRemove(state,level,pos,next,moving);
     }
 }

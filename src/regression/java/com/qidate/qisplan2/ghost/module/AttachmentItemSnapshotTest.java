@@ -1,5 +1,8 @@
 package com.qidate.qisplan2.ghost.module;
 
+import com.qidate.qisplan2.ghost.module.environment.GhostAttachmentKind;
+import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
+
 import com.qidate.qisplan2.ghost.module.host.LegacyGhostHosts;
 import com.qidate.qisplan2.core.ModDataComponents;
 import com.qidate.qisplan2.client.GhostHeldItemUpdate;
@@ -299,7 +302,14 @@ public final class AttachmentItemSnapshotTest {
         check(GhostItemData.getModules(returned).equals(modules), "模块强度、复苏、沉睡、死机、customData及其他模块必须全部保留");
         check(!returned.has(DataComponents.ATTRIBUTE_MODIFIERS), "显式删除的默认组件不能复活");
         check(loaded.instance().equals(originId), "重载不更换附着来源身份");
-        var host = new AttachedGhostHost(returned);
+        var wrap = new GhostAttachmentRecord(java.util.UUID.randomUUID(),loaded.item(),true,GhostAttachmentKind.WRAP);
+        var peer = new GhostAttachmentRecord(java.util.UUID.randomUUID(),loaded.item(),true);
+        check(!loaded.reaches(peer) && !peer.reaches(loaded),"同一宿主上的插入物彼此隔离");
+        check(loaded.reaches(wrap) && peer.reaches(wrap) && !wrap.reaches(loaded),"所有插入物贯穿包裹层");
+        check(GhostAttachmentRecord.load(wrap.save()).orElseThrow().kind()==GhostAttachmentKind.WRAP,"包裹类型持久化");
+        stored.remove("kind");
+        check(GhostAttachmentRecord.load(stored).orElseThrow().kind()==GhostAttachmentKind.INSERT,"旧附着记录默认插入");
+        var host = new AttachedGhostHost(returned,loaded.kind(),GhostSuppressionState.NONE);
         check(!definition.getSuppressions(new GhostModuleContext(host, CoffinNailModule.ID)).isEmpty(),
                 "白板剑上的棺材钉模块必须通过相同接口形成压制");
         var again = GhostAttachedItemSnapshot.restore(GhostAttachedItemSnapshot.save(returned, registries), registries);

@@ -1,5 +1,9 @@
 package com.qidate.qisplan2.ghost.module.implementation;
 
+import com.qidate.qisplan2.ghost.module.form.GhostFormInput;
+
+import com.qidate.qisplan2.ghost.module.form.GhostInteraction;
+
 import com.qidate.qisplan2.ghost.module.form.GhostPhysicalForm;
 import com.qidate.qisplan2.ghost.module.form.GhostShapes;
 import com.qidate.qisplan2.ghost.module.form.GhostShape;
@@ -16,8 +20,6 @@ import com.qidate.qisplan2.death.ModDamageTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundEvents;
 import java.util.List;
 
 /** 完整鬼灶台：携食者靠近触发袭击，另提供独立的炼制工作台能力，不识别载体。 */
@@ -27,7 +29,9 @@ public final class GhostStoveModule implements GhostModule {
     public static final ResourceLocation ID = ResourceLocation.parse("qisplan2:ghost_stove");
 
     /** 炉膛只有一个出口，炉壁另留表面和穿刺位。 */
+    public static final ResourceLocation WORKSTATION = ResourceLocation.parse("qisplan2:ghost_stove/workstation");
     private static final GhostForm FORM = GhostForm.DEFAULT
+            .withInteractions(GhostInteraction.ability("cook", GhostInteraction.Trigger.USE, WORKSTATION))
             .withPhysical(GhostPhysicalForm.structure(GhostPhysicalForm.Structure.CUBE))
             .withShape(new GhostShape(GhostShape.Body.baked(80,List.of(
                     GhostShapes.face(-4,5,-8.2f), GhostShapes.face(4,5,-8.2f),
@@ -38,7 +42,6 @@ public final class GhostStoveModule implements GhostModule {
     @Override public GhostForm form() { return FORM; }
 
     public static final ResourceLocation ATTACK = ResourceLocation.parse("qisplan2:ghost_stove/food_attack");
-    public static final ResourceLocation WORKSTATION = ResourceLocation.parse("qisplan2:ghost_stove/workstation");
     /** 以环境位置为中心各延伸五格；适配器只负责平移与查询。 */
     public static final AABB AREA = new AABB(-5,-5,-5,5,5,5);
     private static final CarriedItemSelector FOOD = CarriedItemSelector.food();
@@ -49,13 +52,6 @@ public final class GhostStoveModule implements GhostModule {
 
     /** 维护已启动能力，由注册时声明的 Tick 订阅调度。 */
     public void tickAbilities(GhostModuleContext context) { context.world().workstations().tick(GhostWorkstationAccess.FIVE_SLOT_COOKING); }
-    /** 物品等交互适配器发布使用事实时，直接调用工作台能力，死机不禁止手动使用。 */
-    public Set<Class<? extends GhostEvent>> abilityEventTypes() { return Set.of(GhostUseEvent.class); }
-
-    /** 仅接收已声明订阅的持续能力事实。 */
-    public void onAbilityEvent(GhostModuleContext context, GhostEvent event) {
-        if (event instanceof GhostUseEvent) context.continueAbility(WORKSTATION,event);
-    }
     /** 目标必须仍在范围内、符合袭击资格并携带食物。 */
     private static boolean eligible(GhostModuleContext context, LivingEntity target) {
         return target != null && context.world().inArea(target,AREA)
@@ -67,7 +63,7 @@ public final class GhostStoveModule implements GhostModule {
     }
     /** 工作台的交互者由可信的调用参数提供。 */
     private static LivingEntity user(GhostAbilityContext context) {
-        return context.event() instanceof GhostUseEvent event ? event.user()
+        return context.parameters() instanceof GhostFormInput event ? event.user()
                 : context.parameters() instanceof GhostInvocationParameters input ? input.recipient() : null;
     }
     /** 规则只查询一个局部 AABB，并把携食事实提交到共享灵异裁决会话。 */

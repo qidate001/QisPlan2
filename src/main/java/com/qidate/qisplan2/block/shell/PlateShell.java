@@ -1,7 +1,6 @@
 package com.qidate.qisplan2.block.shell;
 
 import com.qidate.qisplan2.block.entity.ModularGhostBlockEntity;
-import com.qidate.qisplan2.ghost.module.form.GhostTextSurface.Layout;
 import net.minecraft.core.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.InteractionResult;
@@ -57,6 +56,9 @@ public final class PlateShell implements BlockShell.DoorLink {
             }
         }
         host.setModuleCustomData(GhostDoorPlateModule.ID, data);
+    }
+    @Override public boolean canInteract(ModularGhostBlockEntity host, ServerPlayer player) {
+        return host.hasModule(host.shell().id()) && host.suppression(host.shell().id()).canUseAbility(false);
     }
     @Override public InteractionResult interact(ModularGhostBlockEntity host, ServerPlayer player) {
         if (!host.hasModule(GhostDoorPlateModule.ID)) return InteractionResult.PASS;

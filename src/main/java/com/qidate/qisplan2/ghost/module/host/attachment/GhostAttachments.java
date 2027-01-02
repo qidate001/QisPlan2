@@ -1,7 +1,14 @@
 package com.qidate.qisplan2.ghost.module.host.attachment;
+
+import com.qidate.qisplan2.ghost.module.environment.GhostAttachmentKind;
+import com.qidate.qisplan2.ghost.module.ability.flow.GhostEffectTarget;
+import com.qidate.qisplan2.ghost.module.composition.GhostCompositionView;
+import com.qidate.qisplan2.ghost.module.composition.GhostModuleComponents;
+import com.qidate.qisplan2.ghost.module.host.block.PositionedGhostBlockHost;
+import com.qidate.qisplan2.ghost.module.host.block.GhostBlockHosts;
+import com.qidate.qisplan2.core.ModAttachments;
 import com.qidate.qisplan2.ghost.module.GhostRevival;
 
-import com.qidate.qisplan2.core.ModItems;
 import com.qidate.qisplan2.ghost.module.GhostModuleContext;
 import com.qidate.qisplan2.ghost.module.GhostModuleHost;
 import com.qidate.qisplan2.ghost.module.GhostModuleRegistry;
@@ -12,6 +19,10 @@ import com.qidate.qisplan2.ghost.module.environment.GhostAttachmentAccess;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppression;
 import com.qidate.qisplan2.ghost.module.suppression.GhostSuppressionState;
 import com.qidate.qisplan2.network.GhostAttachmentNetwork;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -40,6 +51,7 @@ public final class GhostAttachments {
     /** 与真实附着声明同步建立的诊断元数据，不保留实体引用。 */
     public record SuppressionSource(UUID instance, Component item, ResourceLocation module, GhostSuppression suppression) {}
     private static final class Snapshot {
+        final Map<UUID,List<GhostSuppression>> incoming = new HashMap<>();
         final List<SuppressionSource> sources = new ArrayList<>();
         List<ItemStack> items = List.of();
         final List<GhostSuppression> relations = new ArrayList<>();
@@ -53,41 +65,124 @@ public final class GhostAttachments {
         if (entity instanceof Player player) return new PlayerGhostModuleHost(player).getModules();
         return entity instanceof GhostModuleHost host ? host.getModules() : List.of();
     }
-    /** 插入媒介要求目标确有厉鬼模块，并且物品仍在使用者手中、目标可接近。 */
     public static GhostAttachmentAccess bind(GhostModuleHost source) {
-        if (source instanceof AttachedGhostHost) return new GhostAttachmentAccess() {
-            /** 此来源仅在附着记录存在时被构造，插入媒介由容器生命周期保证。 */
-            @Override public boolean embedded() { return true; }
-        };
-        return new GhostAttachmentAccess() {
-            @Override public boolean canEmbed(LivingEntity target) {
-                if (!(source instanceof GhostItemModuleHost item) || item.carrier() == null || target == null) return false;
-                var user = item.carrier();
-                return user.isAlive() && target.isAlive() && user != target && user.level() == target.level()
-                        && user.distanceToSqr(target) <= 9 && user.hasLineOfSight(target)
-                        && !(target instanceof Player player && (player.isCreative() || player.isSpectator()))
-                        && (user.getMainHandItem() == item.stack() || user.getOffhandItem() == item.stack())
-                        && !item.stack().isEmpty() && !modules(target).isEmpty() && !hasAttachments(target);
+        if (GhostCompositionView.physical(source) instanceof AttachedGhostHost existing)
+            return new GhostAttachmentAccess() {
+                @Override public GhostAttachmentKind kind() { return existing.kind(); }
+            };
+        return GhostAttachmentAccess.NONE;
+    }
+
+    /** 服务端创建接触面，能力只拿到一次交互的抽象对象。副格命中也落在同一个主格。 */
+    public static GhostEffectTarget contact(GhostItemModuleHost item, LivingEntity target, BlockPos hit) {
+        var user = item.carrier();
+        if (user == null || !(user.level() instanceof ServerLevel level)) return null;
+        var main = hit == null ? null : GhostBlockHosts.dataPosition(level,hit);
+        if (target == null && main == null) return null;
+        return new GhostEffectTarget() {
+            private final Object key = new Object();
+            public Object identity() { return key; }
+            public boolean available() {
+                if (!user.isAlive() || item.stack().isEmpty() || user.level()!=level
+                        || (user.getMainHandItem()!=item.stack() && user.getOffhandItem()!=item.stack())) return false;
+                if (target != null) return target.isAlive() && user != target && target.level()==level
+                        && user.distanceToSqr(target)<=9 && user.hasLineOfSight(target)
+                        && !(target instanceof Player p && (p.isCreative() || p.isSpectator())) && !modules(target).isEmpty();
+                if (!level.hasChunkAt(hit) || !main.equals(GhostBlockHosts.dataPosition(level,hit))
+                        || user.getEyePosition().distanceToSqr(hit.getCenter())>25
+                        || !(user instanceof Player p) || !p.mayBuild() || !level.mayInteract(p,hit)) return false;
+                var host = GhostBlockHosts.find(level,hit);
+                return host != null && !host.getModules().isEmpty();
             }
-            @Override public boolean embed(LivingEntity target) {
-                if (!canEmbed(target) || target.level().isClientSide()) return false;
-                var item = (GhostItemModuleHost) source;
-                // 插入是原物品的转移，创造模式也一样；拔出时无条件返还保存的原物品。
-                attach(target, item.stack().copyWithCount(1), true);
+            public boolean canAttach(GhostAttachmentKind kind) { return kind != null && available(); }
+            public boolean attach(GhostAttachmentKind kind) {
+                if (!canAttach(kind)) return false;
+                var source = item.stack().copyWithCount(1);
+                if (target!=null) add(target,source,kind);
+                else {
+                    var records = blockRecords(level,main).copy();
+                    records.add(record(source,level.registryAccess(),kind).save());
+                    saveBlock(level,main,records);
+                }
                 item.stack().shrink(1);
                 return true;
             }
         };
     }
-    /** 建立唯一附着实例标识，保存完整物品组件。初版交互仅允许一个插入槽位。 */
-    private static void attach(LivingEntity target, ItemStack stack, boolean recoverable) {
+    private static GhostAttachmentRecord record(ItemStack item, HolderLookup.Provider registries, GhostAttachmentKind kind) {
+        return new GhostAttachmentRecord(UUID.randomUUID(),GhostAttachedItemSnapshot.save(item,registries),true,kind);
+    }
+    private static void add(LivingEntity target, ItemStack stack, GhostAttachmentKind kind) {
         var list = target.getPersistentData().getList(KEY, Tag.TAG_COMPOUND).copy();
-        var entry = new GhostAttachmentRecord(UUID.randomUUID(),
-                GhostAttachedItemSnapshot.save(stack, target.registryAccess()), recoverable);
-        list.add(entry.save());
+        list.add(record(stack,target.registryAccess(),kind).save());
         target.getPersistentData().put(KEY, list);
         changed(target);
-        if (target instanceof Mob mob) { mob.getNavigation().stop(); mob.setTarget(null); mob.setAggressive(false); }
+        if (target instanceof Mob mob && !suppressionSources(target).isEmpty()) {
+            mob.getNavigation().stop(); mob.setTarget(null); mob.setAggressive(false);
+        }
+    }
+
+    // 静态宿主频繁接触时复用关系快照，缓存不持有区块或世界引用。
+    private static final Map<net.minecraft.world.level.chunk.LevelChunk,Map<Long,Snapshot>> STATIC_CACHE = new WeakHashMap<>();
+    private static final Map<BlockEntity, Snapshot> BLOCK_CACHE = new WeakHashMap<>();
+    private static ListTag blockRecords(ServerLevel level, BlockPos pos) {
+        var block = level.getBlockEntity(pos);
+        if (block != null) return block.getPersistentData().getList(KEY,Tag.TAG_COMPOUND);
+        var chunk = level.getChunkAt(pos);
+        if (!chunk.hasData(ModAttachments.BLOCK_ATTACHMENTS)) return new ListTag();
+        return chunk.getData(ModAttachments.BLOCK_ATTACHMENTS).getList(Long.toString(pos.asLong()),Tag.TAG_COMPOUND);
+    }
+    private static void saveBlock(ServerLevel level, BlockPos pos, ListTag records) {
+        var block = level.getBlockEntity(pos);
+        if (block!=null) {
+            if (records.isEmpty()) block.getPersistentData().remove(KEY);
+            else block.getPersistentData().put(KEY, records);
+            BLOCK_CACHE.remove(block);
+            block.setChanged();
+        } else {
+            var chunk = level.getChunkAt(pos);
+            var tag = chunk.getData(ModAttachments.BLOCK_ATTACHMENTS);
+            var key = Long.toString(pos.asLong());
+            if (records.isEmpty()) tag.remove(key);
+            else tag.put(key,records);
+            var cached = STATIC_CACHE.get(chunk);
+            if (cached!=null) cached.remove(pos.asLong());
+            chunk.setUnsaved(true);
+        }
+    }
+    public static GhostSuppressionState blockSuppression(GhostModuleHost host, ResourceLocation module) {
+        Snapshot snapshot;
+        if (host instanceof BlockEntity block && block.getLevel() instanceof ServerLevel level) {
+            if (!block.getPersistentData().contains(KEY)) return GhostSuppressionState.NONE;
+            snapshot = BLOCK_CACHE.computeIfAbsent(block, b -> build(blockRecords(level,b.getBlockPos()),level.registryAccess()));
+        } else if (host instanceof PositionedGhostBlockHost fixed && fixed.level() instanceof ServerLevel level
+                && level.hasChunkAt(fixed.position())) {
+            var list = blockRecords(level,fixed.position());
+            if (list.isEmpty()) return GhostSuppressionState.NONE;
+            snapshot = STATIC_CACHE.computeIfAbsent(level.getChunkAt(fixed.position()),c->new HashMap<>())
+                    .computeIfAbsent(fixed.position().asLong(),k->build(list,level.registryAccess()));
+        } else return GhostSuppressionState.NONE;
+        var entry=host.moduleEntry(module);
+        return pressure(snapshot.relations,entry==null ? 0 : entry.essence());
+    }
+    /** 先取回存档物品再清除关系。拆除、换形和空手拔钉共用同一出口。 */
+    public static boolean recoverBlock(ServerLevel level, BlockPos pos, Player player) {
+        var list=blockRecords(level,pos);
+        if (list.isEmpty()) return false;
+        var keep=new ListTag();
+        var recovered=new ArrayList<ItemStack>();
+        for (int i=0;i<list.size();i++) {
+            var stack=GhostAttachmentRecord.load(list.getCompound(i))
+                    .map(r -> GhostAttachedItemSnapshot.restore(r.item(),level.registryAccess())).orElse(ItemStack.EMPTY);
+            if (stack.isEmpty()) keep.add(list.getCompound(i).copy());
+            else recovered.add(stack);
+        }
+        saveBlock(level,pos,keep);
+        for (var stack:recovered) {
+            if (player==null) net.minecraft.world.level.block.Block.popResource(level,pos,stack);
+            else if (!player.getInventory().add(stack)) player.drop(stack,false);
+        }
+        return true;
     }
     /** 判断的是附着容器，而不是旧棺材钉布尔量。 */
     public static boolean hasAttachments(LivingEntity target) {
@@ -127,12 +222,13 @@ public final class GhostAttachments {
         double strength = modules(target).stream().filter(e -> e.id().equals(module)).mapToDouble(GhostModuleData.Entry::essence).findFirst().orElse(0);
         var cached = snapshot.states.get(module);
         if (cached != null && cached.strength() == strength) return cached.state();
-        var level = GhostSuppression.Level.NONE;
-        for (var relation : snapshot.relations) if (relation.level(strength).ordinal() > level.ordinal()) level = relation.level(strength);
-        var state = new GhostSuppressionState(level, GhostSuppression.Level.NONE,
-                snapshot.relations.stream().mapToDouble(GhostSuppression::strength).max().orElse(0));
+        var state = pressure(snapshot.relations,strength);
         snapshot.states.put(module, new Cached(strength, state));
         return state;
+    }
+    /** 查询指定附着物受到的压力。并列插入物不继承锚点上的压制。 */
+    public static GhostSuppressionState onAttachment(LivingEntity anchor, UUID instance, double strength) {
+        return pressure(CACHE.computeIfAbsent(anchor,GhostAttachments::build).incoming.getOrDefault(instance,List.of()),strength);
     }
     /** 读取缓存中的来源声明，不因 info 再次运行模块声明或产生世界操作。 */
     public static List<SuppressionSource> suppressionSources(LivingEntity target) {
@@ -140,29 +236,68 @@ public final class GhostAttachments {
     }
     /** 附着媒介已成立，重建持续声明，不重复释放能力或扣除代价。 */
     private static Snapshot build(LivingEntity target) {
+        return build(target.getPersistentData().getList(KEY,Tag.TAG_COMPOUND),target.registryAccess());
+    }
+
+    private static GhostSuppressionState pressure(List<GhostSuppression> offers, double strength) {
+        var state = GhostSuppressionState.NONE;
+        for (var offer:offers) {
+            if (offer.kind()==GhostSuppression.Kind.ABSOLUTE) return GhostSuppressionState.EXTERNAL_COMPLETE;
+            state = state.merge(new GhostSuppressionState(offer.level(strength),GhostSuppression.Level.NONE,offer.strength()));
+        }
+        return state;
+    }
+    private record Source(GhostAttachmentRecord record, ItemStack stack) {}
+
+    /** 插入物先结算，包裹层随后读取穿过自己的来源。每次关系改变按现有拓扑重算，与安装顺序无关。 */
+    private static Snapshot build(ListTag records, HolderLookup.Provider registries) {
         var snapshot = new Snapshot();
         var items = new ArrayList<ItemStack>();
-        var records = target.getPersistentData().getList(KEY, Tag.TAG_COMPOUND);
-        for (int i = 0; i < records.size(); i++) {
-            var record = GhostAttachmentRecord.load(records.getCompound(i));
-            if (record.isEmpty()) continue;
-            var stack = GhostAttachedItemSnapshot.restore(record.get().item(), target.registryAccess());
+        var sources = new ArrayList<Source>();
+        for (int i=0;i<records.size();i++) {
+            var record=GhostAttachmentRecord.load(records.getCompound(i)).orElse(null);
+            if (record==null) continue;
+            var stack=GhostAttachedItemSnapshot.restore(record.item(),registries);
             if (stack.isEmpty()) continue;
             items.add(stack);
-            var host = new AttachedGhostHost(stack);
-            for (var entry : host.getModules()) {
-                var definition = GhostModuleRegistry.get(entry.id());
-                if (definition != null && GhostRevival.of(host,entry.id()).allows(host,entry.id()) && host.carriesModule(entry.id())) {
-                    for (var relation : definition.getSuppressions(new GhostModuleContext(host, entry.id()))) {
-                        snapshot.relations.add(relation);
-                        snapshot.sources.add(new SuppressionSource(record.get().instance(), stack.getHoverName(), entry.id(), relation));
-                    }
+            sources.add(new Source(record,stack));
+        }
+        var outgoing = new HashMap<UUID,List<GhostSuppression>>();
+        for (var kind : List.of(GhostAttachmentKind.INSERT,GhostAttachmentKind.WRAP)) {
+            for (var source:sources) {
+                var record=source.record();
+                if (record.kind()!=kind) continue;
+                var incoming=new ArrayList<GhostSuppression>();
+                if (kind==GhostAttachmentKind.WRAP) for (var other:sources) {
+                    if (other.record().reaches(record)) incoming.addAll(outgoing.getOrDefault(other.record().instance(),List.of()));
+                }
+                if (!incoming.isEmpty()) snapshot.incoming.put(record.instance(),List.copyOf(incoming));
+                var offers=new ArrayList<GhostSuppression>();
+                outgoing.put(record.instance(),offers);
+                for (var entry:com.qidate.qisplan2.ghost.module.host.item.GhostItemData.getModules(source.stack())) {
+                    var suppressed=pressure(incoming,entry.essence());
+                    if (!suppressed.canRunRules()) continue;
+                    var host=new AttachedGhostHost(source.stack(),kind,suppressed);
+                    if (!host.carriesModule(entry.id())) continue;
+                    collect(snapshot,offers,source,host,entry.id());
+                    for (var child:GhostModuleComponents.read(entry))
+                        collect(snapshot,offers,source,new GhostCompositionView(host,entry.id(),child),child);
                 }
             }
         }
         snapshot.items = List.copyOf(items);
         snapshot.absolute = snapshot.relations.stream().anyMatch(r -> r.kind() == GhostSuppression.Kind.ABSOLUTE);
         return snapshot;
+    }
+    private static void collect(Snapshot snapshot, List<GhostSuppression> offers, Source source,
+                                GhostModuleHost host, ResourceLocation id) {
+        var definition=GhostModuleRegistry.get(id);
+        if (definition==null || !GhostRevival.of(host,id).allows(host,id)) return;
+        for (var relation:definition.getSuppressions(new GhostModuleContext(host,id))) {
+            offers.add(relation);
+            snapshot.relations.add(relation);
+            snapshot.sources.add(new SuppressionSource(source.record().instance(),source.stack().getHoverName(),id,relation));
+        }
     }
     /** 状态变化时重建一次，并向正在跟踪目标的客户端同步。 */
     public static void changed(LivingEntity target) {
@@ -194,12 +329,12 @@ public final class GhostAttachments {
                 var stack = GhostAttachedItemSnapshot.restore(old.item(), target.registryAccess());
                 if (stack.isEmpty()) continue;
                 list.set(i, new GhostAttachmentRecord(old.instance(),
-                        GhostAttachedItemSnapshot.save(stack, target.registryAccess()), true).save());
+                        GhostAttachedItemSnapshot.save(stack, target.registryAccess()), true,old.kind()).save());
                 updated = true;
             }
             if (updated) target.getPersistentData().put(KEY, list);
             var legacy = com.qidate.qisplan2.ghost.module.host.LegacyGhostHosts.takeAttachment(target.getPersistentData());
-            if (!legacy.isEmpty() && !hasAttachments(target)) attach(target, legacy, true);
+            if (!legacy.isEmpty() && !hasAttachments(target)) add(target, legacy, GhostAttachmentKind.INSERT);
         }
     }
     /** 卸载只释放运行时索引，不拔钉、不强制加载目标。 */
